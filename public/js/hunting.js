@@ -52,7 +52,7 @@
         pig_carcass:      { meat: ['raw_pork', 4], pelt: 'leather', bones: 2, extra: { lard: 2 } },
         cow_carcass:      { meat: ['raw_beef', 6], pelt: 'leather', bones: 4, extra: { leather: 1 } }
     };
-    const SKIN_TOOLS = ['hunting_knife', 'knife', 'butcher_cleaver', 'machete', 'multitool'];
+    const SKIN_TOOLS = ['hunting_knife', 'forged_knife', 'knife', 'butcher_cleaver', 'machete', 'multitool'];
 
     function isRanged(weapon) { return !!(weapon && (weapon.ranged || (weapon.reqAmmo && RANGED_AMMO.includes(weapon.reqAmmo)))); }
     function pickAnimal(random, night, domestic) {

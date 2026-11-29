@@ -363,7 +363,7 @@ const itemDatabase = {
     'adrenaline_shot': { name: 'Adrenalin Injekció', type: 'medicine', icon: '💊', img: 'new/adrenaline_shot', desc: '+40 Élet, -30 Fáradtság', effects: { hp: 40, fatigue: -30 }, weight: 0.05, stackable: true, loot: { hospital: 0.6, military: 0.4, medical: 0.3 } },
     // ===== v0.1.35: ESZKÖZÖK, ALAPANYAGOK, ÉRTÉKEK, ÉRDEKESSÉGEK =====
     'whetstone': { name: 'Fenőkő', type: 'material', icon: '🪨', img: 'new/whetstone', desc: 'Pengék élezéséhez és barkácsoláshoz', weight: 0.3, stackable: true, loot: { hardware: 2, farm: 1.5, kitchen: 1 } },
-    'blowtorch': { name: 'Forrasztólámpa', type: 'tool', icon: '🔥', img: 'new/blowtorch', desc: 'Barkácsasztalnál fém munkákhoz (kopik)', durability: 30, wear: true, weight: 0.8, stackable: false, loot: { hardware: 1, industrial: 1, auto: 0.6 } },
+    'blowtorch': { name: 'Forrasztólámpa', type: 'tool', icon: '🔥', img: 'new/blowtorch', desc: 'Műhelyben fém munkákhoz (kopik)', durability: 30, wear: true, weight: 0.8, stackable: false, loot: { hardware: 1, industrial: 1, auto: 0.6 } },
     'car_battery': { name: 'Autóakkumulátor', type: 'material', icon: '🔋', img: 'new/car_battery', desc: 'Nehéz, de értékes: szétszedve ólom, drót', weight: 12, stackable: false, loot: { auto: 3, industrial: 0.8 } },
     'solar_panel': { name: 'Kis Napelem', type: 'material', icon: '⚡', img: 'new/solar_panel', desc: 'Barkácsoláshoz: drótot és elektronikát ad', weight: 1.5, stackable: false, loot: { utility: 1, household: 0.4, sport: 0.4 } },
     'gas_canister': { name: 'Gázpalack (kicsi)', type: 'material', icon: '🛢', img: 'new/gas_canister', desc: 'Kempingfőzőhöz és barkácsoláshoz', weight: 0.4, stackable: true, loot: { sport: 2, household: 1, hardware: 1 } },
@@ -544,6 +544,8 @@ const itemDatabase = {
     'bp_flashbang': { name: 'Tervrajz: Villanógránát', type: 'blueprint', learn: 'flashbang', icon: '📜', img: 'new/blueprint', desc: 'Elolvasva megtanulod a villanógránát barkácsolását.', weight: 0.05, stackable: true, loot: { police: 0.25 } },
     'bp_rain': { name: 'Tervrajz: Esővízgyűjtő', type: 'blueprint', learn: 'shelter:rain', icon: '📜', img: 'new/blueprint_shelter', desc: 'Elolvasva a menedékedbe esővízgyűjtőt építhetsz.', weight: 0.05, stackable: true, loot: { farm: 0.3, hardware: 0.2, household: 0.1 } },
     'bp_trap': { name: 'Tervrajz: Medvecsapda', type: 'blueprint', learn: 'shelter:trap', icon: '📜', img: 'new/blueprint_shelter', desc: 'Elolvasva a menedékedhez medvecsapdát építhetsz.', weight: 0.05, stackable: true, loot: { farm: 0.25, military: 0.1 } },
+    'bp_workbench': { name: 'Tervrajz: Saját Barkácsasztal', type: 'blueprint', learn: 'shelter:workbench', icon: '📜', img: 'new/blueprint_shelter', desc: 'Ritka! Elolvasva a menedékedbe barkácsasztalt építhetsz, így otthon is készíthetsz műhelyes holmit.', weight: 0.05, stackable: true, loot: { industrial: 0.06, hardware: 0.05, auto: 0.04, warehouse: 0.03 } },
+    'bp_smelter': { name: 'Tervrajz: Saját Olvasztókemence', type: 'blueprint', learn: 'shelter:smelter', icon: '📜', img: 'new/blueprint_shelter', desc: 'Nagyon ritka! Elolvasva a menedékedbe olvasztókemencét építhetsz.', weight: 0.05, stackable: true, loot: { industrial: 0.04, scrap: 0.03 } },
     'bp_generator': { name: 'Tervrajz: Generátor', type: 'blueprint', learn: 'shelter:generator', icon: '📜', img: 'new/blueprint_shelter', desc: 'Elolvasva a menedékedbe generátort építhetsz.', weight: 0.05, stackable: true, loot: { industrial: 0.25, auto: 0.15, utility: 0.2 } },
 
     // menedék-építmény alkatrészei
@@ -581,6 +583,108 @@ const itemDatabase = {
     // halmozott apróságok: egyszerre kevesebb
     const cnt = (key, a, b) => { if (itemDatabase[key]) itemDatabase[key].lootCount = [a, b]; };
     cnt('copper_coins', 1, 3); cnt('candle', 1, 2); cnt('aa_batteries', 1, 1); cnt('matchbox', 1, 1);
+})();
+
+// --- ÚJ FELSZERELÉSEK (v0.1.47): a ritkás szintek kitöltése ---
+Object.assign(itemDatabase, {
+    'flannel_shirt': { name: 'Flanel Ing', type: 'torso', tier: 1, icon: '👕', img: 'new/flannel_shirt', desc: 'Tier 1 - Kockás favágóing, sok zsebbel (+2 Véd.)', def: 2, hpBonus: 4, bonusSlots: 8, weight: 0.4, stackable: false, loot: { household: 2, farm: 1 } },
+    'leather_apron': { name: 'Bőr Munkakötény', type: 'armor', tier: 1, icon: '🦺', img: 'new/leather_apron', desc: 'Tier 1 - Vastag kovácskötény, szerszámzsebekkel (+4 Véd.)', def: 4, hpBonus: 4, bonusSlots: 5, weight: 0.9, stackable: false, loot: { hardware: 1, industrial: 0.6, farm: 0.5, kitchen: 0.3 } },
+    'work_pants': { name: 'Munkásnadrág', type: 'legs', tier: 2, icon: '👖', img: 'new/work_pants', desc: 'Tier 2 - Rengeteg zseb, gyenge védelem (+3 Véd.)', def: 3, hpBonus: 6, bonusSlots: 12, weight: 0.8, stackable: false, loot: { hardware: 1, industrial: 1, warehouse: 1 } },
+    'camo_hunting_pants': { name: 'Terepmintás Vadásznadrág', type: 'legs', tier: 2, icon: '👖', img: 'new/camo_hunting_pants', desc: 'Tier 2 - Strapabíró vadásznadrág (+5 Véd.)', def: 5, hpBonus: 9, bonusSlots: 8, weight: 0.8, stackable: false, loot: { farm: 0.8, sport: 0.6 } },
+    'security_vest': { name: 'Biztonsági Őr Mellény', type: 'armor', tier: 2, icon: '🦺', img: 'new/security_vest', desc: 'Tier 2 - Szúrásálló betétekkel (+9 Véd.)', def: 9, hpBonus: 12, bonusSlots: 10, weight: 2.5, stackable: false, loot: { warehouse: 0.6, office: 0.4, smallgoods: 0.3 } },
+    'garden_gloves': { name: 'Kertészkesztyű', type: 'gloves', tier: 1, icon: '🧤', img: 'new/garden_gloves', desc: 'Tier 1 - Gumírozott, fürge ujjak (8%-kal gyorsabb kutatás)', def: 0, hpBonus: 1, searchFast: 0.08, weight: 0.1, stackable: false, loot: { farm: 2, household: 1.5 } },
+    'moto_gloves': { name: 'Motoros Bőrkesztyű', type: 'gloves', tier: 3, icon: '🧤', img: 'new/moto_gloves', desc: 'Tier 3 - Bütyökvédős bőrkesztyű (+6 Véd., +10 élet)', def: 6, hpBonus: 10, searchFast: 0.04, weight: 0.3, stackable: false, loot: { auto: 1, household: 0.3 } },
+    'hunter_backpack': { name: 'Vadász Hátizsák', type: 'backpack', tier: 3, icon: '🎒', img: 'new/hunter_backpack', desc: 'Tier 3 (+58 hely, +30 kg)', bonusSlots: 58, maxWeightBonus: 30, weight: 1.6, stackable: false, loot: { sport: 0.5, farm: 0.4 } },
+    'police_tac_vest': { name: 'Rendőrségi Taktikai Mellény', type: 'armor', tier: 4, icon: '🦺', img: 'new/police_tac_vest', desc: 'Tier 4 - Golyóálló, sok tárzsebbel (+22 Véd.)', def: 22, hpBonus: 30, bonusSlots: 26, weight: 4.5, stackable: false, loot: { police: 0.6 } },
+    'mountain_boots': { name: 'Hegymászó Bakancs', type: 'shoes', tier: 4, icon: '🥾', img: 'new/mountain_boots', desc: 'Tier 4 - Merev talp, kevés fáradás (+7 Véd.)', def: 7, hpBonus: 12, bonusSlots: 2, fatigueRate: 0.75, weight: 1.7, stackable: false, loot: { sport: 0.4 } },
+    'kevlar_gloves': { name: 'Kevlár Vágásálló Kesztyű', type: 'gloves', tier: 4, icon: '🧤', img: 'new/kevlar_gloves', desc: 'Tier 4 - Vágásálló kevlárszövés (+9 Véd., +14 élet)', def: 9, hpBonus: 14, weight: 0.3, stackable: false, loot: { police: 0.4, military: 0.3, industrial: 0.2 } },
+    'armored_pants': { name: 'Páncélozott Rohamnadrág', type: 'legs', tier: 5, icon: '👖', img: 'new/armored_pants', desc: 'Tier 5 - Térd- és combvédő lemezekkel (+20 Véd.)', def: 20, hpBonus: 32, bonusSlots: 26, weight: 4, stackable: false, loot: { military: 0.08 } },
+    'kevlar_boots': { name: 'Kevlár Rohambakancs', type: 'shoes', tier: 5, icon: '🥾', img: 'new/kevlar_boots', desc: 'Tier 5 - Sípcsontvédős rohambakancs (+12 Véd.)', def: 12, hpBonus: 18, bonusSlots: 4, fatigueRate: 0.85, weight: 2.2, stackable: false, loot: { military: 0.08 } },
+    'assault_jacket': { name: 'Páncélozott Rohamdzseki', type: 'torso', tier: 5, icon: '🧥', img: 'new/assault_jacket', desc: 'Tier 5 - Kerámialapos rohamfelső (+32 Véd.)', def: 32, hpBonus: 48, bonusSlots: 36, weight: 6, stackable: false, loot: { military: 0.06 } },
+    'military_rucksack': { name: 'Katonai Málhazsák', type: 'backpack', tier: 5, icon: '🎒', img: 'new/military_rucksack', desc: 'Tier 5 - Keretes málhazsák hálózsákkal (+130 hely, +75 kg)', bonusSlots: 130, maxWeightBonus: 75, weight: 3.5, stackable: false, loot: { military: 0.08 } },
+    'shearling_coat': { name: 'Bélelt Bőrkabát', type: 'torso', tier: 4, icon: '🧥', img: 'new/shearling_coat', desc: 'Tier 4 - Báránybundás bélés, sok életerő (+15 Véd.)', def: 15, hpBonus: 34, bonusSlots: 24, fatigueRate: 0.95, weight: 2.8, stackable: false, loot: { household: 0.3, farm: 0.2 } }
+});
+
+// --- FÉMMUNKA (v0.1.48): az olvasztóban tömböt öntesz, a műhelyben abból lesz a jobb holmi ---
+Object.assign(itemDatabase, {
+    'copper_ingot': { name: 'Réztömb', type: 'material', icon: '🧱', img: 'new/copper_ingot', desc: 'Olvasztott réz. Rézspirálhoz, sárgarézhez', weight: 1, stackable: true },
+    'lead_ingot': { name: 'Ólomtömb', type: 'material', icon: '🧱', img: 'new/lead_ingot', desc: 'Olvasztott ólom. A műhelyben sörétet önthetsz belőle', weight: 1.5, stackable: true },
+    'aluminium_ingot': { name: 'Alumíniumtömb', type: 'material', icon: '🧱', img: 'new/aluminium_ingot', desc: 'Konzervdobozokból olvasztva. Könnyű lemezekhez', weight: 0.5, stackable: true },
+    'steel_ingot': { name: 'Edzett Acéltömb', type: 'material', icon: '🧱', img: 'new/steel_ingot', desc: 'Olajban edzett acél. Kovácsolt pengékhez, sisakhoz', weight: 1.2, stackable: true },
+    'brass_ingot': { name: 'Sárgaréztömb', type: 'material', icon: '🧱', img: 'new/brass_ingot', desc: 'Hüvelyekből és rézből olvasztva', weight: 1, stackable: true },
+    'lead_shot': { name: 'Ólomsörét', type: 'material', icon: '🔸', img: 'new/lead_shot', desc: 'Öntött ólomgolyók. Vele több töltény lesz az újratöltésből', weight: 0.02, stackable: true },
+    'copper_coil': { name: 'Rézspirál', type: 'material', icon: '🔌', img: 'new/copper_coil', desc: 'Tekercselt réz. Áramfejlesztőhöz', weight: 0.6, stackable: true },
+    'aluminium_sheet': { name: 'Alumíniumlemez', type: 'material', icon: '🧱', img: 'new/aluminium_sheet', desc: 'Vékony, könnyű lemez páncélhoz', weight: 0.2, stackable: true },
+    'forged_knife': { name: 'Kovácsolt Kés', type: 'weapon', slot: 'melee', tier: 3, icon: '🔪', img: 'new/forged_knife', desc: 'Tier 3 - Saját kovácsolású penge (+24 Sebzés). Nyúzásnál +1 hús', dmg: 24, weight: 0.5, stackable: false },
+    'forged_axe': { name: 'Kovácsolt Fejsze', type: 'weapon', slot: 'melee', tier: 3, icon: '🪓', img: 'new/forged_axe', desc: 'Tier 3 - Harcra és favágásra (+27 Sebzés)', dmg: 27, weight: 1.8, stackable: false },
+    'brass_knuckles': { name: 'Sárgaréz Boxer', type: 'weapon', slot: 'melee', tier: 2, icon: '👊', img: 'new/brass_knuckles', desc: 'Tier 2 - Könnyű, mindig kéznél (+15 Sebzés)', dmg: 15, weight: 0.3, stackable: false },
+    'alu_plate_vest': { name: 'Könnyű Alumínium Lemezmellény', type: 'armor', tier: 3, icon: '🦺', img: 'new/alu_plate_vest', desc: 'Tier 3 - Szegecselt alulemezek, alig nehéz (+12 Véd.)', def: 12, hpBonus: 16, bonusSlots: 18, weight: 1.8, stackable: false },
+    'repair_kit': { name: 'Szerelőkészlet', type: 'tool', durability: 5, icon: '🧰', img: 'new/repair_kit', desc: 'Bármit megjavít terepen is, nagyot (5 javítás)', weight: 1.5, stackable: false, loot: { hardware: 0.15, auto: 0.15 } },
+    'forged_spear': { name: 'Kovácsolt Lándzsa', type: 'weapon', slot: 'melee', tier: 3, icon: '🗡️', img: 'new/forged_spear', desc: 'Tier 3 - Acélhegy hosszú nyélen (+28 Sebzés)', dmg: 28, weight: 2.2, stackable: false },
+    'cast_iron_pot': { name: 'Öntöttvas Bogrács', type: 'tool', icon: '🍲', img: 'new/cast_iron_pot', desc: 'Főzéshez és vízforraláshoz. Nem kopik el, de nehéz', weight: 3, stackable: false, loot: { kitchen: 0.2, farm: 0.15 } },
+    'forged_helmet': { name: 'Kovácsolt Acélsisak', type: 'helmet', tier: 3, icon: '🪖', img: 'new/forged_helmet', desc: 'Tier 3 - Szegecselt acél, bőrbéléssel (+9 Véd.)', def: 9, hpBonus: 12, weight: 1.4, stackable: false }
+});
+
+// --- FELSZERELÉS ÚJRAOSZTÁSA (v0.1.46) ---
+// Minden szintnek (tier) saját sávja van, és a sávon belül a tárgyak különböznek: van, ami a védelemre
+// és az életerőre megy (kevesebb zsebbel), és van, ami a helyre (gyengébb védelemmel). A magasabb szint
+// mindig jobb sávban van, így egy T2-es nem ad több helyet, mint a T3-asok. Senkitől nem veszünk el semmit:
+// csak emelés történt, és néhány túl erős tárgy feljebb lépett egy szintet (így a tartóssága is nő).
+//   Felső:    T1 véd 1–3, hely 3–8 · T2 véd 3–6, hely 8–14 · T3 véd 7–12, hely 14–22 · T4 véd 14–22, hely 22–34
+//   Nadrág:   T1 véd 0–2, hely 2–6 · T2 véd 2–5, hely 6–12 · T3 véd 5–9, hely 12–19 · T4 véd 10–15, hely 20–25
+//   Mellény:  T1 véd 1–4, hely 4–10 · T2 véd 4–9, hely 10–20 · T3 véd 9–16, hely 18–30 · T4 véd 18–30, hely 12–30
+//   Sisak:    T1 véd 1–2 · T2 véd 2–5 · T3 véd 5–10 · T4 véd 10–18 · T5 különleges
+//   Cipő:     T1 véd 0–1 · T2 véd 1–3 · T3 véd 3–7 · T4 véd 7–10 (a fáradás a sávon belül változik)
+//   Táska:    T1 8–20 hely · T2 25–45 · T3 50–70 · T4 80–100 · T5 120
+// [tier, védelem, életerő, hely]
+(function tuneGear() {
+    const T = {
+        // felsők
+        tshirt: [1, 1, 2, 3], kodar_top: [1, 2, 3, 4], rapid_polo: [1, 2, 3, 6],
+        camo_cloak: [2, 3, 5, 8], windbreaker: [2, 3, 6, 9], borostyan_sweater: [2, 5, 9, 8], doki_coat: [2, 3, 6, 12],
+        hoodie: [2, 4, 8, 11], szurkefarkas_hoodie: [2, 5, 10, 13],
+        leather_jacket: [3, 11, 18, 14], vadkan_softshell: [3, 8, 15, 18], sines_jacket: [3, 10, 18, 17], parka: [3, 7, 14, 20], nordvarg_coat: [3, 12, 22, 22],
+        ghillie_suit: [4, 14, 25, 22], firefighter_suit: [4, 18, 30, 22], military_jacket: [4, 16, 28, 24], rhino_combat: [4, 20, 34, 33], gorka_jacket: [4, 22, 38, 33],
+        seva_suit: [5, 30, 45, 26],
+        // nadrágok
+        kodar_tights: [1, 1, 2, 2], shorts: [1, 0, 1, 5], nyulcipo_pants: [1, 1, 3, 5],
+        wool_trousers: [2, 3, 7, 7], jeans: [2, 4, 7, 9],
+        leather_pants: [3, 9, 15, 13], szurkefarkas_cargo: [3, 5, 10, 15], vadkan_hikers: [3, 7, 13, 16], kertesz_overalls: [3, 7, 12, 19],
+        tactical_pants: [4, 10, 18, 21], gorka_pants: [4, 14, 25, 22], rhino_pants: [4, 12, 20, 25],
+        // mellények, páncélok
+        hivis_vest: [1, 2, 3, 6], csuka_vest: [2, 4, 8, 19],
+        hunting_vest: [3, 10, 14, 26], paca_vest: [3, 15, 20, 18], szurkefarkas_rig: [3, 9, 14, 30],
+        kevlar_vest: [4, 25, 35, 14], rhino_plate: [4, 18, 26, 22],
+        '6b43_armor': [5, 45, 60, 28],
+        // sisakok, sapkák
+        earflap_cap: [2, 3, 6, 1],
+        ushanka: [3, 5, 9, 1], half_respirator: [3, 5, 8, 0], motorcycle_helmet: [3, 7, 12, 0], hard_hat: [3, 6, 10, 0], knight_helmet: [3, 10, 8, 0], welding_mask: [3, 8, 12, 0],
+        gp5_mask: [4, 10, 15, 0], m50_gas_mask: [4, 11, 16, 0], fire_helmet: [4, 12, 18, 0],
+        // cipők
+        sneakers: [2, 2, 3, 0], rubber_boots: [2, 3, 4, 0], approach_shoes: [2, 1, 3, 0],
+        steel_toe_boots: [3, 6, 8, 0], hiking_boots: [3, 4, 6, 1], desert_boots: [3, 3, 5, 1],
+        combat_boots: [4, 8, 12, 2], rhino_boots: [4, 7, 13, 4]
+    };
+    const W = { leather_backpack: [3, 52, 28] }; // táska: [tier, hely, kg]
+    const set = (it, tier, def, hp, slots) => { it.tier = tier; it.def = def; it.hpBonus = hp; it.bonusSlots = slots; };
+    Object.entries(T).forEach(([k, v]) => { if (itemDatabase[k]) set(itemDatabase[k], v[0], v[1], v[2], v[3]); });
+    Object.entries(W).forEach(([k, v]) => { const it = itemDatabase[k]; if (it) { it.tier = v[0]; it.bonusSlots = v[1]; it.maxWeightBonus = v[2]; } });
+    // a leírás zárójeles része a valódi értékekből (a kesztyűknél egyedi szöveg van, azt nem bántjuk)
+    const statText = (it) => {
+        const p = [];
+        if (it.def) p.push(`+${it.def} Véd.`);
+        if (it.hpBonus) p.push(`+${it.hpBonus} Max HP`);
+        if (it.bonusSlots) p.push(`+${it.bonusSlots} hely`);
+        if (it.maxWeightBonus) p.push(`+${it.maxWeightBonus} kg`);
+        if (it.fatigueRate && it.fatigueRate !== 1) p.push(`${it.fatigueRate < 1 ? '-' : '+'}${Math.round(Math.abs(1 - it.fatigueRate) * 100)}% fáradtság`);
+        return p.length ? p.join(', ') : '0 Véd.';
+    };
+    Object.values(itemDatabase).forEach(it => {
+        if (!['torso', 'legs', 'armor', 'helmet', 'shoes', 'backpack'].includes(it.type) || !it.tier || typeof it.desc !== 'string') return;
+        let d = it.desc.replace(/^Tier \d/, `Tier ${it.tier}`);
+        d = d.replace(/\(([^)]*(Véd|hely|fáradtság|Max HP)[^)]*)\)/, `(${statText(it)})`);
+        it.desc = d;
+    });
 })();
 
 // --- FELSZERELÉS KOPÁSA ---

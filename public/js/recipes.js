@@ -36,10 +36,10 @@ const craftingRecipes = [
 
     // --- VÍZ ÉS ÉTEL ---
     { key: 'filter_water', cat: 'Víz és étel', result: 'water_bottle', name: 'Vízszűrés', desc: 'Szennyezett víz átszűrése palackba', req: { dirty_water: 1, plastic_bottle: 1 }, tools: ['straw_filter'] },
-    { key: 'boil_water', cat: 'Víz és étel', result: 'water_bottle', name: 'Vízforralás', desc: 'Szennyezett víz felforralása konzervdobozban', req: { dirty_water: 1, plastic_bottle: 1 }, fire: true, tools: ['empty_can'] },
-    { key: 'distill_water', cat: 'Víz és étel', result: 'distilled_water', name: 'Lepárolt Víz', desc: 'Két adag koszos víz lepárlása befőttesüvegbe', req: { dirty_water: 2, empty_jar: 1 }, fire: true, tools: ['empty_can'] },
-    { key: 'chili_pot', cat: 'Víz és étel', count: 2, name: 'Csilis Bab', desc: 'Babkonzerv paradicsommal összefőzve (2 adag)', req: { canned_food: 2, tomato: 1 }, fire: true, tools: ['empty_can'] },
-    { key: 'fish_and_chips', cat: 'Víz és étel', name: 'Hal és Sült Krumpli', desc: 'Tonhal krumplival, tűzön sütve', req: { tuna_can: 1, potato: 2 }, fire: true, tools: ['empty_can'] },
+    { key: 'boil_water', cat: 'Víz és étel', result: 'water_bottle', name: 'Vízforralás', desc: 'Szennyezett víz felforralása konzervdobozban', req: { dirty_water: 1, plastic_bottle: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'distill_water', cat: 'Víz és étel', result: 'distilled_water', name: 'Lepárolt Víz', desc: 'Két adag koszos víz lepárlása befőttesüvegbe', req: { dirty_water: 2, empty_jar: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'chili_pot', cat: 'Víz és étel', count: 2, name: 'Csilis Bab', desc: 'Babkonzerv paradicsommal összefőzve (2 adag)', req: { canned_food: 2, tomato: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'fish_and_chips', cat: 'Víz és étel', name: 'Hal és Sült Krumpli', desc: 'Tonhal krumplival, tűzön sütve', req: { tuna_can: 1, potato: 2 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
 
     // --- FEGYVEREK ---
     { key: 'improvised_bow', cat: 'Fegyverek', name: 'Barkácsolt Íj', desc: 'Hajlított bot kötélhúrral, nyílvessző kell hozzá', req: { stick: 2, hemp_rope: 1, duct_tape: 1 } },
@@ -49,21 +49,26 @@ const craftingRecipes = [
     { key: 'pipe_club', cat: 'Fegyverek', name: 'Csőbunkó', desc: 'Acélcső ragasztószalagos markolattal', req: { pipe: 1, duct_tape: 1 } },
     { key: 'baseball_bat', cat: 'Fegyverek', name: 'Szöges Baseball Ütő', desc: 'Vastag bot szögesdróttal körbetekerve', req: { stick: 1, barbed_wire: 1, duct_tape: 1 }, tools: [['pliers', 'multitool']] },
     { key: 'rebar_club', cat: 'Fegyverek', result: 'pipe_club', name: 'Betonacél Bunkó', desc: 'Betonacél ragasztószalagos markolattal', req: { rebar: 1, duct_tape: 1 } },
-    { key: 'composite_bow', cat: 'Fegyverek', result: 'bow', name: 'Kompozit Vadász Íj', desc: 'A barkácsolt íj bőrrel és acélhúrral megerősítve', req: { improvised_bow: 1, tanned_leather: 1, steel_cable: 1 }, tools: ['bow_saw'] },
+    { key: 'composite_bow', station: 'workshop', cat: 'Fegyverek', result: 'bow', name: 'Kompozit Vadász Íj', desc: 'A barkácsolt íj bőrrel és acélhúrral megerősítve', req: { improvised_bow: 1, tanned_leather: 1, steel_cable: 1 }, tools: ['bow_saw'] },
     { key: 'spear', cat: 'Fegyverek', name: 'Barkácsolt Lándzsa', desc: 'Bot, ragasztószalag és egy éles fémdarab', req: { stick: 2, duct_tape: 1, metal_scrap: 1 }, tools: [['pliers', 'multitool', 'claw_hammer']] },
 
     // --- LŐSZER (lőfegyvernél 1 hüvely = 1 töltény) ---
     { key: 'arrow', cat: 'Lőszer', count: 3, name: 'Nyílvessző', desc: 'Botból, fémhegyből és rongytollból', req: { stick: 2, metal_scrap: 1, rag: 1 } },
-    { key: 'reload_9mm', cat: 'Lőszer', result: 'ammo_9mm', count: 3, name: '9mm Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 1, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
-    { key: 'reload_762', cat: 'Lőszer', result: 'ammo_762', count: 3, name: '7.62 Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 1, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
-    { key: 'reload_556', cat: 'Lőszer', result: 'ammo_556', count: 3, name: '5.56 Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 1, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
-    { key: 'reload_buckshot', cat: 'Lőszer', result: 'ammo_buckshot', count: 3, name: 'Sörét Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 1, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
-    { key: 'reload_sniper', cat: 'Lőszer', result: 'ammo_sniper', count: 3, name: 'Mesterlövész Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 2, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_9mm', station: 'workshop', cat: 'Lőszer', result: 'ammo_9mm', count: 3, name: '9mm Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 1, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_9mm_shot', station: 'workshop', cat: 'Lőszer', result: 'ammo_9mm', count: 5, name: '9mm Újratöltés (sörétből)', desc: '5 hüvely + lőpor + öntött ólom = 5 töltény', req: { empty_casing: 5, gunpowder: 1, lead_shot: 5 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_762', station: 'workshop', cat: 'Lőszer', result: 'ammo_762', count: 3, name: '7.62 Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 1, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_762_shot', station: 'workshop', cat: 'Lőszer', result: 'ammo_762', count: 5, name: '7.62 Újratöltés (sörétből)', desc: '5 hüvely + lőpor + öntött ólom = 5 töltény', req: { empty_casing: 5, gunpowder: 1, lead_shot: 5 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_556', station: 'workshop', cat: 'Lőszer', result: 'ammo_556', count: 3, name: '5.56 Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 1, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_556_shot', station: 'workshop', cat: 'Lőszer', result: 'ammo_556', count: 5, name: '5.56 Újratöltés (sörétből)', desc: '5 hüvely + lőpor + öntött ólom = 5 töltény', req: { empty_casing: 5, gunpowder: 1, lead_shot: 5 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_buckshot', station: 'workshop', cat: 'Lőszer', result: 'ammo_buckshot', count: 3, name: 'Sörét Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 1, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_buckshot_shot', station: 'workshop', cat: 'Lőszer', result: 'ammo_buckshot', count: 5, name: 'Sörét Újratöltés (sörétből)', desc: '5 hüvely + lőpor + öntött ólom = 5 töltény', req: { empty_casing: 5, gunpowder: 1, lead_shot: 5 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_sniper', station: 'workshop', cat: 'Lőszer', result: 'ammo_sniper', count: 3, name: 'Mesterlövész Újratöltés', desc: '3 hüvely + lőpor + ólom = 3 töltény', req: { empty_casing: 3, gunpowder: 2, lead_pipes_scrap: 1 }, tools: [['pliers', 'multitool']] },
+    { key: 'reload_sniper_shot', station: 'workshop', cat: 'Lőszer', result: 'ammo_sniper', count: 5, name: 'Mesterlövész Újratöltés (sörétből)', desc: '5 hüvely + lőpor + öntött ólom = 5 töltény', req: { empty_casing: 5, gunpowder: 2, lead_shot: 5 }, tools: [['pliers', 'multitool']] },
 
     // --- v0.1.42: VADÁSZAT – nyúzás késsel (vadászkéssel +1 hús), sütés, csontmunka ---
-    { key: 'roast_game', result: 'roast_pork', cat: 'Vadászat', name: 'Sült Vadhús', desc: 'Nyers vadhús tűzön', req: { raw_game_meat: 2 }, fire: true, tools: ['empty_can'] },
-    { key: 'roast_beef', cat: 'Vadászat', count: 2, name: 'Marhapörkölt', desc: 'Marhahús paprikával, hagymával (ha van), bográcsban (2 adag)', req: { raw_beef: 2, paprika_string: 1 }, fire: true, tools: ['empty_can'] },
-    { key: 'roast_beef_plain', result: 'roast_pork', cat: 'Vadászat', name: 'Sült Marhahús', desc: 'Egyszerűen, tűzön', req: { raw_beef: 2 }, fire: true, tools: ['empty_can'] },
+    { key: 'roast_game', result: 'roast_pork', cat: 'Vadászat', name: 'Sült Vadhús', desc: 'Nyers vadhús tűzön', req: { raw_game_meat: 2 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'roast_beef', cat: 'Vadászat', count: 2, name: 'Marhapörkölt', desc: 'Marhahús paprikával, hagymával (ha van), bográcsban (2 adag)', req: { raw_beef: 2, paprika_string: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'roast_beef_plain', result: 'roast_pork', cat: 'Vadászat', name: 'Sült Marhahús', desc: 'Egyszerűen, tűzön', req: { raw_beef: 2 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
     { key: 'grill_fish', result: 'grilled_fish', cat: 'Vadászat', name: 'Sült Kárász', desc: 'Két kárász tűzön. Az adag a halak súlyától függ', req: { fish_crucian: 2 }, fire: true, byKg: true },
     { key: 'grill_carp', result: 'grilled_fish', cat: 'Vadászat', name: 'Sült Ponty', desc: 'Kb. 0,6 kg halból lesz 1 adag (legfeljebb 12)', req: { fish_carp: 1 }, fire: true, byKg: true },
     { key: 'grill_pike', result: 'grilled_fish', cat: 'Vadászat', name: 'Sült Csuka', desc: 'Kb. 0,6 kg halból lesz 1 adag (legfeljebb 12)', req: { fish_pike: 1 }, fire: true, byKg: true },
@@ -80,10 +85,10 @@ const craftingRecipes = [
     { key: 'tan_hound', result: 'tanned_leather', cat: 'Vadászat', station: 'workshop', name: 'Kopóbőr Kicserzése', desc: 'Sóval', req: { hound_hide: 1, salt: 1 } },
     { key: 'scrap_old_boot', cat: 'Szétszerelés', result: 'leather', count: 1, name: 'Ócska Csizma Szétvágása', desc: 'Bőr', req: { old_boot: 1 }, tools: [['hunting_knife', 'knife', 'multitool']] },
     // --- v0.1.41: hússütés és tartósítás (tűz kell) ---
-    { key: 'roast_pork', cat: 'Víz és étel', name: 'Sült Hús', desc: 'Nyers disznóhús vagy csirke tűzön, egy kis zsíron', req: { raw_pork: 1, lard: 1 }, fire: true, tools: ['empty_can'] },
-    { key: 'roast_chicken', result: 'roast_pork', cat: 'Víz és étel', name: 'Sült Csirke', desc: 'Nyers csirke tűzön', req: { raw_chicken: 2 }, fire: true, tools: ['empty_can'] },
-    { key: 'roast_mutant', result: 'mutant_steak', cat: 'Víz és étel', name: 'Mutánshús Sütése', desc: 'Jól át kell sütni!', req: { raw_mutant_meat: 1 }, fire: true, tools: ['empty_can'] },
-    { key: 'fried_eggs', cat: 'Víz és étel', name: 'Rántotta', desc: 'Három tojás egy kis zsíron', req: { eggs: 3, lard: 1 }, fire: true, tools: ['empty_can'] },
+    { key: 'roast_pork', cat: 'Víz és étel', name: 'Sült Hús', desc: 'Nyers disznóhús vagy csirke tűzön, egy kis zsíron', req: { raw_pork: 1, lard: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'roast_chicken', result: 'roast_pork', cat: 'Víz és étel', name: 'Sült Csirke', desc: 'Nyers csirke tűzön', req: { raw_chicken: 2 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'roast_mutant', result: 'mutant_steak', cat: 'Víz és étel', name: 'Mutánshús Sütése', desc: 'Jól át kell sütni!', req: { raw_mutant_meat: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'fried_eggs', cat: 'Víz és étel', name: 'Rántotta', desc: 'Három tojás egy kis zsíron', req: { eggs: 3, lard: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
     { key: 'cured_meat', cat: 'Víz és étel', count: 2, name: 'Sózott Szárított Hús', desc: 'Besózva és megszárítva tovább eláll (2 adag)', req: { raw_pork: 2, salt: 1 }, fire: true },
     // --- v0.1.41: szétszedés ---
     { key: 'scrap_rusty_cross', cat: 'Szétszerelés', result: 'metal_scrap', count: 3, name: 'Vaskereszt Szétvágása', desc: 'Fémhulladék', req: { rusty_cross: 1 }, tools: [['bow_saw', 'tin_snips']] },
@@ -99,6 +104,15 @@ const craftingRecipes = [
     { key: 'treasure_map', cat: 'Eszközök és fény', name: 'Kincses Térkép', desc: 'A négy darab összeillesztve', req: { map_piece: 4 } },
     { key: 'firework_rocket', cat: 'Szilveszter', event: 'newyear', name: 'Házi Tűzijáték Rakéta', desc: 'Lőpor egy papírhengerben, bottal', req: { gunpowder: 1, old_newspaper: 2, stick: 1 } },
     // --- v0.1.35: csak a menedék barkácsasztalánál ---
+    // --- v0.1.47: a jobb holmik a városi műhelyben ---
+    { key: 'leather_apron', cat: 'Ruha és táska', station: 'workshop', name: 'Bőr Munkakötény', desc: 'Cserzett bőrből, szegecselt zsebekkel', req: { tanned_leather: 2, cotton_cord: 1 }, tools: ['sewing_kit'] },
+    { key: 'moto_gloves', cat: 'Ruha és táska', station: 'workshop', name: 'Motoros Bőrkesztyű', desc: 'Bőr, csavarokból bütyökvédő', req: { tanned_leather: 2, rusty_bolts: 4, glue: 1 }, tools: ['sewing_kit'] },
+    { key: 'hunter_backpack', cat: 'Ruha és táska', station: 'workshop', name: 'Vadász Hátizsák', desc: 'Vászon és bőr, kötélhevederekkel', req: { canvas_roll: 3, tanned_leather: 2, hemp_rope: 2 }, tools: ['sewing_kit'] },
+    { key: 'shearling_coat', cat: 'Ruha és táska', station: 'workshop', name: 'Bélelt Bőrkabát', desc: 'Cserzett bőr, nyúlprém béléssel', req: { tanned_leather: 4, rabbit_fur: 4, cotton_cord: 2 }, tools: ['sewing_kit'] },
+    { key: 'kevlar_gloves', cat: 'Ruha és táska', station: 'workshop', name: 'Kevlár Vágásálló Kesztyű', desc: 'Kevlárszövet bőrtenyérrel', req: { kevlar_fabric: 2, tanned_leather: 1 }, tools: ['sewing_kit'] },
+    { key: 'kevlar_boots', cat: 'Ruha és táska', station: 'workshop', name: 'Kevlár Rohambakancs', desc: 'Harci bakancs kevlárral és acél sípcsontvédővel', req: { combat_boots: 1, kevlar_fabric: 2, steel_plate: 1 }, tools: [['hand_riveter', 'sewing_kit']] },
+    { key: 'armored_pants', cat: 'Ruha és táska', station: 'workshop', name: 'Páncélozott Rohamnadrág', desc: 'Taktikai nadrág acél térd- és combvédővel', req: { tactical_pants: 1, steel_plate: 3, kevlar_fabric: 2 }, tools: [['hand_riveter', 'sewing_kit']] },
+    { key: 'assault_jacket', cat: 'Ruha és táska', station: 'workshop', name: 'Páncélozott Rohamdzseki', desc: 'Katonai zubbony kerámialapokkal és acélvállakkal', req: { military_jacket: 1, ceramic_plates: 4, steel_plate: 2, kevlar_fabric: 3 }, tools: [['hand_riveter', 'sewing_kit']] },
     { key: 'tactical_gloves', cat: 'Ruha és táska', station: 'workshop', name: 'Rhino Taktikai Kesztyű', desc: 'Kevlárbetét, ragasztott ütésvédő', req: { tanned_leather: 2, kevlar_fabric: 1, glue: 1 }, tools: ['sewing_kit'] },
     { key: 'ghillie_suit', cat: 'Ruha és táska', station: 'workshop', name: 'Ghillie Lesruha', desc: 'Az álcaponyó rongyerdővé bővítve', req: { camo_cloak: 1, rag: 8, hemp_rope: 2, zip_ties: 4 }, tools: ['sewing_kit'] },
     { key: 'szurkefarkas_rig', cat: 'Ruha és táska', station: 'workshop', name: 'Szürkefarkas Taktikai Mellény', desc: 'Vászon hevederekből, gyorskötözővel', req: { canvas_roll: 2, hemp_rope: 2, zip_ties: 4 }, tools: ['sewing_kit'] },
@@ -131,12 +145,12 @@ const craftingRecipes = [
 
     // --- RUHA ÉS TÁSKA ---
     { key: 'beanie', cat: 'Ruha és táska', name: 'Kötött Sapka', desc: 'Zsinórból kötött meleg sapka', req: { cotton_cord: 3 }, tools: ['sewing_kit'] },
-    { key: 'hunting_vest', cat: 'Ruha és táska', name: 'Vadászmellény', desc: 'Bőrrel megerősített vászonmellény', req: { tanned_leather: 1, canvas_roll: 1, cotton_cord: 1 }, tools: [['sewing_kit', 'hand_riveter']] },
-    { key: 'leather_pants', cat: 'Ruha és táska', name: 'Bőrnadrág', desc: 'Cserzett bőrből varrt nadrág', req: { tanned_leather: 2, cotton_cord: 2 }, tools: ['sewing_kit'] },
+    { key: 'hunting_vest', station: 'workshop', cat: 'Ruha és táska', name: 'Vadászmellény', desc: 'Bőrrel megerősített vászonmellény', req: { tanned_leather: 1, canvas_roll: 1, cotton_cord: 1 }, tools: [['sewing_kit', 'hand_riveter']] },
+    { key: 'leather_pants', station: 'workshop', cat: 'Ruha és táska', name: 'Bőrnadrág', desc: 'Cserzett bőrből varrt nadrág', req: { tanned_leather: 2, cotton_cord: 2 }, tools: ['sewing_kit'] },
     { key: 'fanny_pack', cat: 'Ruha és táska', name: 'Övtáska', desc: 'Kis rongytáska az övre', req: { rag: 2, cotton_cord: 1 }, tools: ['sewing_kit'] },
     { key: 'market_tote', cat: 'Ruha és táska', name: 'Vászon Bevásárlótáska', desc: 'Egyszerű varrt táska', req: { rag: 3, cotton_cord: 1 }, tools: ['sewing_kit'] },
     { key: 'field_satchel', cat: 'Ruha és táska', name: 'Vászon Válltáska', desc: 'Strapabíró vászontáska', req: { canvas_roll: 1, cotton_cord: 2 }, tools: ['sewing_kit'] },
-    { key: 'leather_backpack', cat: 'Ruha és táska', name: 'Bőr Túrahátizsák', desc: 'Nagy, erős bőrhátizsák', req: { tanned_leather: 2, hemp_rope: 1, cotton_cord: 2 }, tools: ['sewing_kit'] },
+    { key: 'leather_backpack', station: 'workshop', cat: 'Ruha és táska', name: 'Bőr Túrahátizsák', desc: 'Nagy, erős bőrhátizsák', req: { tanned_leather: 2, hemp_rope: 1, cotton_cord: 2 }, tools: ['sewing_kit'] },
 
     // --- ALAPANYAG ---
     { key: 'clean_rag', cat: 'Alapanyag', result: 'rag', count: 2, name: 'Rongymosás', desc: 'Koszos rongyból tiszta szövet', req: { dirty_rag: 2 }, water: 1 },
@@ -158,13 +172,13 @@ const craftingRecipes = [
     { key: 'shelter_kit', cat: 'Menedék', name: 'Menedékalapító Csomag', desc: 'Deszka, szög és zár: ezzel foglalhatsz el egy épületet', req: { wall_planks: 2, nails: 6, sliding_bolt: 1 }, tools: ['claw_hammer'] },
     { key: 'saw_planks', cat: 'Menedék', result: 'wall_planks', count: 2, name: 'Deszka Fűrészelése', desc: 'Hasított fából két deszkacsomag', req: { split_timber: 1 }, tools: ['bow_saw'] },
     { key: 'saw_beam', cat: 'Menedék', result: 'timber_beam', name: 'Gerenda Fűrészelése', desc: 'Hasított fából egy gerenda', req: { split_timber: 1 }, tools: ['bow_saw'] },
-    { key: 'palisade_stake', cat: 'Menedék', count: 2, name: 'Kihegyezett Karó', desc: 'Egy gerendából két karó', req: { timber_beam: 1 }, tools: [['axe', 'machete', 'bow_saw']] },
+    { key: 'palisade_stake', cat: 'Menedék', count: 2, name: 'Kihegyezett Karó', desc: 'Egy gerendából két karó', req: { timber_beam: 1 }, tools: [['axe', 'forged_axe', 'machete', 'bow_saw']] },
     { key: 'storm_shutter', cat: 'Menedék', name: 'Viharzsalu', desc: 'Deszkából zsanéros ablaktábla', req: { wall_planks: 1, hinge_latch: 1, nails: 4 }, tools: ['claw_hammer'] },
     { key: 'plank_door', cat: 'Menedék', name: 'Deszkaajtó', desc: 'A fa barakk ajtaja, tolózárral', req: { wall_planks: 2, timber_beam: 1, hinge_latch: 1, sliding_bolt: 1, nails: 6 }, tools: ['claw_hammer'] },
     { key: 'corrugated_wall_panel', cat: 'Menedék', name: 'Hullámlemez Falpanel', desc: 'Két hullámlemez gerendára csavarozva', req: { corrugated_sheet: 2, timber_beam: 1, rusty_bolts: 4 }, tools: [['socket_wrench', 'screwdriver']] },
-    { key: 'reinforced_door', cat: 'Menedék', name: 'Megerősített Ajtó', desc: 'Deszkaajtó vaslemezzel borítva', req: { plank_door: 1, iron_sheet: 2, rusty_bolts: 6 }, tools: [['socket_wrench', 'screwdriver']] },
+    { key: 'reinforced_door', station: 'workshop', cat: 'Menedék', name: 'Megerősített Ajtó', desc: 'Deszkaajtó vaslemezzel borítva', req: { plank_door: 1, iron_sheet: 2, rusty_bolts: 6 }, tools: [['socket_wrench', 'screwdriver']] },
     { key: 'supply_crate', cat: 'Menedék', name: 'Fa Ellátmányláda', desc: 'Láda a raktár bővítéséhez', req: { wall_planks: 2, nails: 6 }, tools: ['claw_hammer'] },
-    { key: 'iron_banded_chest', cat: 'Menedék', name: 'Vasalt Láda', desc: 'Ellátmányláda vaspántokkal és zárral', req: { supply_crate: 1, iron_sheet: 1, rusty_bolts: 4, hinge_latch: 1 }, tools: ['claw_hammer'] },
+    { key: 'iron_banded_chest', station: 'workshop', cat: 'Menedék', name: 'Vasalt Láda', desc: 'Ellátmányláda vaspántokkal és zárral', req: { supply_crate: 1, iron_sheet: 1, rusty_bolts: 4, hinge_latch: 1 }, tools: ['claw_hammer'] },
 
     // --- SZÉTSZERELÉS ---
     { key: 'scrap_toaster', cat: 'Szétszerelés', result: 'metal_scrap', count: 2, name: 'Kenyérpirító Szétszedése', desc: 'Fémhulladék a házából', req: { broken_toaster: 1 }, tools: ['screwdriver'] },
@@ -205,6 +219,35 @@ const craftingRecipes = [
     { key: 'drain_gasoline', cat: 'Szétszerelés', result: 'lamp_oil', count: 2, name: 'Benzin Lefejtése', desc: 'A kannából két palack lámpába való üzemanyag', req: { gasoline_can: 1 } },
 
     // --- OLVASZTÓBAN / MŰHELYBEN (egy későbbi frissítésben, az épület ablakában) ---
+    // --- v0.1.48: olvasztó és műhely – fémmunka ---
+    { key: 'smelt_wire_bundle', result: 'copper_wire', count: 3, name: 'Rézkábel Olvasztása', desc: 'Gabalyodott kábelből tiszta rézdrót', req: { scrap_wire_bundle: 2 }, station: 'smelter' },
+    { key: 'cast_rebar', result: 'rebar', name: 'Betonacél Öntése', desc: 'Két fémtömbből egy hosszú rúd', req: { pure_metal_bar: 2 }, station: 'smelter' },
+    { key: 'roll_iron_sheet', result: 'iron_sheet', count: 2, name: 'Lemez Hengerlése', desc: 'Fémtömbből vékony vaslemez', req: { pure_metal_bar: 1 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'forge_nails', result: 'nails', count: 20, name: 'Szögek Kovácsolása', desc: 'Egy fémtömbből egy marék szög', req: { pure_metal_bar: 1 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'forge_heavy_nails', result: 'heavy_nails', count: 10, name: 'Edzett Szögek', desc: 'Fémtömbből, edzve', req: { pure_metal_bar: 1, machine_oil: 1 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'wind_spring', result: 'coil_spring', count: 2, name: 'Rugó Tekercselése', desc: 'Drótból, edzve', req: { wire: 2, machine_oil: 1 }, tools: [['pliers', 'multitool']], station: 'workshop' },
+    { key: 'braid_cable', result: 'steel_cable', name: 'Sodronykötél Fonása', desc: 'Három drót összefonva', req: { wire: 3 }, tools: [['pliers', 'multitool']], station: 'workshop' },
+    { key: 'build_generator', result: 'generator_part', name: 'Áramfejlesztő Összeszerelése', desc: 'Tekercs rézdrótból, lemezházban', req: { copper_wire: 6, iron_sheet: 2, pipe: 2, coil_spring: 1, rusty_bolts: 4 }, tools: [['socket_wrench', 'screwdriver'], ['pliers', 'multitool']], station: 'workshop' },
+    // olvasztó: tömbök
+    { key: 'smelt_copper', result: 'copper_ingot', name: 'Réz Öntése', desc: 'Rézdrótból réztömb', req: { copper_wire: 4 }, station: 'smelter' },
+    { key: 'smelt_copper_bundle', result: 'copper_ingot', name: 'Kábelréz Öntése', desc: 'Gabalyodott kábelből réztömb', req: { scrap_wire_bundle: 2 }, station: 'smelter' },
+    { key: 'smelt_lead', result: 'lead_ingot', name: 'Ólom Öntése', desc: 'Ólomcsövekből ólomtömb', req: { lead_pipes_scrap: 2 }, station: 'smelter' },
+    { key: 'smelt_alu', result: 'aluminium_ingot', name: 'Alumínium Öntése', desc: 'Hat konzervdobozból egy tömb', req: { empty_can: 6 }, station: 'smelter' },
+    { key: 'smelt_steel', result: 'steel_ingot', name: 'Acél Edzése', desc: 'Két fémtömb, olajban edzve', req: { pure_metal_bar: 2, machine_oil: 1 }, station: 'smelter' },
+    { key: 'smelt_brass', result: 'brass_ingot', name: 'Sárgaréz Öntése', desc: 'Üres hüvelyek rézzel', req: { empty_casing: 6, copper_ingot: 1 }, station: 'smelter' },
+    { key: 'cast_iron_pot', name: 'Öntöttvas Bogrács', desc: 'Három fémtömbből öntve', req: { pure_metal_bar: 3 }, station: 'smelter' },
+    // műhely: a tömbökből
+    { key: 'cast_shot', result: 'lead_shot', count: 20, name: 'Sörétöntés', desc: 'Egy ólomtömbből 20 golyó', req: { lead_ingot: 1 }, station: 'workshop' },
+    { key: 'wind_copper_coil', result: 'copper_coil', count: 2, name: 'Rézspirál Tekercselése', desc: 'Réztömbből húzott, tekercselt drót', req: { copper_ingot: 1 }, tools: [['pliers', 'multitool']], station: 'workshop' },
+    { key: 'roll_alu', result: 'aluminium_sheet', count: 2, name: 'Alulemez Kalapálása', desc: 'Egy tömbből két lemez', req: { aluminium_ingot: 1 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'forged_knife', cat: 'Fegyverek', name: 'Kovácsolt Kés', desc: 'Acélpenge bőrrel tekert nyéllel', req: { steel_ingot: 1, tanned_leather: 1, whetstone: 1 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'forged_axe', cat: 'Fegyverek', name: 'Kovácsolt Fejsze', desc: 'Acélfej gerendából faragott nyélen', req: { steel_ingot: 2, timber_beam: 1 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'forged_spear', cat: 'Fegyverek', name: 'Kovácsolt Lándzsa', desc: 'Acélhegy kötéllel a nyélre kötve', req: { steel_ingot: 1, stick: 2, hemp_rope: 1 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'brass_knuckles', cat: 'Fegyverek', name: 'Sárgaréz Boxer', desc: 'Sárgarézből kalapálva', req: { brass_ingot: 1 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'forged_helmet', cat: 'Ruha és táska', name: 'Kovácsolt Acélsisak', desc: 'Acéllemezek, szegecsek, bőrbélés', req: { steel_ingot: 2, tanned_leather: 1, rusty_bolts: 6 }, tools: ['claw_hammer'], station: 'workshop' },
+    { key: 'alu_plate_vest', cat: 'Ruha és táska', name: 'Könnyű Alumínium Lemezmellény', desc: 'Alulemezek vászonra szegecselve', req: { aluminium_sheet: 4, canvas_roll: 1, rusty_bolts: 6 }, tools: [['hand_riveter', 'sewing_kit']], station: 'workshop' },
+    { key: 'repair_kit', cat: 'Eszközök és fény', name: 'Szerelőkészlet', desc: 'Acélszerszámok, szalag, ragasztó egy dobozban', req: { steel_ingot: 1, duct_tape: 2, rag: 2, glue: 1, rusty_bolts: 4 }, tools: [['pliers', 'multitool']], station: 'workshop' },
+    { key: 'build_generator_coil', result: 'generator_part', name: 'Áramfejlesztő (rézspirállal)', desc: 'Kész rézspirálokból gyorsabb', req: { copper_coil: 2, iron_sheet: 2, pipe: 2, coil_spring: 1, rusty_bolts: 4 }, tools: [['socket_wrench', 'screwdriver'], ['pliers', 'multitool']], station: 'workshop' },
     { key: 'pure_metal_bar', name: 'Tiszta Fémtömb', desc: 'Fémhulladék beolvasztása', req: { metal_scrap: 5 }, station: 'smelter' },
     { key: 'smelt_nails', result: 'pure_metal_bar', name: 'Szögek Beolvasztása', desc: 'Edzett acélszögekből fémtömb', req: { heavy_nails: 5 }, station: 'smelter' },
     { key: 'smelt_iron_ore', result: 'iron_sheet', name: 'Vasérc Olvasztása', desc: 'Nyers vasércből vaslemez', req: { raw_iron_ore: 2 }, station: 'smelter' },

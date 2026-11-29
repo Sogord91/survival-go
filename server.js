@@ -704,7 +704,7 @@ const STAT_NUMBERS = ['walkedMeters', 'buildingsLooted', 'itemsCrafted', 'combat
     'animalsHunted', 'carcassesSkinned', 'fishCaught', 'fishBestG']; // v0.1.45: a vadászat és a horgászat számlálói is megmaradnak
 function normalizeStrength(raw) {
     const t = raw && typeof raw === 'object' ? raw : {};
-    return { kg: clamp(Math.round(num(t.kg, 0) * 10) / 10, 0, SurvivalStats.TRAIN.MAX), m: clamp(num(t.m, 0), 0, SurvivalStats.TRAIN.METERS) };
+    return { kg: clamp(Math.round(num(t.kg, 0) * 100) / 100, 0, SurvivalStats.TRAIN.MAX), next: Math.max(0, num(t.next, 0)) }; // next: mikor edzhet újra (v0.1.47)
 }
 function normalizeStats(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
@@ -1632,6 +1632,30 @@ function buildingFromElement(el) {
     };
 }
 
+// --- BOLT AZ ÉPÜLETBEN (v0.1.x) ---
+// Az OSM-ben a bolt sokszor csak egy pont az épület körvonalán belül, maga az épület pedig "épület".
+// Ilyenkor az épület is a bolt típusát kapja; 4+ bolt egy épületben: bevásárlóközpont. A pontok megmaradnak.
+function shopPointsOf(elements) {
+    const out = [];
+    elements.forEach(el => {
+        if (!el || el.type !== 'node' || typeof el.lat !== 'number' || typeof el.lon !== 'number' || !el.tags) return;
+        const type = SurvivalBuildings.classifyBuilding(el.tags);
+        if (SurvivalBuildings.isRetailType(type)) out.push({ lat: el.lat, lng: el.lon, type, name: el.tags.name });
+    });
+    return out;
+}
+
+function adoptShopType(b, el, shops) {
+    if (!b.bounds || shops.length === 0 || !SurvivalBuildings.canAdoptShop(b.type, el.tags)) return;
+    const inside = shops.filter(s => s.lat >= b.bounds.minlat && s.lat <= b.bounds.maxlat && s.lng >= b.bounds.minlon && s.lng <= b.bounds.maxlon);
+    const type = SurvivalBuildings.typeFromShops(inside.map(s => s.type));
+    if (!type) return;
+    b.type = type;
+    const ownName = el.tags && typeof el.tags.name === 'string' && el.tags.name ? el.tags.name : null;
+    const shopName = inside.length === 1 && typeof inside[0].name === 'string' && inside[0].name ? inside[0].name : null;
+    b.name = SurvivalBuildings.displayName(type, { name: ownName || shopName });
+}
+
 // Egy épület lekérdezése az OSM-ből (csak ha a környék még nem töltődött be a térképrácsból).
 // A pontoknak (node) a "body" kimenet adja a koordinátát, az épületeknek (way) a "bb" a befoglaló téglalapot.
 async function fetchBuildingFromOsm(id) {
@@ -1651,7 +1675,8 @@ async function fetchBuildingFromOsm(id) {
 const cellSchema = new mongoose.Schema({
     _id: { type: String },     // cellaazonosító, pl. '26166_7333'
     ids: { type: [String], default: [] },
-    fetchedAt: { type: Number }
+    fetchedAt: { type: Number },
+    v: { type: Number, default: 1 } // a besorolás verziója (CELL_CLASSIFY_VERSION)
 });
 const CellModel = mongoose.model('SurvivalCell', cellSchema);
 
@@ -1660,7 +1685,10 @@ const cellFetches = new Map(); // folyamatban lévő OSM-lekérdezések cellánk
 const CELL_CACHE_LIMIT = 3000;
 const CELL_FETCH_CHUNK = 9;    // egy Overpass lekérdezésben legfeljebb ennyi cella (kb. 600 x 600 m)
 
-function cellIsFresh(fetchedAt, now) {
+// Ha az épületek besorolása változik (pl. új bolttípusok), ezt emeljük: a régebbi cellákat újra lekérdezzük.
+const CELL_CLASSIFY_VERSION = 2; // 2: boltok, diszkontok, plázák (a bennük lévő bolt-pont alapján is)
+function cellIsFresh(fetchedAt, now, v) {
+    if (v !== undefined && v !== CELL_CLASSIFY_VERSION) return false;
     return typeof fetchedAt === 'number' && now - fetchedAt < config.AREA_CELL_TTL_DAYS * 24 * 60 * 60 * 1000;
 }
 
@@ -1685,9 +1713,11 @@ async function fetchCellsFromOsm(cellIds) {
 
     const result = new Map(cellIds.map(id => [id, []]));
     const seen = new Set();
+    const shopTypeAt = shopPointsOf(json.elements); // boltok pontként (sokszor egy épületen belül)
     json.elements.forEach(el => {
         const b = buildingFromElement(el);
         if (!b || seen.has(b.id)) return;
+        adoptShopType(b, el, shopTypeAt);
         const list = result.get(SurvivalBuildings.cellOf(b.lat, b.lng));
         if (!list) return; // a közös téglalap szélén, de nem a kért cellákban
         seen.add(b.id);
@@ -1708,7 +1738,7 @@ async function fetchCellsFromOsm(cellIds) {
         })), { ordered: false });
     }
     await CellModel.bulkWrite([...result.entries()].map(([id, list]) => ({
-        updateOne: { filter: { _id: id }, update: { $set: { ids: list.map(b => b.id), fetchedAt: now } }, upsert: true }
+        updateOne: { filter: { _id: id }, update: { $set: { ids: list.map(b => b.id), fetchedAt: now, v: CELL_CLASSIFY_VERSION } }, upsert: true }
     })), { ordered: false });
     result.forEach((list, id) => rememberCell(id, list, now));
     return result;
@@ -1739,7 +1769,7 @@ async function getCells(cellIds) {
             }]));
             docs.forEach(d => {
                 const list = (d.ids || []).map(id => byId.get(id)).filter(b => b && typeof b.lat === 'number' && typeof b.name === 'string');
-                if (cellIsFresh(d.fetchedAt, now)) {
+                if (cellIsFresh(d.fetchedAt, now, d.v || 1)) {
                     rememberCell(d._id, list, d.fetchedAt);
                     cells.set(d._id, list);
                 } else {
@@ -2196,7 +2226,16 @@ io.on('connection', (socket) => {
         if (data.source === 'eq' && !SurvivalStats.EQUIPMENT_SLOTS.includes(data.slot)) return;
         if (data.source === 'inv' && !Number.isInteger(data.index)) return;
 
-        withPlayer(username, freeOnly((p) => {
+        withPlayer(username, freeOnly(async (p) => {
+            // v0.1.48: műhelyben (városi vagy a menedék barkácsasztalánál) kétszer annyit javít
+            let inWorkshop = !!(p.shelter && SurvivalShelter.level(p.shelter, 'workbench') >= 1 && atShelter(activePlayers[username], p.shelter).ok);
+            if (!inWorkshop && typeof data.buildingId === 'string' && SurvivalBuildings.parseBuildingId(data.buildingId)) {
+                try {
+                    const b = await getBuilding(data.buildingId), e = activePlayers[username];
+                    inWorkshop = SurvivalBuildings.stationsAt(b).includes('workshop') && e && e.lat !== null
+                        && SurvivalBuildings.distanceToBuilding(e, b) <= config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS;
+                } catch (err) { inWorkshop = false; }
+            }
             // A javítandó darab: felvett tárgy (equipmentDur) vagy a leltár egy slotja (dur)
             let key, current, setDur;
             if (data.source === 'eq') {
@@ -2220,7 +2259,13 @@ io.on('connection', (socket) => {
             const isFirearm = item.type === 'weapon' && typeof item.reqAmmo === 'string' && item.reqAmmo.startsWith('ammo_');
             const itemName = (k) => (itemDatabase[k] ? itemDatabase[k].name : k);
             let toolKeys, materials, fraction;
-            if (isGear) { toolKeys = ['sewing_kit']; materials = { rag: 1 }; fraction = config.REPAIR_GEAR_FRACTION; }
+            // Szerelőkészlet (v0.1.48): bármit, nagyot – de csak ha a szokásos szerszám vagy anyag hiányzik, hogy ne fogyjon feleslegesen
+            const has = (k, n) => countItem(p, k) >= (n || 1);
+            const normalOk = isGear ? has('sewing_kit') && has('rag')
+                : isFirearm ? has('gun_cleaning_kit') || (has('machine_oil') && has('rag'))
+                : ['claw_hammer', 'pliers', 'multitool', 'toolbox'].some(k => has(k)) && has('duct_tape');
+            if (!normalOk && has('repair_kit')) { toolKeys = ['repair_kit']; materials = {}; fraction = 0.75; }
+            else if (isGear) { toolKeys = ['sewing_kit']; materials = { rag: 1 }; fraction = config.REPAIR_GEAR_FRACTION; }
             else if (isFirearm && countItem(p, 'gun_cleaning_kit') === 0) {
                 // Pucolókészlet nélkül: gépolaj + rongy gyorsjavítás (kisebb hatás, nem kell szerszám)
                 if (countItem(p, 'machine_oil') < 1 || countItem(p, 'rag') < 1) {
@@ -2239,9 +2284,9 @@ io.on('connection', (socket) => {
             }
 
             for (const [mat, qty] of Object.entries(materials)) removeItem(p, mat, qty);
-            const after = Math.min(max, current + Math.ceil(max * fraction * (1 + (skillFx(p).repairPct || 0)))); // Szerelő
+            const after = Math.min(max, current + Math.ceil(max * fraction * (inWorkshop ? 2 : 1) * (1 + (skillFx(p).repairPct || 0)))); // Szerelő
             setDur(after);
-            let message = `🔧 Megjavítottad: ${item.name} (${after}/${max}).`;
+            let message = `🔧 Megjavítottad: ${item.name} (${after}/${max}).${inWorkshop ? ' A műhelyben alaposabban ment.' : ''}`;
             questEvent(p, username, 'repair', null, qFlags());
             const tool = tools[0];
             if (tool && tool.dur !== undefined) {
@@ -2382,15 +2427,6 @@ io.on('connection', (socket) => {
             bumpStat(p, 'walkedMeters', moved);
             if (!p.lifeStartedAt) p.lifeStartedAt = Date.now();
             let levels = xp > 0 ? grantXp(p, xp) : 0;
-            // Erőnlét (v0.1.45): megrakott hátizsákkal gyalogolva erősödsz
-            const T = SurvivalStats.TRAIN;
-            if (SurvivalStats.carriedWeight(p, itemDatabase) >= T.MIN_KG && SurvivalStats.trainingKg(p) < T.MAX) {
-                const tr = normalizeStrength(p.strength);
-                tr.m += moved;
-                while (tr.m >= T.METERS && tr.kg < T.MAX) { tr.m -= T.METERS; tr.kg = Math.min(T.MAX, Math.round((tr.kg + T.KG) * 10) / 10); if (tr.kg % 2 === 0) queueNotice(username, `💪 Erősödsz! Erőnlét: +${String(tr.kg).replace('.', ',')} kg teherbírás.`); }
-                if (tr.kg >= T.MAX) tr.m = 0;
-                p.strength = tr;
-            }
             // Első lépések: "sétálj 100 métert" (v0.1.19)
             if (p.stats && p.stats.walkedMeters >= SurvivalTutorial.WALK_METERS) levels += markTutorial(p, 'walk');
             // Küldetések (v0.1.20): séta és új területek
@@ -2421,14 +2457,22 @@ io.on('connection', (socket) => {
     socket.on('craft_item', (data) => {
         if (!data || typeof data.recipeKey !== 'string') return;
 
-        withPlayer(username, freeOnly((p) => {
+        withPlayer(username, freeOnly(async (p) => {
             const recipe = craftingRecipes.find(r => r.key === data.recipeKey);
             if (!recipe) return { save: false, error: 'Ismeretlen recept!' };
-            if (recipe.station) { // v0.1.35: a menedék barkácsasztalánál / olvasztókemencéjénél
-                const st = SurvivalShelter.STATIONS[recipe.station], stName = SurvivalShelter.STATION_NAMES[recipe.station] || 'műhely';
-                if (!p.shelter || SurvivalShelter.level(p.shelter, st) < 1) return { save: false, error: `Ehhez ${stName} kell a menedékedben (Menedék → Állomások).` };
-                const at = atShelter(activePlayers[username], p.shelter);
-                if (!at.ok) return { save: false, error: `A(z) ${stName} a menedékedben van: ${at.error.replace('Ehhez a menedékednél kell lenned! ', '')}` };
+            if (recipe.station) {
+                // v0.1.47: a térképen lévő műhelyben / olvasztóban (autószerviz, géptelep, gyár, autóbontó),
+                // vagy – kiváltságként – a menedék saját barkácsasztalánál / olvasztókemencéjénél
+                const st = SurvivalShelter.STATIONS[recipe.station], label = SurvivalBuildings.STATION_LABELS[recipe.station] || 'Műhely';
+                const homeOk = p.shelter && SurvivalShelter.level(p.shelter, st) >= 1 && atShelter(activePlayers[username], p.shelter).ok;
+                if (!homeOk) {
+                    const e = activePlayers[username];
+                    let b = null;
+                    if (typeof data.buildingId === 'string' && SurvivalBuildings.parseBuildingId(data.buildingId)) { try { b = await getBuilding(data.buildingId); } catch (err) { b = null; } }
+                    const where = SurvivalBuildings.stationTypes(recipe.station).map(t => t.split(' / ')[0].toLowerCase()).join(', ');
+                    if (!b || !SurvivalBuildings.stationsAt(b).includes(recipe.station)) return { save: false, error: `Ehhez ${label.toLowerCase()} kell. Keress egyet a térképen: néhány ${where} épületben van (kis ${recipe.station === 'smelter' ? 'láng' : 'kalapács'} jelzi), és koppints rá.` };
+                    if (!e || e.lat === null || SurvivalBuildings.distanceToBuilding(e, b) > config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS) return { save: false, error: `Túl messze vagy a(z) ${label.toLowerCase()} épületétől. Menj közelebb!` };
+                }
             }
             if (recipe.event === 'newyear' && !SurvivalNewYear.active(Date.now(), winterTest())) return { save: false, error: 'Ezt csak szilveszterkor (dec. 31. – jan. 1.) lehet barkácsolni.' };
             if (recipe.bp && !(p.blueprints || []).includes(recipe.bp)) return { save: false, error: 'Ehhez előbb el kell olvasnod a tervrajzát.' };
@@ -2577,7 +2621,8 @@ io.on('connection', (socket) => {
             return { error: 'Nem sikerült azonosítani az épületet. Próbáld újra egy kicsit később!' };
         }
         const distance = SurvivalBuildings.distanceToBuilding(entry, building); // nagy létesítménynél a szélétől
-        const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0); // Hosszú kar (Felderítő)
+        const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) // Hosszú kar (Felderítő)
+            + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0);  // pl. pláza: messzebbről is
         if (distance > range + config.LOOT_RANGE_TOLERANCE_METERS) {
             return { error: `Túl messze vagy az épülettől! (${Math.round(distance)} m - menj ${range} méteren belülre)` };
         }
@@ -2719,7 +2764,8 @@ io.on('connection', (socket) => {
             return 'Várd meg a friss GPS pozíciót!';
         }
         const distance = SurvivalBuildings.distanceToBuilding(entry, building);
-        const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0);
+        const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0)
+            + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0);
         if (distance > range + config.LOOT_RANGE_TOLERANCE_METERS) {
             return `Túl messze vagy az épülettől! (${Math.round(distance)} m - menj ${range} méteren belülre)`;
         }
@@ -3478,7 +3524,7 @@ io.on('connection', (socket) => {
             const fx = skillFx(p);
             removeItem(p, data.key, 1);
             let meat = sk.meat[1];
-            if (knife.key === 'hunting_knife') meat += 1;      // vadászkés
+            if (knife.key === 'hunting_knife' || knife.key === 'forged_knife') meat += 1; // vadászkés, kovácsolt kés
             if (chance(fx.skinBonus)) meat += 1;               // Nyúzómester
             const out = [[sk.meat[0], meat]];
             if (sk.pelt) out.push([sk.pelt, 1]);
@@ -3634,6 +3680,54 @@ io.on('connection', (socket) => {
             else if (kept.length && speciesRecord) message += ` Ez az eddigi legnagyobb ${{ fish_crucian: 'kárászod', fish_carp: 'pontyod', fish_pike: 'csukád', fish_catfish: 'harcsád' }[key] || 'halad'}!`;
             return { message, payload: { done: true, key, kg: f.kg, record: record || speciesRecord } };
         });
+    });
+
+    // ----- EDZÉS az edzőteremben (v0.1.47): Erőnlét = nagyobb teherbírás -----
+    let activeTraining = null; // { buildingId, readyAt }
+    const trainCheck = async (p, buildingId) => {
+        const T = SurvivalStats.TRAIN, e = activePlayers[username], now = Date.now();
+        if (SurvivalStats.trainingKg(p) >= T.MAX) return { error: `Erősebb már nem lehetsz: +${T.MAX} kg az Erőnlét csúcsa.` };
+        const next = num(p.strength && p.strength.next, 0);
+        if (next > now) { const m = Math.ceil((next - now) / 60000); return { error: `Az izmaidnak pihenniük kell. Újra edzhetsz kb. ${m >= 60 ? Math.floor(m / 60) + ' óra ' + (m % 60) + ' perc' : m + ' perc'} múlva.` }; }
+        if (p.fatigue > T.NEED.fatigueMax) return { error: 'Túl fáradt vagy az edzéshez. Előbb pihenj!' };
+        if (p.hunger < T.NEED.hunger || p.thirst < T.NEED.thirst) return { error: 'Éhesen és szomjasan nem megy az edzés. Egyél és igyál előtte!' };
+        let b = null;
+        try { b = await getBuilding(buildingId); } catch (err) { b = null; }
+        if (!b || !SurvivalBuildings.isGym(b.type)) return { error: 'Edzeni egy edzőteremben vagy sportcsarnokban tudsz.' };
+        if (!e || e.lat === null || SurvivalBuildings.distanceToBuilding(e, b) > config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS) return { error: 'Menj közelebb az edzőteremhez!' };
+        return { b };
+    };
+    socket.on('train_start', (data) => {
+        if (!data || !SurvivalBuildings.parseBuildingId(data.buildingId)) return;
+        withPlayer(username, freeOnly(async (p) => {
+            const c = await trainCheck(p, data.buildingId);
+            if (c.error) return { save: false, error: c.error };
+            const sec = SurvivalStats.TRAIN.SECONDS;
+            activeTraining = { buildingId: data.buildingId, readyAt: Date.now() + sec * 1000 };
+            return { save: false, message: `Edzés indul: ${c.b.name}. Maradj itt ${sec} másodpercig!`, payload: { started: true, seconds: sec, buildingId: data.buildingId, name: c.b.name } };
+        })).then(reply('train_result')).catch(logError('Hiba az edzésnél:'));
+    });
+    socket.on('train_finish', () => {
+        const t = activeTraining;
+        if (!t) return;
+        withPlayer(username, freeOnly(async (p) => {
+            if (Date.now() + config.SEARCH_GRACE_MS < t.readyAt) return { save: false, error: 'Még nem végeztél az edzéssel!' };
+            activeTraining = null;
+            const c = await trainCheck(p, t.buildingId);
+            if (c.error) return { save: false, error: c.error, payload: { done: true } };
+            const T = SurvivalStats.TRAIN;
+            const tr = normalizeStrength(p.strength);
+            const gain = SurvivalStats.trainGain(tr.kg);
+            tr.kg = Math.min(T.MAX, Math.round((tr.kg + gain) * 100) / 100);
+            tr.next = Date.now() + T.COOLDOWN_H * 3600 * 1000;
+            p.strength = tr;
+            addFatigue(p, T.COST.fatigue);
+            p.hunger = clamp(p.hunger - T.COST.hunger, 0, 100);
+            p.thirst = clamp(p.thirst - T.COST.thirst, 0, 100);
+            grantXp(p, 15);
+            const f = (v) => String(v).replace('.', ',');
+            return { message: `💪 Jó edzés volt! +${f(gain)} kg teherbírás (Erőnlét: +${f(tr.kg)} kg). Legközelebb ${T.COOLDOWN_H} óra múlva edzhetsz.`, payload: { done: true, gain, kg: tr.kg } };
+        })).then(reply('train_result')).catch(logError('Hiba az edzésnél:'));
     });
 
     // ----- Hétvégi ajándékvadászat -----
@@ -3911,7 +4005,7 @@ io.on('connection', (socket) => {
             const keepShelter = p.shelter;   // a menedék és a raktára is megmarad (v0.1.12)
             const keepBlueprints = p.blueprints; // az elolvasott tervrajzok tudása is (v0.1.34)
             const keepNewyear = p.newyear;       // a szilveszteri csomag halál után nem jár újra
-            const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 10) / 10, m: 0 }; // az Erőnlét fele megmarad (v0.1.45)
+            const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
             Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, shelter: keepShelter, blueprints: keepBlueprints || [], newyear: keepNewyear || 0, strength: keepStrength, lifeStartedAt: Date.now() });
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }

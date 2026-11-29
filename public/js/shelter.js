@@ -76,14 +76,14 @@
             name: 'Barkácsasztal', tab: 'stations', icon: '🔨',
             levels: [
                 { name: 'Nincs barkácsasztal' },
-                { name: 'Barkácsasztal', desc: 'Mellette a nagyobb dolgok is elkészíthetők (Barkács → Barkácsasztal)', req: { wall_planks: 4, timber_beam: 2, nails: 12, iron_sheet: 1 }, minutes: 40, img: 'SURV-2201_wooden_supply_crate' }
+                { name: 'Barkácsasztal', desc: 'Saját műhely otthon: nem kell a városba menned a műhelyes receptekhez. Ritka tervrajz kell hozzá', req: { wall_planks: 6, timber_beam: 3, nails: 20, iron_sheet: 2, steel_plate: 1, duct_tape: 2 }, minutes: 90, img: 'SURV-2201_wooden_supply_crate', bp: 'shelter:workbench' }
             ]
         },
         smelter: {
             name: 'Olvasztókemence', tab: 'stations', icon: '🔥',
             levels: [
                 { name: 'Nincs olvasztókemence' },
-                { name: 'Olvasztókemence', desc: 'Fém és üveg olvasztása (Barkács → Olvasztókemence)', req: { concrete_mix: 3, iron_sheet: 2, pipe: 2, metal_scrap: 6 }, minutes: 120, img: 'SURV-2341_camp_cooking_hearth', requires: { workbench: 1 } }
+                { name: 'Olvasztókemence', desc: 'Saját olvasztó otthon: nem kell a városba menned. Nagyon ritka tervrajz kell hozzá', req: { concrete_mix: 5, iron_sheet: 3, pipe: 3, metal_scrap: 10, steel_plate: 2 }, minutes: 180, img: 'SURV-2341_camp_cooking_hearth', requires: { workbench: 1 }, bp: 'shelter:smelter' }
             ]
         },
         hearth: {

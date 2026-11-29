@@ -147,6 +147,7 @@ function whereFound(key) {
   const it = ITEMS[key]; if (!it || !it.loot) return [];
   const groups = Object.entries(it.loot);
   return Object.entries(B.BUILDING_TYPES).map(([name, info]) => {
+    if (info.onlyTypes && !info.onlyTypes.includes(it.type)) return null; // pl. ruhaboltban csak ruha
     const w = groups.filter(([g]) => info.groups.includes(g)).reduce((a, [, x]) => Math.max(a, x), 0);
     return w > 0 ? { name, info, w } : null;
   }).filter(Boolean).sort((a, b) => b.w - a.w);
@@ -161,7 +162,7 @@ function recipeHtml(r) {
   const req = Object.entries(r.req || {}).map(([k, n]) => itemLink(k, n)).join('');
   const tools = toolList(r).map(opts => opts.map(k => itemLink(k)).join('<span class="muted"> vagy </span>')).join(' ');
   const fire = r.fire ? `<span class="pill y">🔥 tűz kell (1 gyufa vagy a tűzgyújtó rúd kopik)</span>` : '';
-  const station = r.station ? `<span class="pill r">csak ${r.station === 'workshop' ? 'műhelyben' : 'olvasztóban'} (hamarosan)</span>` : '';
+  const station = r.station ? `<span class="pill r">csak ${r.station === 'workshop' ? 'műhelyben' : 'olvasztóban'}</span>` : '';
   return `<div class="recipe" id="r-${r.key}"><b>${esc(r.name)}</b> <span class="muted">· ${esc(r.cat || '')}</span><div class="muted" style="font-size:15px">${esc(r.desc || '')}</div>
     <div style="margin-top:4px">${req}<span class="arrow">➜</span>${itemLink(recipeResult(r), r.count || 1)}</div>
     ${tools ? `<div><span class="muted">Szerszám (nem fogy el, de kopik): </span>${tools}</div>` : ''}${fire || station ? `<div>${fire}${station}</div>` : ''}</div>`;
@@ -269,7 +270,7 @@ const GUIDES = [
     <p>A házak között, az utcák mentén néha elszabadult háziállat kóborol (zöld keretes jel a térképen): tyúk, liba, kecske, disznó, tehén. Koppints rá közelről: a tyúknál <b>tojást</b> kereshetsz, a libánál <b>tollat</b> gyűjthetsz, a kecskét és a tehenet <b>megfejheted</b> (állatonként egyszer). Vagy levághatod: ilyenkor harc jön (a tehén és a disznó rúg, harap!), utána a tetem a tiéd. A marhahúsból paprikával <b>marhapörkölt</b> lesz.</p>
     <p>Győzelem után a <b>tetem</b> a hátizsákodba kerül (a nagyobbak nehezek!). <b>Koppints rá → Megnyúzom</b>: kés kell hozzá (a felvett kés is jó). <b>Vadászkéssel</b> eggyel több húst kapsz.</p>
     <table class="tbl"><tr><th>Tetem</th><th>Hús</th><th>Bunda / bőr</th><th>Csont</th><th>Trófea esélye</th></tr>${Object.entries(H.SKIN).map(([k, x]) => `<tr><td>${itemLink(k)}</td><td>${x.meat[1]} ${itemLink(x.meat[0])}</td><td>${x.pelt ? itemLink(x.pelt) : (x.extra && x.extra.feather ? x.extra.feather + ' ' + itemLink('feather') : '–')}</td><td>${x.bones || '–'}</td><td>${x.trophy ? Math.round(x.trophy[1] * 100) + '% ' + itemLink(x.trophy[0]) : '–'}</td></tr>`).join('')}</table>
-    <p>A <b>bundát és a bőrt</b> sóval kicserezheted (a nagyobbakat a barkácsasztalnál): bőr lesz belőle, abból kesztyű, mellény, táska. A szebb bundák és a <b>trófeák</b> a gyűjtők és a kereskedők kedvencei. A nyers hús tűzön megsüthető (Barkács → Vadászat).</p>
+    <p>A <b>bundát és a bőrt</b> sóval kicserezheted (a nagyobbakat műhelyben): bőr lesz belőle, abból kesztyű, mellény, táska. A szebb bundák és a <b>trófeák</b> a gyűjtők és a kereskedők kedvencei. A nyers hús tűzön megsüthető (Barkács → Vadászat).</p>
     ${list(it => it.type === 'carcass' || it.type === 'trophy')}
     <h2>Horgászat</h2>
     <p>A térképen a legközelebbi vízparton (tó, folyó, patak, csatorna) horog jelzi a horgászhelyet. Ha ${H.WATER_RANGE} m-en belül vagy, és van nálad <b>horgászbot</b> és <b>csali</b> (${H.BAITS.map(itemLink).join(', ')}), megjelenik a <b>Horgászat</b> gomb.</p>
@@ -336,7 +337,9 @@ const GUIDES = [
       <li>A <b>szerszámok</b> nem fogynak el, de minden barkácsolásnál kopnak 1-et. A ${itemLink('toolbox')} bármelyik alapszerszámot pótolja.</li>
       <li>Ahol <b>tűz</b> kell, ott 1 gyufásdoboz fogy el, vagy a tűzgyújtó rúd kopik (előbb a gyufát használja).</li>
       <li>A <b>szétszerelés</b>sel a felesleges holmiból alapanyag lesz (rongy, fémhulladék, rézdrót…).</li>
-      <li><b>Kézben vagy asztalnál:</b> a legtöbb dolog bárhol elkészíthető. A nagyobb munkákhoz (lőfegyverek, gránátok, kiegészítők, páncél) a <a href="#/oldal/menedek">menedékedben</a> <b>Barkácsasztal</b> kell, a fém- és üvegolvasztáshoz <b>Olvasztókemence</b>. Ezeknél a recept alján ott a „Hely” sor.</li>
+      <li><b>Kézben vagy műhelyben:</b> a legtöbb dolog bárhol elkészíthető. A nagyobb, jobb holmik (lőfegyverek, gránátok, kiegészítők, páncélok) <b>műhelyben</b> készülnek, a fém- és üvegolvasztás <b>olvasztóban</b>. Ezeknél a recept alján ott a „Hely” sor.</li>
+      <li><b>Műhelyek és olvasztók a városban:</b> ${SurvivalBuildings.stationTypes('workshop').map(t => t.split(' / ')[0].toLowerCase()).join(', ')} = <b>Műhely</b>; ${SurvivalBuildings.stationTypes('smelter').map(t => t.split(' / ')[0].toLowerCase()).join(', ')} = <b>Olvasztó</b>. Nem mindegyik: csak <b>néhány</b> ilyen épületben van műhely vagy olvasztó, a térképen kis kalapács vagy láng jelzi őket. Koppints rá, és válaszd a Műhely vagy az Olvasztó gombot. Kifosztva is használhatók.</li>
+      <li><b>Saját műhely a menedékben</b> kiváltság: a <b>Barkácsasztalhoz</b> és az <b>Olvasztókemencéhez</b> ritka tervrajz kell (${itemLink('bp_workbench')}, ${itemLink('bp_smelter')}), és sok alapanyag. Akinek megvan, otthon is dolgozhat.</li>
       <li>A <b>Kempingfőző</b> nálad: főzéshez és forraláshoz nem kell tüzet gyújtani.</li></ul>
     <p>Összesen <b>${RECIPES.length} recept</b>: <a href="#/receptek">mind megnézhető itt</a>.</p>` },
   { slug: 'felszereles', title: 'Felszerelés, kopás, javítás', group: 'Útmutatók', render: () => `
@@ -352,7 +355,7 @@ const GUIDES = [
   { slug: 'suly', title: 'Súly és hátizsák', group: 'Útmutatók', render: () => `
     <h1>Súly és hátizsák</h1>
     <ul><li>Alapból <b>${R().base.slots} hely</b> és <b>${R().base.maxWeight} kg</b> teherbírás. A hátizsákok és egyes ruhák növelik.</li>
-      <li><b>Erőnlét:</b> ha legalább ${R().train.MIN_KG} kg van nálad, minden ${R().train.METERS} m gyaloglás +${String(R().train.KG).replace('.', ',')} kg teherbírást ad, legfeljebb +${R().train.MAX} kg-ig. Halálkor a fele megmarad. A Készletben a kg-ra koppintva látod, hol tartasz. A Túlélő ág <b>Teherhordó</b> képessége további kilókat ad.</li>
+      <li><b>Erőnlét – edzés:</b> egy <b>edzőteremben vagy sportcsarnokban</b> (a térképen kis bicepsz jelzi) koppints rá → <b>Edzés</b>. ${R().train.SECONDS} másodpercig ott kell maradnod. Kell hozzá, hogy ne legyél éhes, szomjas és túl fáradt, és el is fáraszt. Egy edzés eleinte +${String(R().train.STEPS[0][1]).replace('.', ',')} kg teherbírást ad, de ahogy erősödsz, egyre többet bírsz, így egyre többet is ad (+${String(R().train.STEPS[1][1]).replace('.', ',')}, majd +${String(R().train.STEPS[2][1]).replace('.', ',')} kg), legfeljebb +${R().train.MAX} kg-ig. Két edzés között ${R().train.COOLDOWN_H} órát pihen az izom. Halálkor a fele megmarad. A Készletben a kg-ra koppintva látod, hol tartasz. A Túlélő ág <b>Teherhordó</b> képessége további kilókat ad.</li>
       <li>A halmozható tárgyakból (étel, lőszer…) egy helyen bármennyi elfér; a nem halmozhatók (fegyver, ruha) darabonként egy helyet foglalnak.</li>
       <li><b>Túlsúly:</b> a teherbírásod fölött gyorsabban fáradsz (10% túlsúly ≈ 1,2×, 50% ≈ 2× fáradás). A teherbírás ${pct(R().overweightHardCap)}-a fölé már semmit nem vehetsz fel.</li>
       <li>A Készletben a <b>Rendez</b> gomb típus szerint sorba teszi a holmidat, a <b>Kidobás</b> gombbal egyszerre többet is eldobhatsz, és <b>húzással</b> is átrendezheted (telefonon röviden nyomd meg, aztán húzd).</li></ul>

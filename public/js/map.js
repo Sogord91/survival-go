@@ -380,10 +380,14 @@ function poiRing(hex) {
 }
 // v0.1.38: nagyobb, kontrasztosabb jelölő – sötét alap, a típus színes gyűrűje, világosított festett ikon
 function buildingMarkerIcon(bData, state) {
+    // v0.1.47: a műhely / olvasztó / edzőterem kis jelvényt kap (kifosztva is használható)
+    const ti = SurvivalBuildings.typeInfo(bData.type), st = SurvivalBuildings.stationsAt(bData); // csak néhány épület műhely / olvasztó
+    const badgeEmoji = ti.gym ? '💪' : st.includes('smelter') && !st.includes('workshop') ? '🔥' : st.length ? '🔨' : '';
+    const badge = badgeEmoji && typeof sgEmojiIcon === 'function' ? `<span class="sg-poi-badge">${sgEmojiIcon(badgeEmoji, 'sg-poi-badge-img')}</span>` : '';
     const mk = (ring, emoji, extra) => {
         ring = poiRing(ring);
         const ic = typeof sgEmojiIcon === 'function' ? sgEmojiIcon(emoji, 'sg-poi-img') : emoji;
-        return `<div class="sg-poi${extra ? ' ' + extra : ''}" style="--ring:${ring}" data-noicon>${ic}</div>`;
+        return `<div class="sg-poi${extra ? ' ' + extra : ''}" style="--ring:${ring}" data-noicon>${ic}${state === 'cache' || state === 'danger' ? '' : badge}</div>`;
     };
     let iconHtml;
     if (state === 'cache') iconHtml = mk('#fbbf24', '📦', 'sg-poi-glow');        // otthagyott holmi: bárki elviheti 30 percig
@@ -447,6 +451,14 @@ function closeWorkshopModal() {
     }
 }
 
+// Átkutatási távolság (méter, GPS-tűréssel): ugyanaz, mint a szerveren – 30 m + 15 m tűrés,
+// + Hosszú kar képesség, + nagy épületnél (pl. pláza) a típus bónusza
+function lootReachMeters(b) {
+    let fx = {};
+    try { if (typeof SurvivalSkills !== 'undefined' && typeof player !== 'undefined') fx = SurvivalSkills.fxOf(player) || {}; } catch (e) { fx = {}; }
+    return 30 + (fx.lootRange || 0) + ((b && SurvivalBuildings.typeInfo(b.type).lootRangeBonus) || 0);
+}
+
 function interactWithBuilding(b) {
     if (!playerMarker) {
         logMessage("Várd meg a GPS pozíciót!");
@@ -455,13 +467,18 @@ function interactWithBuilding(b) {
     const pLatLng = playerMarker.getLatLng();
     const distance = SurvivalBuildings.distanceToBuilding({ lat: pLatLng.lat, lng: pLatLng.lng }, b); // nagy létesítménynél a szélétől
 
-    if (distance > 45) { // a szerver is 30 m + 15 m GPS-tűréssel számol
-        logMessage(`Túl messze vagy az épülettől! (${Math.round(distance)}m) Sétálj oda 30 méteren belülre – a karaktered a valódi lépéseiddel mozog.`);
+    if (distance > lootReachMeters(b) + 15) { // a szerver is így számol (+15 m GPS-tűrés)
+        logMessage(`Túl messze vagy az épülettől! (${Math.round(distance)}m) Sétálj oda ${lootReachMeters(b)} méteren belülre – a karaktered a valódi lépéseiddel mozog.`);
         return;
     }
 
     // Menedék kiválasztása (v0.1.12): ilyenkor a koppintás nem átkutat, hanem elfoglal
     if (typeof shelterClaimIntercept === 'function' && shelterClaimIntercept(b)) return;
+
+    // v0.1.47: műhely / olvasztó / edzőterem: körmenü (átkutatás, műhely, olvasztó, edzés)
+    const tInfo = SurvivalBuildings.typeInfo(b.type);
+    if (!b.__direct && (SurvivalBuildings.stationsAt(b).length || tInfo.gym) && typeof radialMenu === 'function') { buildingActions(b, tInfo); return; }
+    b.__direct = false;
 
     // Otthagyott zsákmány: a Zsákmány ablak nyílik (a megtalálójának ingyenes, másnak egy kutatásnyi fáradtság)
     if (cacheUntilFor(b.id)) {
@@ -518,6 +535,63 @@ if (b.lockedUntil && Date.now() < b.lockedUntil) {
     }
 }
 
+// ===== MŰHELY / OLVASZTÓ / EDZŐTEREM KÖRMENÜ (v0.1.47) =====
+function buildingActions(b, info) {
+    window.__actB = b;
+    const el = b.marker && b.marker.getElement && b.marker.getElement(), rc = el ? el.getBoundingClientRect() : null;
+    const x = rc ? rc.left + rc.width / 2 : innerWidth / 2, y = rc ? rc.top + rc.height / 2 : innerHeight / 2;
+    const locked = b.lockedUntil && Date.now() < b.lockedUntil;
+    const items = [{ ic: '🔍', t: locked ? 'Kifosztva' : 'Átkutatás', js: 'window.__actB.__direct=true;interactWithBuilding(window.__actB)' }];
+    SurvivalBuildings.stationsAt(b).forEach(s => items.push({ ic: s === 'smelter' ? '🔥' : '🔨', t: SurvivalBuildings.STATION_LABELS[s], js: `openStation(window.__actB,'${s}')` }));
+    if (info.gym) items.push({ ic: '💪', t: 'Edzés', js: 'trainStart(window.__actB)' });
+    items.push({ ic: '❌', t: 'Mégse', js: '' });
+    const iconName = (window.SG_EMOJI && SG_EMOJI[String(info.icon).replace(/\ufe0f/g, '')]) || 'house';
+    radialMenu({ img: `/images/icons/${iconName}.webp`, title: b.name || b.type, sub: b.type.split(' / ')[0] }, items, x, y);
+}
+
+// ===== EDZÉS (v0.1.47): egy percig az edzőteremben kell maradni =====
+let trainState = null; // { buildingId, name, until, timer }
+function trainPanel() {
+    let p = document.getElementById('train-panel');
+    if (!p) {
+        p = document.createElement('div');
+        p.id = 'train-panel'; p.className = 'sg-fish-panel hud-panel hidden';
+        p.innerHTML = `<div class="sg-fish-title">Edzés</div><div id="train-text" class="sg-fish-text"></div>
+            <div class="sg-fish-bar"><div id="train-fill" class="sg-fish-zone" style="left:0;width:0%"></div></div>
+            <button class="w-full bg-slate-700 py-2 rounded-xl text-xs font-bold" onclick="trainStop()">Abbahagyom</button>`;
+        document.body.appendChild(p);
+    }
+    return p;
+}
+function trainStart(b) {
+    if (player.combat) { logMessage('Harc közben nem edzhetsz!'); return; }
+    socket.emit('train_start', { buildingId: b.id });
+}
+function trainStop() {
+    if (trainState) clearInterval(trainState.timer);
+    trainState = null; trainPanel().classList.add('hidden');
+}
+function trainTick() {
+    if (!trainState) return;
+    const left = trainState.until - Date.now(), total = trainState.seconds * 1000;
+    document.getElementById('train-fill').style.width = Math.min(100, (1 - left / total) * 100) + '%';
+    document.getElementById('train-text').textContent = left > 0 ? `${trainState.name}: még ${Math.ceil(left / 1000)} mp. Maradj az edzőteremnél!` : 'Kész, mindjárt...';
+    if (left <= 0 && !trainState.sent) { trainState.sent = true; socket.emit('train_finish'); }
+}
+socket.on('train_result', (d) => {
+    if (!d) return;
+    const pl = d.payload || d;
+    if (d.message) { logMessage((d.success ? '' : '⚠️ ') + d.message); if (typeof showToast === 'function') showToast(d.message); }
+    if (d.success && pl.started) {
+        trainStop();
+        trainState = { buildingId: pl.buildingId, name: pl.name, seconds: pl.seconds, until: Date.now() + pl.seconds * 1000, sent: false, timer: null };
+        trainPanel().classList.remove('hidden');
+        trainState.timer = setInterval(trainTick, 500); trainTick();
+        return;
+    }
+    if (pl.done || !d.success) trainStop();
+});
+
 // ===== ÁTKUTATÁS FOLYAMATBAN (csík) =====
 let searchState = null; // { id, name, building, startedAt, seconds, timer }
 
@@ -549,7 +623,7 @@ function tickSearch() {
     if (searchState.building && playerMarker) {
         const ll = playerMarker.getLatLng();
         const d = SurvivalBuildings.distanceToBuilding({ lat: ll.lat, lng: ll.lng }, searchState.building);
-        if (d > 45) { cancelSearch('Eltávolodtál az épülettől, a kutatás megszakadt.'); return; }
+        if (d > lootReachMeters(searchState.building) + 15) { cancelSearch('Eltávolodtál az épülettől, a kutatás megszakadt.'); return; }
     }
     if (pct >= 1) finishSearch(searchState);
 }

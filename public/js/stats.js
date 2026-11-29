@@ -4,7 +4,7 @@
 // mindig a felszerelésből és a szintből számoljuk újra, így nem csúszhatnak szét.
 (function (root) {
     // Alapértékek egy felszerelés nélküli, 1. szintű karakterre
-    const BASE = { maxHp: 100, defense: 0, slots: 15, maxWeight: 35, fatigueRate: 1 }; // v0.1.43: 10 -> 15 alap hely; v0.1.45: 30 -> 35 kg
+    const BASE = { maxHp: 100, defense: 0, slots: 15, maxWeight: 40, fatigueRate: 1 }; // v0.1.43: 10 -> 15 alap hely; v0.1.45: 35 kg; v0.1.47: 40 kg
 
     // weapon = elsődleges fegyver, secondary = másodlagos (pisztoly), melee = közelharci
     const EQUIPMENT_SLOTS = ['helmet', 'torso', 'armor', 'legs', 'shoes', 'backpack', 'weapon', 'secondary', 'melee', 'gloves'];
@@ -86,10 +86,17 @@
         return (kg > 0 ? kg : num(item && item.weight, 0)) * Math.max(0, num(slot && slot.count, 1));
     }
 
-    // ERŐNLÉT (v0.1.45): ha legalább MIN_KG van nálad, minden METERS gyaloglás +KG teherbírást ad (legfeljebb MAX).
-    // Halálkor a fele megmarad.
-    const TRAIN = { MIN_KG: 15, METERS: 500, KG: 0.5, MAX: 20, KEEP_ON_DEATH: 0.5 };
+    // ERŐNLÉT (v0.1.47): edzés a térképen lévő edzőtermekben (Sportcsarnok / Edzőterem).
+    // Egy edzés SECONDS másodperc, utána COOLDOWN_H órát pihen az izom. Eleinte keveset ad, később egyre többet:
+    // STEPS: [eddig a kg-ig, ennyit ad egy edzés]. Halálkor a fele megmarad.
+    const TRAIN = {
+        MAX: 40, SECONDS: 60, COOLDOWN_H: 4, KEEP_ON_DEATH: 0.5,
+        STEPS: [[10, 0.25], [25, 0.5], [40, 1]], // v0.1.47: ahogy erősödsz, egyre többet bírsz edzeni, így egyre többet ad
+        COST: { fatigue: 15, hunger: 10, thirst: 15 },
+        NEED: { hunger: 25, thirst: 25, fatigueMax: 70 }
+    };
     function trainingKg(player) { return Math.max(0, Math.min(TRAIN.MAX, num(player && player.strength && player.strength.kg, 0))); }
+    function trainGain(kg) { const s = TRAIN.STEPS.find(x => kg < x[0]); return s ? Math.min(s[1], TRAIN.MAX - kg) : 0; }
 
     // A leltár és a felszerelés össztömege (kg)
     function carriedWeight(player, itemDatabase) {
@@ -187,7 +194,7 @@
 
     const api = {
         BASE, EQUIPMENT_SLOTS, HP_PER_LEVEL, OVERWEIGHT_FACTOR, OVERWEIGHT_HARD_CAP, EFFECT_KEYS,
-        num, collectBonuses, carriedWeight, slotWeight, TRAIN, trainingKg, computeStats, overweightMultiplier,
+        num, collectBonuses, carriedWeight, slotWeight, TRAIN, trainingKg, trainGain, computeStats, overweightMultiplier,
         isConsumable, isEquippable, equipSlot, applyEffects, findUsableLight,
         equipmentDur, isBroken
     };

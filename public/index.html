@@ -179,7 +179,7 @@
         .sg-loading { position: absolute; z-index: 1000; left: 50%; transform: translateX(-50%); bottom: calc(var(--sg-safe-b) + 174px); padding: 5px 10px; border: 2px solid var(--sg-dark);
             font: 800 10px var(--sg-font); letter-spacing: .18em; color: var(--sg-thread); pointer-events: none; animation: sg-blink 1.6s steps(2) infinite; }
         /* térképes épületjelölő (v0.1.38): jobban látható */
-        .sg-poi { width: 33px; height: 33px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+        .sg-poi { position: relative; width: 33px; height: 33px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
             background: radial-gradient(circle at 50% 38%, #3a3d33 0%, #15170f 75%); border: 3px solid var(--ring, #c9a66b);
             box-shadow: 0 0 0 1.5px #050604, 0 2px 6px rgba(0,0,0,.85), 0 0 9px color-mix(in srgb, var(--ring, #c9a66b) 45%, transparent); }
         .sg-poi .sg-poi-img { width: 25px; height: 25px; filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 1.5px rgba(255,240,200,.55)); }
@@ -1391,6 +1391,8 @@
         .sg-fish-title { font-weight: 800; letter-spacing: 2px; color: #9fd6f5; margin-bottom: 4px; }
         .sg-fish-text { font-size: 12px; color: #e6e0cb; margin-bottom: 10px; }
         .sg-fish-panel.bite { box-shadow: 0 0 24px rgba(255,200,80,.9); animation: sgBite .5s ease-in-out infinite alternate; }
+        .sg-poi-badge { position: absolute; right: -5px; bottom: -5px; width: 17px; height: 17px; border-radius: 50%; background: #1d1a14; border: 1.5px solid #e0b13a; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.7); }
+        .sg-poi-badge .gi, .sg-poi-badge img { width: 12px !important; height: 12px !important; }
         .sg-fish-bar { position: relative; height: 16px; margin: 0 2px 10px; border-radius: 8px; background: linear-gradient(#1b2a33, #0e171c); border: 1.5px solid #3f6478; overflow: hidden; }
         .sg-fish-zone { position: absolute; top: 0; bottom: 0; background: linear-gradient(#5fd17a, #2f8f4a); box-shadow: 0 0 8px rgba(95,209,122,.8); }
         .sg-fish-needle { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #ffe7a0; border-radius: 2px; box-shadow: 0 0 6px #ffcc55; }

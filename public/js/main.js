@@ -648,8 +648,8 @@ function itemUses(key) {
     const atStation = station.filter(r => (r.req && r.req[key]) || (r.tools || []).some(entry => toolOptions(entry).includes(key)));
     const smelter = atStation.filter(r => r.station === 'smelter');
     const workshop = atStation.filter(r => r.station === 'workshop');
-    if (smelter.length) add('🔥', 'Olvasztókemencénél (menedék)', list(smelter.map(r => r.name)));
-    if (workshop.length) add('🔨', 'Barkácsasztalnál (menedék)', list(workshop.map(r => r.name)));
+    if (smelter.length) add('🔥', 'Olvasztóban (város vagy menedék)', list(smelter.map(r => r.name)));
+    if (workshop.length) add('🔨', 'Műhelyben (város vagy menedék)', list(workshop.map(r => r.name)));
     // Menedék építése (v0.1.12)
     if (window.SurvivalShelter) {
         const builds = [];
@@ -679,6 +679,7 @@ function itemUses(key) {
         if (weapons.length) add('🎯', 'Lőszer ehhez', list(weapons.map(name)));
     }
     if (item.passive) add('🎒', 'Passzív', 'elég, ha a leltáradban van');
+    if (key === 'repair_kit') add('🔧', 'Javítás', 'bármilyen kopott felszerelést nagyot javít, terepen is (a tárgy lapján: Javítás)');
 
     // Később jövő funkciók
     if (['valuable', 'collectible', 'artifact'].includes(item.type)) add('💰', 'Értéktárgy', 'a kereskedők jó pénzt adnak érte (hamarosan)');
@@ -700,7 +701,10 @@ function itemUsesHtml(key) {
 
 function repairItem(ref) {
     if (typeof socket === 'undefined' || !socket || !ref) return;
-    socket.emit('repair_item', ref.source === 'eq' ? { source: 'eq', slot: ref.slot } : { source: 'inv', index: ref.index });
+    const rd = ref.source === 'eq' ? { source: 'eq', slot: ref.slot } : { source: 'inv', index: ref.index };
+    const at = typeof craftAtNear === 'function' ? craftAtNear() : null; // műhelyben kétszer annyit javít (v0.1.48)
+    if (at) rd.buildingId = at.id;
+    socket.emit('repair_item', rd);
 }
 
 // ===== TÁRGY LAP (alulról felcsúszó részletek és gombok) =====
@@ -1106,17 +1110,45 @@ function updateUI() {
     if (lootWindow) renderLootWindow(); // a hely és a súly kijelzése frissül
 }
 
+// ===== VÁROSI MŰHELY / OLVASZTÓ (v0.1.47) =====
+// A térképen egy autószervizre, géptelepre, gyárra vagy autóbontóra koppintva a Műhely / Olvasztó
+// menüponttal nyílik a Barkács ablak, csak az ott készíthető receptekkel.
+let craftAt = null;      // az utoljára használt műhely-épület (amíg a közelében vagy, a sima Barkácsban is működik)
+let craftStation = null; // ha a Műhely / Olvasztó gombbal nyílt: csak ezek a receptek látszanak
+function craftAtNear() {
+    if (!craftAt || typeof playerMarker === 'undefined' || !playerMarker) return null;
+    const ll = playerMarker.getLatLng();
+    return SurvivalBuildings.distanceToBuilding({ lat: ll.lat, lng: ll.lng }, craftAt) <= 45 ? craftAt : null;
+}
+function openStation(b, station) {
+    craftAt = b; craftStation = { list: SurvivalBuildings.stationsAt(b) };
+    const modal = document.getElementById('crafting-modal');
+    if (modal) modal.classList.remove('hidden');
+    renderCraftList();
+}
+// a menedék saját barkácsasztala / olvasztókemencéje (v0.1.48)
+function openHomeStation(station) {
+    craftStation = { home: true, list: ['workshop', 'smelter'].filter(s => SurvivalShelter.level(player.shelter, SurvivalShelter.STATIONS[s]) >= 1) };
+    const modal = document.getElementById('crafting-modal');
+    if (modal) modal.classList.remove('hidden');
+    renderCraftList();
+}
+function stationWhere(station) {
+    return SurvivalBuildings.stationTypes(station).map(t => t.split(' / ')[0].toLowerCase()).join(', ');
+}
+
 // Súly kiírása (hal): 0,35 kg / 4,7 kg
 function sgKg(kg) { return window.SurvivalHunting ? SurvivalHunting.fmtKg(kg) : `${kg} kg`; }
-// Erőnlét (v0.1.45): megrakott hátizsákkal gyalogolva nő a teherbírás
+// Erőnlét (v0.1.47): edzés az edzőtermekben nagyobb teherbírásért
 function strengthInfo() {
     const T = SurvivalStats.TRAIN, tk = SurvivalStats.trainingKg(player);
-    const m = Math.round((player.strength && player.strength.m) || 0);
     const f = (v) => String(v).replace('.', ',');
-    const loaded = (player.weight || 0) >= T.MIN_KG;
+    const next = (player.strength && player.strength.next) || 0, left = next - Date.now();
+    const mins = Math.ceil(left / 60000);
+    const when = left > 0 ? `Újra edzhetsz kb. ${mins >= 60 ? Math.floor(mins / 60) + ' óra' + (mins % 60 ? ' ' + (mins % 60) + ' perc' : '') : mins + ' perc'} múlva.` : 'Most edzhetsz!';
     const msg = tk >= T.MAX
         ? `💪 Erőnlét: +${T.MAX} kg teherbírás, ennél erősebb már nem lehetsz.`
-        : `💪 Erőnlét: +${f(tk)} kg teherbírás (legfeljebb +${T.MAX} kg). Ha legalább ${T.MIN_KG} kg van nálad, minden ${T.METERS} m gyaloglás +${f(T.KG)} kg-ot ad. A következőig: ${Math.max(0, T.METERS - m)} m. ${loaded ? 'Most edzel!' : `Most ${f(Math.round((player.weight || 0) * 10) / 10)} kg van nálad, ez még kevés az edzéshez.`} Halálkor a fele megmarad.`;
+        : `💪 Erőnlét: +${f(tk)} kg teherbírás (legfeljebb +${T.MAX} kg). Edzeni egy edzőteremben vagy sportcsarnokban tudsz (koppints rá a térképen → Edzés). A következő edzés +${f(SurvivalStats.trainGain(tk))} kg-ot ad. ${when} Halálkor a fele megmarad.`;
     if (typeof showToast === 'function') showToast(msg); else logMessage(msg);
 }
 
@@ -1146,20 +1178,27 @@ function renderCraftList() {
 
     // v0.1.35: a menedék barkácsasztalánál / olvasztókemencéjénél készülő receptek is látszanak
     const stationName = (r) => (window.SurvivalShelter && SurvivalShelter.STATION_NAMES[r.station]) || 'Műhely';
+    const at = craftAtNear();
     const atStation = (r) => {
         if (!r.station || !window.SurvivalShelter) return true;
+        if (at && SurvivalBuildings.stationsAt(at).includes(r.station)) return true; // városi műhely / olvasztó
         const sh = player.shelter;
         if (!sh || SurvivalShelter.level(sh, SurvivalShelter.STATIONS[r.station]) < 1) return false;
         const d = typeof shelterDistanceToMe === 'function' ? shelterDistanceToMe(sh) : null;
         return d !== null && d !== undefined && d <= SurvivalShelter.RANGE_METERS;
     };
+    if (craftStation && !craftStation.home && !at) craftStation = null; // elmentél onnan: újra a kézi receptek látszanak
+    const stationList = craftStation ? craftStation.list : null;
     const eventOn = (r) => !r.event || (r.event === 'newyear' ? (typeof newYearActive !== 'undefined' && newYearActive) : (typeof winterActive !== 'undefined' && winterActive));
     const recipes = craftingRecipes.filter(recipe => recipe.cat !== SCRAP_CAT && eventOn(recipe)
+        && (stationList ? (recipe.station && stationList.includes(recipe.station)) : !recipe.station) // v0.1.48: a Barkács fülön csak a kézi receptek
         && (!recipe.bp || (player.blueprints || []).includes(recipe.bp))); // tervrajzos recept csak elolvasás után (v0.1.34) // a szétszedés a tárgy lapján van
     const categories = (window.CRAFT_CATEGORIES || []).slice();
-    recipes.forEach(r => { if (!r.cat && r.station) r.cat = stationName(r); const c = r.cat || 'Egyéb'; if (!categories.includes(c)) categories.push(c); });
+    recipes.forEach(r => { if (!r.cat && r.station) r.cat = SurvivalBuildings.STATION_LABELS[r.station] || stationName(r); const c = r.cat || 'Egyéb'; if (!categories.includes(c)) categories.push(c); });
 
     let html = '';
+    if (stationList) html += `<div class="text-[11px] text-orange-200 bg-orange-950/40 border border-orange-500/40 rounded-xl p-2 mb-1">${stationList.map(s => SurvivalBuildings.STATION_LABELS[s]).join(' és ')}: <b>${escapeAttr(craftStation.home ? 'a menedékedben' : (at.name || ''))}</b>. Itt a nagyobb, jobb holmik készülnek, és itt kétszer olyan jól javítasz. <button class="underline text-orange-300" onclick="craftStation=null;renderCraftList()">Kézi receptek</button></div>`;
+    else html += `<div class="text-[10px] text-emerald-300/80 bg-emerald-950/40 border border-emerald-600/30 rounded-xl p-2 mb-1">Itt a helyben, kézzel készíthető dolgok vannak. A nagyobb, jobb holmik <b>műhelyben</b> és <b>olvasztóban</b> készülnek: a térképen kis kalapács vagy láng jelzi őket.</div>`;
     categories.forEach(cat => {
         const group = recipes.filter(r => (r.cat || 'Egyéb') === cat);
         if (!group.length) return;
@@ -1189,7 +1228,7 @@ function renderCraftList() {
                         ${recipe.fire ? `<div class="text-[9px] text-orange-300/80">Tűz: <span class="${hasFire(recipe) ? 'text-emerald-300' : 'text-red-400'}">${name(fire[0])} (fogy) / ${name(fire[1])} (kopik)</span></div>` : ''}
                         ${toolText ? `<div class="text-[9px] text-sky-300/80">Szerszám (kopik): ${toolText}</div>` : ''}
                         ${recipe.extra ? `<div class="text-[9px] text-emerald-300/80">Mellé: ${Object.entries(recipe.extra).map(([k, n]) => `${n} ${itemDatabase[k] ? itemDatabase[k].name : k}`).join(', ')}</div>` : ''}
-                        ${recipe.station ? `<div class="text-[9px] text-orange-300/80">Hely: <span class="${atStation(recipe) ? 'text-emerald-300' : 'text-red-400'}">${stationName(recipe)} a menedékedben</span></div>` : ''}
+                        ${recipe.station ? `<div class="text-[9px] text-orange-300/80">Hely: <span class="${atStation(recipe) ? 'text-emerald-300' : 'text-red-400'}">${SurvivalBuildings.STATION_LABELS[recipe.station]} a térképen (${stationWhere(recipe.station)}) vagy saját ${stationName(recipe).toLowerCase()} a menedékben</span></div>` : ''}
                     </div>
                 </div>
                 <button onclick="craftItem({ key: '${recipe.key}' })" class="${canCraft ? '' : 'opacity-50 '}bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 px-3 py-1.5 clipped-badge text-xs font-bold text-emerald-200 transition shadow">Barkács</button>
@@ -1241,6 +1280,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Craft ablak
     safeAddEvent('btn-open-crafting', 'click', () => { 
         const modal = document.getElementById('crafting-modal');
+        craftStation = null; // a sima Barkács gomb: minden recept
         if (modal) modal.classList.remove('hidden'); 
         if (typeof updateUI === 'function') updateUI(); 
     });

@@ -15,7 +15,7 @@ let player = {
     xp: 0,
     defense: 0,
     maxInv: 10,
-    maxWeight: 35,
+    maxWeight: 40,
     weight: 0,
     inventory: [],
     combat: null,       // folyamatban lévő harc (a szervertől)
@@ -43,9 +43,10 @@ function calculateStats() {
 // Biztonságos, szerver oldali craftolás indítása
 function craftItem(recipe) {
     if (typeof socket !== 'undefined' && socket && socket.connected) {
-        socket.emit('craft_item', {
-            recipeKey: recipe.key
-        });
+        const data = { recipeKey: recipe.key };
+        const at = typeof craftAtNear === 'function' ? craftAtNear() : null; // a térképen lévő műhely / olvasztó (v0.1.47)
+        if (at) data.buildingId = at.id;
+        socket.emit('craft_item', data);
     }
 }
 

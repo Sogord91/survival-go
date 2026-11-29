@@ -31,13 +31,13 @@
         'Bíróság / Ügyvédi Iroda':                       { icon: '⚖️', color: '#4f46e5', groups: ['office', 'valuables'], empty: 0.55, encounter: 0.05 },
         'Mozi / Színház / Művelődési Ház':               { icon: '🎭', color: '#db2777', groups: ['culture', 'smallgoods'], empty: 0.55, encounter: 0.05 },
         'Elhagyatott raktár':                            { icon: '🏭', color: '#f59e0b', groups: ['warehouse', 'hardware'], empty: 0.50, encounter: 0.05 },
-        'Ipari létesítmény / Gyár':                      { icon: '⚙️', color: '#7c2d12', groups: ['industrial', 'hardware'], empty: 0.50, encounter: 0.05 },
-        'Autószerviz / Gumis':                           { icon: '🔧', color: '#b45309', groups: ['auto', 'tools'], empty: 0.40, encounter: 0.05 },
-        'Autóbontó / Roncstelep':                        { icon: '🚗', color: '#78716c', groups: ['auto', 'scrap'], empty: 0.50, encounter: 0.05 },
+        'Ipari létesítmény / Gyár':                      { icon: '⚙️', color: '#7c2d12', groups: ['industrial', 'hardware'], empty: 0.50, encounter: 0.05, stations: ['workshop', 'smelter'] },
+        'Autószerviz / Gumis':                           { icon: '🔧', color: '#b45309', groups: ['auto', 'tools'], empty: 0.40, encounter: 0.05, stations: ['workshop'] },
+        'Autóbontó / Roncstelep':                        { icon: '🚗', color: '#78716c', groups: ['auto', 'scrap'], empty: 0.50, encounter: 0.05, stations: ['smelter'] },
         'Garázs':                                        { icon: '🚗', color: '#78716c', groups: ['auto', 'household', 'tools'], empty: 0.55, encounter: 0.05 },
         'Vasútállomás / Rendezőpályaudvar':              { icon: '🚂', color: '#374151', groups: ['industrial', 'smallgoods'], empty: 0.55, encounter: 0.05 },
         'Posta / Csomagátvevő pont':                     { icon: '📦', color: '#d97706', groups: ['office', 'smallgoods', 'warehouse'], empty: 0.50, encounter: 0.05 },
-        'Mezőgazdasági Géptelep / Téesz':                { icon: '🚜', color: '#65a30d', groups: ['farm', 'tools', 'auto'], empty: 0.50, encounter: 0.05 },
+        'Mezőgazdasági Géptelep / Téesz':                { icon: '🚜', color: '#65a30d', groups: ['farm', 'tools', 'auto'], empty: 0.50, encounter: 0.05, stations: ['workshop'] },
         'Malom / Gabonasiló':                            { icon: '🌾', color: '#ca8a04', groups: ['farm'], empty: 0.55, encounter: 0.05 },
         'Állatfarm / Lovarda':                           { icon: '🐎', color: '#854d0e', groups: ['farm', 'kitchen'], empty: 0.55, encounter: 0.05 },
         'Víztorony / Vízmű':                             { icon: '💧', color: '#0284c7', groups: ['utility', 'drinks'], empty: 0.55, encounter: 0.05 },
@@ -45,11 +45,38 @@
         'Romos ház':                                     { icon: '🏠', color: '#c9a66b', groups: ['household'], empty: 0.60, encounter: 0.05 },
         'Szálloda / Hotel / Panzió':                     { icon: '🏨', color: '#9333ea', groups: ['household', 'kitchen', 'valuables'], empty: 0.50, encounter: 0.05 },
         'Motel / Kamionos pihenő':                       { icon: '🏨', color: '#793e75', groups: ['household', 'drinks', 'smallgoods'], empty: 0.50, encounter: 0.05 },
-        'Sportcsarnok / Edzőterem':                      { icon: '🏋️', color: '#2563eb', groups: ['sport', 'drinks'], empty: 0.50, encounter: 0.05 },
+        'Sportcsarnok / Edzőterem':                      { icon: '🏋️', color: '#2563eb', groups: ['sport', 'drinks'], empty: 0.50, encounter: 0.05, gym: true },
         'Stadion / Futballpálya':                        { icon: '⚽', color: '#16a34a', groups: ['sport'], empty: 0.55, encounter: 0.05 },
         'Strand / Uszoda':                               { icon: '🏊', color: '#06b6d4', groups: ['sport', 'drinks', 'beach'], empty: 0.55, encounter: 0.05 },
-        'Temető':                                        { icon: '⚰️', color: '#3f3f46', groups: ['cemetery', 'valuables'], empty: 0.60, encounter: 0.05 }
+        'Temető':                                        { icon: '⚰️', color: '#3f3f46', groups: ['cemetery', 'valuables'], empty: 0.60, encounter: 0.05 },
+        // Boltok (v0.1.x): a diszkontok, plázák, ruha- és drogériaboltok eddig romos háznak látszottak.
+        // onlyTypes: csak ezek a tárgyfajták eshetnek (a csoportok súlyával), hogy egy ruhaboltban ne legyen kalapács.
+        'Diszkont / Áruház':                             { icon: '🛒', color: '#22c55e', groups: ['grocery', 'drinks', 'household', 'smallgoods'],
+                                                           onlyTypes: ['food', 'drink', 'medicine', 'tool', 'material', 'backpack', 'torso', 'legs', 'shoes', 'gloves', 'helmet'], empty: 0.40, encounter: 0.05 },
+        'Ruházati bolt':                                 { icon: '👕', color: '#e879f9', groups: ['household', 'sport', 'smallgoods'],
+                                                           onlyTypes: ['torso', 'legs', 'shoes', 'gloves', 'helmet', 'backpack'], empty: 0.45, encounter: 0.05 },
+        'Drogéria / Szépségbolt':                        { icon: '🧴', color: '#f472b6', groups: ['household', 'smallgoods', 'sport'],
+                                                           onlyTypes: ['medicine', 'drink'], empty: 0.45, encounter: 0.05 },
+        'Üzlet / Bolt':                                  { icon: '🏷️', color: '#a3a3a3', groups: ['smallgoods', 'household'],
+                                                           onlyTypes: ['food', 'drink', 'medicine', 'tool', 'material', 'backpack', 'torso', 'legs', 'shoes', 'gloves', 'helmet', 'valuable', 'collectible', 'curio'], empty: 0.45, encounter: 0.05 },
+        // lootRangeBonus: ennyivel messzebbről is átkutatható (nagy épület, nem kell bemenni)
+        'Bevásárlóközpont / Pláza':                      { icon: '🏪', color: '#8b5cf6', groups: ['grocery', 'drinks', 'smallgoods', 'household', 'sport', 'medical'],
+                                                           onlyTypes: ['food', 'drink', 'medicine', 'tool', 'material', 'backpack', 'torso', 'legs', 'shoes', 'gloves', 'helmet', 'valuable', 'collectible', 'curio'],
+                                                           empty: 0.40, encounter: 0.10, lootRangeBonus: 20 }
     };
+
+    // Kiskereskedelmi típusok: ha egy sima épületben ilyen pont (bolt) van, az épület is ezt a típust kapja
+    const RETAIL_TYPES = ['Élelmiszerbolt', 'Kisbolt / Trafik', 'Barkácsáruház', 'Diszkont / Áruház', 'Ruházati bolt',
+        'Drogéria / Szépségbolt', 'Üzlet / Bolt', 'Bevásárlóközpont / Pláza', 'Gyógyszertár', 'Autószerviz / Gumis'];
+    const MALL_TYPE = 'Bevásárlóközpont / Pláza';
+    const MALL_MIN_SHOPS = 4; // ennyi bolt egy épületben = bevásárlóközpont
+
+    // OSM bolt-címkék csoportjai
+    const SHOP_DISCOUNT = ['discount', 'department_store', 'variety_store', 'wholesale'];
+    const SHOP_FOOD = ['bakery', 'butcher', 'greengrocer', 'deli', 'pastry', 'confectionery', 'beverages', 'alcohol', 'wine',
+        'tobacco', 'newsagent', 'cheese', 'dairy', 'frozen_food', 'seafood', 'coffee', 'tea'];
+    const SHOP_CLOTHES = ['clothes', 'shoes', 'boutique', 'fashion', 'sports', 'outdoor', 'bag', 'fashion_accessories', 'second_hand', 'charity'];
+    const SHOP_CHEMIST = ['chemist', 'cosmetics', 'beauty', 'perfumery', 'medical_supply', 'herbalist', 'health_food', 'drugstore'];
 
     const DEFAULT_TYPE = 'Romos ház';
 
@@ -77,6 +104,12 @@
         if (tags.shop === 'car_repair' || tags.shop === 'tyres' || tags.shop === 'car_parts') return 'Autószerviz / Gumis';
         if (tags.shop === 'agrarian' || tags.shop === 'farm') return 'Mezőgazdasági Géptelep / Téesz';
         if (tags.shop === 'post' || tags.amenity === 'post_office') return 'Posta / Csomagátvevő pont';
+        if (tags.shop === 'mall') return MALL_TYPE;
+        if (SHOP_DISCOUNT.includes(tags.shop)) return 'Diszkont / Áruház';
+        if (SHOP_FOOD.includes(tags.shop)) return 'Kisbolt / Trafik';
+        if (SHOP_CLOTHES.includes(tags.shop)) return 'Ruházati bolt';
+        if (SHOP_CHEMIST.includes(tags.shop)) return 'Drogéria / Szépségbolt';
+        if (tags.shop === 'car') return 'Autószerviz / Gumis';
         if (['restaurant', 'cafe', 'ice_cream', 'fast_food'].includes(tags.amenity)) return 'Étterem / Kávézó / Fagyizó / Csárda';
         if (['pub', 'bar', 'nightclub'].includes(tags.amenity)) return 'Kocsma / Pub / Söröző';
         if (tags.tourism === 'museum') return 'Múzeum / Kiállítóterem';
@@ -113,8 +146,35 @@
         if (tags.leisure === 'water_park' || tags.amenity === 'swimming_pool') return 'Strand / Uszoda';
         if (tags.amenity === 'grave_yard' || tags.landuse === 'cemetery') return 'Temető';
         if (tags.landuse === 'farm' || tags.amenity === 'animal_shelter') return 'Állatfarm / Lovarda';
+        // Bármilyen más bolt (műszaki, telefon, ajándék...) - a megszűnt bolt (vacant) marad romos ház
+        if (tags.shop && tags.shop !== 'vacant' && tags.shop !== 'no') return 'Üzlet / Bolt';
+        // Bolt-címke nélküli üzletépületek
+        if (tags.building === 'supermarket') return 'Élelmiszerbolt';
+        if (tags.building === 'kiosk') return 'Kisbolt / Trafik';
+        if (tags.building === 'retail' || tags.building === 'commercial') return 'Üzlet / Bolt';
         return DEFAULT_TYPE;
     }
+
+    // Átveheti-e egy épület a benne lévő bolt típusát? Csak a "semmilyen" épület (romos ház, általános üzlet),
+    // és csak ha nem lakóépület (egy panelház alján lévő bolttól a panel még nem lesz bolt).
+    const ADOPT_BUILDINGS = ['yes', 'retail', 'commercial', 'supermarket', 'kiosk'];
+    function canAdoptShop(type, tags) {
+        if (type !== DEFAULT_TYPE && type !== 'Üzlet / Bolt') return false;
+        return !!(tags && ADOPT_BUILDINGS.includes(tags.building));
+    }
+
+    // Egy épület típusa a benne lévő bolt-pontok alapján (shopTypes: a pontok típusai).
+    // MALL_MIN_SHOPS vagy több bolt: bevásárlóközpont; egyébként a legjellemzőbb bolt típusa
+    // (az általános "Üzlet / Bolt" csak akkor, ha nincs konkrétabb). Ha nincs bolt: null.
+    function typeFromShops(shopTypes) {
+        if (!shopTypes || shopTypes.length === 0) return null;
+        if (shopTypes.length >= MALL_MIN_SHOPS) return MALL_TYPE;
+        if (shopTypes.includes(MALL_TYPE)) return MALL_TYPE;
+        const specific = shopTypes.filter(t => t !== 'Üzlet / Bolt');
+        return specific.length ? specific[0] : shopTypes[0];
+    }
+
+    function isRetailType(type) { return RETAIL_TYPES.includes(type); }
 
     // Megjelenő név: típus + (OSM név, ha van)
     function displayName(type, tags) {
@@ -171,11 +231,12 @@
     const SEARCH_SECONDS_SMALL = 8;
     const SEARCH_SECONDS_MEDIUM = 15;
     const SEARCH_SECONDS_LARGE = 30;
-    const SMALL_TYPES = ['Romos ház', 'Garázs', 'Kisbolt / Trafik', 'Temető'];
+    const SMALL_TYPES = ['Romos ház', 'Garázs', 'Kisbolt / Trafik', 'Temető', 'Ruházati bolt', 'Drogéria / Szépségbolt', 'Üzlet / Bolt'];
     const LARGE_TYPES = ['Kórház', 'Rendőrség', 'Tűzoltóság', 'Katonai bázis', 'Kormányzati Bunker / Óvóhely',
         'Elhagyatott Katonai Ellenőrzőpont / Blokád', 'Katasztrófavédelmi / Vegyvédelmi Központ', 'Elhagyatott raktár',
         'Ipari létesítmény / Gyár', 'Vasútállomás / Rendezőpályaudvar', 'Szálloda / Hotel / Panzió', 'Stadion / Futballpálya',
-        'Mezőgazdasági Géptelep / Téesz', 'Kolostor / Apátság', 'Városháza / Polgármesteri Hivatal', 'Barkácsáruház'];
+        'Mezőgazdasági Géptelep / Téesz', 'Kolostor / Apátság', 'Városháza / Polgármesteri Hivatal', 'Barkácsáruház',
+        'Bevásárlóközpont / Pláza'];
     function searchSeconds(type) {
         if (SMALL_TYPES.includes(type)) return SEARCH_SECONDS_SMALL;
         if (LARGE_TYPES.includes(type)) return SEARCH_SECONDS_LARGE;
@@ -184,6 +245,18 @@
 
     function typeInfo(type) {
         return BUILDING_TYPES[type] || BUILDING_TYPES[DEFAULT_TYPE];
+    }
+    // v0.1.47: a városi műhelyek és olvasztók (a jobb holmik itt készülnek), és az edzőtermek
+    const STATION_LABELS = { workshop: 'Műhely', smelter: 'Olvasztó' };
+    function stationsOf(type) { return (BUILDING_TYPES[type] && BUILDING_TYPES[type].stations) || []; }
+    function isGym(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].gym); }
+    function stationTypes(station) { return Object.keys(BUILDING_TYPES).filter(t => stationsOf(t).includes(station)); }
+    // Nem minden szerviz / gyár műhely: csak minden ~5. műhely és minden ~8. olvasztó (az épület azonosítójából, így mindig ugyanaz)
+    const STATION_CHANCE = { workshop: 20, smelter: 12 }; // százalék
+    function idHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+    function stationsAt(b) {
+        if (!b || !b.id) return [];
+        return stationsOf(b.type).filter(s => idHash(b.id + ':' + s) % 100 < (STATION_CHANCE[s] || 0));
     }
 
     // Súlyozott sorsolás: [[érték, súly], ...]
@@ -207,6 +280,8 @@
             if (!loot) continue;
             // pl. iskolában nincs lőfegyver és lőszer (v0.1.41)
             if (info.noGuns && (itemDatabase[key].reqAmmo || itemDatabase[key].type === 'ammo' || itemDatabase[key].type === 'throwable')) continue;
+            // pl. ruhaboltban csak ruha (v0.1.x)
+            if (info.onlyTypes && !info.onlyTypes.includes(itemDatabase[key].type)) continue;
             const weight = groups.reduce((sum, g) => sum + (Number(loot[g]) || 0), 0);
             if (weight > 0) table.push([key, weight]);
         }
@@ -280,7 +355,8 @@
 
     const api = {
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS,
-        buildingId, parseBuildingId, classifyBuilding, displayName, typeInfo, haversine, cleanBounds, elementPosition, distanceToBuilding,
+        RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
+        buildingId, parseBuildingId, classifyBuilding, displayName, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,
         CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance
     };

@@ -284,6 +284,9 @@ function shelterStructureCard(key, sh, near) {
     } else {
         action = `<span class="sg-sh-btn done">KÉSZ</span>`;
     }
+    // v0.1.48: a saját műhely / olvasztó megnyitása (a Barkács fülön csak a kézi receptek vannak)
+    const homeSt = { workbench: 'workshop', smelter: 'smelter' }[key];
+    if (homeSt && lvl >= 1 && !building) action = `<button class="sg-sh-btn${near ? '' : ' dim'}" ${near ? '' : 'disabled'} onclick="openHomeStation('${homeSt}')">HASZNÁL</button>`;
     const title = lvl > 0 ? cur.name : def.name;
     const nextInfo = next
         ? `<div class="sg-sh-next">${building ? 'Épül' : 'Következő'}: <b>${escapeAttr(next.name)}</b> · ${escapeAttr(next.desc || '')} · ${fmtMinutes(next.minutes)}${next.hp ? ` · +${next.hp} pont` : ''}</div>
