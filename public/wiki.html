@@ -85,6 +85,7 @@ ol li, ul li { margin: 4px 0; }
   <main id="main"><p class="muted">Betöltés…</p></main>
 </div>
 
+<script src="/js/money.js"></script>
 <script src="/js/items.js"></script>
 <script src="/js/recipes.js"></script>
 <script src="/js/stats.js"></script>
@@ -215,11 +216,25 @@ const GUIDES = [
     <p>Folyamatosan fogynak, akkor is, ha nem játszol: a teli étel-csík kb. ${R().hungerFullMinutes / 60} óra, a víz kb. ${R().thirstFullMinutes / 60} óra alatt ürül ki.</p>
     <div class="box warn">Ha az egyik csík 0, a teljes életed kb. <b>${R().starveOneMinutes} perc</b> alatt elfogy. Ha mindkettő 0, kb. <b>${R().starveBothMinutes} perc</b> alatt. ${R().warnBelowPercent}% alatt a játék figyelmeztet.</div>
     <p>Ételt a boltokban, konyhákban, házakban találsz, vizet és italokat szinte mindenhol. A szennyezett vizet <a href="#/receptek/viz-es-etel">szűrd vagy forrald fel</a>.</p>
+    <h2>🥩 Romlandó étel</h2>
+    <p>A friss étel megromlik, akkor is, ha nem játszol. A nyers hús, a hal és a tej kb. 1 nap, a sült étel kb. 2 nap, a kenyér, a tojás és a zöldség 3–7 nap alatt. A talált étel már nem teljesen friss. A tárgy keretének színe mutatja, mennyire friss (zöld, sárga, majd piros), rákoppintva pedig látod, meddig jó még. A <b>konzerv, a szárított, füstölt, sózott étel és a palackos ital nem romlik</b>: ezt érdemes eltenni. A megromlott étel <b>Romlott étel</b> lesz: megenni veszélyes, de <b>halcsalinak</b> még jó. A menedék raktárában is romlik.</p>
     <h2>⚡ Erő (fáradtság)</h2>
     <p>Az ERŐ csík azt mutatja, mennyire vagy kipihent. Fáradsz:</p>
     <ul><li>gyaloglástól: kilométerenként kb. ${R().fatiguePerKm}%,</li><li>épület átkutatásától: +${R().fatigueLoot}%,</li><li>harctól: +${R().fatigueCombat}%,</li><li>túlsúlytól (lásd <a href="#/oldal/suly">Súly és hátizsák</a>).</li></ul>
     <p><b>Pihenés:</b> ha ${R().restIdleMinutes} percig egy helyben állsz, vagy kilépsz a játékból, pihensz: teljesen kimerültről kb. ${R().fatigueFullRestMinutes} perc alatt pihened ki magad. A kávé, energiaital és energiaszelet is segít.</p>
     <div class="box">Fáradtan rosszabbul harcolsz: 60% fáradtság felett −15% sebzés és nehezebb menekülés, 85% felett −30% sebzés.</div>` },
+  { slug: 'penz', title: 'Pénz, bank, kereskedő, csere', group: 'Útmutatók', render: () => `
+    <h1>Pénz, bank, kereskedő, csere</h1>
+    <p>A Zóna pénze a <b>forint</b>. Bankjegyek: 500, 1000, 2000, 5000, 10 000 és 20 000 Ft; érmék: 5, 10, 20, 50, 100 és 200 Ft. A felső sávban a PÉNZ-re koppintva megnyílik a <b>pénztárcád</b>: látod a készpénzed címletenként és a bankszámládat.</p>
+    <h2>🏦 Bank</h2>
+    <p>A térképen a valódi bankfiókok a bankok. Koppints rájuk, válaszd a <b>Bank</b> gombot (45 m-en belül kell lenned), és fizess be vagy vegyél fel pénzt, 100 Ft-os lépésekben.</p>
+    <div class="box">A <b>bankban tartott pénz halál után is megmarad</b>. A zsebedben lévő készpénz viszont halálkor <b>zsákban marad ott, ahol elestél</b>, és bárki felveheti.</div>
+    <h2>💰 Kereskedő</h2>
+    <p>Kereskedőt minden piacon és vásárcsarnokban találsz, és néhány pályaudvaron, plázában, motelben és benzinkúton is (kis érme jelzi a térképen). A kereskedő egyelőre <b>csak felvásárol</b>: eladhatod neki a fölösleget. Az ár a tárgy fajtájától, ritkaságától és kopottságától függ; a halat kilóra veszi, a hervadó ételt olcsóbban. Ünnepi tárgyat és romlott ételt nem vesz. Naponta legfeljebb 60 000 Ft értékben vásárol tőled.</p>
+    <h2>🛡 Biztonságos zóna</h2>
+    <p>A bankok és a kereskedők körül 75 méteren belül <b>nem lehet támadni</b>.</p>
+    <h2>🤝 Csere játékosok között</h2>
+    <p>Ha egy másik túlélő 50 méteren belül van, nyomd hosszan a jelére, és válaszd a <b>Csere</b> gombot. Ha elfogadja, mindketten kiválasztjátok, mit adtok (tárgyat és készpénzt), és látjátok a másik ajánlatát. A csere csak akkor történik meg, ha <b>mindketten a KÉSZ gombot nyomjátok</b>. Ha bárki módosít, mindkettőtöknek újra jóvá kell hagynia.</p>` },
   { slug: 'mozgas', title: 'Mozgás, GPS és XP', group: 'Útmutatók', render: () => `
     <h1>Mozgás, GPS és tapasztalat</h1>
     <p>A karaktered ott van, ahol te: a játék a telefonod GPS-ét használja. Minden <b>${R().moveXpMeters} megtett méter +1 XP</b>. A ${pills(['pocket_compass', 'topo_map'])} egyenként +${pct(R().walkXpBonusPerItem)} gyaloglási XP-t ad, ha nálad van.</p>
@@ -380,7 +395,7 @@ const GUIDES = [
     <h3>A jutalom a végén</h3><p>${SurvivalTutorial.FINAL_REWARD.map(r => itemLink(r.key, r.count)).join('')} és +${SurvivalTutorial.FINAL_XP} XP</p>` },
   { slug: 'napi-bonusz', title: 'Napi bónusz', group: 'Útmutatók', render: () => `
     <h1>Napi bónusz</h1><p class="lead">Lépj be minden nap: a sorozat napról napra jobb jutalmat ad. Ha egy nap kimarad, elölről kezdődik; a 7. nap után újraindul.</p>
-    <div class="tbl"><table><tr><th>Nap</th><th>Jutalom</th></tr>${SurvivalDaily.REWARDS.map(r => `<tr><td><b>${r.day}. nap</b></td><td>${r.items.map(i => itemLink(i.key, i.count)).join('')} <span class="pill y">+${r.xp} XP</span>${r.money ? `<span class="pill y">+${r.money} $</span>` : ''}</td></tr>`).join('')}</table></div>
+    <div class="tbl"><table><tr><th>Nap</th><th>Jutalom</th></tr>${SurvivalDaily.REWARDS.map(r => `<tr><td><b>${r.day}. nap</b></td><td>${r.items.map(i => itemLink(i.key, i.count)).join('')} <span class="pill y">+${r.xp} XP</span>${r.money ? `<span class="pill y">+${ftx(r.money)}</span>` : ''}</td></tr>`).join('')}</table></div>
     <p class="muted">A nap éjfélkor (magyar idő szerint) vált. Ha nem fér el a hátizsákodban, előbb csinálj helyet.</p>` },
   { slug: 'korai-tulelo', title: 'Korai túlélő jelvény', group: 'Útmutatók', render: () => `
     <h1>🎖️ Korai túlélő</h1><p>Az első ${R().earlyLimit} regisztráló végleges jelvényt kap, amit a többiek is látnak a térképen, és bővebb első csomaggal indul:</p>
@@ -388,12 +403,12 @@ const GUIDES = [
     <p class="muted">A bővebb csomag csak az első indulásnál jár, halál után a sima kezdőcsomag. A jelvény örökre megmarad.</p>` },
   { slug: 'kuldetesek', title: 'Napi és heti küldetések', group: 'Útmutatók', render: () => {
     const Q = window.SurvivalQuests, D = Q.DEFS;
-    const row = (k) => { const d = D[k]; const q = { kind: k, target: d.targets[0], dist: d.dist ? d.dist[0] : 0, group: 'church' }; return `<tr><td>${d.icon} ${esc(d.title(q).replace(/\d[\d,]*/, 'N'))}${d.need ? ' <small class="muted">(Fagyos Csend)</small>' : ''}</td><td>${d.targets.map(t => k.includes('walk') ? Q.km(t) + ' km' : t).join(' / ')}</td><td class="n">+${d.xp} XP · ${d.money} $</td></tr>`; };
+    const row = (k) => { const d = D[k]; const q = { kind: k, target: d.targets[0], dist: d.dist ? d.dist[0] : 0, group: 'church' }; return `<tr><td>${d.icon} ${esc(d.title(q).replace(/\d[\d,]*/, 'N'))}${d.need ? ' <small class="muted">(Fagyos Csend)</small>' : ''}</td><td>${d.targets.map(t => k.includes('walk') ? Q.km(t) + ' km' : t).join(' / ')}</td><td class="n">+${d.xp} XP · ${ftx(d.money)}</td></tr>`; };
     const list = (scope, move) => Object.keys(D).filter(k => D[k].scope === scope && D[k].move === move).map(row).join('');
     return `<h1>📜 Napi és heti küldetések</h1>
     <p class="lead">A Küldetés gomb alatt minden nap <b>3 napi</b> és minden héten <b>4 heti</b> küldetést találsz. A legtöbb arra ösztönöz, hogy <b>mozogj, fedezz fel új helyeket</b>, ne csak a lakásod körül kutass.</p>
     <ul><li>Naponta 2 mozgásos + 1 otthon is teljesíthető, hetente 3 mozgásos + 1 otthoni küldetés jár.</li>
-      <li>A jutalom (XP és pénz) azonnal jár, amint teljesíted. Ha mind a 3 napi kész: <b>+${Q.DAILY_BONUS.xp} XP, +${Q.DAILY_BONUS.money} $</b> (decemberben +1 pörgetés is). Ha mind a 4 heti: <b>+${Q.WEEKLY_BONUS.xp} XP, +${Q.WEEKLY_BONUS.money} $</b>.</li>
+      <li>A jutalom (XP és pénz) azonnal jár, amint teljesíted. Ha mind a 3 napi kész: <b>+${Q.DAILY_BONUS.xp} XP, +${ftx(Q.DAILY_BONUS.money)}</b> (decemberben +1 pörgetés is). Ha mind a 4 heti: <b>+${Q.WEEKLY_BONUS.xp} XP, +${ftx(Q.WEEKLY_BONUS.money)}</b>.</li>
       <li>Az új napi küldetések éjfélkor, a hetiek hétfőn jönnek (magyar idő szerint).</li>
       <li><b>Csere:</b> naponta egy napi küldetést lecserélhetsz (pl. ha nincs vasútállomás a környékeden).</li>
       <li>A nehézség a szinteddel nő: 1–9. / 10–24. / 25+. szint.</li>
@@ -419,7 +434,7 @@ const GUIDES = [
       <li>A legtöbb képesség 5 rangú; a ${S.TIERS[3]}. és a ${S.TIERS[6]}. pontnál <b>csúcsképesség</b> vár.</li>
       <li>Mindent nem tudsz kimaxolni (egy ág ${S.SKILLS.filter(x => x.branch === 'harcos').reduce((a, x) => a + x.max, 0)} pont, a 100. szinten összesen ${S.pointsForLevel(100)} pontod lesz), ezért érdemes választani.</li>
       <li>A szint önmagában csak +${S.LEVEL_HP} max életet ad, sebzést nem: az erőd a képességeidből jön.</li>
-      <li><b>Újraosztás:</b> az első <b>ingyenes</b>, bármikor felhasználhatod. Utána pénzbe (szint × ${S.RESPEC_DEFAULTS.moneyPerLevel} $) vagy kristályba (${S.RESPEC_DEFAULTS.crystalBase} + szint × ${S.RESPEC_DEFAULTS.crystalPerLevel}) kerül. Az árat a stáb módosíthatja.</li>
+      <li><b>Újraosztás:</b> az első <b>ingyenes</b>, bármikor felhasználhatod. Utána pénzbe (szint × ${ftx(S.RESPEC_DEFAULTS.moneyPerLevel)}) vagy kristályba (${S.RESPEC_DEFAULTS.crystalBase} + szint × ${S.RESPEC_DEFAULTS.crystalPerLevel}) kerül. Az árat a stáb módosíthatja.</li>
       <li>Halálkor a képességeid is elvesznek.</li></ul>
     ${S.BRANCHES.map(b => `<h2>${b.icon} ${b.name}</h2><p class="muted">${esc(b.desc)}</p><div class="tbl"><table><tr><th>Pont</th><th>Képesség</th><th>Hatás (rangonként / csúcs)</th></tr>${S.SKILLS.filter(x => x.branch === b.key).map(x => `<tr><td class="n">${S.TIERS[x.tier]}</td><td>${x.icon} <b>${esc(x.name)}</b>${x.cap ? ' ★' : ''}<br><small class="muted">${x.col === 'a' ? 'bal ösvény' : x.col === 'b' ? 'jobb ösvény' : 'csúcs'}${x.req ? ' · előtte: ' + x.req.map(q => esc(S.BY_KEY[q.key].name) + ' ' + q.rank + '.') .join(', ') : ''}${x.reqAny ? ' · előtte: ' + x.reqAny.map(k => esc(S.BY_KEY[k].name)).join(' vagy ') : ''}</small></td><td>${esc(x.desc(x.per))}${x.max > 1 ? ` · max. ${esc(x.desc(x.per * x.max))}` : ''}</td></tr>`).join('')}</table></div>`).join('')}`;
   } },
@@ -457,7 +472,7 @@ const GUIDES = [
       <li><b>Napi ajándék:</b> minden barátodnak naponta 1 ajándékot küldhetsz (kötszer, konzerv, víz, elem vagy rongy), összesen naponta 5-öt. Ha nincs nála hely, a menedéke raktárába kerül.</li>
       <li>A barátaid jelölője a térképen <b>arany keretet</b> kap, ha a közeledben járnak. A pontos helyüket továbbra sem látod, csak ha a közeledben vannak.</li></ul>
     <h2>🏕️ Csapat</h2>
-    <ul><li>Csapatot a 3. szinttől alapíthatsz <b>500 $</b> alapítási díjért: név, 2–4 betűs rövidítés (pl. <b>[ÉRD]</b>) és <b>címer</b> (32 jelkép, 12 szín, 4 forma). Legfeljebb 15 tag lehet benne.</li>
+    <ul><li>Csapatot a 3. szinttől alapíthatsz <b>50 000 Ft</b> alapítási díjért: név, 2–4 betűs rövidítés (pl. <b>[ÉRD]</b>) és <b>címer</b> (32 jelkép, 12 szín, 4 forma). Legfeljebb 15 tag lehet benne.</li>
       <li><b>Csapatkereső:</b> Barátok → Csapat → 🔎 Csapatkereső. Név vagy rövidítés alapján keresel (ékezet nélkül is megtalálja). Egyszerre legfeljebb 3 csapathoz jelentkezhetsz.</li>
       <li>A csatlakozás módját a vezető állítja: <b>nyitott</b> (bárki azonnal beléphet), <b>jelentkezéssel</b> (a vezető vagy a helyettes fogad el) vagy <b>zárt</b> (csak meghívóval). Minimum szintet is megadhat.</li>
       <li>Meghívni bármelyik tag tud a játékos nevével vagy a barátlistáról (zárt csapatban csak a vezető és a helyettes). A térképen egy játékosra koppintva is meghívhatod.</li></ul>
@@ -470,15 +485,15 @@ const GUIDES = [
     <ul><li>Minden héten <b>3 közös küldetés</b>: mindig van egy <b>🚶 közös séta</b>, és kettő a következők közül: 🏚️ közös kutatás, ⚔️ közös harc, 🗺️ közös felfedezés, 🔨 közös műhely, 📜 szorgos csapat (egyéni küldetések).</li>
       <li>Tagonként: 25 km séta, 50 épület, 15 győzelem, 30 új terület, 15 barkácsolás vagy 15 egyéni küldetés. A cél minden taggal nő, de legalább 3 főre számol (15 fős csapatnak például 375 km séta a heti cél).</li>
       <li><b>Csapatmunka:</b> egy küldetés csak akkor teljesül, ha elég különböző tag segít benne: 2 fős csapatban mindkettő, 3–9 főnél 3, 10–12 főnél 4, 13–15 főnél 5 tag. Egyedül nem lehet megcsinálni.</li>
-      <li>Jutalom: a közös sétáért <b>+250 XP és 150 $</b>, a többiért <b>+150 XP és 100 $</b>, mind a háromért még <b>+300 XP és 200 $</b>.</li>
+      <li>Jutalom: a közös sétáért <b>+250 XP és 15 000 Ft</b>, a többiért <b>+150 XP és 10 000 Ft</b>, mind a háromért még <b>+300 XP és 20 000 Ft</b>.</li>
       <li><b>Jutalmat az kap, aki a héten bármivel hozzájárult</b> (sétált, kutatott, harcolt…). Aki egész héten nem segített, nem kap.</li>
       <li>Hétfőn új küldetések indulnak.</li></ul>
     <h3>🏦 Csapatkassza</h3>
     <ul><li>A csapat közös pénze. <b>Bárki befizethet</b> a Csapat fülön, de <b>kivenni nem lehet</b>: a vezető és a helyettes a csapatra költi.</li>
-      <li>Minden kész csapatküldetésért <b>+50 $</b>, mind a háromért még <b>+100 $</b> kerül a kasszába.</li>
+      <li>Minden kész csapatküldetésért <b>+5 000 Ft</b>, mind a háromért még <b>+10 000 Ft</b> kerül a kasszába.</li>
       <li>Mire költhető (az <b>első alkalom mindig ingyenes</b>):
-        <ul><li>🛡️ új címer: 300 $</li><li>✏️ átnevezés: 1000 $ · 🏷️ új rövidítés: 500 $ (csak a vezető)</li>
-          <li>🔄 másik csapatküldetés: 300 $ – a közös séta és a már kész küldetés nem cserélhető, hetente legfeljebb 3×, az új küldetés nulláról indul.</li></ul></li>
+        <ul><li>🛡️ új címer: 30 000 Ft</li><li>✏️ átnevezés: 100 000 Ft · 🏷️ új rövidítés: 50 000 Ft (csak a vezető)</li>
+          <li>🔄 másik csapatküldetés: 30 000 Ft – a közös séta és a már kész küldetés nem cserélhető, hetente legfeljebb 3×, az új küldetés nulláról indul.</li></ul></li>
       <li>A leírás, a hirdetőtábla és a csatlakozás módja ingyen módosítható.</li></ul>
     <h3>Csapat ablak</h3>
     <ul><li><b>🏕️ Csapat:</b> hirdetőtábla (a vezetők kitűzött üzenete), heti küldetések, statisztika és csapatnapló.</li>
@@ -510,14 +525,14 @@ const GUIDES = [
       <li>Nézz körül kávézókban, edzőtermekben, közösségi helyeken is!</li></ul>
     <h2>🤝 Hozd a barátod</h2>
     <ul><li>A Meghívás fülön megtalálod a saját linkedet. Küldd el Messengeren, WhatsAppon, Viberen vagy bárhol.</li>
-      <li>Aki a linkeddel regisztrál, automatikusan a barátod lesz. Ha eléri az <b>5. szintet</b>: te <b>+300 XP-t és 300 $-t</b>, ő <b>+150 XP-t és 200 $-t</b> kap.</li>
+      <li>Aki a linkeddel regisztrál, automatikusan a barátod lesz. Ha eléri az <b>5. szintet</b>: te <b>+300 XP-t és 30 000 Ft-ot</b>, ő <b>+150 XP-t és 20 000 Ft-ot</b> kap.</li>
       <li>Az első sikeres meghívásért a <b>„Toborzó”</b>, az ötödikért a <b>„Csapatvezér”</b> címet kapod (Menü → Gyűjteményem).</li></ul>
     <h2>📸 Megosztás és közösségi oldalak</h2>
     <ul><li>A Megosztás fülön a játék elkészíti a <b>túlélőkártyádat</b> (szint, megtett km, felfedezett területek, legyőzött ellenségek, szezonpont), rajta a meghívó linkeddel. A telefonod megosztás menüjével Facebookra, Instagramra, TikTokra, Discordra vagy bárhová elküldheted.</li>
       <li>Decemberben a karácsonyfák ablakában a fát is megoszthatod: hívd oda a többieket díszíteni!</li>
       <li><b>📣 Megosztási kampány:</b> időnként a Megosztás fül tetején egy plakát vár (pl. egy nagy frissítésé). Ha a játékból megosztod, egyszer külön jutalom jár – a kampány végéig.</li>
-      <li>Naponta az első megosztásért <b>+50 XP és 30 $</b> jár, és van napi küldetés is: „Ossz meg egy képet a játékból”.</li>
-      <li>Ha benézel a közösségi oldalainkra (Discord, Facebook, Instagram, TikTok…), platformonként egyszer <b>+100 XP és 100 $</b> jár.</li>
+      <li>Naponta az első megosztásért <b>+50 XP és 3 000 Ft</b> jár, és van napi küldetés is: „Ossz meg egy képet a játékból”.</li>
+      <li>Ha benézel a közösségi oldalainkra (Discord, Facebook, Instagram, TikTok…), platformonként egyszer <b>+100 XP és 10 000 Ft</b> jár.</li>
       <li>A legszebb fák listája bejelentkezés nélkül is megnézhető és megosztható: <a href="/fak">survivalgo.hu/fak</a>.</li></ul>` },
   { slug: 'telefon', title: 'Telepítés és értesítések', group: 'Útmutatók', render: () => `
     <h1>📲 Telepítés és értesítések</h1>
@@ -545,7 +560,7 @@ const GUIDES = [
     <div class="tbl"><table><tr><th>Dísz</th><th>Ritkaság</th><th>Pont</th></tr>${orn.map(([k, it]) => `<tr><td>${itemLink(k)}</td><td>${rar[it.ornament.rarity]}</td><td class="n">${it.ornament.points}</td></tr>`).join('')}</table></div>
     <p><b>Honnan szerzel díszt?</b> Az esemény alatt átkutatáskor kb. ${Math.round(Wi.LOOT_CHANCE * 100)}% eséllyel akad egy; barkácsolhatod (Barkács → Karácsony, fogóval); az adventi naptárban és a szerencsekeréken is jár.</p>
     <h2>🎡 Szerencsekerék</h2>
-    <p><b>Minden felakasztott dísz után jár egy pörgetés</b>, és a kerék rögtön ki is pörög: ez a díszért járó ajándék. Naponta legfeljebb <b>${Wh.DAILY_MAX}</b>-szer pörgethetsz. <b>Pörgetést pénzért nem lehet venni.</b> Ha egy kinézet már megvan, helyette ${Wh.DUP_MONEY} $ jár. A kerék cikkei egyformák, a valódi esélyek ezek:</p>
+    <p><b>Minden felakasztott dísz után jár egy pörgetés</b>, és a kerék rögtön ki is pörög: ez a díszért járó ajándék. Naponta legfeljebb <b>${Wh.DAILY_MAX}</b>-szer pörgethetsz. <b>Pörgetést pénzért nem lehet venni.</b> Ha egy kinézet már megvan, helyette ${ftx(Wh.DUP_MONEY)} jár. A kerék cikkei egyformák, a valódi esélyek ezek:</p>
     <div class="tbl"><table><tr><th>Nyeremény</th><th>Esély</th></tr>${Wh.PRIZES.map(p => `<tr><td>${p.icon} ${esc(p.label)}</td><td class="n">${(p.chance * 100).toLocaleString('hu-HU', { maximumFractionDigits: 1 })}%</td></tr>`).join('')}</table></div>
     <p class="muted">A Fagyos festéket a skinrendszer elkészülte után (december közepétől) festheted rá egy fegyveredre vagy kabátodra. Addig a Gyűjteményedben vár, és halálkor sem vész el.</p>
     <h2>🎁 Hétvégi ajándékláda-keresés</h2>
@@ -631,7 +646,7 @@ const GUIDES = [
     return `<h1>🏚️ Menedék</h1>
     <p>Egy valódi épületet a térképen a saját menedékeddé tehetsz. Mindenki látja a térképen, és a <b>raktára a halál után is megmarad</b>.</p>
     <h2>Elfoglalás</h2>
-    <p>Kell hozzá egy <b>${I(S.CLAIM_ITEM)}</b> (barkácsolható: Menedék kategória), ami elfogy. Menj egy épülethez, nyisd meg a Menedék gombot, és foglald el. Egy játékosnak egy menedéke lehet; máshová költözni ${S.MOVE_COOLDOWN_DAYS} naponta lehet, ehhez újabb csomag kell. Az <b>első költözés ingyenes</b>, utána minden költözés <b>500 $</b>.</p>
+    <p>Kell hozzá egy <b>${I(S.CLAIM_ITEM)}</b> (barkácsolható: Menedék kategória), ami elfogy. Menj egy épülethez, nyisd meg a Menedék gombot, és foglald el. Egy játékosnak egy menedéke lehet; máshová költözni ${S.MOVE_COOLDOWN_DAYS} naponta lehet, ehhez újabb csomag kell. Az <b>első költözés ingyenes</b>, utána minden költözés <b>50 000 Ft</b>.</p>
     <h2>Raktár</h2>
     <p>A menedéktől legfeljebb ${S.RANGE_METERS} méterre állva rakhatsz be és vehetsz ki: koppints a tárgyra, vagy húzd át (telefonon tartsd rajta egy pillanatig az ujjad). Mérete ${S.STASH_SLOTS.join(' → ')} hely, ládákkal bővíthető.</p>
     <h2>Építmények</h2>
@@ -756,7 +771,7 @@ function enemiesPage() {
     <div class="tbl"><table><tr><th></th><th>Ellenfél</th><th>Szint</th><th>Élet</th><th>Ütés</th><th>Jutalom</th><th>Hol?</th></tr>
     ${list.map(e => `<tr><td><a href="#/ellenfel/${e.key}"><img src="/images/enemies/${e.key}.webp" alt="" style="width:54px;height:54px;object-fit:cover;border:2px solid var(--paper)" onerror="this.outerHTML='${e.avatar}'"></a></td>
       <td><a href="#/ellenfel/${e.key}"><b>${esc(e.name)}</b></a>${e.night ? ' <span class="pill r">csak éjjel</span>' : e.nightWeight > 1 ? ' <span class="pill y">éjjel gyakoribb</span>' : ''}</td>
-      <td class="n">${e.lvl}</td><td class="n">${e.hp}</td><td class="n">${e.dmg}</td><td class="n">${e.xp} XP · ${e.money[0]}–${e.money[1]} $</td>
+      <td class="n">${e.lvl}</td><td class="n">${e.hp}</td><td class="n">${e.dmg}</td><td class="n">${e.xp} XP · ${e.money[0]}–${ftx(e.money[1])}</td>
       <td>${e.night && !e.habitat.length ? 'éjjel bárhol' : e.habitat.map(g => GROUP_HU[g] || g).join(', ')}</td></tr>`).join('')}</table></div>
     <p class="muted">Az ütés az ellenfél alapsebzése (±${pct(W.combat.ENEMY_VARIANCE)}), a védelmed csökkenti.</p>`;
 }
@@ -764,7 +779,7 @@ function enemyPage(key) {
   const e = enemyByKey(key); if (!e) return notFound();
   const where = Object.entries(B.BUILDING_TYPES).filter(([, i]) => i.groups.some(g => e.habitat.includes(g)));
   return `<div class="head"><img class="enemy-img" src="/images/enemies/${e.key}.webp" alt="" onerror="this.style.display='none'"><div><h1>${e.avatar} ${esc(e.name)}</h1><div class="muted">Veszélyességi szint: ${e.lvl}</div></div></div>
-    <div class="stats"><div class="stat"><small>Élet</small><b>${e.hp}</b></div><div class="stat"><small>Ütés</small><b>${e.dmg}</b></div><div class="stat"><small>XP</small><b>${e.xp}</b></div><div class="stat"><small>Pénz</small><b>${e.money[0]}–${e.money[1]} $</b></div></div>
+    <div class="stats"><div class="stat"><small>Élet</small><b>${e.hp}</b></div><div class="stat"><small>Ütés</small><b>${e.dmg}</b></div><div class="stat"><small>XP</small><b>${e.xp}</b></div><div class="stat"><small>Pénz</small><b>${e.money[0]}–${ftx(e.money[1])}</b></div></div>
     ${e.night ? '<div class="box warn">🌙 Csak éjjel jelenik meg – bármelyik épületben. Fény és jó felszerelés nélkül kerüld!</div>' : e.nightWeight > 1 ? `<div class="box">🌙 Éjjel ${e.nightWeight}× gyakoribb.</div>` : ''}
     <h2>Mit hagyhat hátra?</h2><p>${pct(W.combat.DROP_CHANCE)} eséllyel egyet ezek közül: ${e.drops.map(k => itemLink(k)).join('')}</p>
     <h2>Hol találkozhatsz vele?</h2><p>${where.length ? where.map(([n, i]) => `<a class="pill" href="#/epulet/${slug(n)}">${i.icon} ${esc(n)}</a>`).join('') : 'Éjjel bárhol.'}</p>

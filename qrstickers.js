@@ -3,6 +3,7 @@
 // Bármikor beolvashatók: a meglévő játékos matricánként egyszer jutalmat kap, az új játékos a regisztrációhoz jut
 // (és a regisztrációval rögtön meg is kapja a matrica jutalmát). Minden matricáról statisztika: beolvasás, regisztráció, beváltás.
 'use strict';
+const { ftx } = require('./public/js/money.js'); // forint kijelzés (v0.1.53)
 const crypto = require('crypto');
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // nincs benne 0/O és 1/I, hogy kézzel is begépelhető legyen
@@ -133,7 +134,7 @@ function setup(ctx) {
         socket.on('qr_claim', async (d) => {
             try {
                 const r = await claim(username, d && d.code);
-                socket.emit('qr_result', r.ok ? { success: true, ...r, message: `📮 Matrica beváltva!${r.evName ? ` (${r.evName}${r.mult > 1 ? ` ×${r.mult}` : ''})` : ''} +${r.xp} XP, +${r.money} $` } : { success: false, message: r.error, already: !!r.already });
+                socket.emit('qr_result', r.ok ? { success: true, ...r, message: `📮 Matrica beváltva!${r.evName ? ` (${r.evName}${r.mult > 1 ? ` ×${r.mult}` : ''})` : ''} +${r.xp} XP, +${ftx(r.money)}` } : { success: false, message: r.error, already: !!r.already });
             } catch (e) { console.error('QR hiba:', e.message); socket.emit('qr_result', { success: false, message: 'Hiba történt.' }); }
         });
     }

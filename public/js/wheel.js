@@ -12,7 +12,7 @@
         { key: 'beans',    kind: 'item', item: 'canned_food', count: 2, chance: 0.14, label: 'Babkonzerv ×2',   color: '#3f5a2a', icon: '🥫' },
         { key: 'bandage',  kind: 'item', item: 'bandage', count: 2,    chance: 0.12,  label: 'Steril Kötszer ×2', color: '#8a2a24', icon: '🩹' },
         { key: 'xp50',     kind: 'xp', amount: 50,                     chance: 0.12,  label: '+50 XP',          color: '#2f4a6a', icon: '⭐' },
-        { key: 'money100', kind: 'money', amount: 100,                 chance: 0.10,  label: '+100 $',          color: '#5a5320', icon: '💰' },
+        { key: 'money100', kind: 'money', amount: 100,                 chance: 0.10,  label: '+10 000 Ft',          color: '#5a5320', icon: '💰' },
         { key: 'ammo',     kind: 'item', item: 'ammo_9mm', count: 10,  chance: 0.08,  label: '9 mm lőszer ×10', color: '#4a4a40', icon: '🎯' },
         { key: 'capstar',  kind: 'item', item: 'orn_capstar', count: 2, chance: 0.08, label: 'Kupakcsillag ×2', color: '#a5832a', icon: '⭐' },
         { key: 'xp150',    kind: 'xp', amount: 150,                    chance: 0.06,  label: '+150 XP',         color: '#24507a', icon: '🌟' },

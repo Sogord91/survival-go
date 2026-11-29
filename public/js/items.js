@@ -605,6 +605,25 @@ Object.assign(itemDatabase, {
     'shearling_coat': { name: 'Bélelt Bőrkabát', type: 'torso', tier: 4, icon: '🧥', img: 'new/shearling_coat', desc: 'Tier 4 - Báránybundás bélés, sok életerő (+15 Véd.)', def: 15, hpBonus: 34, bonusSlots: 24, fatigueRate: 0.95, weight: 2.8, stackable: false, loot: { household: 0.3, farm: 0.2 } }
 });
 
+// --- ROMLANDÓ ÉTEL (v0.1.52) ---
+// A friss étel valós időben romlik (shelfH óra alatt), utána Romlott étel lesz belőle: halcsalinak még jó.
+// A konzerv, a szárított, füstölt, sózott étel és a palackos ital nem romlik.
+(function perishables() {
+    const H = {
+        // nyers hús és hal: 1 nap
+        raw_pork: 24, raw_chicken: 24, raw_mutant_meat: 24, raw_game_meat: 24, raw_beef: 24,
+        fish_crucian: 24, fish_carp: 24, fish_pike: 24, fish_catfish: 24, fresh_milk: 24,
+        // főtt, sült étel, friss ital: 2 nap
+        roast_pork: 48, roast_beef: 48, fried_eggs: 48, grilled_fish: 48, mutant_steak: 48, chili_pot: 48, fish_and_chips: 48,
+        sausages: 48, ham_slices: 48, forest_mushrooms: 48, coffee: 24, hot_cocoa: 24, mint_tea: 48,
+        // pékáru, tojás, zöldség: 3–7 nap
+        eggs: 72, bread_loaf: 72, tortilla: 96, muffin: 72, pogacsa: 72, tomato: 96, honey_water: 72,
+        carrot: 168, kvass: 168, potato: 336, kolbasz: 336, cured_meat: 336
+    };
+    Object.entries(H).forEach(([k, h]) => { if (itemDatabase[k]) itemDatabase[k].shelfH = h; });
+    itemDatabase.spoiled_food = { name: 'Romlott Étel', type: 'food', icon: '🥩', img: 'new/spoiled_food', desc: 'Megromlott. Megenni veszélyes, de halcsalinak még jó!', effects: { hunger: 2, hp: -12 }, weight: 0.3, stackable: true };
+})();
+
 // --- FÉMMUNKA (v0.1.48): az olvasztóban tömböt öntesz, a műhelyben abból lesz a jobb holmi ---
 Object.assign(itemDatabase, {
     'copper_ingot': { name: 'Réztömb', type: 'material', icon: '🧱', img: 'new/copper_ingot', desc: 'Olvasztott réz. Rézspirálhoz, sárgarézhez', weight: 1, stackable: true },

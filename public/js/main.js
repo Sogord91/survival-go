@@ -29,6 +29,7 @@ socket.on('player_state', (data) => {
         if (w === 'thirst') logMessage('⚠️ Szomjas vagy! Igyál valamit, mielőtt kiszáradsz.');
     });
     updateUI();
+    if (typeof marketPlayerUpdated === 'function') marketPlayerUpdated(); // pénztárca / csere frissítése (v0.1.53)
 
     // A halál állapotát a szerver tartja nyilván: halott karakternél a halálképernyő látszik
     // (belépés után is), újrakezdés után eltűnik.
@@ -214,7 +215,7 @@ function updateHUD() {
     if (xpRing) { const c = 2 * Math.PI * 28; xpRing.setAttribute('stroke-dasharray', `${(c * xpPct).toFixed(1)} ${c.toFixed(1)}`); }
     document.getElementById('hud-defense').textContent = player.defense || 0;
     const moneyEl = document.getElementById('hud-money');
-    if (moneyEl) moneyEl.textContent = Math.max(0, Math.floor(Number(player.money) || 0));
+    if (moneyEl) moneyEl.textContent = SurvivalMoney.fmt(SurvivalMoney.toFt(Math.max(0, Math.floor(Number(player.money) || 0)))); // forint (v0.1.53)
 
     const weightEl = document.getElementById('hud-weight');
     if (weightEl) {
@@ -762,7 +763,8 @@ function renderItemSheet() {
     // hal: a saját súlya szerint (v0.1.45)
     const fishKg = item.kg && slot && slot.kg && window.SurvivalHunting ? slot.kg : 0;
     const statItem = fishKg ? { ...item, effects: { ...item.effects, hunger: SurvivalHunting.rawHunger(fishKg) } } : item;
-    document.getElementById('item-sheet-stats').innerHTML = itemStatLines(statItem).concat(fishKg ? [`Sütve: ${SurvivalHunting.portions(fishKg)} adag`] : [])
+    const freshMs = item.shelfH ? sgFreshLeft(slot) : null;
+    document.getElementById('item-sheet-stats').innerHTML = itemStatLines(statItem).concat(fishKg ? [`Sütve: ${SurvivalHunting.portions(fishKg)} adag`] : []).concat(item.shelfH ? [freshMs !== null ? `Még friss: ${sgFreshText(freshMs)}` : `Romlandó (kb. ${item.shelfH >= 48 ? Math.round(item.shelfH / 24) + ' nap' : item.shelfH + ' óra'})`] : [])
         .map(line => broken
             ? `<span class="px-1.5 py-0.5 rounded bg-gray-900/80 border border-gray-700/60 text-[10px] font-bold text-gray-500 line-through">${escapeAttr(line)}</span>`
             : `<span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-[10px] font-bold text-emerald-200">${escapeAttr(line)}</span>`).join('');
@@ -1039,7 +1041,7 @@ function updateUI() {
         const brokenTile = item.wear && slot.dur !== undefined && slot.dur <= 0;
         const selected = dropMode && dropSelection.has(index);
         const click = dropMode ? `toggleDropSelect(${index})` : `openItemSheet('inv', ${index})`;
-        invHtml += `<button class="inv-tile${brokenTile ? ' broken' : ''}${selected ? ' selected' : ''}" data-src="inv" data-index="${index}" onclick="${click}" title="${escapeAttr(item.name)}${brokenTile ? ' (tönkrement)' : ''}">${tileIconHtml(item)}${count}${tileDurabilityHtml(slot, item)}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${brokenTile ? '<span class="tile-broken">💥</span>' : ''}${selected ? '<span class="tile-check">❌</span>' : ''}</button>`;
+        invHtml += `<button class="inv-tile${brokenTile ? ' broken' : ''}${selected ? ' selected' : ''}" data-src="inv" data-index="${index}" onclick="${click}" title="${escapeAttr(item.name)}${brokenTile ? ' (tönkrement)' : ''}">${tileIconHtml(item)}${count}${tileDurabilityHtml(slot, item)}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${sgFreshTag(slot, item)}${brokenTile ? '<span class="tile-broken">💥</span>' : ''}${selected ? '<span class="tile-check">❌</span>' : ''}</button>`;
     }
     invGrid.innerHTML = invHtml;
     renderDropBar();
@@ -1135,6 +1137,22 @@ function openHomeStation(station) {
 }
 function stationWhere(station) {
     return SurvivalBuildings.stationTypes(station).map(t => t.split(' / ')[0].toLowerCase()).join(', ');
+}
+
+// Romlandó étel (v0.1.52): mennyi ideig friss még
+function sgFreshLeft(slot) { return slot && Number(slot.exp) > 0 ? Number(slot.exp) - Date.now() : null; }
+function sgFreshText(ms) {
+    if (ms === null) return '';
+    if (ms <= 0) return 'megromlott';
+    const h = Math.floor(ms / 3600000);
+    return h >= 48 ? `${Math.floor(h / 24)} nap` : h >= 1 ? `${h} óra` : `${Math.max(1, Math.ceil(ms / 60000))} perc`;
+}
+function sgFreshTag(slot, item) {
+    if (!item || !item.shelfH) return '';
+    const ms = sgFreshLeft(slot);
+    if (ms === null) return '';
+    const cls = ms < 6 * 3600000 ? 'bad' : ms < 24 * 3600000 ? 'mid' : 'ok';
+    return `<span class="sg-fresh ${cls}" title="Még friss: ${sgFreshText(ms)}"></span>`; // v0.1.52: csak a keret színe; az idő a tárgy lapján
 }
 
 // Súly kiírása (hal): 0,35 kg / 4,7 kg

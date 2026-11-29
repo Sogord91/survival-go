@@ -138,7 +138,7 @@ function radialOpen(pData, x, y) {
         { ic: '👤', t: 'Profil', js: `openProfile('${n}')` },
         friend ? { ic: '✓', t: 'Barátod', off: true } : { ic: '➕', t: 'Barátnak', js: `socket.emit('friend_request',{name:'${n}'})` },
         st.team && !mate ? { ic: '🏕️', t: 'Csapatba', js: `socket.emit('team_invite',{name:'${n}'})` } : { ic: '🏕️', t: mate ? 'Csapattárs' : 'Csapat', off: true },
-        { ic: '🤝', t: 'Kereskedés', off: true, soon: true },
+        { ic: '🤝', t: 'Csere', js: `tradeRequest('${n}')` }, // v0.1.53: csere 50 m-en belül
         (player && (player.level || 1) >= 5 && (pData.level || 1) >= 5 && !mate && !pData.staff) ? { ic: '⚔️', t: 'Támadás', js: `pvpAttack('${n}',${Number(pData.level) || 1})`, danger: true } : { ic: '⚔️', t: (pData.level || 1) < 5 ? 'Újonc' : 'Támadás', off: true }
     ];
     const R = Math.min(96, Math.max(80, window.innerWidth * 0.22));

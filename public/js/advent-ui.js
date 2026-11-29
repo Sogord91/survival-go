@@ -87,7 +87,7 @@ function renderAdventModal() {
             <div class="sg-adv-items big pop">${pieces.map((h, k) => h.replace('<span', `<span style="--k:${k}"`)).join('')}</div>
             <div class="sg-adv-rn">${r.day}. ABLAK${r.day === 6 ? ' · BOLDOG MIKULÁST!' : r.day === 24 ? ' · BOLDOG KARÁCSONYT!' : ''}</div>
             <div class="sg-adv-rnames">${names}</div>
-            <div class="sg-adv-rxp">+${r.xp} XP${r.money ? ` · +${r.money} $` : ''}</div>
+            <div class="sg-adv-rxp">+${r.xp} XP${r.money ? ` · +${ftx(r.money)}` : ''}</div>
             ${r.cosmetic ? `<div class="sg-adv-rcos">Új kinézet a Gyűjteményedben: <b>${escapeAttr((SurvivalShop.BY_KEY[r.cosmetic] || {}).name || '')}</b></div>` : ''}
             ${r.toStash && r.toStash.length ? `<div class="sg-adv-rcos">Ami nem fért el nálad, a menedéked raktárába került.</div>` : ''}
             <button class="sg-tu-big" style="margin-top:12px">SZUPER!</button></div></div>`;

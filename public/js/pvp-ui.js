@@ -77,11 +77,11 @@ function pvpPickHtml(s) {
     const max = s.pick.max || 3;
     const tiles = s.pick.items.map(it => `<button class="inv-tile${pvpPicked.includes(it.idx) ? ' selected' : ''}" onclick="pvpTogglePick(${it.idx})" title="${vE(it.name)}">${pvpTile(it.key, it.icon)}${it.count > 1 ? `<span class="tile-count">${it.count}</span>` : ''}${pvpPicked.includes(it.idx) ? '<span class="tile-check">✔</span>' : ''}</button>`).join('');
     const names = pvpPicked.map(i => (s.pick.items.find(x => x.idx === i) || {}).name).filter(Boolean).join(', ');
-    return `<div class="sg-pv-note"><b>${vE(s.foe.name)} megadta magát.</b> Válassz legfeljebb ${max} tételt a hátizsákjából. A pénze felét (${s.pick.money} $) mindenképp viszed.</div>
+    return `<div class="sg-pv-note"><b>${vE(s.foe.name)} megadta magát.</b> Válassz legfeljebb ${max} tételt a hátizsákjából. A pénze felét (${ftx(s.pick.money)}) mindenképp viszed.</div>
         <div class="sg-pv-grid">${tiles || '<p class="sg-pv-empty">Üres a hátizsákja.</p>'}</div>
         <div class="sg-pv-chosen">${names ? vE(names) : 'Koppints a tárgyakra a kiválasztáshoz.'}</div>
         <div class="sg-pv-turn"><span>DÖNTS</span><div class="sg-search-bar"><i id="pvp-clock"></i></div><b id="pvp-secs"></b></div>
-        <div class="sg-pv-acts c2"><button class="olive" onclick="pvpPickDone()">ELVISZEM<small>${pvpPicked.length} / ${max} TÉTEL + ${s.pick.money} $</small></button><button class="red" onclick="pvpRefuse()">NEM KEGYELMEZEK<small>TOVÁBB LŐSZ</small></button></div>`;
+        <div class="sg-pv-acts c2"><button class="olive" onclick="pvpPickDone()">ELVISZEM<small>${pvpPicked.length} / ${max} TÉTEL + ${ftx(s.pick.money)}</small></button><button class="red" onclick="pvpRefuse()">NEM KEGYELMEZEK<small>TOVÁBB LŐSZ</small></button></div>`;
 }
 function pvpTogglePick(i) {
     const max = (pvpState && pvpState.pick && pvpState.pick.max) || 3;
@@ -118,7 +118,7 @@ function pvpBagRender() {
     const left = Math.max(0, Math.ceil((g.until - Date.now()) / 60000));
     b.innerHTML = `<div class="sg-pv-top"><img class="sg-pv-ico" src="/images/ui/nav-backpack.svg" alt=""><h2 class="sg-pv-title dark">${vE(g.owner)} ZSÁKJA</h2><button class="sg-pv-x" onclick="pvpBagView=null;pvpBagRender()">✕</button></div>
         <div class="sg-pv-note">${g.killer ? `${vE(g.killer)} győzte le. ` : ''}Még kb. ${left} percig marad itt, bárki felveheti. Koppints egy tárgyra a felvételhez.</div>
-        <div class="sg-pv-grid">${g.money ? `<button class="inv-tile sg-pv-money" onclick="socket.emit('bag_take',{id:'${vJ(g.id)}',idx:-1})" title="Pénz"><b>${g.money}</b><small>$</small></button>` : ''}
+        <div class="sg-pv-grid">${g.money ? `<button class="inv-tile sg-pv-money" onclick="socket.emit('bag_take',{id:'${vJ(g.id)}',idx:-1})" title="Pénz"><img src="/images/money/${SurvivalMoney.noteFor(g.money)}.webp" alt="" style="width:100%;height:auto"><small>${ftx(g.money)}</small></button>` : ''}
         ${g.items.map(it => `<button class="inv-tile" onclick="socket.emit('bag_take',{id:'${vJ(g.id)}',idx:${it.idx}})" title="${vE(it.name)}">${pvpTile(it.key, it.icon)}${it.count > 1 ? `<span class="tile-count">${it.count}</span>` : ''}</button>`).join('')}</div>
         <div class="sg-pv-acts c2"><button class="olive" onclick="socket.emit('bag_take',{id:'${vJ(g.id)}',idx:'all'})">MINDENT FELVESZEK</button><button onclick="pvpBagView=null;pvpBagRender()">BEZÁR</button></div>`;
     m.classList.remove('hidden');

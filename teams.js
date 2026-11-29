@@ -3,6 +3,7 @@
 // (jelentkezők, tagok aktivitása), heti csapatküldetések, csapat-csevegés, hirdetőtábla, napló, admin nézet.
 // A social.js indítja (setup), a socket-eseményeket is ő köti be (attach).
 'use strict';
+const { ftx } = require('./public/js/money.js'); // forint kijelzés (v0.1.53)
 const crypto = require('crypto');
 const T = require('./public/js/teams');
 
@@ -140,10 +141,10 @@ function setup(ctx) {
             free.forEach(k => { t.free[k] = true; });
             return { ok: true, how: `${crystals} 💎` };
         }
-        if (paid.length && t.bank < money) return { error: `Ehhez ${money.toLocaleString('hu-HU')} $ kell a csapatkasszában, most ${t.bank.toLocaleString('hu-HU')} $ van. Bárki befizethet: Csapat fül → Csapatkassza.` };
+        if (paid.length && t.bank < money) return { error: `Ehhez ${ftx(money)} kell a csapatkasszában, most ${ftx(t.bank)} van. Bárki befizethet: Csapat fül → Csapatkassza.` };
         free.forEach(k => { t.free[k] = true; });
         if (paid.length) addBank(t, -money, username, what);
-        return { ok: true, how: paid.length ? `${money.toLocaleString('hu-HU')} $ a kasszából` : 'ingyen (első alkalom)' };
+        return { ok: true, how: paid.length ? `${ftx(money)} a kasszából` : 'ingyen (első alkalom)' };
     }
     const roleOf = (t, n) => (n === t.owner ? 'owner' : t.officers.includes(n) ? 'officer' : t.members.includes(n) ? 'member' : null);
     const isLeader = (t, n) => { const r = roleOf(t, n); return r === 'owner' || r === 'officer'; };
@@ -218,7 +219,7 @@ function setup(ctx) {
                 Admin.logEvent('team_quest', t.owner, { team: t.name, kind: k, members: t.members.length, active: active.length });
                 for (const n of active) {
                     await reward(n, q.reward, `🏕️ [${t.tag}] csapatküldetés kész: ${q.icon} ${q.title}!`);
-                    notify(n, `🏕️ ${q.title}: kész!`, `A(z) ${t.name} teljesítette a heti csapatküldetést. Jutalmad: +${q.reward.xp} XP, +${q.reward.money} $.`);
+                    notify(n, `🏕️ ${q.title}: kész!`, `A(z) ${t.name} teljesítette a heti csapatküldetést. Jutalmad: +${q.reward.xp} XP, +${ftx(q.reward.money)}.`);
                 }
                 t.members.filter(n => !t.contrib[n]).forEach(n => emitTo(n, 'player_notice', { message: `🏕️ A csapatod teljesítette: ${q.title}. Jutalmat az kap, aki a héten segített – indulj el te is!` }));
             }
@@ -353,7 +354,7 @@ function setup(ctx) {
             if (cost.money > 0) {
                 const pay = await withPlayer(username, (p) => {
                     if (p.dead) return { save: false, error: 'Halott túlélő nem alapíthat csapatot.' };
-                    if (p.money < cost.money) return { save: false, error: `A csapat alapítása ${cost.money.toLocaleString('hu-HU')} $, neked ${p.money.toLocaleString('hu-HU')} $ van.` };
+                    if (p.money < cost.money) return { save: false, error: `A csapat alapítása ${ftx(cost.money)}, neked ${ftx(p.money)} van.` };
                     p.money -= cost.money; return {};
                 });
                 if (!pay || (pay.result && pay.result.error) || pay.error) return bad(R, (pay && ((pay.result && pay.result.error) || pay.error)) || 'Nem sikerült a fizetés.');
@@ -581,10 +582,10 @@ function setup(ctx) {
         // befizetés a csapatkasszába (bármelyik tag; kivenni nem lehet, csak a csapatra költeni)
         socket.on('team_deposit', guard(async (d) => {
             const amount = Math.floor(Number(d.amount) || 0);
-            if (amount < DEPOSIT_MIN) return bad(R, `Legalább ${DEPOSIT_MIN} $-t fizethetsz be.`);
+            if (amount < DEPOSIT_MIN) return bad(R, `Legalább ${ftx(DEPOSIT_MIN)}-ot fizethetsz be.`);
             const id = await mine(); if (!id) return bad(R, 'Nem vagy csapatban.');
             const pay = await withPlayer(username, (p) => {
-                if (p.money < amount) return { save: false, error: `Nincs ennyi pénzed (${p.money.toLocaleString('hu-HU')} $).` };
+                if (p.money < amount) return { save: false, error: `Nincs ennyi pénzed (${ftx(p.money)}).` };
                 p.money -= amount; return {};
             });
             if (!pay || (pay.result && pay.result.error)) return bad(R, (pay && pay.result && pay.result.error) || 'Nem sikerült.');
@@ -592,7 +593,7 @@ function setup(ctx) {
             if (!r.t) { await withPlayer(username, (p) => { p.money += amount; return {}; }); return bad(R, 'Nem vagy csapatban.'); }
             if (pay.p && activePlayers[username]) sendPlayerState(username, pay.p);
             Admin.logEvent('team_deposit', username, { team: r.t.name, amount });
-            ping(r.t); ok(R, `🏦 Befizettél ${amount.toLocaleString('hu-HU')} $-t a csapatkasszába.`); return sendAll();
+            ping(r.t); ok(R, `🏦 Befizettél ${ftx(amount)}-ot a csapatkasszába.`); return sendAll();
         }));
         socket.on('team_board', guard(async (d) => {
             const text = String(d.text || '').trim().slice(0, 200);
@@ -680,7 +681,7 @@ function setup(ctx) {
         const r = await withTeam(id, (t) => {
             if (!t) return nosave({ error: 'Nincs ilyen csapat.' });
             if (act === 'chat_del') { t.chat = t.chat.filter(m => m.id !== a.msg); ChatModel.updateOne({ _id: String(a.msg) }, { $set: { del: true } }).catch(() => { }); addLog(t, '🛡️ A stáb törölt egy üzenetet'); return { message: 'Üzenet törölve.' }; }
-            if (act === 'bank_add') { const v = Math.floor(Number(a.amount) || 0); if (!v || Math.abs(v) > 1000000) return nosave({ error: 'Érvénytelen összeg.' }); addBank(t, v, `stáb (${admin})`, v > 0 ? 'Stáb jóváírás' : 'Stáb levonás'); return { message: `Csapatkassza: ${v > 0 ? '+' : ''}${v} $` }; }
+            if (act === 'bank_add') { const v = Math.floor(Number(a.amount) || 0); if (!v || Math.abs(v) > 1000000) return nosave({ error: 'Érvénytelen összeg.' }); addBank(t, v, `stáb (${admin})`, v > 0 ? 'Stáb jóváírás' : 'Stáb levonás'); return { message: `Csapatkassza: ${v > 0 ? '+' : ''}${ftx(v)}` }; }
             if (act === 'board_clear') { t.board = null; return { message: 'Hirdetőtábla törölve.' }; }
             if (act === 'desc_clear') { t.desc = ''; return { message: 'Leírás törölve.' }; }
             if (act === 'rename') {

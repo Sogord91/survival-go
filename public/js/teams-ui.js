@@ -47,14 +47,14 @@ function teamFreeLeft(key) { const t = socialState && socialState.team, p = team
 function teamPriceText(key) {
     const p = teamPrice(key); if (!p) return '';
     if (teamFreeLeft(key)) return '🎁 első alkalommal ingyenes';
-    return `${p.money.toLocaleString('hu-HU')} $ a kasszából`;
+    return `${ftx(p.money)} a kasszából`;
 }
 // mentés gomb(ok): ha kell fizetni és be van kapcsolva a kristály, két gomb (kassza / kristály)
 function teamPayButtons(keys, call, label) {
     const r = (socialState && socialState.teamRules) || {};
     const paid = keys.filter(k => !teamFreeLeft(k));
     const money = paid.reduce((a, k) => a + ((teamPrice(k) || {}).money || 0), 0), cr = paid.reduce((a, k) => a + ((teamPrice(k) || {}).crystals || 0), 0);
-    const sub = paid.length ? `${money.toLocaleString('hu-HU')} $ a kasszából` : '🎁 ingyen (első alkalom)';
+    const sub = paid.length ? `${ftx(money)} a kasszából` : '🎁 ingyen (első alkalom)';
     let h = `<button class="ok wide" onclick="${call.replace('PAY', 'bank')}">${label} <small>· ${sub}</small></button>`;
     if (paid.length && r.crystals && cr) h += `<button class="wide sg-tm-cr" onclick="${call.replace('PAY', 'crystal')}">${label} <small>· ${cr} 💎</small></button>`;
     return h;
@@ -81,9 +81,9 @@ function teamOutHtml(st) {
         h += `<div class="sg-so-card"><div class="sg-tm-head">${teamEmblemHtml(d, 64)}<div><b>Alapíts csapatot!</b><small>Legfeljebb ${r.max || 15} fő · a ${r.minLevel || 3}. szinttől</small></div></div>
             <input id="so-team-name" maxlength="24" placeholder="Csapat neve (pl. Érdi Farkasok)"><input id="so-team-tag" maxlength="4" placeholder="Rövidítés (2–4 betű, pl. ÉRD)" style="text-transform:uppercase">
             ${teamEmblemPicker(d, 'teamCreatePick')}
-            <button class="ok wide" onclick="socialCreateTeam()">CSAPAT ALAPÍTÁSA${(teamPrice('team_create') || {}).money ? ` <small>· ${(teamPrice('team_create').money).toLocaleString('hu-HU')} $</small>` : ''}</button>
-            ${(teamPrice('team_create') || {}).money ? `<small class="sg-so-muted">Az alapítás ${teamPrice('team_create').money.toLocaleString('hu-HU')} $ a saját pénzedből (neked ${((player && player.money) || 0).toLocaleString('hu-HU')} $ van).</small>` : ''}
-            <small class="sg-so-muted">Minden héten 3 közös csapatküldetés (köztük mindig egy közös séta). Mindegyikért jutalom jár annak, aki a héten segített, mind a háromért még +${r.allBonus ? r.allBonus.xp : 300} XP és ${r.allBonus ? r.allBonus.money : 200} $. A csapatok havi ranglistán is versenyeznek.</small></div>`;
+            <button class="ok wide" onclick="socialCreateTeam()">CSAPAT ALAPÍTÁSA${(teamPrice('team_create') || {}).money ? ` <small>· ${ftx((teamPrice('team_create').money))}</small>` : ''}</button>
+            ${(teamPrice('team_create') || {}).money ? `<small class="sg-so-muted">Az alapítás ${ftx(teamPrice('team_create').money)} a saját pénzedből (neked ${ftx(((player && player.money) || 0))} van).</small>` : ''}
+            <small class="sg-so-muted">Minden héten 3 közös csapatküldetés (köztük mindig egy közös séta). Mindegyikért jutalom jár annak, aki a héten segített, mind a háromért még +${r.allBonus ? r.allBonus.xp : 300} XP és ${ftx(r.allBonus ? r.allBonus.money : 200)}. A csapatok havi ranglistán is versenyeznek.</small></div>`;
     }
     return h;
 }
@@ -164,11 +164,11 @@ function teamHomeHtml(st) {
         const pct = Math.min(100, Math.round(q.progress / q.target * 100));
         const fmt = (v) => (q.div > 1 ? (v / q.div).toFixed(1).replace('.', ',').replace(',0', '') : String(v));
         const canRe = lead && q.kind !== 'walk' && !q.done && (t.rerolls || 0) < (t.rerollMax || 3);
-        return `<div class="sg-tm-q${q.done ? ' done' : ''}"><div class="sg-tm-qh"><span>${q.icon}</span><b>${tE(q.title)}</b><small>${q.done ? '✓ KÉSZ' : `+${q.reward.xp} XP · ${q.reward.money} $`}</small>${canRe ? `<button class="sg-tm-re" onclick="teamReroll('${q.kind}')" title="Másik küldetést kérek">🔄</button>` : ''}</div>
+        return `<div class="sg-tm-q${q.done ? ' done' : ''}"><div class="sg-tm-qh"><span>${q.icon}</span><b>${tE(q.title)}</b><small>${q.done ? '✓ KÉSZ' : `+${q.reward.xp} XP · ${ftx(q.reward.money)}`}</small>${canRe ? `<button class="sg-tm-re" onclick="teamReroll('${q.kind}')" title="Másik küldetést kérek">🔄</button>` : ''}</div>
             <div class="sg-qs-bar"><i style="width:${pct}%"></i><span>${fmt(q.progress)} / ${fmt(q.target)} ${tE(q.unit)}</span></div>
             <small class="sg-so-muted">${tE(q.desc)}! · <b class="${(q.helpers || 0) >= (q.need || 2) ? 'ok' : ''}">👥 ${Math.min(q.helpers || 0, q.need || 2)} / ${q.need || 2} segítő</b>${!q.done && q.progress >= q.target && (q.helpers || 0) < (q.need || 2) ? ' – még kell segítő!' : ''}</small></div>`;
     }).join('');
-    h += `<div class="sg-tm-note">${t.allDone ? '🏆 Mind a 3 kész ezen a héten! Hétfőn újak jönnek.' : `🏆 Mind a háromért: még +${r.allBonus ? r.allBonus.xp : 300} XP és ${r.allBonus ? r.allBonus.money : 200} $.`}<br>Egy küldetés csak akkor teljesül, ha legalább ${(t.quests[0] && t.quests[0].need) || 3} különböző tag segít benne. A jutalmat az kapja, aki a héten bármivel hozzájárult. Hétfőn új küldetések jönnek.</div>`;
+    h += `<div class="sg-tm-note">${t.allDone ? '🏆 Mind a 3 kész ezen a héten! Hétfőn újak jönnek.' : `🏆 Mind a háromért: még +${r.allBonus ? r.allBonus.xp : 300} XP és ${ftx(r.allBonus ? r.allBonus.money : 200)}.`}<br>Egy küldetés csak akkor teljesül, ha legalább ${(t.quests[0] && t.quests[0].need) || 3} különböző tag segít benne. A jutalmat az kapja, aki a héten bármivel hozzájárult. Hétfőn új küldetések jönnek.</div>`;
     const s = t.stats || {};
     h += `<div class="sg-tm-stats"><div><b>${String(Math.round(s.km || 0))}</b><small>km közösen</small></div><div><b>${s.quests || 0}</b><small>csapatküldetés</small></div><div><b>${(s.weeks || 0) + 1}</b><small>hét együtt</small></div></div>`;
     h += teamBankHtml(st);
@@ -177,17 +177,17 @@ function teamHomeHtml(st) {
 }
 function teamBankHtml(st) {
     const t = st.team, r = st.teamRules || {};
-    const log = (t.bankLog || []).slice(0, 8).map(l => `<div><small>${teamAgo(l.t)}</small> <b class="${l.amount >= 0 ? 'in' : 'out'}">${l.amount >= 0 ? '+' : ''}${l.amount.toLocaleString('hu-HU')} $</b> ${tE(l.what)}${l.who ? ` · ${tE(l.who)}` : ''}</div>`).join('');
-    return `<div class="sg-so-h">🏦 CSAPATKASSZA</div><div class="sg-tm-bank"><div class="sg-tm-bal"><b>${(t.bank || 0).toLocaleString('hu-HU')} $</b><small>a csapat közös pénze</small></div>
-        <div class="sg-so-add"><input id="tm-dep" type="number" min="${r.depositMin || 10}" step="10" placeholder="Összeg ($)"><button class="ok" onclick="teamDeposit()">BEFIZETEK</button></div>
-        <small class="sg-so-muted">Bárki befizethet, kivenni nem lehet: a vezetők a csapatra költik (új címer, átnevezés, másik küldetés). Minden kész csapatküldetésért +${r.bankQuest || 50} $, mind a háromért még +${r.bankAll || 100} $ kerül a kasszába.</small>
+    const log = (t.bankLog || []).slice(0, 8).map(l => `<div><small>${teamAgo(l.t)}</small> <b class="${l.amount >= 0 ? 'in' : 'out'}">${l.amount >= 0 ? '+' : ''}${ftx(l.amount)}</b> ${tE(l.what)}${l.who ? ` · ${tE(l.who)}` : ''}</div>`).join('');
+    return `<div class="sg-so-h">🏦 CSAPATKASSZA</div><div class="sg-tm-bank"><div class="sg-tm-bal"><b>${ftx(t.bank || 0)}</b><small>a csapat közös pénze</small></div>
+        <div class="sg-so-add"><input id="tm-dep" type="number" min="${(r.depositMin || 10) * 100}" step="1000" placeholder="Összeg (Ft)"><button class="ok" onclick="teamDeposit()">BEFIZETEK</button></div>
+        <small class="sg-so-muted">Bárki befizethet, kivenni nem lehet: a vezetők a csapatra költik (új címer, átnevezés, másik küldetés). Minden kész csapatküldetésért +${ftx(r.bankQuest || 50)}, mind a háromért még +${ftx(r.bankAll || 100)} kerül a kasszába.</small>
         ${log ? `<div class="sg-tm-blog">${log}</div>` : ''}</div>`;
 }
 function teamDeposit() {
-    const i = document.getElementById('tm-dep'); const v = Math.floor(Number(i && i.value) || 0);
+    const i = document.getElementById('tm-dep'); const v = SurvivalMoney.toUnits(Number(i && i.value) || 0); // Ft-ban írja be (v0.1.53)
     if (v <= 0) return;
-    if (player && v > player.money) { if (typeof showToast === 'function') showToast(`⚠️ Csak ${player.money} $-od van.`); return; }
-    if (confirm(`Befizetsz ${v.toLocaleString('hu-HU')} $-t a csapatkasszába? Kivenni nem lehet.`)) { socket.emit('team_deposit', { amount: v }); i.value = ''; }
+    if (player && v > player.money) { if (typeof showToast === 'function') showToast(`⚠️ Csak ${ftx(player.money)}-od van.`); return; }
+    if (confirm(`Befizetsz ${ftx(v)}-ot a csapatkasszába? Kivenni nem lehet.`)) { socket.emit('team_deposit', { amount: v }); i.value = ''; }
 }
 function teamReroll(kind) {
     const q = socialState.team.quests.find(x => x.kind === kind); if (!q) return;
@@ -195,9 +195,9 @@ function teamReroll(kind) {
     const free = teamFreeLeft('team_reroll');
     let pay = 'bank';
     if (!free && r.crystals && p.crystals) {
-        const c = prompt(`Másik küldetés a(z) „${q.title}” helyett.\nFizetés: 1 = ${p.money} $ a kasszából, 2 = ${p.crystals} 💎`, '1');
+        const c = prompt(`Másik küldetés a(z) „${q.title}” helyett.\nFizetés: 1 = ${ftx(p.money)} a kasszából, 2 = ${p.crystals} 💎`, '1');
         if (c === null) return; pay = String(c).trim() === '2' ? 'crystal' : 'bank';
-    } else if (!confirm(`Másik küldetést kértek a(z) „${q.title}” helyett? Az új nulláról indul.\nÁra: ${free ? 'első alkalommal ingyenes' : `${p.money} $ a csapatkasszából`}.`)) return;
+    } else if (!confirm(`Másik küldetést kértek a(z) „${q.title}” helyett? Az új nulláról indul.\nÁra: ${free ? 'első alkalommal ingyenes' : `${ftx(p.money)} a csapatkasszából`}.`)) return;
     socket.emit('team_reroll', { kind, pay });
 }
 function teamMembersHtml(st) {
@@ -295,7 +295,7 @@ function socialTeamInvite() { const i = document.getElementById('so-team-inv'); 
 function teamManageHtml(st) {
     const t = st.team, owner = t.role === 'owner', S = TM();
     let h = '';
-    h += `<div class="sg-tm-note">🏦 Csapatkassza: <b>${(t.bank || 0).toLocaleString('hu-HU')} $</b> · 🔄 Másik csapatküldetés a Csapat fülön (${teamPriceText('team_reroll')}, hetente legfeljebb ${t.rerollMax || 3}×).</div>`;
+    h += `<div class="sg-tm-note">🏦 Csapatkassza: <b>${ftx(t.bank || 0)}</b> · 🔄 Másik csapatküldetés a Csapat fülön (${teamPriceText('team_reroll')}, hetente legfeljebb ${t.rerollMax || 3}×).</div>`;
     h += `<div class="sg-so-h">JELENTKEZŐK (${(t.requests || []).length})</div>`;
     h += (t.requests || []).length ? t.requests.map(r => `<div class="sg-tm-req"><div class="sg-so-who"><b>${tE(r.name)}</b><small>${r.level}. szint · ${teamAgo(r.t)}</small>${r.msg ? `<em>„${tE(r.msg)}”</em>` : ''}</div>
         <button class="ok" onclick="socket.emit('team_accept',{name:'${tJ(r.name)}'})">FELVESZEM</button><button onclick="socket.emit('team_reject',{name:'${tJ(r.name)}'})">✕</button></div>`).join('')

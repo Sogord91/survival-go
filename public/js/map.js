@@ -384,7 +384,8 @@ function buildingMarkerIcon(bData, state) {
     if (bData.type === 'Partnerhely' && typeof partnerMarkerIcon === 'function' && state !== 'cache') { const pi = partnerMarkerIcon(bData, state); if (pi) return pi; }
     // v0.1.47: a műhely / olvasztó / edzőterem kis jelvényt kap (kifosztva is használható)
     const ti = SurvivalBuildings.typeInfo(bData.type), st = SurvivalBuildings.stationsAt(bData); // csak néhány épület műhely / olvasztó
-    const badgeEmoji = ti.gym ? '💪' : st.includes('smelter') && !st.includes('workshop') ? '🔥' : st.length ? '🔨' : '';
+    const svc = !SurvivalBuildings.isBank(bData.type) && SurvivalBuildings.traderAt(bData) ? '💰' : ''; // kereskedő (v0.1.53; a bank saját ikont kap)
+    const badgeEmoji = svc || (ti.gym ? '💪' : st.includes('smelter') && !st.includes('workshop') ? '🔥' : st.length ? '🔨' : '');
     const badge = badgeEmoji && typeof sgEmojiIcon === 'function' ? `<span class="sg-poi-badge">${sgEmojiIcon(badgeEmoji, 'sg-poi-badge-img')}</span>` : '';
     const mk = (ring, emoji, extra) => {
         ring = poiRing(ring);
@@ -481,7 +482,8 @@ function interactWithBuilding(b) {
 
     // v0.1.47: műhely / olvasztó / edzőterem: körmenü (átkutatás, műhely, olvasztó, edzés)
     const tInfo = SurvivalBuildings.typeInfo(b.type);
-    if (!b.__direct && (SurvivalBuildings.stationsAt(b).length || tInfo.gym) && typeof radialMenu === 'function') { buildingActions(b, tInfo); return; }
+    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b); // bank / kereskedő (v0.1.53)
+    if (!b.__direct && (SurvivalBuildings.stationsAt(b).length || tInfo.gym || svc) && typeof radialMenu === 'function') { buildingActions(b, tInfo); return; }
     b.__direct = false;
 
     // Otthagyott zsákmány: a Zsákmány ablak nyílik (a megtalálójának ingyenes, másnak egy kutatásnyi fáradtság)
@@ -548,6 +550,8 @@ function buildingActions(b, info) {
     const items = [{ ic: '🔍', t: locked ? 'Kifosztva' : 'Átkutatás', js: 'window.__actB.__direct=true;interactWithBuilding(window.__actB)' }];
     SurvivalBuildings.stationsAt(b).forEach(s => items.push({ ic: s === 'smelter' ? '🔥' : '🔨', t: SurvivalBuildings.STATION_LABELS[s], js: `openStation(window.__actB,'${s}')` }));
     if (info.gym) items.push({ ic: '💪', t: 'Edzés', js: 'trainStart(window.__actB)' });
+    if (SurvivalBuildings.isBank(b.type)) items.push({ ic: '🏦', t: 'Bank', js: 'openBank(window.__actB)' });
+    if (SurvivalBuildings.traderAt(b)) items.push({ ic: '💰', t: 'Kereskedő', js: 'openTrader(window.__actB)' });
     items.push({ ic: '❌', t: 'Mégse', js: '' });
     const iconName = (window.SG_EMOJI && SG_EMOJI[String(info.icon).replace(/\ufe0f/g, '')]) || 'house';
     radialMenu({ img: `/images/icons/${iconName}.webp`, title: b.name || b.type, sub: b.type.split(' / ')[0] }, items, x, y);

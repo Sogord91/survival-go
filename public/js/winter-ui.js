@@ -149,7 +149,7 @@ function wheelReveal(d) {
         ${jackpot ? '<div class="sg-wr-jack">JACKPOT!</div>' : ''}
         <div class="sg-wr-pop">${art}</div>
         <div class="sg-adv-rn">${p.rare ? ({ rare: 'RITKA', epic: 'EPIKUS', legendary: 'LEGENDÁS', jackpot: '💎 100 KRISTÁLY' })[p.rare] : 'NYEREMÉNY'}</div>
-        <div class="sg-adv-rnames">${escapeAttr(p.label)}${d.dup ? `<br><small>Ez már megvolt – helyette +${d.dup} $</small>` : ''}${d.note ? `<br><small>${escapeAttr(d.note)}</small>` : ''}</div>
+        <div class="sg-adv-rnames">${escapeAttr(p.label)}${d.dup ? `<br><small>Ez már megvolt – helyette +${ftx(d.dup)}</small>` : ''}${d.note ? `<br><small>${escapeAttr(d.note)}</small>` : ''}</div>
         <button class="sg-tu-big" style="margin-top:12px">${jackpot ? 'HIHETETLEN!' : 'SZUPER!'}</button></div></div>`);
     if (typeof playSound === 'function') playSound('win');
     if (navigator.vibrate) { try { navigator.vibrate(jackpot ? [60, 80, 60, 80, 200] : 40); } catch (e) {} }
@@ -235,7 +235,7 @@ socket.on('gift_result', (d) => {
         const pieces = [];
         (d.contents || []).forEach(c => {
             (c.items || []).forEach(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; pieces.push(`<span title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`); });
-            if (c.money) pieces.push(`<span class="sg-dc-money">💰<b>${c.money}</b></span>`);
+            if (c.money) pieces.push(`<span class="sg-dc-money">💰<b>${ftx(c.money)}</b></span>`);
             if (c.xp) pieces.push(`<span class="sg-dc-money">⭐<b>${c.xp}</b></span>`);
         });
         document.getElementById('gift-body').innerHTML = `<div class="sg-adv-stage" onclick="closeGift()"><div class="sg-adv-rays on${d.kind === 'gold' ? ' gold' : ''}"></div>

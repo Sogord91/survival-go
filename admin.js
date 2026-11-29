@@ -2,6 +2,7 @@
 // Az admin oldal (/admin) adatai és műveletei, az eseménynapló, a bejelentések, a hibajelentések,
 // az élő játékbeállítások (eventek) és a tiltások. Admin az, akinek a neve szerepel az ADMIN_USERS
 // környezeti változóban (vesszővel elválasztva) – a belépés a játék saját tokenjével történik.
+const { ftx } = require('./public/js/money.js'); // forint kijelzés (v0.1.53)
 const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
@@ -463,7 +464,7 @@ function setup(c) {
                 g.items.forEach(i => ctx.pushItem(p, i.key, i.count));
                 p.money = Math.max(0, num(p.money) + g.money);
                 if (g.xp) ctx.grantXp(p, g.xp, true);
-                const parts = [...g.items.map(i => `${ctx.itemDatabase[i.key].name} ×${i.count}`), g.money ? `${g.money} $` : '', g.xp ? `${g.xp} XP` : ''].filter(Boolean);
+                const parts = [...g.items.map(i => `${ctx.itemDatabase[i.key].name} ×${i.count}`), g.money ? `${ftx(g.money)}` : '', g.xp ? `${g.xp} XP` : ''].filter(Boolean);
                 return { message: `🎁 Ajándék az adminisztrátortól: ${parts.join(', ')}${g.note ? ' – ' + g.note : ''}` };
             }
             if (action === 'heal') {

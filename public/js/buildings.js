@@ -12,6 +12,9 @@
         'Kisbolt / Trafik':                              { icon: '🏪', color: '#14b8a6', groups: ['grocery', 'drinks', 'smallgoods'], empty: 0.40, encounter: 0.05 },
         'Barkácsáruház':                                 { icon: '🛠️', color: '#d97706', groups: ['hardware', 'tools'], empty: 0.40, encounter: 0.05 },
         'Étterem / Kávézó / Fagyizó / Csárda':           { icon: '☕', color: '#ec4899', groups: ['kitchen', 'drinks'], empty: 0.40, encounter: 0.05 },
+        // v0.1.53: bank (a számlán lévő pénz halál után is megmarad) és piac (mindig van kereskedő); nincs bennük ellenség
+        'Bank / Pénzintézet':                            { icon: '🏦', color: '#3b6e8f', groups: ['office', 'valuables'], empty: 0.55, encounter: 0, bank: true },
+        'Piac / Vásárcsarnok':                           { icon: '🛒', color: '#5d8a3a', groups: ['grocery', 'farm', 'smallgoods'], empty: 0.45, encounter: 0 },
         'Benzinkút / Kút':                               { icon: '⛽', color: '#dc2626', groups: ['drinks', 'smallgoods', 'auto'], empty: 0.40, encounter: 0.05 },
         'Kocsma / Pub / Söröző':                         { icon: '🍺', color: '#f97316', groups: ['drinks', 'kitchen'], empty: 0.40, encounter: 0.05 },
         'Gyógyszertár':                                  { icon: '💊', color: '#ef4444', groups: ['medical'], empty: 0.40, encounter: 0.05 },
@@ -136,6 +139,8 @@
         if (tags.building === 'warehouse' || tags.building === 'industrial') return 'Elhagyatott raktár';
         if (tags.industrial || tags.building === 'factory') return 'Ipari létesítmény / Gyár';
         if (tags.amenity === 'fuel') return 'Benzinkút / Kút';
+        if (tags.amenity === 'bank' || tags.amenity === 'bureau_de_change') return 'Bank / Pénzintézet'; // v0.1.53
+        if (tags.amenity === 'marketplace') return 'Piac / Vásárcsarnok';
         if (tags.building === 'garages' || tags.amenity === 'parking') return 'Garázs';
         if (tags.landuse === 'garages') return 'Autóbontó / Roncstelep';
         if (tags.railway === 'station' || tags.building === 'train_station') return 'Vasútállomás / Rendezőpályaudvar';
@@ -257,6 +262,11 @@
     // Nem minden szerviz / gyár műhely: csak minden ~5. műhely és minden ~8. olvasztó (az épület azonosítójából, így mindig ugyanaz)
     const STATION_CHANCE = { workshop: 20, smelter: 12 }; // százalék
     function idHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+    // KERESKEDŐ (v0.1.53): a piacon mindig, néhány benzinkúton, pályaudvaron, plázában, motelben is (az azonosítóból)
+    const TRADER_CHANCE = { 'Piac / Vásárcsarnok': 100, 'Vasútállomás / Rendezőpályaudvar': 35, 'Bevásárlóközpont / Pláza': 40, 'Motel / Kamionos pihenő': 25, 'Benzinkút / Kút': 15 };
+    function traderAt(b) { return !!(b && b.id && TRADER_CHANCE[b.type] && idHash(b.id + ':trader') % 100 < TRADER_CHANCE[b.type]); }
+    function isBank(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].bank); }
+    const SERVICE_ZONE_METERS = 75; // a bank és a kereskedő körül biztonságos zóna (nincs PvP)
     function stationsAt(b) {
         if (!b || !b.id) return [];
         return stationsOf(b.type).filter(s => idHash(b.id + ':' + s) % 100 < (STATION_CHANCE[s] || 0));
@@ -294,6 +304,9 @@
     // Az épület átkutatásának eredménye: [{ key, count }, ...] (üres, ha nem találtál semmit).
     // A darabszám a tárgy "lootCount" mezőjéből jön (pl. lőszer 5-15), alapból 1.
     // opts.emptyFactor: az üres esély szorzója (pl. 0.5 győzelem után)
+    // v0.1.52: valamivel kevesebb étel és ital az épületekben (a játékosok túl sokat találtak; a friss étel romlik is). A kiválasztott étel ennyi
+    // eséllyel marad meg, különben az a hely üres – a többi zsákmány esélye nem változik. A partnerhelyek külön dobnak.
+    const FOOD_KEEP = { food: 0.7, drink: 0.75 };
     function rollLoot(type, itemDatabase, random, opts) {
         random = random || Math.random;
         const info = typeInfo(type);
@@ -304,6 +317,8 @@
         const found = [];
         for (let i = 0; i < picks; i++) {
             const key = weightedPick(table, random);
+            const keep = FOOD_KEEP[itemDatabase[key].type];
+            if (keep !== undefined && random() > keep) continue;
             const range = itemDatabase[key].lootCount;
             const count = Array.isArray(range)
                 ? range[0] + Math.floor(random() * (range[1] - range[0] + 1))
@@ -359,7 +374,7 @@
     const api = {
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
-        buildingId, parseBuildingId, classifyBuilding, displayName, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, haversine, cleanBounds, elementPosition, distanceToBuilding,
+        buildingId, parseBuildingId, classifyBuilding, displayName, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, isBank, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,
         CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance
     };

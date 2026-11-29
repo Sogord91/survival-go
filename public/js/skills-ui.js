@@ -66,12 +66,12 @@ function skillRespecHtml(st) {
     if (pr.free) return `<div class="sg-sk-respec"><div>Újraosztás: az első <b>ingyenes</b>, bármikor felhasználhatod.</div>
         <button class="sg-sk-rb" onclick="skillRespec('free')">⟲ INGYENES ÚJRAOSZTÁS</button></div>`;
     return `<div class="sg-sk-respec"><div>Újraosztás (a szinteddel drágul):</div>
-        <button class="sg-sk-rb" onclick="skillRespec('money')">⟲ ${pr.money} $</button>
+        <button class="sg-sk-rb" onclick="skillRespec('money')">⟲ ${ftx(pr.money)}</button>
         ${skillCrystals ? `<button class="sg-sk-rb" onclick="skillRespec('crystal')">⟲ 💎 ${pr.crystals} kristály</button>` : ''}</div>`;
 }
 function skillRespec(pay) {
     const pr = skillPrice || {};
-    const what = pay === 'free' ? 'az ingyenes újraosztást' : pay === 'money' ? `${pr.money} $-t` : `${pr.crystals} kristályt`;
+    const what = pay === 'free' ? 'az ingyenes újraosztást' : pay === 'money' ? `${ftx(pr.money)}-ot` : `${pr.crystals} kristályt`;
     const box = document.getElementById('skills-confirm');
     box.innerHTML = `<div class="sg-sk-conf">Minden elosztott pontod visszakapod, és újra eloszthatod. Ez ${what} használja fel.
         <div style="display:flex;gap:8px;margin-top:8px"><button class="sg-sk-rb" onclick="skillConfirmNo()">MÉGSE</button>

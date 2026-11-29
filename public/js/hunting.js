@@ -33,7 +33,7 @@
     const WATER_RANGE = 45;          // ennyin belül kell lenni a vízparthoz
     const WAIT_MIN_S = 30, WAIT_MAX_S = 70;   // ennyi ideig tart, mire kapás van
     const LATE_S = 120;              // ha ennél később húzod ki, a hal leakad
-    const BAITS = ['worms', 'bread_loaf', 'tortilla', 'raw_game_meat'];
+    const BAITS = ['worms', 'spoiled_food', 'bread_loaf', 'tortilla', 'raw_game_meat'];
     const CATCH = [                  // [tárgy, súly]
         ['fish_crucian', 40], ['fish_carp', 28], ['fish_pike', 14], ['fish_catfish', 5], ['old_boot', 9], ['message_bottle', 2], ['map_piece', 2]
     ];
@@ -43,14 +43,14 @@
         rabbit_carcass:   { meat: ['raw_game_meat', 1], pelt: 'rabbit_fur', bones: 0, trophy: ['rabbit_foot', 0.2] },
         pheasant_carcass: { meat: ['raw_game_meat', 1], extra: { feather: 4 }, bones: 0 },
         fox_carcass:      { meat: ['raw_game_meat', 1], pelt: 'fox_fur', bones: 1, trophy: ['fox_trophy', 0.35] },
-        deer_carcass:     { meat: ['raw_game_meat', 4], pelt: 'deer_hide', bones: 3, trophy: ['deer_trophy', 0.5] },
-        boar_carcass:     { meat: ['raw_pork', 5], pelt: 'boar_hide', bones: 3, extra: { lard: 1 }, trophy: ['boar_trophy', 0.5] },
-        hound_carcass:    { meat: ['raw_mutant_meat', 2], pelt: 'hound_hide', bones: 2, trophy: ['hound_trophy', 0.25] },
+        deer_carcass:     { meat: ['raw_game_meat', 3], pelt: 'deer_hide', bones: 3, trophy: ['deer_trophy', 0.5] },
+        boar_carcass:     { meat: ['raw_pork', 3], pelt: 'boar_hide', bones: 3, extra: { lard: 1 }, trophy: ['boar_trophy', 0.5] },
+        hound_carcass:    { meat: ['raw_mutant_meat', 1], pelt: 'hound_hide', bones: 2, trophy: ['hound_trophy', 0.25] },
         chicken_carcass:  { meat: ['raw_chicken', 1], extra: { feather: 3 }, bones: 0 },
         goose_carcass:    { meat: ['raw_chicken', 2], extra: { feather: 5, lard: 1 }, bones: 0 },
-        goat_carcass:     { meat: ['raw_game_meat', 3], pelt: 'leather', bones: 2 },
-        pig_carcass:      { meat: ['raw_pork', 4], pelt: 'leather', bones: 2, extra: { lard: 2 } },
-        cow_carcass:      { meat: ['raw_beef', 6], pelt: 'leather', bones: 4, extra: { leather: 1 } }
+        goat_carcass:     { meat: ['raw_game_meat', 2], pelt: 'leather', bones: 2 },
+        pig_carcass:      { meat: ['raw_pork', 3], pelt: 'leather', bones: 2, extra: { lard: 2 } },
+        cow_carcass:      { meat: ['raw_beef', 4], pelt: 'leather', bones: 4, extra: { leather: 1 } }
     };
     const SKIN_TOOLS = ['hunting_knife', 'forged_knife', 'knife', 'butcher_cleaver', 'machete', 'multitool'];
 
@@ -75,7 +75,7 @@
         fish_pike:    { min: 0.8, max: 12, base: 2, extra: 2 },
         fish_catfish: { min: 3, max: 35, base: 3, extra: 2 }
     };
-    const KG_PER_PORTION = 0.6, MAX_PORTIONS = 12;    // sütés: ennyi kg = 1 adag, legfeljebb ennyi adag egy sütésből
+    const KG_PER_PORTION = 1, MAX_PORTIONS = 8; // v0.1.52: 0,6 kg / 12 adag helyett (túl sok étel volt)    // sütés: ennyi kg = 1 adag, legfeljebb ennyi adag egy sütésből
     const RAW_HUNGER_PER_KG = 15, RAW_HUNGER_MIN = 4, RAW_HUNGER_MAX = 35; // nyersen
     const FIGHT_LIVES = 2;                          // ennyi hibánál szakad el / úszik el
     const FIGHT_DELAY_MS = [900, 2600];             // a húzás jó pillanata ennyi idő múlva nyílik

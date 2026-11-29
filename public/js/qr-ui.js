@@ -13,7 +13,7 @@ function qrShow(d) {
     const m = document.getElementById('qr-modal'); if (!m) { if (typeof showToast === 'function') showToast(d.message); return; }
     document.getElementById('qr-body').innerHTML = d.success
         ? `<div class="sg-qr-big">📮</div><b>MATRICA BEVÁLTVA!</b>${d.label ? `<small>${escapeAttr(d.label)}</small>` : ''}
-           <div class="sg-qr-rew"><span>+${d.xp} XP</span><span>+${d.money} $</span></div>
+           <div class="sg-qr-rew"><span>+${d.xp} XP</span><span>+${ftx(d.money)}</span></div>
            <p>Ez volt a ${d.count}. matricád. Keress továbbiakat – mindegyik egyszer ad jutalmat!</p>`
         : `<div class="sg-qr-big">${d.already ? '🔎' : '⚠️'}</div><b>${d.already ? 'EZ MÁR MEGVAN' : 'NEM SIKERÜLT'}</b><p>${escapeAttr(d.message || '')}</p>`;
     m.classList.remove('hidden');

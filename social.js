@@ -2,6 +2,7 @@
 // KÖZÖSSÉG (v0.1.21): meghívás ("Hozd a barátod"), barátlista napi ajándékkal, csapatok közös heti céllal,
 // közösségi oldalak jutalma, megosztás jutalma, nyilvános fa-lista.
 'use strict';
+const { ftx } = require('./public/js/money.js'); // forint kijelzés (v0.1.53)
 const crypto = require('crypto');
 
 const REF_LEVEL = 5;                                   // ennyi szintet kell elérnie a meghívottnak a jutalomhoz
@@ -57,7 +58,7 @@ function setup(ctx) {
             p.money += r.money || 0;
             if (r.xp) grantXp(p, r.xp);
             if (extra) extra(p);
-            queueNotice(user, `${note} +${r.xp || 0} XP, +${r.money || 0} $`);
+            queueNotice(user, `${note} +${r.xp || 0} XP, +${ftx(r.money || 0)}`);
             return {};
         }).catch(() => null);
         if (res && res.p && activePlayers[user]) sendPlayerState(user, res.p);
@@ -105,7 +106,7 @@ function setup(ctx) {
         await reward(inviter, REF_REWARD_INVITER, `🤝 ${username} elérte az ${REF_LEVEL}. szintet, a meghívásod jutalma:`);
         const title = REF_TITLES.find(t => t.at === done);
         if (title && prem()) { try { await prem().grantCosmetic(inviter, title.key); emitTo(inviter, 'player_notice', { message: '🏅 Új cím a Gyűjteményedben a toborzásért!' }); } catch (e) { /* */ } }
-        notify(inviter, '🤝 Megjött a meghívásod jutalma!', `${username} elérte az ${REF_LEVEL}. szintet: +${REF_REWARD_INVITER.xp} XP, +${REF_REWARD_INVITER.money} $.`);
+        notify(inviter, '🤝 Megjött a meghívásod jutalma!', `${username} elérte az ${REF_LEVEL}. szintet: +${REF_REWARD_INVITER.xp} XP, +${ftx(REF_REWARD_INVITER.money)}.`);
         Admin.logEvent('referral_reward', inviter, { invited: username, done });
     }
 
@@ -282,7 +283,7 @@ function setup(ctx) {
             await PlayerModel.updateOne({ username }, { socialClaimed: got.concat([k]) });
             await reward(username, SOCIAL_REWARD, `${pl.icon} Köszönjük, hogy benéztél: ${pl.name}!`);
             Admin.logEvent('social_claim', username, { platform: k });
-            ok('social_result', `${pl.icon} Jutalom: +${SOCIAL_REWARD.xp} XP, +${SOCIAL_REWARD.money} $`); return sendAll();
+            ok('social_result', `${pl.icon} Jutalom: +${SOCIAL_REWARD.xp} XP, +${ftx(SOCIAL_REWARD.money)}`); return sendAll();
         }));
         socket.on('share_done', guard(async (d) => {
             const kind = String(d.kind || 'card').slice(0, 20), today = DAY(Date.now());
@@ -301,7 +302,7 @@ function setup(ctx) {
             if (u && u.shareDay === today) return ok('social_result', '📸 Köszönjük a megosztást!');
             await PlayerModel.updateOne({ username }, { shareDay: today });
             await reward(username, SHARE_REWARD, '📸 Köszönjük a megosztást! Napi megosztási jutalom:');
-            ok('social_result', `📸 Napi megosztási jutalom: +${SHARE_REWARD.xp} XP, +${SHARE_REWARD.money} $`); return sendAll();
+            ok('social_result', `📸 Napi megosztási jutalom: +${SHARE_REWARD.xp} XP, +${ftx(SHARE_REWARD.money)}`); return sendAll();
         }));
     }
 

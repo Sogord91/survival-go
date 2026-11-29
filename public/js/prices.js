@@ -14,6 +14,11 @@
         shelter_move: { name: 'Menedék költöztetése', icon: '🏠', money: 500, crystals: 50, free: true, from: 'player' }
     };
     const KEYS = Object.keys(ITEMS);
+    // pénz kiírása forintban (money.js; 1 egység = 100 Ft, v0.1.53)
+    function fx(v) {
+        const M = (typeof window !== 'undefined' && window.SurvivalMoney) || (typeof require === 'function' ? require('./money.js') : null);
+        return M ? M.ftx(v) : `${v * 100} Ft`;
+    }
     const LIMIT = 1000000;
 
     function clampN(v, d) { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(LIMIT, n)) : d; }
@@ -27,11 +32,11 @@
         });
         return out;
     }
-    // szöveg a gombokhoz: "ingyenes (első alkalom)" / "300 $ a csapatkasszából"
+    // szöveg a gombokhoz: "ingyenes (első alkalom)" / "30 000 Ft a csapatkasszából"
     function label(p, usedFree, crystalsOn) {
         if (p.free && !usedFree) return 'első alkalommal ingyenes';
         const parts = [];
-        if (p.money) parts.push(`${p.money.toLocaleString('hu-HU')} $${p.from === 'bank' ? ' a csapatkasszából' : ''}`);
+        if (p.money) parts.push(`${fx(p.money)}${p.from === 'bank' ? ' a csapatkasszából' : ''}`);
         if (crystalsOn && p.crystals) parts.push(`${p.crystals} 💎`);
         return parts.length ? parts.join(' vagy ') : 'ingyenes';
     }

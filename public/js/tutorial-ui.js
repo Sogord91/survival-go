@@ -128,7 +128,7 @@ function dailyStripHtml() {
         const items = r.items.map(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }).join('');
         return `<div class="sg-d-day${claimed ? ' got' : ''}${today ? ' today' : ''}${r.day === 7 ? ' big' : ''}">
             <div class="sg-d-n">${r.day}. NAP</div><div class="sg-d-items">${items}</div>
-            <div class="sg-d-xp">+${r.xp} XP${r.money ? ` · ${r.money} $` : ''}</div>${claimed ? '<i class="sg-d-ok">✓</i>' : ''}</div>`;
+            <div class="sg-d-xp">+${r.xp} XP${r.money ? ` · ${ftx(r.money)}` : ''}</div>${claimed ? '<i class="sg-d-ok">✓</i>' : ''}</div>`;
     }).join('');
 }
 function dailyButtonHtml() {
@@ -162,7 +162,7 @@ function showDailyCrate(phase, day) {
         return;
     }
     const pieces = r.items.map((it, k) => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span style="--k:${k}" title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; });
-    if (r.money) pieces.push(`<span style="--k:${pieces.length}" class="sg-dc-money">💰<b>${r.money}</b></span>`);
+    if (r.money) pieces.push(`<span style="--k:${pieces.length}" class="sg-dc-money">💰<b>${ftx(r.money)}</b></span>`);
     const names = r.items.map(it => `${it.count > 1 ? it.count + ' ' : ''}${escapeAttr((itemDatabase[it.key] || { name: it.key }).name)}`).join(', ');
     const next = SurvivalDaily.REWARDS[r.day % SurvivalDaily.REWARDS.length];
     ov.innerHTML = `<div class="sg-adv-stage" onclick="closeDailyCrate()"><div class="sg-adv-rays on${big ? ' gold' : ''}"></div>
@@ -170,7 +170,7 @@ function showDailyCrate(phase, day) {
         <div class="sg-adv-items big pop">${pieces.join('')}</div>
         <div class="sg-adv-rn">${r.day}. NAP${big ? ' · NAGY CSOMAG!' : ''}</div>
         <div class="sg-adv-rnames">${names}</div>
-        <div class="sg-adv-rxp">+${r.xp} XP${r.money ? ` · +${r.money} $` : ''}</div>
+        <div class="sg-adv-rxp">+${r.xp} XP${r.money ? ` · +${ftx(r.money)}` : ''}</div>
         <div class="sg-dc-streak">${Array.from({ length: SurvivalDaily.REWARDS.length }, (_, k) => `<i class="${k < r.day ? 'on' : ''}"></i>`).join('')}</div>
         <div class="sg-dc-next">${next.day === 1 ? 'Teljes a hét! Holnap újra az 1. nap jön.' : `Holnap: ${next.day}. nap – ne hagyd ki, különben elölről kezdődik!`}</div>
         <button class="sg-tu-big" style="margin-top:10px">SZUPER!</button></div>`;

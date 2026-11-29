@@ -195,7 +195,7 @@ function openShelterClaimFor(b) {
         ${row(near, dist === null ? 'Várd meg a GPS-t' : near ? `Itt vagy (${dist} m)` : `Túl messze: ${dist} m (legfeljebb ${S.RANGE_METERS} m)`)}
         ${row(kits > 0, `<span class="sg-shc-kit">${kitImg}</span>${escapeAttr(kit ? kit.name : 'Menedékalapító Csomag')}: ${kits} db ${kits > 0 ? '(1 elfogy)' : '– barkácsolható: Barkács → Menedék'}`)}
         ${sh ? row(coolLeft <= 0, coolLeft <= 0 ? 'Költözhetsz: a raktár és az építmények veled jönnek' : `Költözni ${Math.ceil(coolLeft / 86400000)} nap múlva lehet`) : ''}
-        ${sh && mv ? row(canPay, mv.free ? '🎁 Az első költözés ingyenes' : `Költözés ára: ${mv.money.toLocaleString('hu-HU')} $${mv.crystalsOn && mv.crystals ? ` vagy ${mv.crystals} 💎` : ''} (neked ${money.toLocaleString('hu-HU')} $ van)`) : ''}
+        ${sh && mv ? row(canPay, mv.free ? '🎁 Az első költözés ingyenes' : `Költözés ára: ${ftx(mv.money)}${mv.crystalsOn && mv.crystals ? ` vagy ${mv.crystals} 💎` : ''} (neked ${ftx(money)} van)`) : ''}
         <p class="sg-sh-dim" style="margin-top:6px">A menedékedet a térképen mindenki látja, a neveddel együtt.</p>`;
     const ok = near && kits > 0 && (!sh || coolLeft <= 0) && canPay;
     const yes = document.getElementById('shelter-claim-yes');
@@ -215,7 +215,7 @@ function confirmShelterClaim() {
     const mv = shelterMovePrice(myShelter());
     let pay = 'money';
     if (mv && !mv.free && mv.crystalsOn && mv.crystals) {
-        const c = prompt(`Költözés ára:\n1 = ${mv.money} $\n2 = ${mv.crystals} 💎`, (player && player.money >= mv.money) ? '1' : '2');
+        const c = prompt(`Költözés ára:\n1 = ${ftx(mv.money)}\n2 = ${mv.crystals} 💎`, (player && player.money >= mv.money) ? '1' : '2');
         if (c === null) return;
         pay = String(c).trim() === '2' ? 'crystal' : 'money';
     }
@@ -345,7 +345,7 @@ function renderShelterModal() {
             const slot = sh.stash[i];
             if (!slot) { grid += '<div class="inv-tile empty"></div>'; continue; }
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
-            grid += `<button class="inv-tile" data-src="stash" data-index="${i}" ${near ? `onclick="shelterTileClick('stash', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – kivétel">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}</button>`;
+            grid += `<button class="inv-tile" data-src="stash" data-index="${i}" ${near ? `onclick="shelterTileClick('stash', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – kivétel">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         let bag = '';
         const inv = player.inventory || [];
@@ -353,7 +353,7 @@ function renderShelterModal() {
             const slot = inv[i];
             if (!slot) { bag += '<div class="inv-tile empty"></div>'; continue; }
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
-            bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}</button>`;
+            bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
             <div class="sg-sh-sect"><span>RAKTÁR · halál után is megmarad</span><span class="mono">${sh.stash.length} / ${cap}</span></div>

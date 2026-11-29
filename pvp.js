@@ -10,6 +10,7 @@
 // • Minden lövést hallanak a környéken (500 m): irány és távolság szerint.
 // • Válaszidő: 20 mp; aki nem lép (zsebben a telefon, kilépett), helyette a játék lő vissza.
 'use strict';
+const { ftx } = require('./public/js/money.js'); // forint kijelzés (v0.1.53)
 const crypto = require('crypto');
 
 const R = {
@@ -74,6 +75,7 @@ function setup(ctx) {
         const z = settings.safeZones.find(z => haversine(z.lat, z.lng, pos.lat, pos.lng) <= z.r);
         if (z) return z;
         if (ctx.partnerZoneAt) { const pz = ctx.partnerZoneAt(pos); if (pz) return pz; } // partnerhely körül (v0.1.51)
+        if (ctx.serviceZoneAt) { const sz = ctx.serviceZoneAt(pos); if (sz) return sz; } // bank és kereskedő körül (v0.1.53)
         if (settings.squares.on && ctx.squareAt) {
             try { const t = await ctx.squareAt(pos, settings.squares.r); if (t) return { name: `${t.name} főtere`, lat: t.lat, lng: t.lng, r: settings.squares.r }; } catch (e) { /* ha nem érhető el, nem védünk */ }
         }
@@ -427,7 +429,7 @@ function setup(ctx) {
         if (ra && ra.p) sendPlayerState(f.a, ra.p);
         if (lost.length) await makeBag(f.a, null, lost, 0, activePlayers[f.a] || f);
         const names = taken.map(t => `${(itemDatabase[t.key] || {}).name || t.key}${t.count > 1 ? ` ×${t.count}` : ''}`).join(', ') || 'semmi';
-        log(f, `🤝 ${f.a} elvitte: ${names}${money ? ` és ${money} $` : ''}.${lost.length ? ' (Ami nem fért el nála, zsákban maradt a földön.)' : ''}`, 'info');
+        log(f, `🤝 ${f.a} elvitte: ${names}${money ? ` és ${ftx(money)}` : ''}.${lost.length ? ' (Ami nem fért el nála, zsákban maradt a földön.)' : ''}`, 'info');
         return finish(f, 'a', 'surrender', null, { names, money });
     }
 
@@ -481,8 +483,8 @@ function setup(ctx) {
             end[fleer === 'a' ? 'd' : 'a'] = { result: 'fled', text: `${runner} elmenekült.` };
             Admin.logEvent('pvp_flee', runner, { from: other, rounds: f.round });
         } else if (how === 'surrender') {
-            end.a = { result: 'gotSurrender', text: `${D} megadta magát. Elvitted: ${extra.names}${extra.money ? `, ${extra.money} $` : ''}.` };
-            end.d = { result: 'surrendered', text: `Megadtad magad. ${A} elvitte: ${extra.names}${extra.money ? `, ${extra.money} $` : ''}. A viselt felszerelésed megmaradt.` };
+            end.a = { result: 'gotSurrender', text: `${D} megadta magát. Elvitted: ${extra.names}${extra.money ? `, ${ftx(extra.money)}` : ''}.` };
+            end.d = { result: 'surrendered', text: `Megadtad magad. ${A} elvitte: ${extra.names}${extra.money ? `, ${ftx(extra.money)}` : ''}. A viselt felszerelésed megmaradt.` };
             pairCool.set(pairKey(A, D), now() + R.PAIR_COOLDOWN_MS);
             Admin.logEvent('pvp_surrender', D, { to: A, money: extra.money });
         } else {
@@ -560,7 +562,7 @@ function setup(ctx) {
         socket.on('bag_take', guard(async (d) => {
             const r = await bagTake(me, String(d.id || ''), d.idx === 'all' ? 'all' : Number(d.idx));
             if (r.error) return res(r);
-            res({ message: `🎒 Felvetted: ${[...r.got, r.money ? `${r.money} $` : ''].filter(Boolean).join(', ') || 'semmi'}${r.full ? ' (nem fért el minden)' : ''}` });
+            res({ message: `🎒 Felvetted: ${[...r.got, r.money ? `${ftx(r.money)}` : ''].filter(Boolean).join(', ') || 'semmi'}${r.full ? ' (nem fért el minden)' : ''}` });
             const o = await bagOpen(me, d.id); socket.emit('bag_view', o.error ? null : o.bag);
             socket.emit('pvp_bags', await bagsNear(me));
         }));
@@ -580,7 +582,7 @@ function setup(ctx) {
         return { message: `PvP beállítások mentve (${settings.enabled ? 'bekapcsolva' : 'KIKAPCSOLVA'}, ${settings.safeZones.length} biztonságos zóna${settings.squares.on ? `, főterek ${settings.squares.r} m-es körben védettek` : ', főterek NEM védettek'}).` };
     }
 
-    return { attach, start, act, pickDone, bagTake, bagOpen, bagsNear, inFight: (n) => fightOf.has(n), banditUntil, adminState, adminSave, R, _fights: fights, settings: () => settings };
+    return { attach, start, act, pickDone, dropBag: (owner, money, pos, items) => makeBag(owner, null, items || [], money, pos), bagTake, bagOpen, bagsNear, inFight: (n) => fightOf.has(n), banditUntil, adminState, adminSave, R, _fights: fights, settings: () => settings };
 }
 
 module.exports = { setup, R };
