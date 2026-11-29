@@ -22,6 +22,7 @@ function makeModel() {
         requests: Mixed, emblem: Mixed, desc: String, board: Mixed, mode: String, minLevel: Number, t: Number,
         week: String, prog: Mixed, qdone: Mixed, allDone: Boolean, contrib: Mixed, joined: Mixed,
         chat: Mixed, log: Mixed, stats: Mixed, bank: Number, bankLog: Mixed, free: Mixed, kinds: Mixed, rerolls: Number,
+        upgrades: Mixed, stash: Mixed, // csapatkassza fejlesztései: közös raktár, csapatbónusz (v0.1.60)
         meters: Number, done: Boolean // régi (v0.1.21) mezők: az első heti váltáskor átvesszük őket
     });
     return mongoose.models.SurvivalTeam || mongoose.model('SurvivalTeam', team);
@@ -67,6 +68,14 @@ function setup(ctx) {
 
     // ---------- csapatonként sorban futó módosítás (nincs két egyszerre futó írás ugyanarra a csapatra) ----------
     const locks = new Map();
+    // CSAPATKASSZA FEJLESZTÉSEI (v0.1.60): közös raktár (20/40/60 hely) és csapatbónusz (+10/+20% csapatküldetés-jutalom)
+    const UPG = {
+        stash: [{ price: 1000, slots: 20 }, { price: 2500, slots: 40 }, { price: 5000, slots: 60 }],
+        bonus: [{ price: 1500, pct: 10 }, { price: 4000, pct: 20 }]
+    };
+    const stashSlots = (t) => (t.upgrades.stash ? UPG.stash[t.upgrades.stash - 1].slots : 0);
+    const bonusMult = (t) => 1 + (t.upgrades.bonus ? UPG.bonus[t.upgrades.bonus - 1].pct : 0) / 100;
+    const boosted = (r, t) => { const m = bonusMult(t); return m === 1 ? r : { ...r, xp: Math.round((r.xp || 0) * m), money: Math.round((r.money || 0) * m) }; };
     function withTeam(id, fn) {
         const prev = locks.get(id) || Promise.resolve();
         const run = prev.catch(() => { }).then(async () => {
@@ -105,6 +114,8 @@ function setup(ctx) {
         t.bankLog = Array.isArray(t.bankLog) ? t.bankLog : [];
         t.free = t.free && typeof t.free === 'object' ? t.free : {}; // melyik ingyenes első alkalmat használták már el
         t.rerolls = Math.max(0, Math.floor(Number(t.rerolls) || 0));
+        t.upgrades = { stash: Math.max(0, Math.min(UPG.stash.length, Math.floor(Number(t.upgrades && t.upgrades.stash) || 0))), bonus: Math.max(0, Math.min(UPG.bonus.length, Math.floor(Number(t.upgrades && t.upgrades.bonus) || 0))) };
+        t.stash = Array.isArray(t.stash) ? t.stash.filter(x => x && typeof x.key === 'string' && x.count > 0) : [];
         if (!t.prog || typeof t.prog !== 'object') { // átállás a régi heti séta-célról
             t.prog = { walk: Number(t.meters) || 0 };
             t.qdone = { walk: !!t.done };
@@ -218,12 +229,13 @@ function setup(ctx) {
                 const q = T.QUESTS[k];
                 Admin.logEvent('team_quest', t.owner, { team: t.name, kind: k, members: t.members.length, active: active.length });
                 for (const n of active) {
-                    await reward(n, q.reward, `🏕️ [${t.tag}] csapatküldetés kész: ${q.icon} ${q.title}!`);
-                    notify(n, `🏕️ ${q.title}: kész!`, `A(z) ${t.name} teljesítette a heti csapatküldetést. Jutalmad: +${q.reward.xp} XP, +${ftx(q.reward.money)}.`);
+                    const rw = boosted(q.reward, t);
+                    await reward(n, rw, `🏕️ [${t.tag}] csapatküldetés kész: ${q.icon} ${q.title}!`);
+                    notify(n, `🏕️ ${q.title}: kész!`, `A(z) ${t.name} teljesítette a heti csapatküldetést. Jutalmad: +${rw.xp} XP, +${ftx(rw.money)}.`);
                 }
                 t.members.filter(n => !t.contrib[n]).forEach(n => emitTo(n, 'player_notice', { message: `🏕️ A csapatod teljesítette: ${q.title}. Jutalmat az kap, aki a héten segített – indulj el te is!` }));
             }
-            if (res.out && res.out.all) for (const n of active) await reward(n, T.ALL_BONUS, `🏆 [${t.tag}] mind a 3 heti csapatküldetés kész!`);
+            if (res.out && res.out.all) for (const n of active) await reward(n, boosted(T.ALL_BONUS, t), `🏆 [${t.tag}] mind a 3 heti csapatküldetés kész!`);
             ping(t);
         }
     }
@@ -271,6 +283,7 @@ function setup(ctx) {
             stats: t.stats, log: t.log.slice(-20).reverse(),
             requests: lead ? t.requests : [], invited: t.invites,
             bank: t.bank, bankLog: t.bankLog.slice(-15).reverse(), free: t.free, rerolls: t.rerolls, rerollMax: REROLL_MAX,
+            upgrades: t.upgrades, upg: UPG, stashSlots: stashSlots(t), stashCount: t.stash.length,
             chatLast: t.chat.length ? t.chat[t.chat.length - 1].t : 0
         } };
     }
@@ -595,6 +608,20 @@ function setup(ctx) {
             Admin.logEvent('team_deposit', username, { team: r.t.name, amount });
             ping(r.t); ok(R, `🏦 Befizettél ${ftx(amount)}-ot a csapatkasszába.`); return sendAll();
         }));
+        socket.on('team_upgrade', guard(async (d) => {
+            const kind = d.kind === 'bonus' ? 'bonus' : 'stash';
+            const r = await asLeader((t) => {
+                const lvl = t.upgrades[kind], step = UPG[kind][lvl];
+                if (!step) return { error: 'Ez már a legmagasabb szint.' };
+                if (t.bank < step.price) return { error: `Ehhez ${ftx(step.price)} kell a csapatkasszában, most ${ftx(t.bank)} van.` };
+                addBank(t, -step.price, username, kind === 'stash' ? `Közös raktár ${lvl + 1}. szint` : `Csapatbónusz ${lvl + 1}. szint`);
+                t.upgrades[kind] = lvl + 1;
+                t.log.push({ t: Date.now(), text: kind === 'stash' ? `📦 ${username} bővítette a közös raktárt: ${step.slots} hely` : `⭐ ${username} fejlesztette a csapatbónuszt: +${step.pct}% csapatküldetés-jutalom` });
+                return { ok: true, msg: kind === 'stash' ? `Közös raktár: ${step.slots} hely. Bármelyik tag elérheti a saját menedékénél.` : `Csapatbónusz: +${step.pct}% jutalom a csapatküldetésekből.` };
+            });
+            if (r.error) return bad(R, r.error);
+            ok(R, r.msg); return sendAll();
+        }));
         socket.on('team_board', guard(async (d) => {
             const text = String(d.text || '').trim().slice(0, 200);
             const r = await asLeader((t) => { t.board = text ? { text, by: username, t: Date.now() } : null; return { ok: true }; });
@@ -711,7 +738,18 @@ function setup(ctx) {
         await ChatModel.updateMany({ from }, { $set: { from: to } }).catch(() => { });
     }
 
-    return { renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
+    // közös raktár (a szerver hívja, a játékos a saját menedékénél van)
+    async function stashView(id) { const d = await TeamModel.findById(id).lean(); if (!d) return null; const t = normalize(d); return { slots: stashSlots(t), items: t.stash, name: t.name }; }
+    async function stashPut(id, slot) {
+        const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); if (!stashSlots(t)) return nosave({ error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' }); if (t.stash.length >= stashSlots(t)) return nosave({ error: 'Tele a közös raktár.' }); t.stash.push(slot); return { ok: true }; });
+        return r.out || { error: 'Hiba.' };
+    }
+    async function stashTake(id, idx, key) {
+        const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); const s = t.stash[idx]; if (!s || s.key !== key) return nosave({ error: 'Ez már nincs a közös raktárban.' }); t.stash.splice(idx, 1); return { ok: true, slot: s }; });
+        return r.out || { error: 'Hiba.' };
+    }
+    async function stashReturn(id, slot) { await withTeam(id, (t) => { if (!t) return nosave(null); t.stash.push(slot); return { ok: true }; }); }
+    return { stashView, stashPut, stashTake, stashReturn, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
 }
 
 module.exports = { setup, makeModel, makeChatModel, NAME_RE, TAG_RE };

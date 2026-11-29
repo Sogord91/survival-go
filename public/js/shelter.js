@@ -112,7 +112,15 @@
     }
 
     function level(shelter, key) { return (shelter && shelter.levels && shelter.levels[key]) || 0; }
-    function stashSlots(shelter) { return STASH_SLOTS[Math.min(level(shelter, 'stash'), STASH_SLOTS.length - 1)]; }
+    // v0.1.57: pénzért vett bővítés (+10 hely lépésenként) – a pénznek hasznos elfolyása
+    const SPACE_STEP = 10, SPACE_PRICES = [300, 600, 1000, 1500, 2000]; // egységben (1 = 100 Ft): 30 000 – 200 000 Ft
+    // v0.1.60: beépített tárolók (Tárolóláda +10, Fémszekrény +20, Páncélszekrény +30; fajtánként legfeljebb 2)
+    const BOXES = { storage_crate: 10, metal_locker: 20, gun_safe: 30 }, BOX_MAX = 2;
+    function boxSlots(shelter) { const b = (shelter && shelter.boxes) || {}; return Object.keys(BOXES).reduce((a, k) => a + BOXES[k] * Math.max(0, Math.min(BOX_MAX, Math.floor(b[k] || 0))), 0); }
+    function stashSlots(shelter) { return STASH_SLOTS[Math.min(level(shelter, 'stash'), STASH_SLOTS.length - 1)] + SPACE_STEP * Math.max(0, Math.floor((shelter && shelter.space) || 0)) + boxSlots(shelter); }
+    function spacePrice(shelter) { return SPACE_PRICES[Math.max(0, Math.floor((shelter && shelter.space) || 0))] || 0; }
+    // építkezés azonnali befejezése: 300 Ft / hátralévő perc (legalább 500 Ft)
+    function rushPrice(build, now) { return build && build.until > now ? Math.max(5, 3 * Math.ceil((build.until - now) / 60000)) : 0; }
     // Szerkezeti pont: a fal és a barikád együtt (a PvP-ben ezt kell lebontani)
     function structureHp(shelter) {
         const w = STRUCTURES.wall.levels[level(shelter, 'wall')].hp || 0;
@@ -141,7 +149,7 @@
         return RAID_WINDOW.days.includes(d.getDay()) && d.getHours() >= RAID_WINDOW.fromHour && d.getHours() < RAID_WINDOW.toHour;
     }
 
-    const api = { RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
+    const api = { BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
         maxLevel, settle, level, stashSlots, structureHp, buildBlocker, isRaidTime };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api; // szerver (Node.js)

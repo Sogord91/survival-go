@@ -1,0 +1,181 @@
+// services-ui.js – PÉNZES SZOLGÁLTATÁSOK, REJTEKHELY, TÁROLÓK (v0.1.60). A szerver oldala: services.js
+(function () {
+    const E = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const J = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const ft = (u) => window.SurvivalMoney.ftx(u);
+    const item = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k]) || null;
+    const tile = (k) => { const it = item(k); return typeof tileIconHtml === 'function' && it ? tileIconHtml(it) : '<span class="tile-emoji">📦</span>'; };
+    const toast = (m) => { if (!m) return; if (typeof showToast === 'function') showToast(m); else if (typeof logMessage === 'function') logMessage(m); };
+    const BTN = 'flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold';
+    const ROWBTN = 'shrink-0 bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold';
+    // az árak (egységben, a szerverrel egyezően: services.js S)
+    const P = { GYM: 150, PUB: 20, MOTEL: 50, INTEL: 100, AD: 50, INS: 200, LOTTO: 10, REFINE: [100, 250, 500], REFINE_REQ: [{ metal_scrap: 3, machine_oil: 1 }, { metal_scrap: 6, machine_oil: 1, duct_tape: 1 }, { metal_scrap: 10, machine_oil: 2, steel_plate: 1 }] };
+
+    function modal() {
+        let m = document.getElementById('sv-modal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'sv-modal';
+            m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3360]';
+            m.innerHTML = '<div class="hud-panel w-full max-w-sm rounded-2xl p-5 flex flex-col max-h-[88vh] shadow-2xl clipped-panel border-amber-500/70 mk-card"><div id="sv-body" class="flex flex-col min-h-0 overflow-y-auto"></div></div>';
+            m.addEventListener('click', (e) => { if (e.target === m) svClose(); });
+            document.body.appendChild(m);
+        }
+        return m;
+    }
+    let cur = null;
+    function show(kind, html) { cur = kind; const m = modal(); document.getElementById('sv-body').innerHTML = html; m.classList.remove('hidden'); }
+    window.svClose = function () { cur = null; const m = document.getElementById('sv-modal'); if (m) m.classList.add('hidden'); };
+    const head = (icon, title, sub) => `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
+        <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${icon} ${E(title)}</h2>${sub ? `<div class="text-[11px] text-emerald-300/80 truncate">${E(sub)}</div>` : ''}</div>
+        <button onclick="svClose()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>`;
+    const row = (k, title, info, btn) => `<div class="flex items-center gap-3 p-2 rounded-xl bg-black/30 border border-emerald-800/60">
+        ${k ? `<div class="inv-tile shrink-0" style="width:2.75rem">${tile(k)}</div>` : ''}
+        <div class="flex-1 min-w-0"><div class="text-xs font-bold text-white truncate">${title}</div><div class="text-[10px] text-emerald-400/80">${info}</div></div>${btn || ''}</div>`;
+    const offer = (icon, title, info, label, js) => row(null, `${icon} ${title}`, info, `<button class="${ROWBTN}" onclick="${js}">${label}</button>`);
+    const close = `<div class="flex gap-2 mt-3"><button class="${BTN}" onclick="svClose()">Bezár</button></div>`;
+    const bid = (b) => J(b.id);
+    const left = (until) => { const ms = until - Date.now(); return ms > 3600000 ? `${Math.round(ms / 3600000)} óra` : `${Math.max(1, Math.round(ms / 60000))} perc`; };
+
+    socket.on('service_result', (d) => { if (!d) return; toast(d.error || d.message); if (d.intel) showIntel(d.intel); if (cur === 'workshop' && window.__svB) openWorkshopServices(window.__svB); });
+
+    // ---------- EDZŐTEREM ----------
+    window.openGym = function (b) {
+        const on = (player.gymPass || 0) > Date.now();
+        show('gym', `${head('💪', 'EDZŐTEREM', b.name || '')}
+            <div class="flex flex-col gap-2">
+            ${offer('💪', 'Edzés', 'Egy perc itt, a teherbírásod nő.', 'Edzek', `svClose();trainStart(window.__svB)`)}
+            ${offer('🎫', 'Napi bérlet', on ? `Érvényes még ${left(player.gymPass)}: 2 óra pihenő az edzések között.` : `24 órán át 2 óra pihenő a 4 helyett · ${ft(P.GYM)}`, on ? 'Hosszabbít' : 'Megveszem', `socket.emit('gym_pass',{buildingId:'${bid(b)}'})`)}
+            </div>${close}`);
+        window.__svB = b;
+    };
+
+    // ---------- MŰHELYES (finomítás, felújítás) ----------
+    window.openWorkshopServices = function (b) {
+        window.__svB = b;
+        const eq = player.equipment || {}, ref = player.refine || {};
+        const guns = ['weapon', 'secondary', 'melee'].filter(s => eq[s] && item(eq[s]));
+        const refineRows = guns.map(s => {
+            const k = eq[s], lvl = ref[s] && ref[s].key === k ? ref[s].lvl : 0;
+            if (lvl >= 3) return row(k, E(item(k).name), 'Már a legjobban be van állítva (+15%).');
+            const req = Object.entries(P.REFINE_REQ[lvl]).map(([rk, n]) => `${n}× ${E((item(rk) || {}).name || rk)}`).join(', ');
+            return row(k, E(item(k).name) + (lvl ? ` (+${lvl * 5}%)` : ''), `+5% sebzés · ${ft(P.REFINE[lvl])} + ${req}`, `<button class="${ROWBTN}" onclick="socket.emit('weapon_refine',{buildingId:'${bid(b)}',slot:'${s}'})">Finomít</button>`);
+        }).join('') || '<div class="text-[11px] text-emerald-300/80">Nincs felvett fegyvered.</div>';
+        const worn = [];
+        Object.entries(eq).forEach(([s, k]) => { const it = k && item(k); const d = player.equipmentDur && player.equipmentDur[s]; if (it && it.durability && d !== undefined && d !== null && d < it.durability) worn.push({ k, d, max: it.durability, js: `socket.emit('item_renovate',{buildingId:'${bid(b)}',source:'eq',slot:'${s}'})` }); });
+        (player.inventory || []).forEach((sl, i) => { const it = item(sl.key); if (it && it.durability && it.wear && sl.dur !== undefined && sl.dur < it.durability) worn.push({ k: sl.key, d: sl.dur, max: it.durability, js: `socket.emit('item_renovate',{buildingId:'${bid(b)}',source:'inv',index:${i}})` }); });
+        const renoRows = worn.slice(0, 20).map(w => row(w.k, E(item(w.k).name), `${Math.round(w.d)}/${w.max} → ${w.max}/${w.max}`, `<button class="${ROWBTN}" onclick="${w.js}">Felújít</button>`)).join('') || '<div class="text-[11px] text-emerald-300/80">Nincs kopott felszerelésed.</div>';
+        show('workshop', `${head('🔨', 'MŰHELYES', b.name || '')}
+            <div class="mk-sub">FEGYVERFINOMÍTÁS <small>fokonként +5% sebzés, legfeljebb háromszor</small></div>
+            <div class="flex flex-col gap-2 mb-2">${refineRows}</div>
+            <div class="mk-sub">FELÚJÍTÁS <small>teljes tartósság, a tárgy értékének feléért</small></div>
+            <div class="flex flex-col gap-2 overflow-y-auto pr-1 mk-list">${renoRows}</div>${close}`);
+    };
+
+    // ---------- KOCSMA ----------
+    window.openPub = function (b) {
+        window.__svB = b;
+        const on = (player.pubUntil || 0) > Date.now();
+        show('pub', `${head('🍺', 'KOCSMA', b.name || '')}
+            <div class="flex flex-col gap-2">
+            ${offer('🍺', 'Egy kör', on ? `Még ${left(player.pubUntil)}-ig hat: fele annyit fáradsz.` : `-10% fáradtság most, és 1 óráig fele annyit fáradsz · ${ft(P.PUB)}`, 'Kérek', `socket.emit('pub_drink',{buildingId:'${bid(b)}'})`)}
+            ${offer('🕵', 'Hírszerző', `A csapos súg egy közeli ritka épületet, ahol 24 óráig egy Zóna láda vár · ${ft(P.INTEL)}`, 'Fizetek', `socket.emit('pub_intel',{buildingId:'${bid(b)}'})`)}
+            </div>${close}`);
+    };
+    // ---------- MOTEL ----------
+    window.openMotel = function (b) {
+        window.__svB = b;
+        const wait = (player.motelAt || 0) + 6 * 3600000 - Date.now();
+        show('motel', `${head('🛏', 'SZOBA', b.name || '')}
+            <div class="flex flex-col gap-2">
+            ${offer('🛏', 'Egy éjszaka', wait > 0 ? `Még nem vagy álmos (${left(Date.now() + wait)} múlva).` : `Teljesen kipihened magad · ${ft(P.MOTEL)}`, 'Kiveszem', `socket.emit('motel_rest',{buildingId:'${bid(b)}'})`)}
+            </div>${close}`);
+    };
+
+    // ---------- HÍRSZERZŐ TIPP A TÉRKÉPEN ----------
+    let intelLayer = null;
+    function showIntel(it) {
+        if (typeof map === 'undefined' || !map || typeof L === 'undefined' || !it || !it.lat) return;
+        if (intelLayer) { try { map.removeLayer(intelLayer); } catch (e) { /* */ } }
+        intelLayer = L.circle([it.lat, it.lng], { radius: 60, color: '#e9c45a', weight: 3, dashArray: '6 6', fillColor: '#e9c45a', fillOpacity: 0.15, interactive: false }).addTo(map);
+    }
+    window.intelRefresh = function () {
+        const it = player && player.intel;
+        if (it && it.until > Date.now()) showIntel(it);
+        else if (intelLayer && typeof map !== 'undefined') { try { map.removeLayer(intelLayer); } catch (e) { /* */ } intelLayer = null; }
+    };
+
+    // ---------- RÁDIÓHIRDETÉS ----------
+    window.radioAdvert = function () {
+        const t = prompt(`Rádióhirdetés az országos csatornán (${ft(P.AD)}). Mit hirdetsz?`, '');
+        if (t && t.trim().length >= 3) socket.emit('radio_ad', { text: t.trim() });
+    };
+
+    // ---------- BANK: biztosítás, lottó ----------
+    let lotto = null;
+    socket.on('lotto_state', (d) => { lotto = d; const el = document.getElementById('sv-lotto'); if (el) el.innerHTML = lottoHtml(); });
+    function lottoHtml() {
+        if (!lotto) return '<div class="text-[11px] text-emerald-300/80">Betöltés…</div>';
+        const when = new Date(lotto.drawAt).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest', weekday: 'long', hour: '2-digit', minute: '2-digit' });
+        return `<div class="text-[11px] text-emerald-300/90 mb-1">Nyeremény most: <b style="color:#e9c45a">${ft(lotto.pot)}</b> · ${lotto.total} szelvény · húzás: ${E(when)}<br>A te szelvényeid: <b>${lotto.mine}</b> / ${lotto.max}${lotto.last && lotto.last.winner ? ` · Múlt heti nyertes: ${E(lotto.last.winner)} (${ft(lotto.last.pot)})` : ''}</div>`;
+    }
+    window.bankExtrasHtml = function (b) {
+        socket.emit('lotto_state');
+        const ins = (player.insuredUntil || 0) > Date.now();
+        return `<div class="mk-sub" style="margin-top:10px">BIZTOSÍTÁS</div>
+            ${offer('🛡', ins ? `Érvényes még ${left(player.insuredUntil)}` : 'Heti biztosítás', `Ha meghalsz, a legértékesebb felvett tárgyad megmarad · ${ft(P.INS)} / hét`, ins ? 'Hosszabbít' : 'Megkötöm', `socket.emit('insurance_buy',{buildingId:'${J(b)}'})`)}
+            <div class="mk-sub" style="margin-top:10px">HETI LOTTÓ <small>a befizetések 80%-a a nyeremény</small></div>
+            <div id="sv-lotto">${lottoHtml()}</div>
+            <div class="grid grid-cols-2 gap-2"><button class="bg-amber-700 text-white py-2 rounded-lg text-xs font-bold" onclick="socket.emit('lotto_buy',{buildingId:'${J(b)}',count:1})">1 szelvény (${ft(P.LOTTO)})</button><button class="bg-amber-700 text-white py-2 rounded-lg text-xs font-bold" onclick="socket.emit('lotto_buy',{buildingId:'${J(b)}',count:5})">5 szelvény (${ft(P.LOTTO * 5)})</button></div>`;
+    };
+
+    // ---------- TÁROLÓ BEÉPÍTÉSE, REJTEKHELY ELÁSÁSA (a tárgy lapjáról) ----------
+    window.placeStorage = function (key) { socket.emit('shelter_place_storage', { key }); };
+    window.buryHideout = function () {
+        const n = prompt('Adj nevet a rejtekhelynek (csak te látod):', '');
+        if (n === null) return;
+        socket.emit('hideout_place', { name: n.trim() });
+    };
+
+    // ---------- CSAPAT KÖZÖS RAKTÁRA (a menedéknél) ----------
+    socket.on('team_stash', (v) => {
+        if (!v) return;
+        if (v.error) { toast(v.error); return; }
+        const cells = v.items.map(it => `<button class="inv-tile" onclick="socket.emit('team_stash_take',{idx:${it.idx},key:'${J(it.key)}'})" title="${E((item(it.key) || {}).name || it.key)} – kivesz">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</button>`);
+        for (let i = v.items.length; i < v.slots; i++) cells.push('<div class="inv-tile empty"></div>');
+        const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="socket.emit('team_stash_put',{idx:${i},key:'${J(s.key)}'})" title="${E((item(s.key) || {}).name || s.key)} – betesz">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
+        show('tstash', `${head('📦', 'KÖZÖS RAKTÁR', v.name)}
+            ${v.slots ? `<div class="mk-sub">A CSAPATÉ <b>${v.items.length} / ${v.slots}</b> <small>koppints, és kiveszed</small></div><div class="mk-grid">${cells.join('')}</div>
+            <div class="mk-sub">A HÁTIZSÁKOD <small>koppints, és beteszed</small></div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
+            : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs közös raktára. A vezető a Csapat fülön, a Fejlesztéseknél veheti meg a kasszából.</div>'}${close}`);
+    });
+
+    // ---------- REJTEKHELYEK A TÉRKÉPEN ----------
+    const hideMarkers = {};
+    socket.on('hideouts', (d) => {
+        if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+        const keep = new Set();
+        ((d && d.list) || []).forEach(h => {
+            keep.add(h.id);
+            const icon = L.divIcon({ className: 'custom-icon', html: `<div class="sg-poi" style="--ring:#8a6a3a" data-noicon>${typeof sgEmojiIcon === 'function' ? sgEmojiIcon('🗝', 'sg-poi-img') : ''}<span class="sg-poi-badge" style="font:700 10px var(--sg-font);color:#fff">${h.n}</span></div>`, iconSize: [33, 33], iconAnchor: [16, 16] });
+            if (hideMarkers[h.id]) { hideMarkers[h.id].setIcon(icon); return; }
+            hideMarkers[h.id] = L.marker([h.lat, h.lng], { icon, zIndexOffset: 400 }).addTo(map).on('click', () => socket.emit('hideout_open', { id: h.id }));
+        });
+        Object.keys(hideMarkers).forEach(id => { if (!keep.has(id)) { map.removeLayer(hideMarkers[id]); delete hideMarkers[id]; } });
+    });
+    socket.on('connect', () => setTimeout(() => socket.emit('hideouts'), 3000));
+    socket.on('hideout_view', (h) => {
+        if (!h) { if (cur === 'hide') svClose(); return; }
+        if (h.error) { toast(h.error); return; }
+        const cells = h.items.map(it => `<button class="inv-tile" onclick="socket.emit('hideout_take',{id:'${J(h.id)}',idx:${it.idx},key:'${J(it.key)}'})" title="${E(it.name)} – kivesz">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</button>`);
+        for (let i = h.items.length; i < h.slots; i++) cells.push('<div class="inv-tile empty"></div>');
+        const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="socket.emit('hideout_put',{id:'${J(h.id)}',idx:${i},key:'${J(s.key)}'})" title="${E((item(s.key) || {}).name || s.key)} – elrejt">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
+        show('hide', `${head('🗝', 'REJTEKHELY', h.name)}
+            <div class="mk-sub">A REJTEKHELYEN <b>${h.items.length} / ${h.slots}</b> <small>koppints, és kiveszed</small></div>
+            <div class="mk-grid">${cells.join('')}</div>
+            <div class="mk-sub">A HÁTIZSÁKOD <small>koppints, és elrejted</small></div>
+            <div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>
+            <div class="text-[10px] text-amber-300/80 mt-2 text-center">Csak te látod és nyithatod ki. Halál után is megmarad.</div>
+            <div class="flex gap-2 mt-3"><button class="${BTN}" ${h.items.length ? 'disabled' : ''} onclick="if(confirm('Kiásod a ládát? (Üresnek kell lennie.)'))socket.emit('hideout_dig',{id:'${J(h.id)}'})">Kiásom</button><button class="${BTN}" onclick="svClose()">Bezár</button></div>`);
+    });
+})();

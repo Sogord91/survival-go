@@ -69,6 +69,14 @@ function profRender() {
     }
     body.innerHTML = h;
 }
+// VÉRDÍJ (v0.1.58): pénz egy bandita fejére
+function bountyPlace(name, cur) {
+    const v = prompt(`Mennyi vérdíjat tűzöl ki ${name} fejére? (Ft, 1 000 – 1 000 000)${cur ? `\nMost ennyi van rajta: ${ftx(cur)}` : ''}`, '10000');
+    if (v === null) return;
+    const units = SurvivalMoney.toUnits(Number(String(v).replace(/\s/g, '')) || 0);
+    if (units < 10) { if (typeof showToast === 'function') showToast('Legalább 1 000 Ft legyen.'); return; }
+    socket.emit('bounty_place', { name, amount: units });
+}
 function profActionsHtml(d) {
     const n = pJ(d.name);
     const friendBtn = d.friend === 'ok' ? `<button disabled>✓ BARÁTOD</button>` : d.friend === 'out' ? `<button disabled>⏳ JELÖLVE</button>`
@@ -76,7 +84,8 @@ function profActionsHtml(d) {
     return `<div class="sg-pf-actions">
         <button class="ok" onclick="closeProfile();openDm('${n}')">✉️ ÜZENET</button>${friendBtn}
         ${d.viewerTeam && !d.sameTeam && !d.team ? `<button onclick="socket.emit('team_invite',{name:'${n}'})">🏕️ CSAPATBA HÍVOM</button>` : d.sameTeam ? `<button disabled>🏕️ CSAPATTÁRS</button>` : ''}
-        <button disabled title="Hamarosan">🤝 KERESKEDÉS <small>hamarosan</small></button>
+        <button onclick="closeProfile();tradeRequest('${n}')">🤝 CSERE <small>50 m-en belül</small></button>
+        ${d.bandit || d.bounty ? `<button class="danger" onclick="bountyPlace('${n}',${d.bounty || 0})">🎯 VÉRDÍJ <small>${d.bounty ? `most: ${ftx(d.bounty)}` : 'tűzz ki rá'}</small></button>` : ''}
         ${d.level >= 5 && !d.sameTeam && !d.staff ? `<button class="danger" onclick="closeProfile();pvpAttack('${n}',${d.level})">⚔️ TÁMADÁS <small>csak a közelben</small></button>` : `<button disabled>⚔️ TÁMADÁS <small>${d.level < 5 ? 'újoncot nem lehet' : 'nem lehet'}</small></button>`}
         <button class="more" onclick="profMore()">⋯</button></div>`;
 }

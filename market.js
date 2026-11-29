@@ -3,39 +3,89 @@
 'use strict';
 const { ftx, breakdown } = require('./public/js/money.js');
 const SurvivalStats = require('./public/js/stats.js');
+const Crates = require('./public/js/crates.js'); // Zóna ládák (v0.1.59)
 
 const M = {
+    SAFE_MAX: 20,               // bankszéf: legfeljebb ennyi rekesz
+    DOCTOR_MIN: 5,              // orvos: legalább 500 Ft (életpontonként 100 Ft, v0.1.58)
+    WITHDRAW_FEE: 0.01,         // banki pénzfelvétel díja: 1%, legalább 100 Ft (v0.1.58)
     SERVICE_RANGE: 45,          // ennyire kell megközelíteni a bankot / kereskedőt (m)
-    TRADER_DAILY: 600,          // a kereskedő naponta ennyiért vásárol fel egy játékostól (egység = 60 000 Ft)
+    TRADER_DAILY: 250,          // a kereskedő naponta ennyiért vásárol fel egy játékostól (25 000 Ft; a kincs nem számít bele, v0.1.58)
     TRADE_RANGE: 50,            // csere: ennyire lehet a másik túlélő (m)
     INVITE_MS: 60 * 1000,       // a csereajánlat ennyi ideig él
     TRADE_IDLE_MS: 5 * 60 * 1000 // a nyitott csere ennyi tétlenség után bezárul
 };
 
-// ---------- tárgyak értéke (a kereskedő felvásárlási ára egy darabra, egységben) ----------
+// ---------- tárgyak értéke (a kereskedő felvásárlási ára egy darabra, egységben; 1 = 100 Ft) ----------
+// v0.1.58 gazdasági rendezés: a kincs (értéktárgy, trófea, artefaktum) a nagy pénz, a felszerelés kevesebbet ér,
+// a megmunkált anyag az alapanyagai árának 1,2-szerese, a vadtetem a belőle nyert részek 80%-a.
 const TYPE_BASE = {
-    food: 3, drink: 2, medicine: 6, material: 2, tool: 10, valuable: 30, collectible: 15, curio: 15, artifact: 150,
+    food: 3, drink: 2, medicine: 6, material: 2, tool: 10, valuable: 30, collectible: 15, curio: 15, artifact: 400,
     trophy: 40, carcass: 6, ammo: 1, mod: 30, attachment: 30, blueprint: 40, throwable: 6
 };
+// egyedi árak (egységben): ezeknek nincs más hasznuk, csak eladni lehet őket
+const FIXED = {
+    copper_coins: 15, silver_coin: 40, gold_tooth: 50, war_medal: 50, silver_necklace: 60, fox_fur: 60, stethoscope: 30,
+    gold_ring: 80, porcelain_vase: 90, church_cross: 100, jade_pendant: 100, pocket_watch: 120, ancient_coin: 120,
+    pearl_strand: 150, rolex_watch: 250, diamond_gem: 300, gold_bar: 500,
+    rabbit_foot: 20, fox_trophy: 60, hound_trophy: 80, boar_trophy: 120, deer_trophy: 150
+};
+const TREASURE = ['valuable', 'trophy', 'artifact']; // ezek nem számítanak a kereskedő napi keretébe
 const GEAR = ['weapon', 'helmet', 'torso', 'legs', 'shoes', 'armor', 'backpack', 'gloves'];
-const TIER_VALUE = [0, 8, 20, 45, 90, 160];
+const TIER_VALUE = [0, 6, 15, 30, 60, 100];
+let RECIPES = null, SKIN = null;
+function recipeList() { if (!RECIPES) { try { RECIPES = require('./public/js/recipes.js'); } catch (e) { RECIPES = []; } } return RECIPES; }
+function skinTable() { if (!SKIN) { try { SKIN = require('./public/js/hunting.js').SKIN || {}; } catch (e) { SKIN = {}; } } return SKIN; }
+const baseMemo = new Map();
+// egy ép, friss darab alapértéke (kopás és romlás nélkül)
+function baseValue(itemDb, key, seen) {
+    if (baseMemo.has(key)) return baseMemo.get(key);
+    const it = itemDb[key];
+    if (!it) return 0;
+    if (it.type === 'event' || it.ornament || it.eventLoot || key === 'spoiled_food' || it.noSell) return 0;
+    seen = seen || new Set();
+    if (seen.has(key)) return TYPE_BASE[it.type] || 2;
+    seen.add(key);
+    let v;
+    if (FIXED[key] !== undefined) v = FIXED[key];
+    else if (it.type === 'crate') v = Crates.CRATES[key] ? 0.4 * Crates.CRATES[key].price : 10; // a láda bontatlanul az ára 40%-át éri
+    else if (it.type === 'carcass' && skinTable()[key]) {
+        const sk = skinTable()[key];
+        const parts = [[sk.meat[0], sk.meat[1]]].concat(sk.pelt ? [[sk.pelt, 1]] : [], sk.bones ? [['bones', sk.bones]] : [], Object.entries(sk.extra || {}));
+        v = Math.max(1, Math.round(0.8 * parts.reduce((a, [k, n]) => a + baseValue(itemDb, k, seen) * n, 0)));
+    } else {
+        if (GEAR.includes(it.type)) v = TIER_VALUE[Math.max(1, Math.min(5, it.tier || 1))];
+        else v = TYPE_BASE[it.type] !== undefined ? TYPE_BASE[it.type] : 2;
+        if (it.type === 'food') v += Math.round(((it.effects && it.effects.hunger) || 0) / 15);
+        if (it.type === 'drink') v += Math.round(((it.effects && it.effects.thirst) || 0) / 15);
+        if (it.type === 'medicine') v += Math.round(((it.effects && it.effects.hp) || 0) / 10);
+        const lw = it.loot ? Object.values(it.loot).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+        if (it.loot && lw > 0 && !TREASURE.includes(it.type)) v *= lw >= 10 ? 0.7 : lw >= 4 ? 0.9 : lw >= 2 ? 1 : 1.4;
+        if (it.crateOnly) v *= 1.5; // csak ládából szerezhető: ritka
+        // megmunkált anyag: a legolcsóbb receptje alapanyagainak 1,2-szerese
+        if (it.type === 'material') {
+            let best = Infinity;
+            recipeList().forEach(r => {
+                if ((r.result || r.key) !== key || /^(strip|scrap)_/.test(r.key) || !r.req) return;
+                const cost = Object.entries(r.req).reduce((a, [k, n]) => a + baseValue(itemDb, k, new Set(seen)) * n, 0) / (r.count || 1);
+                if (cost > 0) best = Math.min(best, cost);
+            });
+            if (best < Infinity) v = Math.max(v, 1.2 * best);
+        }
+    }
+    v = Math.max(1, Math.round(v));
+    baseMemo.set(key, v);
+    return v;
+}
 function valueOf(itemDb, slot) {
     const it = itemDb[slot && slot.key];
     if (!it) return 0;
-    if (it.type === 'event' || it.ornament || it.eventLoot || slot.key === 'spoiled_food' || it.noSell) return 0;
-    let v;
     if (it.kg) { // hal: kilóra (v0.1.45 súlyok)
         const kg = Number(slot.kg) > 0 ? Number(slot.kg) : Number(it.weight) || 0.5;
         return Math.max(1, Math.round(2 + kg * 5));
     }
-    if (GEAR.includes(it.type)) v = TIER_VALUE[Math.max(1, Math.min(5, it.tier || 1))];
-    else v = TYPE_BASE[it.type] !== undefined ? TYPE_BASE[it.type] : 2;
-    if (it.type === 'food') v += Math.round(((it.effects && it.effects.hunger) || 0) / 15);
-    if (it.type === 'drink') v += Math.round(((it.effects && it.effects.thirst) || 0) / 15);
-    if (it.type === 'medicine') v += Math.round(((it.effects && it.effects.hp) || 0) / 10);
-    // ritkaság: a ritkán található tárgy többet ér
-    const lw = it.loot ? Object.values(it.loot).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
-    if (it.loot && lw > 0) v *= lw >= 10 ? 0.7 : lw >= 4 ? 0.9 : lw >= 2 ? 1 : 1.4;
+    let v = baseValue(itemDb, slot.key);
+    if (!v) return 0;
     // kopás: a használt darab kevesebbet ér
     const max = Number(it.durability);
     if (max && slot.dur !== undefined && slot.dur !== null) v *= Math.max(0.2, Math.min(1, Number(slot.dur) / max));
@@ -46,6 +96,16 @@ function valueOf(itemDb, slot) {
     }
     return Math.max(1, Math.round(v));
 }
+const isTreasure = (itemDb, key) => !!(itemDb[key] && TREASURE.includes(itemDb[key].type));
+
+// ---------- a kereskedő alapárui (v0.1.57): csak alapdolgok, fejenként napi korláttal; a vételár a felvásárlási ár háromszorosa ----------
+const SHOP = [
+    ...Object.keys(Crates.CRATES).map(k => [k, Crates.CRATES[k].daily]), // Zóna ládák (v0.1.59)
+    ['water_bottle', 5], ['canned_food', 5], ['dry_galette', 5], ['rag_bandage', 5], ['bandage', 3], ['painkillers', 2],
+    ['matchbox', 3], ['candle', 2], ['aa_batteries', 3], ['rag', 10], ['nails', 10], ['duct_tape', 3], ['cotton_cord', 5],
+    ['machine_oil', 2], ['worms', 10], ['ammo_9mm', 20], ['ammo_buckshot', 10], ['arrow', 10]
+];
+const shopPrice = (itemDb, key) => Crates.CRATES[key] ? Crates.CRATES[key].price : Math.max(3, 3 * valueOf(itemDb, { key }));
 
 function setup(ctx) {
     const { io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, cellBuildings, isStaff } = ctx;
@@ -74,8 +134,8 @@ function setup(ctx) {
     async function nearService(username, buildingId, kind) {
         if (typeof buildingId !== 'string' || !SurvivalBuildings.parseBuildingId(buildingId)) return { error: 'Ismeretlen épület.' };
         let b; try { b = await getBuilding(buildingId); } catch (e) { return { error: 'Az épület most nem érhető el.' }; }
-        const ok = kind === 'bank' ? SurvivalBuildings.isBank(b.type) : SurvivalBuildings.traderAt(b);
-        if (!ok) return { error: kind === 'bank' ? 'Itt nincs bank.' : 'Itt nincs kereskedő.' };
+        const ok = kind === 'bank' ? SurvivalBuildings.isBank(b.type) : kind === 'doctor' ? SurvivalBuildings.isHospital(b.type) : SurvivalBuildings.traderAt(b);
+        if (!ok) return { error: kind === 'bank' ? 'Itt nincs bank.' : kind === 'doctor' ? 'Itt nincs orvos.' : 'Itt nincs kereskedő.' };
         const e = activePlayers[username];
         if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
         const d = SurvivalBuildings.distanceToBuilding(e, b);
@@ -84,7 +144,14 @@ function setup(ctx) {
     }
 
     // ---------- BANK ----------
-    function bankView(p, b) { return { buildingId: b.id, name: b.name || 'Bank', cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0) }; }
+    // bankszéf (v0.1.57): rekeszenként egy tárgy (vagy köteg), halál után is megmarad; egy új rekesz egyre drágább
+    const safePrice = (p) => { const n = (p.safe && p.safe.slots) || 0; return n >= M.SAFE_MAX ? 0 : 50 + 25 * n; };
+    const slotPub = (s, i) => { const it = itemDatabase[s.key] || {}; return { idx: i, key: s.key, count: s.count, kg: s.kg || 0, name: it.name || s.key, icon: it.icon || '' }; };
+    function bankView(p, b) {
+        const safe = p.safe || { slots: 0, items: [] };
+        return { buildingId: b.id, name: b.name || 'Bank', cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0),
+            safe: { slots: safe.slots || 0, items: (safe.items || []).map(slotPub), price: safePrice(p) }, inv: (p.inventory || []).map(slotPub) };
+    }
 
     // ---------- KERESKEDŐ ----------
     function traderLeft(p) { const t = p.traderDay; return M.TRADER_DAILY - (t && t.day === dayKey() ? num(t.sold, 0) : 0); }
@@ -93,9 +160,14 @@ function setup(ctx) {
         (p.inventory || []).forEach((s, i) => {
             const price = valueOf(itemDatabase, s);
             const it = itemDatabase[s.key] || {};
-            items.push({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, exp: s.exp || 0, name: it.name || s.key, img: it.img || null, icon: it.icon || '', price });
+            items.push({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, exp: s.exp || 0, name: it.name || s.key, img: it.img || null, icon: it.icon || '', price, treasure: isTreasure(itemDatabase, s.key) });
         });
-        return { buildingId: b.id, name: b.name || b.type.split(' / ')[0], cash: Math.floor(p.money || 0), left: Math.max(0, traderLeft(p)), daily: M.TRADER_DAILY, items };
+        const today = p.traderDay && p.traderDay.day === dayKey() ? (p.traderDay.bought || {}) : {};
+        const shop = SHOP.filter(([k]) => itemDatabase[k]).map(([key, lim]) => {
+            const it = itemDatabase[key];
+            return { key, name: it.name, img: it.img || null, icon: it.icon || '', price: shopPrice(itemDatabase, key), left: Math.max(0, lim - (today[key] || 0)), limit: lim };
+        });
+        return { buildingId: b.id, name: b.name || b.type.split(' / ')[0], cash: Math.floor(p.money || 0), left: Math.max(0, traderLeft(p)), daily: M.TRADER_DAILY, items, shop };
     }
 
     // ---------- CSERE ----------
@@ -242,14 +314,111 @@ function setup(ctx) {
                 const amt = d.all ? have : Math.floor(num(d.amount, 0));
                 if (!(amt > 0)) return { save: false, error: 'Adj meg egy összeget!' };
                 if (amt > have) return { save: false, error: dir === 'in' ? 'Nincs ennyi készpénzed.' : 'Nincs ennyi a számládon.' };
+                let fee = 0;
                 if (dir === 'in') { p.money = have - amt; p.bank = Math.floor(p.bank || 0) + amt; }
-                else { p.bank = have - amt; p.money = Math.floor(p.money || 0) + amt; }
-                return { message: dir === 'in' ? `Befizetve: ${ftx(amt)}. A bankban halál után is megmarad.` : `Felvéve: ${ftx(amt)}.`, view: bankView(p, n.b) };
+                else {
+                    // pénzfelvétel díja: 1%, legalább 100 Ft; a számláról vonja le (ha nem fér bele, kevesebbet ad ki)
+                    fee = Math.max(1, Math.ceil(amt * M.WITHDRAW_FEE));
+                    let out = amt; if (out + fee > have) out = have - fee;
+                    if (out < 1) return { save: false, error: 'Ennyi a díjjal együtt már nincs a számládon.' };
+                    p.bank = have - out - fee; p.money = Math.floor(p.money || 0) + out;
+                    return { message: `Felvéve: ${ftx(out)} (díj: ${ftx(fee)}).`, view: bankView(p, n.b) };
+                }
+                return { message: `Befizetve: ${ftx(amt)}. A bankban halál után is megmarad.`, view: bankView(p, n.b) };
             });
             if (!r) return;
             if (r.result.error) return res('bank_view', { error: r.result.error });
             sendPlayerState(username, r.p);
             res('bank_view', { ...r.result.view, message: r.result.message });
+        }));
+
+        // --- ZÓNA LÁDA KINYITÁSA (v0.1.59) ---
+        socket.on('crate_open', guard(async (d) => {
+            let drop = null;
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                let i = Number(d.index);
+                if (!Number.isInteger(i) || !p.inventory[i] || !Crates.CRATES[p.inventory[i].key]) i = p.inventory.findIndex(s => s.key === d.key && Crates.CRATES[s.key]);
+                const s = p.inventory[i];
+                if (!s) return { save: false, error: 'Nincs ilyen ládád.' };
+                const crate = s.key;
+                s.count -= 1; if (s.count <= 0) p.inventory.splice(i, 1);
+                const won = Crates.roll(crate, Math.random);
+                if (!itemDatabase[won.key]) return { save: false, error: 'Hiba a láda tartalmában.' };
+                let note = '';
+                if (canAddItem(p, won.key, won.count).ok) pushItem(p, won.key, won.count);
+                else { drop = { key: won.key, count: won.count }; note = ' Nem fért el, a lábad elé tetted (30 percig felveheted).'; }
+                const name = itemDatabase[won.key].name, label = Crates.TIER_NAMES[won.tier];
+                if (won.tier !== 'common' && ctx.log) ctx.log('crate_' + won.tier, username, { crate, item: won.key });
+                return { message: `${label === 'Alap' ? '' : label.toUpperCase() + '! '}${name}${won.count > 1 ? ` ×${won.count}` : ''}.${note}`,
+                    payload: { crate, won, strip: Crates.strip(crate, won, 44, 36, Math.random) } };
+            });
+            if (!r) return;
+            if (r.result.error) return res('crate_result', { error: r.result.error });
+            if (drop && ctx.dropBag) { const e = activePlayers[username]; if (e && e.lat !== null && e.lat !== undefined) await ctx.dropBag(username, 0, { lat: e.lat, lng: e.lng }, [drop], 'drop').catch(() => { }); }
+            sendPlayerState(username, r.p);
+            res('crate_result', { message: r.result.message, ...r.result.payload });
+            if (r.result.payload.won.tier === 'legend' && ctx.announce) ctx.announce(`${username} egy ${itemDatabase[r.result.payload.crate].name}ból ezt húzta: ${itemDatabase[r.result.payload.won.key].name}!`);
+        }));
+
+        // --- BANKSZÉF (v0.1.57) ---
+        const safeAct = (fn) => guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'bank');
+            if (n.error) return res('bank_view', { error: n.error });
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                p.safe = p.safe || { slots: 0, items: [] }; p.safe.items = p.safe.items || [];
+                const out = fn(p, d); if (out.error) return { save: false, error: out.error };
+                return { message: out.message, view: bankView(p, n.b) };
+            });
+            if (!r) return;
+            if (r.result.error) return res('bank_view', { error: r.result.error });
+            sendPlayerState(username, r.p);
+            res('bank_view', { ...r.result.view, message: r.result.message });
+        });
+        socket.on('safe_buy', safeAct((p) => {
+            const cost = safePrice(p);
+            if (!cost) return { error: 'Ennél nagyobb széfet nem bérelhetsz.' };
+            if (Math.floor(p.money || 0) < cost) return { error: `Egy új rekesz ${ftx(cost)}, nincs nálad ennyi pénz.` };
+            p.money = Math.floor(p.money || 0) - cost; p.safe.slots += 1;
+            return { message: `Új széfrekesz: ${p.safe.slots} rekeszed van. Fizettél: ${ftx(cost)}.` };
+        }));
+        socket.on('safe_put', safeAct((p, d) => {
+            const i = Number(d.idx), s = p.inventory[i];
+            if (!Number.isInteger(i) || !s || s.key !== d.key) return { error: 'Ez a tárgy már nincs nálad.' };
+            if (p.safe.items.length >= p.safe.slots) return { error: p.safe.slots ? 'Tele a széfed. Bérelj még egy rekeszt!' : 'Még nincs széfrekeszed. Bérelj egyet!' };
+            p.inventory.splice(i, 1); p.safe.items.push(s);
+            return { message: `A széfbe tetted: ${(itemDatabase[s.key] || {}).name || s.key}.` };
+        }));
+        socket.on('safe_take', safeAct((p, d) => {
+            const i = Number(d.idx), s = p.safe.items[i];
+            if (!Number.isInteger(i) || !s || s.key !== d.key) return { error: 'Ez már nincs a széfben.' };
+            const backup = p.inventory.map(x => ({ ...x }));
+            if (!giveAll(p, [s])) { p.inventory = backup; return { error: 'Nem fér el a hátizsákodban.' }; }
+            p.safe.items.splice(i, 1);
+            return { message: `Kivetted a széfből: ${(itemDatabase[s.key] || {}).name || s.key}.` };
+        }));
+
+        // --- ORVOS a kórházban (v0.1.57): pénzért teljesen meggyógyít ---
+        socket.on('doctor_heal', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'doctor');
+            if (n.error) return res('wallet_result', { error: n.error });
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Rajtad már az orvos sem segít.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                const max = ctx.maxHp ? ctx.maxHp(p) : p.maxHp || 100, miss = Math.max(0, Math.ceil(max - (p.hp || 0)));
+                if (miss < 1) return { save: false, error: 'Az orvos szerint kutya bajod.' };
+                const cost = Math.max(M.DOCTOR_MIN, miss);
+                if (Math.floor(p.money || 0) < cost) return { save: false, error: `A kezelés ${ftx(cost)}, nincs nálad ennyi pénz.` };
+                p.money = Math.floor(p.money || 0) - cost; p.hp = max;
+                return { message: `Az orvos rendbe tett: teljes életerő. Fizettél: ${ftx(cost)}.` };
+            });
+            if (!r) return;
+            if (r.result.error) return res('wallet_result', { error: r.result.error });
+            sendPlayerState(username, r.p);
+            res('wallet_result', { message: r.result.message });
         }));
 
         // --- PÉNZTÁRCA: bankjegy / érme a hátizsák és a tárca között (v0.1.53) ---
@@ -299,18 +468,49 @@ function setup(ctx) {
                 if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
                 const price = valueOf(itemDatabase, s);
                 if (!price) return { save: false, error: 'Ezt a kereskedő nem veszi meg.' };
-                const left = traderLeft(p);
+                const left = traderLeft(p), treasure = isTreasure(itemDatabase, s.key); // a kincs nem számít a keretbe (v0.1.58)
                 let count = Math.max(1, Math.min(s.count, Math.floor(num(d.count, 1))));
-                count = Math.min(count, Math.floor(left / price));
+                if (!treasure) count = Math.min(count, Math.floor(left / price));
                 if (count < 1) return { save: false, error: left <= 0 ? 'A kereskedő mára nem vesz tőled többet. Holnap gyere vissza!' : `A kereskedőnek mára csak ${ftx(left)} kerete maradt rád.` };
                 const total = price * count;
                 const name = (itemDatabase[s.key] || {}).name || s.key;
                 s.count -= count; if (s.count <= 0) p.inventory.splice(i, 1);
                 p.money = Math.floor(p.money || 0) + total;
                 const day = dayKey();
-                p.traderDay = { day, sold: (p.traderDay && p.traderDay.day === day ? num(p.traderDay.sold, 0) : 0) + total };
+                const td = p.traderDay && p.traderDay.day === day ? p.traderDay : { day, sold: 0, bought: {} };
+                p.traderDay = { day, sold: num(td.sold, 0) + (treasure ? 0 : total), bought: td.bought || {} };
                 if (p.stats) p.stats.traded = (p.stats.traded || 0) + total;
                 return { message: `Eladtad: ${name}${count > 1 ? ` ×${count}` : ''}. Kaptál ${ftx(total)}.`, view: traderView(p, n.b) };
+            });
+            if (!r) return;
+            if (r.result.error) return res('trader_view', { error: r.result.error });
+            sendPlayerState(username, r.p);
+            res('trader_view', { ...r.result.view, message: r.result.message });
+        }));
+
+        socket.on('trader_buy', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'trader');
+            if (n.error) return res('trader_view', { error: n.error });
+            const row = SHOP.find(([k]) => k === d.key);
+            if (!row || !itemDatabase[row[0]]) return res('trader_view', { error: 'Ezt a kereskedő nem árulja.' });
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                const day = dayKey();
+                const td = p.traderDay && p.traderDay.day === day ? p.traderDay : { day, sold: 0, bought: {} };
+                const bought = td.bought || {};
+                const left = row[1] - (bought[row[0]] || 0);
+                let count = Math.max(1, Math.min(left, Math.floor(num(d.count, 1))));
+                if (left <= 0) return { save: false, error: 'Ebből mára elfogyott a készlete. Holnap gyere vissza!' };
+                const price = shopPrice(itemDatabase, row[0]);
+                count = Math.min(count, Math.floor(Math.floor(p.money || 0) / price));
+                if (count < 1) return { save: false, error: `Nincs elég pénzed (${ftx(price)} / db).` };
+                if (!canAddItem(p, row[0], count).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
+                pushItem(p, row[0], count);
+                p.money = Math.floor(p.money || 0) - price * count;
+                bought[row[0]] = (bought[row[0]] || 0) + count;
+                p.traderDay = { day, sold: num(td.sold, 0), bought };
+                return { message: `Megvetted: ${itemDatabase[row[0]].name}${count > 1 ? ` ×${count}` : ''} (${ftx(price * count)}).`, view: traderView(p, n.b) };
             });
             if (!r) return;
             if (r.result.error) return res('trader_view', { error: r.result.error });
@@ -387,4 +587,4 @@ function setup(ctx) {
     return { attach, serviceZoneAt, valueOf: (s) => valueOf(itemDatabase, s), M, _trades: trades };
 }
 
-module.exports = { setup, valueOf, M };
+module.exports = { setup, valueOf, baseValue, isTreasure, M, SHOP, shopPrice, FIXED };

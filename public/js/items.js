@@ -711,6 +711,38 @@ Object.assign(itemDatabase, {
     });
 })();
 
+// --- TÁROLÓK ÉS REJTEKHELY (v0.1.60) ---
+// A tárolót a menedékbe lehet beépíteni (a raktár nagyobb lesz), a rejtekhely ládát bárhol el lehet ásni.
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    add('storage_crate', { name: 'Tárolóláda', type: 'tool', storage: 10, icon: '📦', img: 'new/storage_crate', desc: 'Építsd be a menedékedbe: +10 raktárhely (legfeljebb 2 darab).', weight: 6, stackable: false, loot: { warehouse: 0.3, household: 0.1 } });
+    add('metal_locker', { name: 'Fémszekrény', type: 'tool', storage: 20, icon: '🗄', img: 'new/metal_locker', desc: 'Építsd be a menedékedbe: +20 raktárhely (legfeljebb 2 darab).', weight: 12, stackable: false, loot: { office: 0.1, industrial: 0.1, school: 0.1 } });
+    add('gun_safe', { name: 'Páncélszekrény', type: 'tool', storage: 30, icon: '🔒', img: 'new/gun_safe', desc: 'Építsd be a menedékedbe: +30 raktárhely (legfeljebb 2 darab).', weight: 20, stackable: false, loot: { police: 0.05, valuables: 0.05, military: 0.05 } });
+    add('hideout_box', { name: 'Rejtekhely Láda', type: 'tool', icon: '🕳', img: 'new/hideout_box', desc: 'Áss el bárhol: 12 helyes titkos rejtekhely, amit csak te látsz a térképen és csak te nyithatsz ki. Legfeljebb 3 lehet.', weight: 3, stackable: true, loot: { warehouse: 0.1, farm: 0.1 } });
+})();
+
+// --- ZÓNA LÁDÁK (v0.1.59) ---
+// Forintért a kereskedőnél vehető (ritkán épületben is található) ládák. A Készletben „Kinyitom”: pörgetés,
+// többnyire alapdolgot ad, kis eséllyel jobbat, nagyon ritkán CSAK LÁDÁBÓL szerezhető tárgyat (crateOnly).
+// A ládák tartalma: public/js/crates.js
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    add('crate_survival', { name: 'Túlélő Láda', type: 'crate', icon: '📦', img: 'new/crate_survival', desc: 'Nyisd ki! Többnyire étel, ital és elsősegély, kis eséllyel ritka holmi, nagyon ritkán csak ládából szerezhető tárgy.', weight: 1, stackable: true, loot: { military: 0.15, warehouse: 0.15, police: 0.05 } });
+    add('crate_weapon', { name: 'Fegyveres Láda', type: 'crate', icon: '📦', img: 'new/crate_weapon', desc: 'Nyisd ki! Többnyire lőszer és egyszerű fegyver, kis eséllyel jobb fegyver, nagyon ritkán csak ládából szerezhető fegyver.', weight: 2, stackable: true, loot: { military: 0.1, police: 0.05 } });
+    add('crate_gear', { name: 'Ruhaláda', type: 'crate', icon: '📦', img: 'new/crate_gear', desc: 'Nyisd ki! Többnyire egyszerű ruha, kis eséllyel jobb darab, nagyon ritkán csak ládából szerezhető felszerelés.', weight: 1.5, stackable: true, loot: { warehouse: 0.15, sport: 0.05 } });
+    add('crate_tools', { name: 'Műhelyláda', type: 'crate', icon: '📦', img: 'new/crate_tools', desc: 'Nyisd ki! Többnyire alapanyag, kis eséllyel szerszám vagy tervrajz, nagyon ritkán csak ládából szerezhető tárgy.', weight: 2, stackable: true, loot: { industrial: 0.12, hardware: 0.1, warehouse: 0.1 } });
+    // csak ládából szerezhető tárgyak (nincs loot táblájuk)
+    const X = { crateOnly: true, stackable: false };
+    add('zx_karabely', { ...X, name: 'Zóna Vadász Karabély', type: 'weapon', slot: 'weapon', tier: 4, icon: '🎯', img: 'new/zx_karabely', desc: 'Tier 4 - Csak ládából: kézre álló, pontos karabély (+102 Sebzés)', dmg: 102, reqAmmo: 'ammo_762', weight: 3 });
+    add('zx_macseta', { ...X, name: 'Aranyozott Macseta', type: 'weapon', slot: 'melee', tier: 3, icon: '🔪', img: 'new/zx_macseta', desc: 'Tier 3 - Csak ládából: díszes, de borotvaéles (+30 Sebzés)', dmg: 30, weight: 0.9 });
+    add('zx_parka', { ...X, name: 'Zóna Vadász Parka', type: 'torso', tier: 4, icon: '🧥', img: 'new/zx_parka', desc: 'Tier 4 - Csak ládából (+15 Véd., +26 Max HP, +26 hely)', def: 15, hpBonus: 26, bonusSlots: 26, weight: 1.8 });
+    add('zx_pack', { ...X, name: 'Fosztogató Hátizsák', type: 'backpack', tier: 4, icon: '🎒', img: 'new/zx_pack', desc: 'Tier 4 - Csak ládából (+95 hely, +67 kg)', bonusSlots: 95, maxWeightBonus: 67, weight: 2.2 });
+    add('zx_sisak', { ...X, name: 'Fekete Holló Sisak', type: 'helmet', tier: 4, icon: '🪖', img: 'new/zx_sisak', desc: 'Tier 4 - Csak ládából (+20 Véd., +28 Max HP)', def: 20, hpBonus: 28, weight: 1.5 });
+    add('zx_bakancs', { ...X, name: 'Zóna Futár Bakancs', type: 'shoes', tier: 4, icon: '🥾', img: 'new/zx_bakancs', desc: 'Tier 4 - Csak ládából (+8 Véd., +12 Max HP, +3 hely, -35% fáradtság)', def: 8, hpBonus: 12, bonusSlots: 3, fatigueRate: 0.65, weight: 1.2 });
+    add('zx_kesztyu', { ...X, name: 'Mesterlövész Kesztyű', type: 'gloves', tier: 3, icon: '🧤', img: 'new/zx_kesztyu', desc: 'Tier 3 - Csak ládából: vékony, fogós kesztyű (+6 Véd., +10 élet, 12%-kal gyorsabb kutatás)', def: 6, hpBonus: 10, searchFast: 0.12, weight: 0.2 });
+    add('zx_patko', { ...X, name: 'Szerencsepatkó', type: 'trophy', passive: true, icon: '🍀', img: 'new/zx_patko', desc: 'Csak ládából: ha nálad van, ritkábban üres az épület (mint a nyúláb, de a kettő nem adódik össze)', weight: 0.3 });
+})();
+
 // --- FELSZERELÉS KOPÁSA ---
 // Minden felvehető tárgy (fegyver, ruha, páncél, cipő, táska) tartósságot kap a ritkasága (tier) szerint,
 // ha nincs megadva külön "durability". Kopás: fegyver támadásonként 1, védőfelszerelés és táska minden kapott

@@ -266,6 +266,7 @@
     const TRADER_CHANCE = { 'Piac / Vásárcsarnok': 100, 'Vasútállomás / Rendezőpályaudvar': 35, 'Bevásárlóközpont / Pláza': 40, 'Motel / Kamionos pihenő': 25, 'Benzinkút / Kút': 15 };
     function traderAt(b) { return !!(b && b.id && TRADER_CHANCE[b.type] && idHash(b.id + ':trader') % 100 < TRADER_CHANCE[b.type]); }
     function isBank(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].bank); }
+    function isHospital(type) { return type === 'Kórház'; } // orvos (v0.1.57)
     const SERVICE_ZONE_METERS = 75; // a bank és a kereskedő körül biztonságos zóna (nincs PvP)
     function stationsAt(b) {
         if (!b || !b.id) return [];
@@ -374,7 +375,7 @@
     const api = {
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
-        buildingId, parseBuildingId, classifyBuilding, displayName, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, isBank, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
+        buildingId, parseBuildingId, classifyBuilding, displayName, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, isBank, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,
         CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance
     };

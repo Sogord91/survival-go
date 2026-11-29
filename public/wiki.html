@@ -225,15 +225,50 @@ const GUIDES = [
     <div class="box">Fáradtan rosszabbul harcolsz: 60% fáradtság felett −15% sebzés és nehezebb menekülés, 85% felett −30% sebzés.</div>` },
   { slug: 'penz', title: 'Pénz, bank, kereskedő, csere', group: 'Útmutatók', render: () => `
     <h1>Pénz, bank, kereskedő, csere</h1>
-    <p>A Zóna pénze a <b>forint</b>. Bankjegyek: 500, 1000, 2000, 5000, 10 000 és 20 000 Ft; érmék: 5, 10, 20, 50, 100 és 200 Ft. A felső sávban a PÉNZ-re koppintva megnyílik a <b>pénztárcád</b>: látod a készpénzed címletenként és a bankszámládat.</p>
+    <p>A Zóna pénze a <b>forint</b>. Bankjegyek: 500, 1000, 2000, 5000, 10 000 és 20 000 Ft; érmék: 100 és 200 Ft. A felső sávban a PÉNZ-re koppintva megnyílik a <b>pénztárcád</b>: látod a készpénzed címletenként és a bankszámládat.</p>
     <h2>💰 Készpénz a hátizsákban</h2>
-    <p>A pénz bankjegyekben és érmékben van nálad, és <b>helyet foglal</b>: pénztárca nélkül <b>minden címlet külön helyet</b> foglal a hátizsákban (pl. 20 000-es, 5000-es és 500-as = 3 hely). Súlya is van: a bankjegy 1 g, az érme 4–9 g.</p>
+    <p>A pénz bankjegyekben és érmékben van nálad, és <b>helyet foglal</b>: pénztárca nélkül <b>minden címlet külön helyet</b> foglal a hátizsákban (pl. 20 000-es, 5000-es és 500-as = 3 hely). Súlya is van: a bankjegy 1 g, az érme 8–9 g.</p>
     <p>Ha van nálad <b>pénztárca</b>, az összes pénzed belefér, csak a tárca 1 helyét foglalja, és még extra helyet is ad: a ${pills(['wallet_cloth'])} +1, a ${pills(['wallet_leather'])} +2 helyet. Megtalálhatod épületekben, vagy megvarrhatod (Barkács, Ruha és táska: rongyból vagy cserzett bőrből, zsinórral, varrókészlettel).</p>
     <h2>🏦 Bank</h2>
-    <p>A térképen a valódi bankfiókok a bankok. Koppints rájuk, válaszd a <b>Bank</b> gombot (45 m-en belül kell lenned), és fizess be vagy vegyél fel pénzt, 100 Ft-os lépésekben.</p>
+    <p>A térképen a valódi bankfiókok a bankok. Koppints rájuk, válaszd a <b>Bank</b> gombot (45 m-en belül kell lenned), és fizess be vagy vegyél fel pénzt, 100 Ft-os lépésekben. A befizetés ingyenes, a <b>pénzfelvétel díja 1%</b> (legalább 100 Ft), amit a számládról von le a bank.</p>
     <div class="box">A <b>bankban tartott pénz halál után is megmarad</b>. A zsebedben lévő készpénz viszont halálkor <b>zsákban marad ott, ahol elestél</b>, és bárki felveheti.</div>
     <h2>💰 Kereskedő</h2>
-    <p>Kereskedőt minden piacon és vásárcsarnokban találsz, és néhány pályaudvaron, plázában, motelben és benzinkúton is (kis érme jelzi a térképen). A kereskedő egyelőre <b>csak felvásárol</b>: eladhatod neki a fölösleget. Az ár a tárgy fajtájától, ritkaságától és kopottságától függ; a halat kilóra veszi, a hervadó ételt olcsóbban. Ünnepi tárgyat és romlott ételt nem vesz. Naponta legfeljebb 60 000 Ft értékben vásárol tőled.</p>
+    <p>Kereskedőt minden piacon és vásárcsarnokban találsz, és néhány pályaudvaron, plázában, motelben és benzinkúton is (kis érme jelzi a térképen). A kereskedőnek eladhatod a fölösleget. Az ár a tárgy fajtájától, ritkaságától és kopottságától függ; a halat kilóra veszi, a hervadó ételt olcsóbban. Ünnepi tárgyat és romlott ételt nem vesz. Naponta legfeljebb 25 000 Ft értékben vásárol tőled, de a <b>kincs</b> (értéktárgy, trófea, relikvia) ebbe nem számít bele: azt korlátlanul megveszi, és jól fizet érte (egy aranygyűrű 8 000 Ft, egy luxus karóra 25 000 Ft, egy relikvia 40 000 Ft). A vadtetemet a belőle nyerhető hús, bőr és csont szerint, a megmunkált anyagot az alapanyagai szerint árazza.</p>
+    <h2>🛒 Vásárlás a kereskedőnél</h2>
+    <p>A kereskedő <b>csak alapdolgokat árul</b> (víz, konzerv, keksz, kötszer, fájdalomcsillapító, gyufa, gyertya, elem, rongy, szög, ragasztószalag, zsinór, gépolaj, giliszta, alap lőszer, nyílvessző), mindből <b>fejenként napi korlátozott mennyiséget</b>. Drágábban adja, mint amennyiért felvásárol. Jobb felszerelést pénzért nem lehet venni: azt meg kell találni vagy barkácsolni.</p>
+    <h2>📦 Zóna ládák</h2>
+    <p>A kereskedőnél (Vásárlás fül) <b>ládákat</b> is vehetsz, és ritkán épületekben is találsz ilyet. A Készletben a ládára koppintva → <b>Kinyitom</b>: pörgetés, és megkapod, amin megáll.</p>
+    <ul><li><b>Túlélő Láda</b> (10 000 Ft): étel, ital, elsősegély; ritkán orvosi táska, morfium, bőr pénztárca, hálózsák.</li>
+      <li><b>Fegyveres Láda</b> (30 000 Ft): lőszer, egyszerű fegyver; ritkán SKS, revolver, duplacsövű, hangtompító.</li>
+      <li><b>Ruhaláda</b> (24 000 Ft): egyszerű ruha; ritkán parka, bőrdzseki, túrahátizsák.</li>
+      <li><b>Műhelyláda</b> (20 000 Ft): alapanyag; ritkán szerszámosláda, varrókészlet, szerelőkészlet.</li></ul>
+    <p>Esélyek: <b>alap 80%</b>, <b>ritka 15%</b>, <b>nagyon ritka 4%</b> (a Zónában is csak ritkán talált tárgyak, például M4A1, Vintorez, Rhino felszerelés, Altyn sisak, Expedíciós hátizsák, ritka tervrajzok, aranytömb), <b>csak ládából 1%</b>. A „csak ládából” tárgyakat (Zóna Vadász Karabély, Aranyozott Macseta, Zóna Vadász Parka, Fosztogató Hátizsák, Fekete Holló Sisak, Zóna Futár Bakancs, Mesterlövész Kesztyű, Szerencsepatkó) <b>máshogy nem lehet megszerezni</b>, csak cserével attól, aki kihúzta. Minden ládánál a „Mi lehet benne?” megmutatja a pontos listát.</p>
+    <h2>🏦 Bankszéf</h2>
+    <p>A bankban <b>széfrekeszt</b> bérelhetsz (az első 5000 Ft, minden további 2500 Ft-tal drágább, legfeljebb 20). Rekeszenként egy tárgyat vagy köteget tehetsz be, és <b>a széf tartalma halál után is megmarad</b>.</p>
+    <h2>🏥 Orvos</h2>
+    <p>A kórházakban orvos is van (koppints a kórházra → Orvos). Pénzért <b>teljesen meggyógyít</b>: minden hiányzó életpont 100 Ft, legalább 500 Ft.</p>
+    <h2>🔨 Javítás a műhelyben pénzért</h2>
+    <p>Ha egy városi műhelyben javítasz, és nincs nálad a szükséges anyag vagy szerszám, <b>a műhelyes pótolja</b>: a hiányzó anyagot a felvásárlási ára <b>kétszereséért</b> adja, a szerszámát kölcsönadja, és <b>munkadíjat</b> kér (a tárgy szintjétől függően 800–2000 Ft). A pénzt a javításkor automatikusan levonja; ha nincs elég pénzed, szól.</p>
+    <h2>🏠 Menedék pénzért</h2>
+    <p>Az <b>építkezést pénzért azonnal befejezheted</b> (a hátralévő idő minden perce 300 Ft, legalább 500 Ft). A <b>raktárt is bővítheted pénzből</b>: +10 hely, egyre drágábban (30 000, 60 000, 100 000, 150 000, majd 200 000 Ft).</p>
+    <h2>🛠 Szolgáltatások pénzért</h2>
+    <ul>
+      <li><b>Edzőtermi bérlet</b> (edzőterem → Bérlet, 15 000 Ft): 24 órán át két edzés között csak 2 óra a pihenő a 4 helyett.</li>
+      <li><b>Fegyverfinomítás</b> (városi műhely → Műhelyes): a felvett fegyver fokonként +5% sebzést kap, legfeljebb háromszor (10 000, 25 000, majd 50 000 Ft, és fémhulladék, gépolaj, a 2. foktól ragasztószalag, a 3.-tól acéllemez is kell). A finomítás arra a fegyverre szól, ami azon a helyen van.</li>
+      <li><b>Tárgy felújítása</b> (városi műhely → Műhelyes): a kopott felszerelés újra teljes tartósságú lesz, a tárgy értékének feléért (legalább 1 000 Ft).</li>
+      <li><b>Kocsma</b> (kocsma, étterem → Kocsma): egy kör 2 000 Ft: most -10% fáradtság, és egy óráig fele annyit fáradsz. A <b>hírszerző</b> (10 000 Ft) súg egy közeli ritka épületet: a térképen sárga kör jelzi, és ha 24 órán belül átkutatod, egy Zóna láda vár benne.</li>
+      <li><b>Szoba</b> (motel, szálloda → Szoba, 5 000 Ft): teljesen kipihened magad, 6 óránként egyszer.</li>
+      <li><b>Rádióhirdetés</b> (rádió → HIRDETÉS, 5 000 Ft): kiemelt üzenet az országos csatornán; aki online és nincs rádiója, értesítésként kapja meg.</li>
+      <li><b>Biztosítás</b> (bank, 20 000 Ft / hét): ha meghalsz, a legértékesebb felvett tárgyad megmarad, és újrakezdéskor visszakapod.</li>
+      <li><b>Heti lottó</b> (bank, 1 000 Ft / szelvény, hetente legfeljebb 50): a befizetések 80%-a a nyeremény, a húzás vasárnap 20:00-kor van, a nyeremény a bankszámládra kerül.</li>
+    </ul>
+    <h2>📦 Tárolók és rejtekhely</h2>
+    <p>A menedékbe <b>tárolókat</b> építhetsz be (a tárgy lapján: Beépítem a menedékbe): <b>Tárolóláda</b> +10 hely (kézzel barkácsolható), <b>Fémszekrény</b> +20 hely és <b>Páncélszekrény</b> +30 hely (műhelyben); fajtánként legfeljebb 2.</p>
+    <p>A <b>Rejtekhely Ládát</b> (deszka, szög, ragasztószalag, ásó kell hozzá) bárhol elásod: 12 helyes titkos raktár, amit <b>csak te látsz a térképen és csak te nyithatsz ki</b> (25 m-ről). Legfeljebb 3 lehet, halál után is megmarad. Ha üres, ki is áshatod, és máshol újra elásod.</p>
+    <h2>🏕 Csapatkassza fejlesztései</h2>
+    <p>A vezető vagy a helyettes a csapatkasszából fejleszthet (Csapat fül → Fejlesztések): <b>közös raktár</b> (20 / 40 / 60 hely; 100 000, 250 000, 500 000 Ft) – bármelyik tag a saját menedékénél éri el; <b>csapatbónusz</b> (+10% / +20% jutalom a csapatküldetésekből; 150 000, 400 000 Ft).</p>
+    <h2>🎯 Vérdíj</h2>
+    <p>Egy <b>bandita</b> profilján a <b>VÉRDÍJ</b> gombbal pénzt tűzhetsz ki a fejére (1 000 – 1 000 000 Ft). Többen is rakhatnak rá, összeadódik. <b>Aki legyőzi, megkapja az egészet.</b> A vérdíj akkor is rajta marad, ha már nem bandita, amíg valaki le nem győzi.</p>
     <h2>🛡 Biztonságos zóna</h2>
     <p>A bankok és a kereskedők körül 75 méteren belül <b>nem lehet támadni</b>.</p>
     <h2>🤝 Csere játékosok között</h2>

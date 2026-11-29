@@ -37,7 +37,8 @@ let socialHooks = null;          // barátok, csapatok, meghívás (social.js, v
 let qrHooks = null;              // QR-matricák (qrstickers.js, v0.1.24)
 let partnerHooks = null;         // partnerhelyek (partners.js, v0.1.51)
 let pvpHooks = null;
-let marketHooks = null;          // BANK, KERESKEDŐ, CSERE (market.js, v0.1.53)             // TÁMADÁS / PvP (pvp.js, v0.1.26)
+let marketHooks = null;
+let servicesHooks = null;        // pénzes szolgáltatások, rejtekhelyek (services.js, v0.1.60)          // BANK, KERESKEDŐ, CSERE (market.js, v0.1.53)             // TÁMADÁS / PvP (pvp.js, v0.1.26)
 let premiumHooks = null;         // a fájl végén áll össze (Premium.setup)
 const SurvivalShelter = require('./public/js/shelter'); // menedék: építmények, raktár (v0.1.12)
 
@@ -105,6 +106,7 @@ const userSchema = new mongoose.Schema({
     teamApps: { type: [String], default: [] },   // csapatjelentkezések (v0.1.22)
     profile: { type: mongoose.Schema.Types.Mixed, default: null }, // játékosprofil: szín, minta, jelvény, bemutatkozás (v0.1.25, profile.js)
     banditUntil: { type: Number, default: 0 },   // PvP: eddig bandita (v0.1.26, pvp.js)
+    bounty: { type: Number, default: 0 },        // vérdíj a fején, egységben (v0.1.58, pvp.js): aki legyőzi, megkapja
     dmBlocks: { type: [String], default: [] },   // privát üzenet: letiltott játékosok (v0.1.25, dm.js)
     dmFriendsOnly: { type: Boolean, default: false }, // csak a barátok írhatnak
     radioMute: { type: Number, default: 0 },     // rádió: a stáb eddig némította (v0.1.49, radio.js)
@@ -151,7 +153,15 @@ const userSchema = new mongoose.Schema({
         strength: { type: mongoose.Schema.Types.Mixed, default: null },   // Erőnlét: { kg, m } (v0.1.45)
         bank: { type: Number, default: 0 },                               // bankszámla egyenlege, belső egységben (1 = 100 Ft); halál után megmarad (v0.1.53)
         walletGift: { type: Number, default: 0 },                         // az egyszeri ajándék pénztárca megvolt (v0.1.53)
-        walletMoney: { type: Number, default: 0 },                        // ennyi pénz van a pénztárcában (egységben, v0.1.53)
+        walletMoney: { type: Number, default: 0 },
+        safe: { type: mongoose.Schema.Types.Mixed, default: null },
+        gymPass: { type: Number, default: 0 },                            // edzőtermi bérlet eddig (v0.1.60)
+        refine: { type: mongoose.Schema.Types.Mixed, default: null },     // fegyverfinomítás: { slot: { key, lvl } }
+        pubUntil: { type: Number, default: 0 },                           // kocsmai ital hatása eddig
+        motelAt: { type: Number, default: 0 },                            // utolsó motelszoba
+        intel: { type: mongoose.Schema.Types.Mixed, default: null },      // hírszerző tippje: { buildingId, name, lat, lng, until }
+        insuredUntil: { type: Number, default: 0 },                       // biztosítás eddig
+        insuredKeep: { type: mongoose.Schema.Types.Mixed, default: null },// a biztosítás által megtartott tárgy (újrakezdéskor visszajár)       // bankszéf: { slots, items } – halál után is megmarad (v0.1.57)                        // ennyi pénz van a pénztárcában (egységben, v0.1.53)
         traderDay: { type: mongoose.Schema.Types.Mixed, default: null },  // kereskedő: { day, sold } a napi felvásárlási kerethez (v0.1.53)
         dangerUntil: { type: mongoose.Schema.Types.Mixed, default: {} },  // személyes zárak menekülés után: { épület-azonosító: lejárat }
         stats: { type: mongoose.Schema.Types.Mixed, default: {} },        // életre szóló statisztika (a halál után is megmarad; v0.1.10)
@@ -563,7 +573,12 @@ function normalizePlayerFields(p, equipment, inventory) {
         bank: Math.max(0, Math.floor(num(p.bank, 0))),
         walletGift: num(p.walletGift, 0),
         walletMoney: Math.max(0, Math.floor(num(p.walletMoney, 0))),
-        traderDay: p.traderDay && typeof p.traderDay === 'object' ? { day: String(p.traderDay.day || ''), sold: Math.max(0, num(p.traderDay.sold, 0)) } : null,
+        gymPass: num(p.gymPass, 0), pubUntil: num(p.pubUntil, 0), motelAt: num(p.motelAt, 0), insuredUntil: num(p.insuredUntil, 0),
+        refine: p.refine && typeof p.refine === 'object' ? p.refine : null,
+        intel: p.intel && typeof p.intel === 'object' && num(p.intel.until, 0) > Date.now() ? p.intel : null,
+        insuredKeep: p.insuredKeep && typeof p.insuredKeep === 'object' && itemDatabase[p.insuredKeep.key] ? p.insuredKeep : null,
+        safe: { slots: clamp(Math.floor(num(p.safe && p.safe.slots, 0)), 0, 20), items: normalizeItemList(p.safe && p.safe.items) },
+        traderDay: p.traderDay && typeof p.traderDay === 'object' ? { day: String(p.traderDay.day || ''), sold: Math.max(0, num(p.traderDay.sold, 0)), bought: p.traderDay.bought && typeof p.traderDay.bought === 'object' ? p.traderDay.bought : {} } : null,
         lifeStartedAt: (p.lifeStartedAt === null || p.lifeStartedAt === undefined) ? null : num(p.lifeStartedAt, null)
     };
 }
@@ -660,6 +675,7 @@ function finalizePlayer(p) {
             p.stats.deaths += 1;
             if (p.lifeStartedAt) p.stats.longestLifeMs = Math.max(p.stats.longestLifeMs, Date.now() - p.lifeStartedAt);
         }
+        if (!p.dead && servicesHooks) servicesHooks.insuranceOnDeath(p); // biztosítás: a legértékesebb felvett tárgy megmarad (v0.1.60)
         p.dead = true; p.combat = null;
     }
     return stats;
@@ -968,6 +984,8 @@ function normalizeShelter(raw) {
         claimedAt: num(raw.claimedAt, Date.now()),
         movedFree: !!raw.movedFree, // az ingyenes első költözést már felhasználta (v0.1.23)
         levels, build, rainAt: num(raw.rainAt, 0),
+        space: clamp(Math.floor(num(raw.space, 0)), 0, SurvivalShelter.SPACE_PRICES.length), // pénzért vett raktárhely (v0.1.57)
+        boxes: Object.fromEntries(Object.keys(SurvivalShelter.BOXES).map(k => [k, clamp(Math.floor(num(raw.boxes && raw.boxes[k], 0)), 0, SurvivalShelter.BOX_MAX)])), // beépített tárolók (v0.1.60)
         stash: normalizeItemList(raw.stash)
     };
     return SurvivalShelter.settle(shelter, Date.now());
@@ -1234,6 +1252,9 @@ function addFish(p, key, kg) {
     p.inventory.push(shelfMs(key) ? { key, count: 1, kg, exp: Date.now() + shelfMs(key) } : { key, count: 1, kg });
     return check;
 }
+// MŰHELYES JAVÍTÁS (v0.1.57): a hiányzó anyag a felvásárlási ár kétszerese, a munkadíj a tárgy szintjétől függ
+const MarketValue = require('./market').valueOf;
+const WORKSHOP_LABOR = (item) => 5 + 3 * Math.max(1, Math.min(5, Number(item && item.tier) || 1)); // 800–2000 Ft
 // VADTETEM FELDARABOLÁSA (v0.1.55): a hús, bőr, csont, trófea listája; a kés kopik. A tetemet nem veszi el.
 // A nyúzás a hátizsákban és a földön (a nem elférő tetem zsákjában) is ugyanígy megy.
 function butcherCarcass(p, key) {
@@ -1264,6 +1285,7 @@ function butcherCarcass(p, key) {
 function dropAtPlayer(username, items, kind) {
     const e = activePlayers[username];
     if (!e || e.lat === null || e.lat === undefined || !pvpHooks || !pvpHooks.dropBag) return;
+    items = items.map(it => (it.exp || !shelfMs(it.key) ? it : { ...it, exp: Date.now() + shelfMs(it.key) })); // a friss hús romlik a földön is
     pvpHooks.dropBag(username, 0, { lat: e.lat, lng: e.lng }, items, kind || 'hunt').catch(err => console.error('Zsák hiba:', err.message));
 }
 // Súlyos tárgyból (hal) egy darab kivétele: index szerint, különben a legkönnyebb / legnehezebb; visszaadja a súlyát
@@ -1330,7 +1352,8 @@ function grantXp(p, amount, raw) {
 // Fáradtság növelése: a felszerelés (pl. harci bakancs) és a túlsúly szorzójával
 function addFatigue(p, amount) {
     const stats = playerStats(p);
-    p.fatigue = clamp(p.fatigue + amount * stats.fatigueRate * stats.overweightMultiplier, 0, 100);
+    const pub = num(p.pubUntil, 0) > Date.now() && amount > 0 ? 0.5 : 1; // kocsmai ital: fele annyi fáradás (v0.1.60)
+    p.fatigue = clamp(p.fatigue + amount * stats.fatigueRate * stats.overweightMultiplier * pub, 0, 100);
 }
 
 // Pihenés: 100%-ról 0-ra FATIGUE_FULL_REST_MINUTES alatt
@@ -2106,6 +2129,7 @@ io.on('connection', (socket) => {
     if (partnerHooks) partnerHooks.attach(socket); // partnerhelyek és kuponok (v0.1.51)
     if (pvpHooks) pvpHooks.attach(socket); // támadás, zsákok (v0.1.26)
     if (marketHooks) marketHooks.attach(socket, username); // bank, kereskedő, csere (v0.1.53)
+    if (servicesHooks) servicesHooks.attach(socket, username); // szolgáltatások, rejtekhely (v0.1.60)
 
     // Egy fiókhoz egyszerre egy munkamenet tartozhat: az újabb kapcsolat kidobja a régit.
     // A játékos a csatlakozás pillanatától online, így minden válasz és státuszfrissítés eljut hozzá;
@@ -2319,12 +2343,14 @@ io.on('connection', (socket) => {
         withPlayer(username, freeOnly(async (p) => {
             // v0.1.48: műhelyben (városi vagy a menedék barkácsasztalánál) kétszer annyit javít
             let inWorkshop = !!(p.shelter && SurvivalShelter.level(p.shelter, 'workbench') >= 1 && atShelter(activePlayers[username], p.shelter).ok);
-            if (!inWorkshop && typeof data.buildingId === 'string' && SurvivalBuildings.parseBuildingId(data.buildingId)) {
+            let cityWorkshop = false; // v0.1.57: a városi műhelyben a műhelyes pénzért pótolja, ami hiányzik
+            if (typeof data.buildingId === 'string' && SurvivalBuildings.parseBuildingId(data.buildingId)) {
                 try {
                     const b = await getBuilding(data.buildingId), e = activePlayers[username];
-                    inWorkshop = SurvivalBuildings.stationsAt(b).includes('workshop') && e && e.lat !== null
+                    cityWorkshop = SurvivalBuildings.stationsAt(b).includes('workshop') && e && e.lat !== null
                         && SurvivalBuildings.distanceToBuilding(e, b) <= config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS;
-                } catch (err) { inWorkshop = false; }
+                } catch (err) { cityWorkshop = false; }
+                if (cityWorkshop) inWorkshop = true;
             }
             // A javítandó darab: felvett tárgy (equipmentDur) vagy a leltár egy slotja (dur)
             let key, current, setDur;
@@ -2354,7 +2380,24 @@ io.on('connection', (socket) => {
             const normalOk = isGear ? has('sewing_kit') && has('rag')
                 : isFirearm ? has('gun_cleaning_kit') || (has('machine_oil') && has('rag'))
                 : ['claw_hammer', 'pliers', 'multitool', 'toolbox'].some(k => has(k)) && has('duct_tape');
+            let workshopFee = 0, workshopTool = false, workshopNote = '';
             if (!normalOk && has('repair_kit')) { toolKeys = ['repair_kit']; materials = {}; fraction = 0.75; }
+            else if (!normalOk && cityWorkshop) {
+                // A műhelyes pótolja a hiányzó anyagot a dupla áráért, a szerszámát odaadja, és munkadíjat kér (v0.1.57, csak a wikiben)
+                if (isGear) { toolKeys = ['sewing_kit']; materials = { rag: 1 }; fraction = config.REPAIR_GEAR_FRACTION; }
+                else if (isFirearm) { toolKeys = ['gun_cleaning_kit']; materials = {}; fraction = config.REPAIR_FIREARM_FRACTION; }
+                else { toolKeys = ['claw_hammer', 'pliers', 'multitool', 'toolbox']; materials = { duct_tape: 1 }; fraction = config.REPAIR_OTHER_FRACTION; }
+                const missing = [];
+                for (const [mat, qty] of Object.entries(materials)) {
+                    const lack = Math.max(0, qty - countItem(p, mat));
+                    if (lack) { workshopFee += 2 * lack * MarketValue(itemDatabase, { key: mat }); materials[mat] = qty - lack; missing.push(itemName(mat)); }
+                }
+                if (!toolKeys.some(k => has(k))) { workshopTool = true; toolKeys = []; missing.push(`${itemName(isGear ? 'sewing_kit' : isFirearm ? 'gun_cleaning_kit' : 'claw_hammer')} (kölcsön)`); }
+                workshopFee += WORKSHOP_LABOR(item);
+                if (Math.floor(p.money || 0) < workshopFee) return { save: false, error: `A műhelyes ${ftx(workshopFee)}-ért megcsinálná (${missing.join(', ')} + munkadíj), de nincs nálad ennyi pénz.` };
+                p.money = Math.floor(p.money || 0) - workshopFee;
+                workshopNote = ` A műhelyes pótolta: ${missing.join(', ')}. Fizettél: ${ftx(workshopFee)}.`;
+            }
             else if (isGear) { toolKeys = ['sewing_kit']; materials = { rag: 1 }; fraction = config.REPAIR_GEAR_FRACTION; }
             else if (isFirearm && countItem(p, 'gun_cleaning_kit') === 0) {
                 // Pucolókészlet nélkül: gépolaj + rongy gyorsjavítás (kisebb hatás, nem kell szerszám)
@@ -2373,10 +2416,10 @@ io.on('connection', (socket) => {
                 if (countItem(p, mat) < qty) return { save: false, error: `A javításhoz kell: ${qty}× ${itemName(mat)}.` };
             }
 
-            for (const [mat, qty] of Object.entries(materials)) removeItem(p, mat, qty);
+            for (const [mat, qty] of Object.entries(materials)) if (qty > 0) removeItem(p, mat, qty);
             const after = Math.min(max, current + Math.ceil(max * fraction * (inWorkshop ? 2 : 1) * (1 + (skillFx(p).repairPct || 0)))); // Szerelő
             setDur(after);
-            let message = `🔧 Megjavítottad: ${item.name} (${after}/${max}).${inWorkshop ? ' A műhelyben alaposabban ment.' : ''}`;
+            let message = `🔧 Megjavítottad: ${item.name} (${after}/${max}).${inWorkshop ? ' A műhelyben alaposabban ment.' : ''}${workshopNote}`;
             questEvent(p, username, 'repair', null, qFlags());
             const tool = tools[0];
             if (tool && tool.dur !== undefined) {
@@ -2866,7 +2909,10 @@ io.on('connection', (socket) => {
 
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
-                : rollBuildingLoot(building, pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot'), nyTest: winterTest() });
+                : rollBuildingLoot(building, pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest() });
+            // hírszerző tippje (v0.1.60): a megjelölt épületben egy Zóna láda vár
+            const intelCrate = servicesHooks ? servicesHooks.intelOnLoot(p, buildingId) : null;
+            if (intelCrate) found.push({ key: intelCrate, count: 1 });
             let couponNote = '';
             if (partner) {
                 partnerHooks.onLoot(partner, username).catch(logError('Partner statisztika hiba:'));
@@ -3167,7 +3213,7 @@ io.on('connection', (socket) => {
                 // Győzelem után átkutatod az épületet (kisebb eséllyel üres); az ellenfélnél lévő tárgy is a zsákmányba kerül.
                 // Minden a Zsákmány ablakba megy, amit nem teszel el, az LOOT_CACHE_MINUTES percig az épületben marad.
                 const pick = useLockpick(p);
-                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot'), nyTest: winterTest() });
+                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest() });
                 if (pick.broke) messages.push(`Eltört: ${itemDatabase.lockpick.name}.`);
                 if (reward.drop) {
                     found.unshift({ key: reward.drop, count: 1 });
@@ -3878,14 +3924,14 @@ io.on('connection', (socket) => {
             const tr = normalizeStrength(p.strength);
             const gain = SurvivalStats.trainGain(tr.kg);
             tr.kg = Math.min(T.MAX, Math.round((tr.kg + gain) * 100) / 100);
-            tr.next = Date.now() + T.COOLDOWN_H * 3600 * 1000;
+            tr.next = Date.now() + (num(p.gymPass, 0) > Date.now() ? (servicesHooks ? servicesHooks.S.GYM_COOLDOWN_H : 2) : T.COOLDOWN_H) * 3600 * 1000; // bérlettel rövidebb (v0.1.60)
             p.strength = tr;
             addFatigue(p, T.COST.fatigue);
             p.hunger = clamp(p.hunger - T.COST.hunger, 0, 100);
             p.thirst = clamp(p.thirst - T.COST.thirst, 0, 100);
             grantXp(p, 15);
             const f = (v) => String(v).replace('.', ',');
-            return { message: `💪 Jó edzés volt! +${f(gain)} kg teherbírás (Erőnlét: +${f(tr.kg)} kg). Legközelebb ${T.COOLDOWN_H} óra múlva edzhetsz.`, payload: { done: true, gain, kg: tr.kg } };
+            return { message: `💪 Jó edzés volt! +${f(gain)} kg teherbírás (Erőnlét: +${f(tr.kg)} kg). Legközelebb ${Math.round((tr.next - Date.now()) / 3600000)} óra múlva edzhetsz.`, payload: { done: true, gain, kg: tr.kg } };
         })).then(reply('train_result')).catch(logError('Hiba az edzésnél:'));
     });
 
@@ -4117,6 +4163,97 @@ io.on('connection', (socket) => {
     });
 
     // Építés / fejlesztés: az alapanyag a leltárból, ha ott nincs elég, a raktárból fogy. Valódi időben készül el.
+    // ===== v0.1.57: PÉNZES SZOLGÁLTATÁSOK A MENEDÉKNÉL =====
+    // Építkezés befejezése azonnal: 300 Ft / hátralévő perc
+    socket.on('shelter_rush', () => {
+        withPlayer(username, freeOnly((p) => {
+            if (!p.shelter || !p.shelter.build || p.shelter.build.until <= Date.now()) return { save: false, error: 'Most nem folyik építkezés.' };
+            const cost = SurvivalShelter.rushPrice(p.shelter.build, Date.now());
+            if (Math.floor(p.money || 0) < cost) return { save: false, error: `A gyorsítás ${ftx(cost)}, nincs nálad ennyi pénz.` };
+            p.money = Math.floor(p.money || 0) - cost;
+            const def = SurvivalShelter.STRUCTURES[p.shelter.build.key];
+            p.shelter.build.until = Date.now();
+            p.shelter = SurvivalShelter.settle(p.shelter, Date.now());
+            updateShelterIndex(username, p.shelter);
+            return { message: `Felbéreltél pár embert: elkészült (${def ? def.name : 'építmény'}). Fizettél: ${ftx(cost)}.` };
+        })).then(reply('shelter_result')).catch(logError('Hiba a gyorsításnál:'));
+    });
+    // CSAPAT KÖZÖS RAKTÁRA (v0.1.60): bármelyik tag a saját menedékénél éri el
+    const teamStashSend = async () => {
+        const id = socialHooks && await socialHooks.teams.myTeamId(username);
+        const v = id ? await socialHooks.teams.stashView(id) : null;
+        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0 })) } : { error: 'Nem vagy csapatban.' });
+    };
+    socket.on('team_stash_open', () => { teamStashSend().catch(logError('Közös raktár hiba:')); });
+    socket.on('team_stash_put', (data) => {
+        (async () => {
+            const id = socialHooks && await socialHooks.teams.myTeamId(username);
+            if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
+            const v = await socialHooks.teams.stashView(id);
+            if (!v || !v.slots) return io.to(socket.id).emit('team_stash', { error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' });
+            if (v.items.length >= v.slots) return io.to(socket.id).emit('team_stash', { error: 'Tele a közös raktár.' });
+            let moved = null;
+            const r = await withPlayer(username, freeOnly((p) => {
+                const at = atShelter(activePlayers[username], p.shelter); if (at.error) return { save: false, error: at.error };
+                const i = Number(data && data.idx), s = p.inventory[i];
+                if (!Number.isInteger(i) || !s || s.key !== (data && data.key)) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                p.inventory.splice(i, 1); moved = s; return { message: `A közös raktárba tetted: ${itemName(s.key)}.` };
+            }));
+            if (!r || r.result.error) return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' });
+            const put = await socialHooks.teams.stashPut(id, moved);
+            if (put.error) { await withPlayer(username, (p) => { p.inventory.push(moved); return {}; }).then(x => x && sendPlayerState(username, x.p)); return io.to(socket.id).emit('team_stash', { error: put.error }); }
+            sendPlayerState(username, r.p);
+            await teamStashSend();
+        })().catch(logError('Közös raktár hiba:'));
+    });
+    socket.on('team_stash_take', (data) => {
+        (async () => {
+            const id = socialHooks && await socialHooks.teams.myTeamId(username);
+            if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
+            const chk = await withPlayer(username, (p) => ({ save: false, at: atShelter(activePlayers[username], p.shelter) }));
+            if (!chk || chk.result.at.error) return io.to(socket.id).emit('team_stash', { error: chk ? chk.result.at.error : 'Hiba.' });
+            const t = await socialHooks.teams.stashTake(id, Number(data && data.idx), String(data && data.key));
+            if (t.error) return io.to(socket.id).emit('team_stash', { error: t.error });
+            const s = t.slot;
+            const r = await withPlayer(username, (p) => {
+                if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
+                if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
+                return { message: `Kivetted a közös raktárból: ${itemName(s.key)}.` };
+            });
+            if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
+            sendPlayerState(username, r.p);
+            await teamStashSend();
+        })().catch(logError('Közös raktár hiba:'));
+    });
+
+    // Tároló beépítése a menedékbe (v0.1.60)
+    socket.on('shelter_place_storage', (data) => {
+        const key = data && String(data.key);
+        if (!SurvivalShelter.BOXES[key]) return;
+        withPlayer(username, freeOnly((p) => {
+            const at = atShelter(activePlayers[username], p.shelter);
+            if (at.error) return { save: false, error: at.error };
+            p.shelter.boxes = p.shelter.boxes || {};
+            if ((p.shelter.boxes[key] || 0) >= SurvivalShelter.BOX_MAX) return { save: false, error: `Ebből már ${SurvivalShelter.BOX_MAX} van a menedékedben.` };
+            if (!removeItem(p, key, 1)) return { save: false, error: 'Ez nincs nálad.' };
+            p.shelter.boxes[key] = (p.shelter.boxes[key] || 0) + 1;
+            return { message: `Beépítetted: ${itemDatabase[key].name}. A raktárad most ${SurvivalShelter.stashSlots(p.shelter)} helyes.` };
+        })).then(reply('shelter_result')).catch(logError('Hiba a tároló beépítésekor:'));
+    });
+    // Raktárbővítés pénzért: +10 hely, egyre drágábban
+    socket.on('shelter_buy_space', () => {
+        withPlayer(username, freeOnly((p) => {
+            const at = atShelter(activePlayers[username], p.shelter);
+            if (at.error) return { save: false, error: at.error };
+            const cost = SurvivalShelter.spacePrice(p.shelter);
+            if (!cost) return { save: false, error: 'A raktárt pénzért már nem lehet tovább bővíteni.' };
+            if (Math.floor(p.money || 0) < cost) return { save: false, error: `A bővítés ${ftx(cost)}, nincs nálad ennyi pénz.` };
+            p.money = Math.floor(p.money || 0) - cost;
+            p.shelter.space = (p.shelter.space || 0) + 1;
+            return { message: `Bővítetted a raktárt: +${SurvivalShelter.SPACE_STEP} hely (${SurvivalShelter.stashSlots(p.shelter)} hely). Fizettél: ${ftx(cost)}.` };
+        })).then(reply('shelter_result')).catch(logError('Hiba a raktárbővítésnél:'));
+    });
+
     socket.on('shelter_build', (data) => {
         if (!data || typeof data.key !== 'string' || !SurvivalShelter.STRUCTURES[data.key]) return;
         withPlayer(username, freeOnly((p) => {
@@ -4173,8 +4310,11 @@ io.on('connection', (socket) => {
             const cash = { money: Math.max(0, Math.floor(num(p.money, 0))), pos: deadAt && deadAt.lat !== null && deadAt.lat !== undefined ? { lat: deadAt.lat, lng: deadAt.lng } : null };
             if (!cash.pos) cash.money = 0;
             const keepTraderDay = p.traderDay || null;
+            const keepSafe = p.safe || null; // a bankszéf tartalma megmarad (v0.1.57)
+            const keepIns = { gymPass: num(p.gymPass, 0), insuredUntil: num(p.insuredUntil, 0), keep: p.insuredKeep || null }; // bérlet, biztosítás (v0.1.60)
             const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
-            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, shelter: keepShelter, blueprints: keepBlueprints || [], newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, walletGift: 1, lifeStartedAt: Date.now() });
+            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, shelter: keepShelter, blueprints: keepBlueprints || [], newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, safe: keepSafe, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
+            if (keepIns.keep && itemDatabase[keepIns.keep.key]) pushItem(p, keepIns.keep.key, 1, keepIns.keep.dur); // a biztosított tárgy visszajár
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }
             const msg = keepBank > 0 ? `Új túlélő indult a Zónában. A bankszámládon ${ftx(keepBank)} vár. Sok szerencsét!` : 'Új túlélő indult a Zónában. Sok szerencsét!';
@@ -4276,20 +4416,40 @@ pvpHooks = require('./pvp').setup({
     myTeamId: (n) => socialHooks.teams.myTeamId(n),
     squareAt: pvpSquareAt,
     partnerZoneAt: (pos) => (partnerHooks ? partnerHooks.zoneAt(pos) : null), // partnerhelyek zónája (v0.1.51)
-    serviceZoneAt: (pos) => (marketHooks ? marketHooks.serviceZoneAt(pos) : null), // bank és kereskedő körül (v0.1.53)
+    beforeDrop: (p) => (servicesHooks ? servicesHooks.insuranceOnDeath(p) : null), // biztosítás (v0.1.60)
+    serviceZoneAt: async (pos) => { // bank és kereskedő körül (v0.1.53); ha a környék még nincs betöltve, előbb betöltjük (v0.1.55)
+        if (!marketHooks || !pos || pos.lat === null || pos.lat === undefined) return null;
+        const ids = SurvivalBuildings.cellsAround(pos.lat, pos.lng, 1);
+        if (ids.some(id => !cellCache.has(id))) {
+            try { await Promise.race([getCells(ids), new Promise(r => setTimeout(r, 4000))]); } catch (e) { /* ha nem érhető el, a meglévővel számolunk */ }
+        }
+        return marketHooks.serviceZoneAt(pos);
+    },
+    shelfMs: (key) => shelfMs(key),
     butcher: (name, key) => withPlayer(name, (p) => { if (p.dead || p.combat) return { save: false, error: 'Most ezt nem teheted.' }; const r = butcherCarcass(p, key); if (r.error) return { save: false, error: r.error }; questEvent(p, name, 'skin', { trophy: !!r.trophy }, questFlags(Date.now(), false)); bumpStat(p, 'carcassesSkinned'); return r; }), // tetem feldarabolása a földön (v0.1.55)
     random: process.env.SG_TEST ? () => (global.__pvpRandom ? global.__pvpRandom() : Math.random()) : Math.random
 });
 if (process.env.SG_TEST) global.__pvpHooks = pvpHooks;
 marketHooks = require('./market').setup({
     io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem,
+    maxHp: (p) => playerStats(p).maxHp,
     cellBuildings: (id) => { const c = cellCache.get(id); return c ? c.buildings : null; },
     positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000,
     inFight: (n) => !!(pvpHooks && pvpHooks.inFight(n)),
-    dropBag: (owner, money, pos, items) => pvpHooks.dropBag(owner, money, pos, items),
+    dropBag: (owner, money, pos, items, kind) => pvpHooks.dropBag(owner, money, pos, items, kind),
+    announce: (text) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert('Zóna Láda', text, { toast: true }) : null),
     log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } }
 });
 if (process.env.SG_TEST) global.__marketHooks = marketHooks;
+servicesHooks = require('./services').setup({
+    io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, removeItem,
+    cellBuildings: (id) => { const c = cellCache.get(id); return c ? c.buildings : null; },
+    positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000,
+    notify: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'lotto' }).catch(() => { }); },
+    advert: (from, text, opts) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert(from, text, opts) : Promise.resolve(null)),
+    log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } }
+});
+if (process.env.SG_TEST) global.__servicesHooks = servicesHooks;
 
 // Nyilvános fa-lista (bejelentkezés nélkül, megosztható): a stáb díszei nem számítanak bele
 app.get('/api/public/trees', async (req, res) => {

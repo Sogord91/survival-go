@@ -482,7 +482,7 @@ function interactWithBuilding(b) {
 
     // v0.1.47: műhely / olvasztó / edzőterem: körmenü (átkutatás, műhely, olvasztó, edzés)
     const tInfo = SurvivalBuildings.typeInfo(b.type);
-    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b); // bank / kereskedő (v0.1.53)
+    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60)
     if (!b.__direct && (SurvivalBuildings.stationsAt(b).length || tInfo.gym || svc) && typeof radialMenu === 'function') { buildingActions(b, tInfo); return; }
     b.__direct = false;
 
@@ -541,6 +541,9 @@ if (b.lockedUntil && Date.now() < b.lockedUntil) {
     }
 }
 
+// v0.1.60: kocsma és szálláshely szolgáltatásai (services.js)
+const SV_PUB = ['Kocsma / Pub / Söröző', 'Étterem / Kávézó / Fagyizó / Csárda'];
+const SV_MOTEL = ['Motel / Kamionos pihenő', 'Szálloda / Hotel / Panzió'];
 // ===== MŰHELY / OLVASZTÓ / EDZŐTEREM KÖRMENÜ (v0.1.47) =====
 function buildingActions(b, info) {
     window.__actB = b;
@@ -550,8 +553,13 @@ function buildingActions(b, info) {
     const items = [{ ic: '🔍', t: locked ? 'Kifosztva' : 'Átkutatás', js: 'window.__actB.__direct=true;interactWithBuilding(window.__actB)' }];
     SurvivalBuildings.stationsAt(b).forEach(s => items.push({ ic: s === 'smelter' ? '🔥' : '🔨', t: SurvivalBuildings.STATION_LABELS[s], js: `openStation(window.__actB,'${s}')` }));
     if (info.gym) items.push({ ic: '💪', t: 'Edzés', js: 'trainStart(window.__actB)' });
+    if (info.gym) items.push({ ic: '🎫', t: 'Bérlet', js: 'openGym(window.__actB)' });
+    if (SurvivalBuildings.stationsAt(b).includes('workshop')) items.push({ ic: '🛠', t: 'Műhelyes', js: 'openWorkshopServices(window.__actB)' });
+    if (SV_PUB.includes(b.type)) items.push({ ic: '🍺', t: 'Kocsma', js: 'openPub(window.__actB)' });
+    if (SV_MOTEL.includes(b.type)) items.push({ ic: '🛏', t: 'Szoba', js: 'openMotel(window.__actB)' });
     if (SurvivalBuildings.isBank(b.type)) items.push({ ic: '🏦', t: 'Bank', js: 'openBank(window.__actB)' });
     if (SurvivalBuildings.traderAt(b)) items.push({ ic: '💰', t: 'Kereskedő', js: 'openTrader(window.__actB)' });
+    if (SurvivalBuildings.isHospital(b.type)) items.push({ ic: '🏥', t: 'Orvos', js: 'doctorVisit(window.__actB)' });
     items.push({ ic: '❌', t: 'Mégse', js: '' });
     const iconName = (window.SG_EMOJI && SG_EMOJI[String(info.icon).replace(/\ufe0f/g, '')]) || 'house';
     radialMenu({ img: `/images/icons/${iconName}.webp`, title: b.name || b.type, sub: b.type.split(' / ')[0] }, items, x, y);

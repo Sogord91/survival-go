@@ -30,6 +30,7 @@ socket.on('player_state', (data) => {
     });
     updateUI();
     if (typeof marketPlayerUpdated === 'function') marketPlayerUpdated(); // pénztárca / csere frissítése (v0.1.53)
+    if (typeof intelRefresh === 'function') intelRefresh(); // hírszerző tippje a térképen (v0.1.60)
 
     // A halál állapotát a szerver tartja nyilván: halott karakternél a halálképernyő látszik
     // (belépés után is), újrakezdés után eltűnik.
@@ -797,6 +798,9 @@ function renderItemSheet() {
         // v0.1.34: tervrajz elolvasása, kiegészítő felszerelése lőfegyverre
         if (item.type === 'carcass') actions += btn(ref.key === 'pheasant_carcass' ? 'Megkopasztom' : 'Megnyúzom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('skin_carcass',{key:'${ref.key}'});closeItemSheet()`);
         if (item.special) actions += btn({ firework: 'Fellövöm', sparkler: 'Meggyújtom', horn: 'Megfújom', bottle: 'Kinyitom', treasure: 'Követem', piggy: 'Feltöröm', coinbox: 'Feltöröm' }[item.special] || 'Használ', 'bg-amber-600 hover:bg-amber-500', `socket.emit('special_use',{key:'${ref.key}'});closeItemSheet()`);
+        if (item.storage) actions += btn('🏠 Beépítem a menedékbe', 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();placeStorage('${ref.key}')`); // v0.1.60
+        if (ref.key === 'hideout_box') actions += btn('🕳 Elásom itt', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();buryHideout()`);
+        if (item.type === 'crate') actions += btn('📦 Kinyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openCrate('${ref.key}',${ref.index})`); // Zóna láda (v0.1.59)
         if (item.wallet) actions += btn('💰 Megnyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openWallet()`); // v0.1.53
         if (item.type === 'blueprint') actions += btn('Elolvasom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('learn_blueprint',{key:'${ref.key}'});closeItemSheet()`);
         if (item.attach) { const guns = ['weapon', 'secondary'].filter(sl => { const w = player.equipment && itemDatabase[player.equipment[sl]]; return w && w.reqAmmo; });

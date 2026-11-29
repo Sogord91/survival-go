@@ -55,7 +55,7 @@ function radioListHtml() {
     return older + vis.map(m => {
         const d = new Date(m.t), day = d.toLocaleDateString('hu-HU', { month: 'long', day: 'numeric' });
         const sep = day !== lastDay ? `<div class="sg-rd-day">— ${day} —</div>` : ''; lastDay = day;
-        return `${sep}<div class="sg-rd-msg${m.from === me ? ' me' : ''}${m.staff ? ' staff' : ''}"><span class="t">${d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}</span> <a onclick="radioPop('${rJ(m.id)}','${rJ(m.from)}')">${rE(m.from)}${m.staff ? ' [STÁB]' : ''}:</a> ${rE(m.text)}</div>`;
+        return `${sep}<div class="sg-rd-msg${m.from === me ? ' me' : ''}${m.staff ? ' staff' : ''}${m.ad ? ' ad' : ''}"><span class="t">${d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}</span> <a onclick="radioPop('${rJ(m.id)}','${rJ(m.from)}')">${rE(m.from)}${m.staff ? ' [STÁB]' : ''}${m.ad ? ' [HIRDETÉS]' : ''}:</a> ${rE(m.text)}</div>`;
     }).join('');
 }
 function radioRender() {
@@ -82,7 +82,7 @@ function radioRender() {
         <div class="sg-rd-screen" id="radio-screen">${radioListHtml()}</div>
         <div class="sg-rd-grille"></div>
         <div class="sg-rd-ptt">${canSend
-            ? `<input id="radio-say" maxlength="200" placeholder="${glob ? 'Adás az egész országnak…' : `Adás a ${pad2(radioCh)}. csatornára…`}" autocomplete="off" onkeydown="if(event.key==='Enter')radioSay()"><button class="sg-rd-tx" onclick="radioSay()">ADÁS</button>`
+            ? `<input id="radio-say" maxlength="200" placeholder="${glob ? 'Adás az egész országnak…' : `Adás a ${pad2(radioCh)}. csatornára…`}" autocomplete="off" onkeydown="if(event.key==='Enter')radioSay()"><button class="sg-rd-tx" onclick="radioSay()">ADÁS</button><button class="sg-rd-tx" title="Kiemelt hirdetés az országos csatornán (5 000 Ft)" onclick="radioAdvert()">HIRDETÉS</button>`
             : `<div class="sg-rd-cant">${info.mute ? 'A stáb elnémított a rádión.' : `Adni a ${info.sendLevel || 3}. szinttől tudsz. Addig hallgathatod.`}</div>`}</div>
         <div class="sg-rd-foot">Akinél rádió van, mind hallja. Légy kedves: a sértő adást a stáb törli. A névre koppintva jelentheted vagy letilthatod.</div>
     </div>`;
@@ -142,3 +142,6 @@ socket.on('radio_del', (d) => { radioList = radioList.filter(m => m.id !== (d &&
 socket.on('radio_result', (d) => { if (d && d.message) { if (typeof showToast === 'function') showToast(d.message); else logMessage(d.message); } });
 // belépéskor ráhangolunk, hogy a jelvény akkor is jelezzen, ha az ablak zárva van
 socket.on('connect', () => setTimeout(() => { if (radioHas()) socket.emit('radio_tune', { ch: radioCh }); }, 3000));
+
+// rádióhirdetés rádió nélkül is: rövid értesítés (v0.1.60)
+socket.on('radio_ad', (d) => { if (d && d.text && typeof showToast === 'function') showToast(`📢 ${d.from}: ${d.text}`); });

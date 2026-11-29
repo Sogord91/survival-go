@@ -14,7 +14,7 @@ const GAP_MS = 2500, PER_MIN = 12;
 
 function makeModel() {
     const mongoose = require('mongoose');
-    const s = new mongoose.Schema({ _id: String, ch: Number, t: Number, from: String, text: String, del: Boolean });
+    const s = new mongoose.Schema({ _id: String, ch: Number, t: Number, from: String, text: String, del: Boolean, ad: Boolean });
     s.index({ ch: 1, t: -1 });
     return mongoose.models.SurvivalRadioMsg || mongoose.model('SurvivalRadioMsg', s);
 }
@@ -32,7 +32,7 @@ function setup(ctx) {
     async function recent(ch) {
         if (cache.has(ch)) return cache.get(ch);
         let list = [];
-        try { list = (await MsgModel.find({ ch, del: { $ne: true } }).sort({ t: -1 }).limit(KEEP).lean()).reverse().map(m => ({ id: m._id, t: m.t, from: m.from, text: m.text })); } catch (e) { list = []; }
+        try { list = (await MsgModel.find({ ch, del: { $ne: true } }).sort({ t: -1 }).limit(KEEP).lean()).reverse().map(m => ({ id: m._id, t: m.t, from: m.from, text: m.text, ad: m.ad || undefined })); } catch (e) { list = []; }
         cache.set(ch, list);
         return list;
     }
@@ -116,7 +116,21 @@ function setup(ctx) {
         socket.on('disconnect', () => { /* a hangolás megmarad a következő belépésig */ });
     }
 
-    return { attach, CHANNELS, GLOBAL_CH, MsgModel };
+    // Rádióhirdetés (v0.1.60): kiemelt adás az országos csatornán; aki online, rádió nélkül is értesül róla
+    async function advert(from, text, opts) {
+        text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, MSG_MAX);
+        if (!text) return null;
+        const now = Date.now(), ch = GLOBAL_CH;
+        const msg = { id: crypto.randomBytes(5).toString('hex'), t: now, from, text, ad: true };
+        const list = await recent(ch);
+        list.push(msg); if (list.length > KEEP) list.splice(0, list.length - KEEP);
+        MsgModel.create({ _id: msg.id, ch, t: now, from, text, del: false, ad: true }).catch(e => console.error('Rádió mentési hiba:', e.message));
+        broadcast(ch, 'radio_msg', { ch, msg, listeners: listeners(ch) });
+        if (!opts || opts.toast !== false) Object.keys(activePlayers).forEach(n => { if (!hasRadio(n)) emitTo(n, 'radio_ad', { from, text }); });
+        return msg;
+    }
+
+    return { attach, advert, CHANNELS, GLOBAL_CH, MsgModel };
 }
 
 module.exports = { setup, makeModel, CHANNELS, GLOBAL_CH };

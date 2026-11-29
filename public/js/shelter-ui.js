@@ -275,7 +275,7 @@ function shelterStructureCard(key, sh, near) {
     const iconHtml = icon ? `<img src="/images/items/${icon}.webp" alt="" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">` : `<span>${def.icon}</span>`;
     let action = '';
     if (building) {
-        action = `<span class="sg-sh-btn time">${fmtDuration(sh.build.until - shelterNow())}</span>`;
+        action = `<span class="sg-sh-btn time">${fmtDuration(sh.build.until - shelterNow())}</span><button class="sg-sh-btn" onclick="if(confirm('Befejezteted most ${ftx(SurvivalShelter.rushPrice(sh.build, shelterNow()))}-ért?'))socket.emit('shelter_rush')" title="Gyorsítás pénzért">${ftx(SurvivalShelter.rushPrice(sh.build, shelterNow()))}</button>`;
     } else if (next) {
         const blocker = SurvivalShelter.buildBlocker(sh, key, shelterNow(), player.blueprints);
         const missing = Object.entries(next.req || {}).some(([k, n]) => invCountClient(k) + stashCountClient(sh, k) < n);
@@ -356,10 +356,11 @@ function renderShelterModal() {
             bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
+            ${near ? `<div class="sg-sh-hint"><button class="sg-sh-btn" onclick="socket.emit('team_stash_open')">CSAPAT KÖZÖS RAKTÁRA</button></div>` : ''}
             <div class="sg-sh-sect"><span>RAKTÁR · halál után is megmarad</span><span class="mono">${sh.stash.length} / ${cap}</span></div>
             <div class="sg-sh-hint">Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba.</div>
             <div class="sg-sh-grid" data-drop="stash">${grid}</div>
-            <div class="sg-sh-free">+ még ${cap - sh.stash.length} szabad hely</div>
+            <div class="sg-sh-free">+ még ${cap - sh.stash.length} szabad hely${SurvivalShelter.spacePrice(sh) && near ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
             ${shelterStructureCard('stash', sh, near)}
             <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${inv.length} / ${player.maxInv || 10}</span></div>
             <div class="sg-sh-hint">Koppints egy tárgyra, vagy húzd fel a raktárba.</div>

@@ -1,0 +1,362 @@
+// services.js – PÉNZES SZOLGÁLTATÁSOK ÉS REJTEKHELYEK (v0.1.60)
+// Edzőtermi bérlet, fegyverfinomítás és tárgyfelújítás a műhelyben, kocsma, motel, hírszerző, rádióhirdetés,
+// biztosítás, heti lottó, rejtekhely. Pénz: belső egység (1 = 100 Ft), lásd public/js/money.js.
+'use strict';
+const crypto = require('crypto');
+const { ftx } = require('./public/js/money.js');
+const Market = require('./market');
+
+const S = {
+    RANGE: 45,                          // ennyire kell megközelíteni az épületet (m)
+    GYM_PASS: 150, GYM_PASS_MS: 24 * 3600000, GYM_COOLDOWN_H: 2,      // edzőtermi bérlet: 15 000 Ft / nap, 2 óra pihenő a 4 helyett
+    REFINE: [                           // fegyverfinomítás fokozatai (+5% sebzés fokonként)
+        { price: 100, req: { metal_scrap: 3, machine_oil: 1 } },
+        { price: 250, req: { metal_scrap: 6, machine_oil: 1, duct_tape: 1 } },
+        { price: 500, req: { metal_scrap: 10, machine_oil: 2, steel_plate: 1 } }
+    ],
+    RENOVATE_MIN: 10,                   // felújítás: a tárgy értékének fele, legalább 1 000 Ft
+    PUB_DRINK: 20, PUB_MS: 3600000, PUB_FATIGUE: 10,                   // kocsma: 2 000 Ft, 1 óráig fele annyit fáradsz, és most -10%
+    MOTEL: 50, MOTEL_COOLDOWN_MS: 6 * 3600000,                         // motelszoba: 5 000 Ft, teljes pihenés, 6 óránként egyszer
+    INTEL: 100, INTEL_MS: 24 * 3600000, INTEL_RADIUS: 2000,           // hírszerző: 10 000 Ft, 24 óráig él a tipp
+    RADIO_AD: 50,                       // rádióhirdetés: 5 000 Ft
+    INSURANCE: 200, INSURANCE_MS: 7 * 24 * 3600000,                    // biztosítás: 20 000 Ft / hét
+    LOTTO_TICKET: 10, LOTTO_MAX: 50, LOTTO_SHARE: 0.8,                 // lottó: 1 000 Ft / szelvény, hetente legfeljebb 50, a befizetés 80%-a a nyeremény
+    HIDEOUT_MAX: 3, HIDEOUT_SLOTS: 12, HIDEOUT_RANGE: 25               // rejtekhely: legfeljebb 3, egyenként 12 hely, 25 m-ről nyitható
+};
+const PUB_TYPES = ['Kocsma / Pub / Söröző', 'Étterem / Kávézó / Fagyizó / Csárda'];
+const MOTEL_TYPES = ['Motel / Kamionos pihenő', 'Szálloda / Hotel / Panzió'];
+const INTEL_GROUPS = ['military', 'police', 'valuables', 'hazmat', 'hospital', 'museum'];
+
+function makeModels() {
+    const mongoose = require('mongoose');
+    const Mixed = mongoose.Schema.Types.Mixed;
+    const hide = new mongoose.Schema({ _id: String, owner: { type: String, index: true }, name: String, lat: Number, lng: Number, items: Mixed, t: Number });
+    const lotto = new mongoose.Schema({ _id: String, tickets: Mixed, drawn: Boolean, winner: String, pot: Number, t: Number });
+    return {
+        HideoutModel: mongoose.models.SurvivalHideout || mongoose.model('SurvivalHideout', hide),
+        LottoModel: mongoose.models.SurvivalLotto || mongoose.model('SurvivalLotto', lotto)
+    };
+}
+
+// a lottóhét azonosítója: vasárnap 20:00-tól (budapesti idő) a következő vasárnap 20:00-ig
+function lottoWeek(t) {
+    const d = new Date(t + 3600000 + 4 * 3600000); // UTC+1, és 4 órával eltolva: a vasárnap 20:00 legyen a hét határa
+    const day = (d.getUTCDay() + 6) % 7;            // hétfő = 0
+    const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day));
+    return monday.toISOString().slice(0, 10);
+}
+function lottoDrawAt(week) { return Date.parse(week + 'T00:00:00Z') + 7 * 86400000 - 4 * 3600000 - 3600000; }
+
+function setup(ctx) {
+    const { io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, cellBuildings } = ctx;
+    const { HideoutModel, LottoModel } = ctx.models || makeModels();
+    const now = () => Date.now();
+    const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+    const posAge = ctx.positionMaxAgeMs || 120000;
+    const freshPos = (e) => e && e.lat !== null && e.lat !== undefined && (!e.positionAt || now() - e.positionAt <= posAge);
+    const emitTo = (name, ev, data) => { const e = activePlayers[name]; if (e) io.to(e.socketId).emit(ev, data); };
+    const name = (k) => (itemDatabase[k] ? itemDatabase[k].name : k);
+    const money = (p) => Math.floor(p.money || 0);
+    const pay = (p, cost) => { if (money(p) < cost) return `Ehhez ${ftx(cost)} kell, nincs nálad ennyi.`; p.money = money(p) - cost; return null; };
+
+    async function atBuilding(username, buildingId, test, what) {
+        if (typeof buildingId !== 'string' || !SurvivalBuildings.parseBuildingId(buildingId)) return { error: 'Ismeretlen épület.' };
+        let b; try { b = await getBuilding(buildingId); } catch (e) { return { error: 'Az épület most nem érhető el.' }; }
+        if (!test(b)) return { error: `Itt nincs ${what}.` };
+        const e = activePlayers[username];
+        if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
+        const d = SurvivalBuildings.distanceToBuilding(e, b);
+        if (d > S.RANGE) return { error: `Menj közelebb! (${Math.round(d)} m)` };
+        return { b };
+    }
+    const isWorkshop = (b) => SurvivalBuildings.stationsAt(b).includes('workshop');
+    const isGym = (b) => SurvivalBuildings.isGym(b.type);
+    const isPub = (b) => PUB_TYPES.includes(b.type);
+    const isMotel = (b) => MOTEL_TYPES.includes(b.type);
+    const isBank = (b) => SurvivalBuildings.isBank(b.type);
+
+    // ---------- halál: biztosítás ----------
+    // A legértékesebb felvett tárgy megmarad (a halál pillanatában félreteszi, újrakezdéskor visszakapod)
+    function insuranceOnDeath(p) {
+        if (!(num(p.insuredUntil, 0) > now()) || p.insuredKeep) return null;
+        let best = null, bestV = -1;
+        Object.entries(p.equipment || {}).forEach(([slot, key]) => {
+            if (!key || !itemDatabase[key]) return;
+            const v = Market.valueOf(itemDatabase, { key });
+            if (v > bestV) { best = { slot, key, dur: p.equipmentDur && p.equipmentDur[slot] }; bestV = v; }
+        });
+        if (!best) return null;
+        p.equipment[best.slot] = null;
+        if (p.equipmentDur) delete p.equipmentDur[best.slot];
+        p.insuredKeep = { key: best.key, dur: best.dur };
+        return best.key;
+    }
+
+    // ---------- hírszerző: a tipp épületének átkutatásakor jár egy Zóna láda ----------
+    function intelOnLoot(p, buildingId) {
+        const it = p.intel;
+        if (!it || it.buildingId !== buildingId || num(it.until, 0) < now()) return null;
+        p.intel = null;
+        return ['crate_survival', 'crate_survival', 'crate_tools', 'crate_gear', 'crate_weapon'][Math.floor(Math.random() * 5)];
+    }
+
+    // ---------- lottó ----------
+    async function lottoState(username) {
+        const wk = lottoWeek(now());
+        const doc = await LottoModel.findById(wk).lean().catch(() => null);
+        const tickets = (doc && doc.tickets) || {};
+        const total = Object.values(tickets).reduce((a, n) => a + n, 0);
+        const last = await LottoModel.find({ drawn: true }).lean().catch(() => []);
+        const prev = (last || []).sort((a, b) => (b.t || 0) - (a.t || 0))[0] || null;
+        return { week: wk, drawAt: lottoDrawAt(wk), mine: tickets[username] || 0, total, pot: Math.floor(total * S.LOTTO_TICKET * S.LOTTO_SHARE), price: S.LOTTO_TICKET, max: S.LOTTO_MAX,
+            last: prev ? { winner: prev.winner || null, pot: prev.pot || 0 } : null };
+    }
+    let drawing = false;
+    async function lottoDraw() {
+        if (drawing) return; drawing = true;
+        try {
+            const docs = await LottoModel.find({ drawn: { $ne: true } }).lean();
+            for (const doc of docs) {
+                if (lottoDrawAt(doc._id) > now()) continue;
+                const tickets = doc.tickets || {};
+                const total = Object.values(tickets).reduce((a, n) => a + n, 0);
+                const pot = Math.floor(total * S.LOTTO_TICKET * S.LOTTO_SHARE);
+                let winner = null;
+                if (total > 0) {
+                    let x = Math.floor(Math.random() * total);
+                    for (const [n, c] of Object.entries(tickets)) { if (x < c) { winner = n; break; } x -= c; }
+                }
+                await LottoModel.updateOne({ _id: doc._id }, { $set: { drawn: true, winner, pot, t: now() } });
+                if (winner && pot > 0) {
+                    // a nyeremény a bankszámlára megy (így biztonságban van)
+                    await withPlayer(winner, (p) => { p.bank = Math.floor(p.bank || 0) + pot; return {}; }).then(r => { if (r && activePlayers[winner]) sendPlayerState(winner, r.p); });
+                    if (ctx.notify) ctx.notify(winner, '🎉 Megnyerted a heti lottót!', `${ftx(pot)} került a bankszámládra.`);
+                    if (ctx.advert) ctx.advert('Zóna Lottó', `A heti lottó nyertese: ${winner}! Nyeremény: ${ftx(pot)}. Új hét, új szelvények!`, { toast: true }).catch(() => { });
+                    if (ctx.log) ctx.log('lotto_win', winner, { pot, tickets: total });
+                }
+            }
+        } catch (e) { console.error('Lottó húzás hiba:', e.message); } finally { drawing = false; }
+    }
+    if (!process.env.SG_NO_TIMERS) setInterval(lottoDraw, 10 * 60000);
+
+    // ---------- rejtekhely ----------
+    const hidePub = (h) => ({ id: h._id, name: h.name, lat: h.lat, lng: h.lng, n: (h.items || []).length, slots: S.HIDEOUT_SLOTS });
+    async function myHideouts(username) { return (await HideoutModel.find({ owner: username }).lean().catch(() => [])) || []; }
+    async function hideView(username, id) {
+        const h = await HideoutModel.findById(String(id || '')).lean();
+        if (!h || h.owner !== username) return { error: 'Ez nem a te rejtekhelyed.' };
+        const e = activePlayers[username];
+        if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
+        const d = SurvivalBuildings.haversine(e.lat, e.lng, h.lat, h.lng);
+        if (d > S.HIDEOUT_RANGE) return { error: `Menj közelebb a rejtekhelyhez! (${Math.round(d)} m)` };
+        return { h };
+    }
+    const slotPub = (s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, name: name(s.key), icon: (itemDatabase[s.key] || {}).icon || '' });
+    const hideLocks = new Map();
+    const locked = (id, fn) => { const prev = hideLocks.get(id) || Promise.resolve(); const run = prev.catch(() => { }).then(fn); hideLocks.set(id, run.finally(() => { if (hideLocks.get(id) === run) hideLocks.delete(id); })); return run; };
+
+    function attach(socket, username) {
+        const res = (r) => socket.emit('service_result', r);
+        const guard = (fn) => (d) => { Promise.resolve(fn(d || {})).catch(err => { console.error('Szolgáltatás hiba:', err); res({ error: 'Hiba történt.' }); }); };
+        const act = async (fn) => {
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                return fn(p);
+            });
+            if (!r) return;
+            if (r.result.error) return res({ error: r.result.error });
+            sendPlayerState(username, r.p);
+            res({ message: r.result.message, ...(r.result.payload || {}) });
+        };
+
+        // EDZŐTERMI BÉRLET
+        socket.on('gym_pass', guard(async (d) => {
+            const at = await atBuilding(username, d.buildingId, isGym, 'edzőterem'); if (at.error) return res(at);
+            await act((p) => {
+                const e = pay(p, S.GYM_PASS); if (e) return { save: false, error: e };
+                p.gymPass = Math.max(num(p.gymPass, 0), now()) + S.GYM_PASS_MS;
+                // ha most pihen az izom, a bérlettel rövidebb a hátralévő idő
+                if (p.strength && num(p.strength.next, 0) > now()) p.strength.next = Math.min(p.strength.next, now() + S.GYM_COOLDOWN_H * 3600000);
+                return { message: `💪 Edzőtermi bérlet 24 órára: két edzés között csak ${S.GYM_COOLDOWN_H} óra a pihenő. Fizettél: ${ftx(S.GYM_PASS)}.` };
+            });
+        }));
+
+        // FEGYVERFINOMÍTÁS a műhelyben: a felvett fegyverre, fokonként +5% sebzés (legfeljebb 3)
+        socket.on('weapon_refine', guard(async (d) => {
+            const at = await atBuilding(username, d.buildingId, isWorkshop, 'műhely'); if (at.error) return res(at);
+            const slot = ['weapon', 'secondary', 'melee'].includes(d.slot) ? d.slot : 'weapon';
+            await act((p) => {
+                const key = p.equipment && p.equipment[slot];
+                if (!key || !itemDatabase[key] || itemDatabase[key].type !== 'weapon') return { save: false, error: 'Ezen a helyen nincs fegyver.' };
+                p.refine = p.refine && typeof p.refine === 'object' ? p.refine : {};
+                const cur = p.refine[slot] && p.refine[slot].key === key ? num(p.refine[slot].lvl, 0) : 0;
+                if (cur >= S.REFINE.length) return { save: false, error: 'Ez a fegyver már a legjobban be van állítva (+15%).' };
+                const step = S.REFINE[cur];
+                const lack = Object.entries(step.req).filter(([k, n]) => p.inventory.reduce((a, s) => a + (s.key === k ? s.count : 0), 0) < n);
+                if (lack.length) return { save: false, error: `A finomításhoz kell: ${Object.entries(step.req).map(([k, n]) => `${n}× ${name(k)}`).join(', ')}.` };
+                const e = pay(p, step.price); if (e) return { save: false, error: e };
+                Object.entries(step.req).forEach(([k, n]) => { ctx.removeItem(p, k, n); });
+                p.refine[slot] = { key, lvl: cur + 1 };
+                return { message: `🔧 A műhelyes beállította: ${name(key)} +${(cur + 1) * 5}% sebzés. Fizettél: ${ftx(step.price)}.` };
+            });
+        }));
+
+        // TÁRGY FELÚJÍTÁSA a műhelyben: teljes tartósság, a tárgy értékének feléért
+        socket.on('item_renovate', guard(async (d) => {
+            const at = await atBuilding(username, d.buildingId, isWorkshop, 'műhely'); if (at.error) return res(at);
+            await act((p) => {
+                let key, cur, set;
+                if (d.source === 'eq') { key = p.equipment && p.equipment[d.slot]; cur = p.equipmentDur && p.equipmentDur[d.slot]; set = (v) => { p.equipmentDur[d.slot] = v; }; }
+                else { const s = p.inventory[Number(d.index)]; if (!s) return { save: false, error: 'Ez a tárgy már nincs nálad.' }; key = s.key; cur = s.dur; set = (v) => { s.dur = v; }; }
+                const it = key && itemDatabase[key];
+                if (!it || !it.durability) return { save: false, error: 'Ezt nem lehet felújítani.' };
+                if (cur === undefined || cur === null || cur >= it.durability) return { save: false, error: 'Ez a tárgy nem szorul felújításra.' };
+                const cost = Math.max(S.RENOVATE_MIN, Math.round(Market.baseValue(itemDatabase, key) * 0.5));
+                const e = pay(p, cost); if (e) return { save: false, error: e };
+                set(it.durability);
+                return { message: `✨ Felújíttattad: ${it.name} (${it.durability}/${it.durability}). Fizettél: ${ftx(cost)}.` };
+            });
+        }));
+
+        // KOCSMA: egy ital (1 óráig fele annyit fáradsz) és a hírszerző
+        socket.on('pub_drink', guard(async (d) => {
+            const at = await atBuilding(username, d.buildingId, isPub, 'kocsma'); if (at.error) return res(at);
+            await act((p) => {
+                const e = pay(p, S.PUB_DRINK); if (e) return { save: false, error: e };
+                p.pubUntil = now() + S.PUB_MS;
+                p.fatigue = Math.max(0, num(p.fatigue, 0) - S.PUB_FATIGUE);
+                return { message: `🍺 Jólesett. Egy óráig fele annyit fáradsz. Fizettél: ${ftx(S.PUB_DRINK)}.` };
+            });
+        }));
+        socket.on('pub_intel', guard(async (d) => {
+            const at = await atBuilding(username, d.buildingId, isPub, 'kocsma'); if (at.error) return res(at);
+            const e0 = activePlayers[username];
+            // a környék egy ritka épülete (katonai, rendőrségi, értékes...), ami nem ez
+            const list = [];
+            const ring = Math.ceil(S.INTEL_RADIUS / 600);
+            SurvivalBuildings.cellsAround(e0.lat, e0.lng, ring).forEach(c => (cellBuildings(c) || []).forEach(b => {
+                const info = SurvivalBuildings.typeInfo(b.type);
+                if (!info || !(info.groups || []).some(g => INTEL_GROUPS.includes(g))) return;
+                const dist = SurvivalBuildings.haversine(e0.lat, e0.lng, b.lat, b.lng);
+                if (dist < 150 || dist > S.INTEL_RADIUS) return;
+                list.push({ b, dist });
+            }));
+            if (!list.length) return res({ error: 'A csapos vállat von: errefelé most semmi érdekeset nem hallott.' });
+            const pick = list[Math.floor(Math.random() * list.length)].b;
+            await act((p) => {
+                const e = pay(p, S.INTEL); if (e) return { save: false, error: e };
+                p.intel = { buildingId: pick.id, name: pick.name || pick.type.split(' / ')[0], lat: pick.lat, lng: pick.lng, until: now() + S.INTEL_MS };
+                return { message: `🕵️ A csapos súgja: „${p.intel.name}” épületben valaki elrejtett egy ládát. A térképen megjelöltem, 24 óráig érdemes megnézni. Fizettél: ${ftx(S.INTEL)}.`, payload: { intel: p.intel } };
+            });
+        }));
+
+        // MOTEL: teljes pihenés (6 óránként egyszer)
+        socket.on('motel_rest', guard(async (d) => {
+            const at = await atBuilding(username, d.buildingId, isMotel, 'szálláshely'); if (at.error) return res(at);
+            await act((p) => {
+                const wait = num(p.motelAt, 0) + S.MOTEL_COOLDOWN_MS - now();
+                if (wait > 0) return { save: false, error: `Még nem vagy álmos. ${Math.ceil(wait / 3600000)} óra múlva vehetsz ki újra szobát.` };
+                const e = pay(p, S.MOTEL); if (e) return { save: false, error: e };
+                p.fatigue = 0; p.motelAt = now();
+                return { message: `🛏 Kialudtad magad egy rendes ágyban: teljesen kipihent vagy. Fizettél: ${ftx(S.MOTEL)}.` };
+            });
+        }));
+
+        // RÁDIÓHIRDETÉS: kiemelt adás az országos csatornán
+        socket.on('radio_ad', guard(async (d) => {
+            const text = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+            if (text.length < 3) return res({ error: 'Írj egy rövid hirdetést!' });
+            if (!ctx.advert) return res({ error: 'A rádió most nem érhető el.' });
+            let ok = false;
+            await act((p) => { const e = pay(p, S.RADIO_AD); if (e) return { save: false, error: e }; ok = true; return { message: `📢 A hirdetésed elment az országos csatornán. Fizettél: ${ftx(S.RADIO_AD)}.` }; });
+            if (ok) await ctx.advert(username, text);
+        }));
+
+        // BIZTOSÍTÁS a bankban: heti díj, halálkor a legértékesebb felvett tárgyad megmarad
+        socket.on('insurance_buy', guard(async (d) => {
+            const at = await atBuilding(username, d.buildingId, isBank, 'bank'); if (at.error) return res(at);
+            await act((p) => {
+                const e = pay(p, S.INSURANCE); if (e) return { save: false, error: e };
+                p.insuredUntil = Math.max(num(p.insuredUntil, 0), now()) + S.INSURANCE_MS;
+                return { message: `🛡 Biztosítás ${new Date(p.insuredUntil).toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'short', day: 'numeric' })}-ig: ha meghalsz, a legértékesebb felvett tárgyad megmarad. Fizettél: ${ftx(S.INSURANCE)}.` };
+            });
+        }));
+
+        // LOTTÓ a bankban
+        socket.on('lotto_state', guard(async () => socket.emit('lotto_state', await lottoState(username))));
+        socket.on('lotto_buy', guard(async (d) => {
+            const at = await atBuilding(username, d.buildingId, isBank, 'bank'); if (at.error) return res(at);
+            const wk = lottoWeek(now());
+            const st = await lottoState(username);
+            const n = Math.max(1, Math.min(S.LOTTO_MAX - st.mine, Math.floor(num(d.count, 1))));
+            if (st.mine >= S.LOTTO_MAX) return res({ error: `Egy héten legfeljebb ${S.LOTTO_MAX} szelvényt vehetsz.` });
+            let paid = false;
+            await act((p) => { const e = pay(p, n * S.LOTTO_TICKET); if (e) return { save: false, error: e }; paid = true; return { message: `🎟 ${n} lottószelvény (${ftx(n * S.LOTTO_TICKET)}). Húzás vasárnap 20:00-kor, a nyeremény a bankszámládra megy.` }; });
+            if (paid) await LottoModel.updateOne({ _id: wk }, { $inc: { ['tickets.' + username]: n } }, { upsert: true });
+            socket.emit('lotto_state', await lottoState(username));
+        }));
+
+        // REJTEKHELY: elásott láda bárhol, csak a gazdája látja és nyithatja
+        socket.on('hideouts', guard(async () => socket.emit('hideouts', { list: (await myHideouts(username)).map(hidePub) })));
+        socket.on('hideout_place', guard(async (d) => {
+            const e = activePlayers[username];
+            if (!freshPos(e)) return res({ error: 'Várd meg a friss GPS pozíciót!' });
+            const mine = await myHideouts(username);
+            if (mine.length >= S.HIDEOUT_MAX) return res({ error: `Legfeljebb ${S.HIDEOUT_MAX} rejtekhelyed lehet. Ásd ki valamelyiket!` });
+            if (mine.some(h => SurvivalBuildings.haversine(e.lat, e.lng, h.lat, h.lng) < 50)) return res({ error: 'Itt a közelben már van egy rejtekhelyed.' });
+            let ok = false;
+            await act((p) => {
+                if (!ctx.removeItem(p, 'hideout_box', 1)) return { save: false, error: 'Ehhez egy Rejtekhely Láda kell (Barkács → Menedék).' };
+                ok = true; return { message: '🕳 Elástad a ládát. A rejtekhelyet csak te látod a térképen, és csak te nyithatod ki.' };
+            });
+            if (!ok) return;
+            const h = { _id: 'h' + crypto.randomBytes(5).toString('hex'), owner: username, name: String(d.name || '').trim().slice(0, 30) || `Rejtekhely ${mine.length + 1}`, lat: e.lat, lng: e.lng, items: [], t: now() };
+            await HideoutModel.create(h);
+            socket.emit('hideouts', { list: (await myHideouts(username)).map(hidePub) });
+        }));
+        const hideSend = async (id) => { const v = await hideView(username, id); socket.emit('hideout_view', v.error ? { error: v.error } : { ...hidePub(v.h), items: (v.h.items || []).map(slotPub), inv: [] }); };
+        socket.on('hideout_open', guard(async (d) => hideSend(d.id)));
+        socket.on('hideout_put', guard(async (d) => locked(String(d.id), async () => {
+            const v = await hideView(username, d.id); if (v.error) return res(v);
+            if ((v.h.items || []).length >= S.HIDEOUT_SLOTS) return res({ error: 'Tele a rejtekhely.' });
+            let moved = null;
+            await act((p) => {
+                const i = Number(d.idx), s = p.inventory[i];
+                if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                p.inventory.splice(i, 1); moved = s;
+                return { message: `Elrejtetted: ${name(s.key)}${s.count > 1 ? ` ×${s.count}` : ''}.` };
+            });
+            if (!moved) return;
+            await HideoutModel.updateOne({ _id: v.h._id }, { $set: { items: (v.h.items || []).concat([moved]) } });
+            await hideSend(d.id);
+        })));
+        socket.on('hideout_take', guard(async (d) => locked(String(d.id), async () => {
+            const v = await hideView(username, d.id); if (v.error) return res(v);
+            const items = (v.h.items || []).slice(), i = Number(d.idx), s = items[i];
+            if (!s || s.key !== d.key) return res({ error: 'Ez már nincs a rejtekhelyen.' });
+            let ok = false;
+            await act((p) => {
+                if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
+                if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
+                ok = true; return { message: `Kivetted: ${name(s.key)}${s.count > 1 ? ` ×${s.count}` : ''}.` };
+            });
+            if (!ok) return;
+            items.splice(i, 1);
+            await HideoutModel.updateOne({ _id: v.h._id }, { $set: { items } });
+            await hideSend(d.id);
+        })));
+        socket.on('hideout_dig', guard(async (d) => locked(String(d.id), async () => {
+            const v = await hideView(username, d.id); if (v.error) return res(v);
+            if ((v.h.items || []).length) return res({ error: 'Előbb vedd ki belőle a holmit!' });
+            await act((p) => { if (!canAddItem(p, 'hideout_box', 1).ok) return { save: false, error: 'Nem fér el a láda a hátizsákodban.' }; pushItem(p, 'hideout_box', 1); return { message: 'Kiástad a rejtekhely ládáját, máshol újra elásthatod.' }; });
+            await HideoutModel.deleteOne({ _id: v.h._id });
+            socket.emit('hideout_view', null);
+            socket.emit('hideouts', { list: (await myHideouts(username)).map(hidePub) });
+        })));
+    }
+
+    return { attach, insuranceOnDeath, intelOnLoot, lottoDraw, lottoWeek, S, models: { HideoutModel, LottoModel } };
+}
+
+module.exports = { setup, makeModels, S, lottoWeek, lottoDrawAt };

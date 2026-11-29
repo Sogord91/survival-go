@@ -11,7 +11,7 @@ function setup(ctx) {
 
     async function findUser(name) {
         name = String(name || '').trim(); if (!name) return null;
-        const proj = { username: 1, avatar: 1, role: 1, earlySurvivor: 1, premium: 1, profile: 1, team: 1, dmBlocks: 1, bannedUntil: 1, _id: 1,
+        const proj = { bounty: 1, banditUntil: 1, username: 1, avatar: 1, role: 1, earlySurvivor: 1, premium: 1, profile: 1, team: 1, dmBlocks: 1, bannedUntil: 1, _id: 1,
             'playerData.level': 1, 'playerData.xp': 1, 'playerData.stats': 1, 'playerData.season': 1, 'playerData.lastSeen': 1, 'playerData.dead': 1, 'playerData.lifeStartedAt': 1, 'playerData.quests.cells': 1 };
         let u = await PlayerModel.findOne({ username: name }, proj).lean();
         if (!u) {
@@ -53,7 +53,8 @@ function setup(ctx) {
             profile: prof, stats: prof.hideStats && !me ? null : stats, team, friends, friend,
             online: !!activePlayers[u.username], lastSeen: activePlayers[u.username] ? Date.now() : (pd.lastSeen || null), joined: joinedAt(u),
             blocked: !!(v && Array.isArray(v.dmBlocks) && v.dmBlocks.includes(u.username)),
-            sameTeam: !!(v && v.team && u.team && v.team === u.team), viewerTeam: !!(v && v.team)
+            sameTeam: !!(v && v.team && u.team && v.team === u.team), viewerTeam: !!(v && v.team),
+            bounty: Math.max(0, Math.floor(u.bounty || 0)), bandit: (u.banditUntil || 0) > Date.now() // vérdíj (v0.1.58)
         };
     }
 

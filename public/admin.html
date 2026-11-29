@@ -274,7 +274,7 @@ body.embed header h1 { font-size: 15px; }
     <div class="grid two" style="margin-top:10px">
       <div class="card"><h3>Képesség-újraosztás ára</h3>
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
-          <label>Pénz / szint (1 = 100 Ft)<br><input id="sp-money" type="number" min="0" style="width:90px" oninput="spExample()"></label>
+          <label>Pénz / szint (Ft)<br><input id="sp-money" type="number" min="0" step="100" style="width:90px" oninput="spExample()"></label>
           <label>Kristály alap<br><input id="sp-cb" type="number" min="0" style="width:90px" oninput="spExample()"></label>
           <label>Kristály / szint<br><input id="sp-cl" type="number" min="0" style="width:90px" oninput="spExample()"></label>
           <button class="btn" onclick="saveSkillPrices()">MENTÉS</button>
@@ -373,7 +373,7 @@ body.embed header h1 { font-size: 15px; }
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
         <label>Darab<br><input id="qr-count" type="number" min="1" max="500" value="24" style="width:80px"></label>
         <label>Címke / hely (pl. „Budapest, kávézók”)<br><input id="qr-label" maxlength="40" style="width:240px"></label>
-        <label>Jutalom (1 = 100 Ft)<br><input id="qr-money" type="number" min="0" value="150" style="width:80px"></label>
+        <label>Jutalom (Ft)<br><input id="qr-money" type="number" min="0" step="100" value="15000" style="width:80px"></label>
         <label>Jutalom XP<br><input id="qr-xp" type="number" min="0" value="150" style="width:80px"></label>
         <button class="btn" onclick="qrCreate()">LEGYÁRTÁS</button>
       </div>
@@ -415,6 +415,7 @@ body.embed header h1 { font-size: 15px; }
 <div id="msg" class="msg hidden"></div>
 
 <script src="/js/money.js"></script>
+<script>/* pénz: a képernyőn Ft, a szervernek belső egység (1 = 100 Ft), v0.1.55 */ const F = (u) => Math.round((Number(u) || 0) * 100); const U = (ft) => Math.round((Number(ft) || 0) / 100);</script>
 <script src="/js/items.js"></script>
 <script src="/js/roles.js"></script>
 <script src="/js/shop.js"></script>
@@ -500,7 +501,7 @@ async function loadOverview() {
     k('Átkutatott épület', fmt(t.looted), `barkácsolt tárgy: ${fmt(t.crafted)}`),
     k('Legyőzött ellenfél', fmt(t.kills), `halálok: ${fmt(t.deaths)} · most halott: ${t.dead}`),
     k('Gyaloglás', t.km + ' km', 'összesen'),
-    k('Pénz a játékban', fmt(t.money) + ' $', ''),
+    k('Pénz a játékban', ftx(t.money), ''),
     k('Tiltott fiók', fmt(t.banned), ''),
     k('Nyitott hibajelentés', fmt(t.openReports), '')
   ].join('');
@@ -571,7 +572,7 @@ function renderPlayers() {
   rows.sort((a, b) => { const x = a[k], y = b[k]; return (typeof x === 'string' ? x.localeCompare(y, 'hu') : (Number(x) || 0) - (Number(y) || 0)) * plSort.dir; });
   $('pl-count').textContent = `${rows.length} játékos`;
   $('pl-table').innerHTML = `<thead><tr>${COLS.map(([c, l, n]) => `<th class="${n ? 'n' : ''}" onclick="sortPl('${c}')">${l}${plSort.k === c ? (plSort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
-    rows.map(r => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td>${r.early ? '<span title="Korai túlélő" style="color:var(--gold)">★</span>' : ''}${esc(r.name)}${roleTag(r.role)}</td><td class="n">${r.level}</td><td>${rank(r.level)}</td><td class="n">${fmt(r.xp)}</td><td class="n">${fmt(r.money)}</td><td class="n">${r.dead ? '—' : r.hp + '/' + r.maxHp}</td><td class="n">${r.kills}</td><td class="n">${r.deaths}</td><td class="n">${r.looted}</td><td class="n">${r.crafted}</td><td class="n">${r.km}</td><td class="n">${r.tutorial}/6</td><td class="n">${r.dailyStreak}</td><td class="n">${ago(r.lastSeen)}</td><td class="n">${dt(r.registered).slice(0, 13)}</td><td>${r.online ? '<span class="pill on">online</span>' : ''}${r.combat ? '<span class="pill red">harcban</span>' : ''}${r.dead ? '<span class="pill red">halott</span>' : ''}${r.banned ? '<span class="pill red">tiltva</span>' : ''}</td></tr>`).join('') + '</tbody>';
+    rows.map(r => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td>${r.early ? '<span title="Korai túlélő" style="color:var(--gold)">★</span>' : ''}${esc(r.name)}${roleTag(r.role)}</td><td class="n">${r.level}</td><td>${rank(r.level)}</td><td class="n">${fmt(r.xp)}</td><td class="n">${ftx(r.money)}</td><td class="n">${r.dead ? '—' : r.hp + '/' + r.maxHp}</td><td class="n">${r.kills}</td><td class="n">${r.deaths}</td><td class="n">${r.looted}</td><td class="n">${r.crafted}</td><td class="n">${r.km}</td><td class="n">${r.tutorial}/6</td><td class="n">${r.dailyStreak}</td><td class="n">${ago(r.lastSeen)}</td><td class="n">${dt(r.registered).slice(0, 13)}</td><td>${r.online ? '<span class="pill on">online</span>' : ''}${r.combat ? '<span class="pill red">harcban</span>' : ''}${r.dead ? '<span class="pill red">halott</span>' : ''}${r.banned ? '<span class="pill red">tiltva</span>' : ''}</td></tr>`).join('') + '</tbody>';
 }
 function sortPl(k) { plSort = { k, dir: plSort.k === k ? -plSort.dir : (k === 'name' ? 1 : -1) }; renderPlayers(); }
 
@@ -636,8 +637,8 @@ function pwP() { const p = prompt('Új jelszó (legalább 4 karakter). Közöld 
 function openSet() {
   const r = curPlayer.row;
   const f = (k, l, v) => `<div><label>${l}</label><input id="set-${k}" type="number" value="${v}" style="width:100px"></div>`;
-  $('p-extra').innerHTML = `<div class="card" style="margin-top:10px"><h3>Értékek átírása</h3><div class="row">${f('level', 'Szint', r.level)}${f('xp', 'XP', r.xp)}${f('money', 'Pénz', r.money)}${f('hp', 'Élet', r.hp)}${f('hunger', 'Étel %', r.hunger)}${f('thirst', 'Víz %', r.thirst)}${f('fatigue', 'Fáradtság %', r.fatigue)}</div>
-    <div style="margin-top:8px"><button class="btn" onclick="pAct('set', Object.fromEntries(['level','xp','money','hp','hunger','thirst','fatigue'].map(k => [k, $('set-' + k).value])))">MENTÉS</button></div></div>`;
+  $('p-extra').innerHTML = `<div class="card" style="margin-top:10px"><h3>Értékek átírása</h3><div class="row">${f('level', 'Szint', r.level)}${f('xp', 'XP', r.xp)}${f('money', 'Pénz (Ft)', F(r.money))}${f('hp', 'Élet', r.hp)}${f('hunger', 'Étel %', r.hunger)}${f('thirst', 'Víz %', r.thirst)}${f('fatigue', 'Fáradtság %', r.fatigue)}</div>
+    <div style="margin-top:8px"><button class="btn" onclick="pAct('set', Object.fromEntries(['level','xp','money','hp','hunger','thirst','fatigue'].map(k => [k, k === 'money' ? U($('set-' + k).value) : $('set-' + k).value])))">MENTÉS</button></div></div>`;
 }
 // ajándék: egy játékosnak vagy mindenkinek
 let giftTarget = null;
@@ -647,7 +648,7 @@ function openGift(name) {
   const html = `<div class="card" style="margin-top:10px"><h3>🎁 Ajándék ${name ? esc(name) + ' részére' : 'MINDENKINEK'}</h3>
     <div id="gift-items"></div>
     <div class="row"><select id="gift-key" style="max-width:340px">${opts}</select><input id="gift-n" type="number" value="1" min="1" style="width:70px"><button class="btn ghost" onclick="giftAdd()">+ TÁRGY</button></div>
-    <div class="row"><div><label>Pénz (1 = 100 Ft)</label><input id="gift-money" type="number" value="0" style="width:110px"></div><div><label>XP</label><input id="gift-xp" type="number" value="0" style="width:110px"></div><div style="flex:1"><label>Üzenet (a játékos látja)</label><input id="gift-note" style="width:100%" placeholder="Pl.: Köszi a hibajelentést!"></div></div>
+    <div class="row"><div><label>Pénz (Ft)</label><input id="gift-money" type="number" step="100" value="0" style="width:110px"></div><div><label>XP</label><input id="gift-xp" type="number" value="0" style="width:110px"></div><div style="flex:1"><label>Üzenet (a játékos látja)</label><input id="gift-note" style="width:100%" placeholder="Pl.: Köszi a hibajelentést!"></div></div>
     <div style="margin-top:8px"><button class="btn gold" onclick="giftSend()">KÜLDÉS</button> <button class="btn ghost" onclick="this.closest('.card').remove()">MÉGSE</button></div></div>`;
   window._gift = [];
   if (name) { $('p-extra').innerHTML = html; } else { $('drawer').innerHTML = `<div class="row"><h2>Ajándék mindenkinek</h2><span class="sp" style="flex:1"></span><button class="btn ghost" onclick="closeDrawer()">✕ BEZÁR</button></div><p class="muted">Kárpótlásnak vagy ünnepi meglepetésnek. Az offline játékosok a következő belépéskor látják a cuccot.</p>` + html; $('drawer').classList.remove('hidden'); }
@@ -655,7 +656,7 @@ function openGift(name) {
 function giftAdd() { window._gift.push({ key: $('gift-key').value, count: Number($('gift-n').value) || 1 }); renderGift(); }
 function renderGift() { $('gift-items').innerHTML = window._gift.map((g, i) => `<span class="pill gold">${esc(itemDatabase[g.key] ? itemDatabase[g.key].name : g.key)} ×${g.count} <a href="#" onclick="window._gift.splice(${i},1);renderGift();return false">✕</a></span>`).join(' '); }
 async function giftSend() {
-  const body = { items: window._gift, money: Number($('gift-money').value) || 0, xp: Number($('gift-xp').value) || 0, note: $('gift-note').value };
+  const body = { items: window._gift, money: U($('gift-money').value), xp: Number($('gift-xp').value) || 0, note: $('gift-note').value };
   if (giftTarget) await pAct('gift', body);
   else { if (!confirm('Biztosan mindenki megkapja?')) return; const d = await api('/api/admin/gift-all', { method: 'POST', body }); toast(d.message); closeDrawer(); }
 }
@@ -892,10 +893,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(
 start();
 
 // ---------- Fagyos Csend monitorozás (v0.1.18) ----------
-const hbar = (label, n, max, extra, color) => `<div style="display:grid;grid-template-columns:150px 1fr 90px;gap:6px;align-items:center;margin:2px 0;font:12px var(--mono)">
+// v0.1.57: a sáv nem lóghat ki (100% fölött is teli marad), a szám nem csúszik rá
+const hbar = (label, n, max, extra, color) => `<div style="display:grid;grid-template-columns:minmax(0,150px) minmax(40px,1fr) auto;gap:6px;align-items:center;margin:2px 0;font:12px var(--mono)">
   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span>
-  <span style="background:rgba(255,255,255,.06);height:12px"><i style="display:block;height:100%;width:${max ? Math.round(n / max * 100) : 0}%;background:${color || 'var(--green)'}"></i></span>
-  <span style="text-align:right">${extra}</span></div>`;
+  <span style="background:rgba(255,255,255,.06);height:12px;overflow:hidden"><i style="display:block;height:100%;width:${max ? Math.min(100, Math.max(0, Math.round(n / max * 100))) : 0}%;background:${color || 'var(--green)'}"></i></span>
+  <span style="text-align:right;white-space:nowrap">${extra}</span></div>`;
 async function loadProgress() {
   const d = await api('/api/admin/progress', { quiet: true });
   if (!d || !d.success) return;
@@ -906,10 +908,10 @@ async function loadProgress() {
     k('Mozgásos arány', d.quests.movePct + '%', 'a teljesített küldetésekből (cél: 70%)'),
     k('Napi / heti bónusz', `${fmt(d.quests.dailyBonus)} / ${fmt(d.quests.weeklyBonus)}`, `${fmt(d.quests.rerolls)} csere`),
     k('Képességet használ', fmt(d.skills.withSkills), `${fmt(d.skills.players)} játékosból · 30 nap: ${fmt(d.skills.learns)} pont`),
-    k('Újraosztás', fmt(d.respec.total), `ingyen ${fmt(d.respec.free || 0)} · $ ${fmt(d.respec.money || 0)} · 💎 ${fmt(d.respec.crystal || 0)}`),
-    k('Újraosztásból', fmt(d.respec.moneySum) + ' $', `💎 ${fmt(d.respec.crystalSum)} kristály`)
+    k('Újraosztás', fmt(d.respec.total), `ingyen ${fmt(d.respec.free || 0)} · pénzért ${fmt(d.respec.money || 0)} · 💎 ${fmt(d.respec.crystal || 0)}`),
+    k('Újraosztásból', ftx(d.respec.moneySum), `💎 ${fmt(d.respec.crystalSum)} kristály`)
   ].join('');
-  $('sp-money').value = d.prices.moneyPerLevel; $('sp-cb').value = d.prices.crystalBase; $('sp-cl').value = d.prices.crystalPerLevel;
+  $('sp-money').value = F(d.prices.moneyPerLevel); $('sp-cb').value = d.prices.crystalBase; $('sp-cl').value = d.prices.crystalPerLevel;
   spExample();
   const S = window.SurvivalSkills;
   const bmax = Math.max(1, ...Object.values(d.skills.byBranch));
@@ -918,7 +920,7 @@ async function loadProgress() {
   $('prog-skills').innerHTML = d.skills.bySkill.filter(x => x.ranks).map(x => hbar(esc(x.name), x.ranks, smax, `${fmt(x.ranks)} · ${x.players}👤`, S && (S.BRANCHES.find(b => b.key === x.branch) || {}).color)).join('') || '<p class="muted">Még senki nem tanult képességet.</p>';
   const qmax = Math.max(1, ...d.quests.kinds.map(x => x.n));
   $('prog-quests').innerHTML = d.quests.kinds.map(x => hbar(`${x.move ? '🚶 ' : ''}${esc(x.title)}`, x.n, qmax, fmt(x.n), x.move ? 'var(--green)' : null)).join('') || '<p class="muted">Még nincs teljesített küldetés.</p>';
-  const payName = { free: 'ingyen', money: '$', crystal: '💎' };
+  const payName = { free: 'ingyen', money: 'Ft', crystal: '💎' };
   $('prog-respec').innerHTML = d.respec.recent.length ? '<table>' + d.respec.recent.map(r => `<tr><td>${new Date(r.t).toLocaleString('hu-HU')}</td><td><b>${esc(r.user)}</b></td><td>${r.level}. szint · ${r.points} pont</td><td>${payName[r.pay] || r.pay}${r.price ? ' ' + fmt(r.price) : ''}</td></tr>`).join('') + '</table>' : '<p class="muted">Még nem volt újraosztás.</p>';
   $('prog-learn').innerHTML = d.recentLearns.length ? '<table>' + d.recentLearns.map(r => `<tr><td>${new Date(r.t).toLocaleString('hu-HU')}</td><td><b>${esc(r.user)}</b></td><td>${esc(r.name || r.key)} ${r.rank}.</td><td>${r.level}. szint</td></tr>`).join('') + '</table>' : '<p class="muted">Még senki nem választott képességet.</p>';
 }
@@ -931,13 +933,13 @@ async function loadSeasonAdmin() {
 async function loadGamePrices() {
   const d = await api('/api/admin/game-prices', { quiet: true }); if (!d || !d.success) return;
   const from = { bank: 'csapatkassza', player: 'játékos' };
-  $('gp-table').innerHTML = '<table><tr><th>Mi</th><th>$</th><th>💎</th><th>1× ingyen</th><th>Ki fizeti</th></tr>' + Object.entries(d.prices).map(([k, p]) => `<tr data-k="${esc(k)}">
-    <td>${esc(p.icon || '')} ${esc(p.name)}</td><td><input type="number" min="0" class="gp-m" value="${p.money}" style="width:80px"></td><td><input type="number" min="0" class="gp-c" value="${p.crystals}" style="width:64px"></td>
+  $('gp-table').innerHTML = '<table><tr><th>Mi</th><th>Ft</th><th>💎</th><th>1× ingyen</th><th>Ki fizeti</th></tr>' + Object.entries(d.prices).map(([k, p]) => `<tr data-k="${esc(k)}">
+    <td>${esc(p.icon || '')} ${esc(p.name)}</td><td><input type="number" min="0" class="gp-m" step="100" value="${F(p.money)}" style="width:80px"></td><td><input type="number" min="0" class="gp-c" value="${p.crystals}" style="width:64px"></td>
     <td style="text-align:center"><input type="checkbox" class="gp-f" ${p.free ? 'checked' : ''}></td><td class="muted">${from[p.from] || p.from}</td></tr>`).join('') + '</table>';
 }
 async function saveGamePrices() {
   const body = {};
-  document.querySelectorAll('#gp-table tr[data-k]').forEach(tr => { body[tr.dataset.k] = { money: +tr.querySelector('.gp-m').value || 0, crystals: +tr.querySelector('.gp-c').value || 0, free: tr.querySelector('.gp-f').checked }; });
+  document.querySelectorAll('#gp-table tr[data-k]').forEach(tr => { body[tr.dataset.k] = { money: U(tr.querySelector('.gp-m').value), crystals: +tr.querySelector('.gp-c').value || 0, free: tr.querySelector('.gp-f').checked }; });
   const d = await api('/api/admin/game-prices', { method: 'POST', body });
   toast(d.message); loadGamePrices();
 }
@@ -947,11 +949,11 @@ async function seasonClose() {
   toast(d.message); loadSeasonAdmin();
 }
 function spExample() {
-  const m = +$('sp-money').value || 0, cb = +$('sp-cb').value || 0, cl = +$('sp-cl').value || 0;
+  const m = U($('sp-money').value), cb = +$('sp-cb').value || 0, cl = +$('sp-cl').value || 0;
   $('sp-example').textContent = `Példa: 20. szinten ${ftx(20 * m)} vagy ${fmt(cb + 20 * cl)} kristály · 50. szinten ${ftx(50 * m)} vagy ${fmt(cb + 50 * cl)} kristály`;
 }
 async function saveSkillPrices() {
-  const d = await api('/api/admin/skill-prices', { method: 'POST', body: { moneyPerLevel: +$('sp-money').value, crystalBase: +$('sp-cb').value, crystalPerLevel: +$('sp-cl').value } });
+  const d = await api('/api/admin/skill-prices', { method: 'POST', body: { moneyPerLevel: U($('sp-money').value), crystalBase: +$('sp-cb').value, crystalPerLevel: +$('sp-cl').value } });
   toast(d.message); loadProgress();
 }
 
@@ -1158,7 +1160,7 @@ async function loadQr() {
       <p class="muted">📍 ITT: a telefonod mostani helye. ✏️: koordináta kézzel (Google Térkép, jobb klikk). ⏸: a matrica kikapcsolása (pl. ha valaki kiposztolta a netre).</p></td></tr>` : ''}`).join('') + '</table>' : '<p class="muted">Még nincs matrica. Gyárts egy sorozatot fent!</p>';
 }
 async function qrCreate() {
-  const body = { action: 'create', count: +$('qr-count').value, label: $('qr-label').value, money: +$('qr-money').value, xp: +$('qr-xp').value };
+  const body = { action: 'create', count: +$('qr-count').value, label: $('qr-label').value, money: U($('qr-money').value), xp: +$('qr-xp').value };
   if (!confirm(`Legyártasz ${body.count} matricát (${ftx(body.money)} + ${body.xp} XP jutalommal)?`)) return;
   const d = await api('/api/admin/qr', { method: 'POST', body });
   toast(d.message); await loadQr(); if (d.batch) qrPrint(d.batch);

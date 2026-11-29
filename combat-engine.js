@@ -180,12 +180,17 @@ function weaponInfo(p, itemDatabase, slot) {
     if (!weapon) return { name: 'Puszta kéz', dmg: RULES.UNARMED_DMG, ammoKey: null, noAmmo: false };
     // Tönkrement fegyver: csak annyit ér, mint a puszta kéz, és lőszert sem használ
     if (SurvivalStats.isBroken(p, slotName)) return { name: weapon.name + ' (tönkrement)', dmg: RULES.UNARMED_DMG, ammoKey: null, noAmmo: false, broken: true };
+    // fegyverfinomítás a műhelyben (v0.1.60): fokonként +5% sebzés, ha ugyanaz a fegyver van ezen a helyen
+    const ref = p.refine && p.refine[slotName];
+    const mult = ref && ref.key === key ? 1 + 0.05 * Math.max(0, Math.min(3, Number(ref.lvl) || 0)) : 1;
+    const base = Math.round((weapon.dmg || RULES.UNARMED_DMG) * mult);
+    const name = weapon.name + (mult > 1 ? ` +${Math.round((mult - 1) * 100)}%` : '');
     if (weapon.reqAmmo) {
         const hasAmmo = p.inventory.some(s => s.key === weapon.reqAmmo && s.count > 0);
         if (!hasAmmo) return { name: weapon.name, dmg: RULES.NO_AMMO_DMG, ammoKey: null, noAmmo: true };
-        return { name: weapon.name, dmg: weapon.dmg || RULES.UNARMED_DMG, ammoKey: weapon.reqAmmo, noAmmo: false, ranged: true };
+        return { name, dmg: base, ammoKey: weapon.reqAmmo, noAmmo: false, ranged: true };
     }
-    return { name: weapon.name, dmg: weapon.dmg || RULES.UNARMED_DMG, ammoKey: null, noAmmo: false };
+    return { name, dmg: base, ammoKey: null, noAmmo: false };
 }
 
 // Mi kapható vissza egy lövés után: a lőszer "recover" mezője, alapból üres hüvely (lőfegyverek)

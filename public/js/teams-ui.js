@@ -181,7 +181,20 @@ function teamBankHtml(st) {
     return `<div class="sg-so-h">🏦 CSAPATKASSZA</div><div class="sg-tm-bank"><div class="sg-tm-bal"><b>${ftx(t.bank || 0)}</b><small>a csapat közös pénze</small></div>
         <div class="sg-so-add"><input id="tm-dep" type="number" min="${(r.depositMin || 10) * 100}" step="1000" placeholder="Összeg (Ft)"><button class="ok" onclick="teamDeposit()">BEFIZETEK</button></div>
         <small class="sg-so-muted">Bárki befizethet, kivenni nem lehet: a vezetők a csapatra költik (új címer, átnevezés, másik küldetés). Minden kész csapatküldetésért +${ftx(r.bankQuest || 50)}, mind a háromért még +${ftx(r.bankAll || 100)} kerül a kasszába.</small>
-        ${log ? `<div class="sg-tm-blog">${log}</div>` : ''}</div>`;
+        ${log ? `<div class="sg-tm-blog">${log}</div>` : ''}</div>${teamUpgradesHtml(t)}`;
+}
+// CSAPATKASSZA FEJLESZTÉSEI (v0.1.60): közös raktár, csapatbónusz – a vezető vagy a helyettes veheti meg a kasszából
+function teamUpgradesHtml(t) {
+    const u = t.upgrades || { stash: 0, bonus: 0 }, U = t.upg; if (!U) return '';
+    const lead = t.role === 'owner' || t.role === 'officer';
+    const line = (kind, title, desc) => {
+        const lvl = u[kind] || 0, next = U[kind][lvl];
+        return `<div class="sg-tm-note">${title}: <b>${desc(lvl)}</b>${next ? ` · következő szint: ${ftx(next.price)} ${lead ? `<button class="ok" onclick="if(confirm('Fejlesztitek ${ftx(next.price)}-ért a kasszából?'))socket.emit('team_upgrade',{kind:'${kind}'})">FEJLESZT</button>` : ''}` : ' · teljesen kifejlesztve'}</div>`;
+    };
+    return `<div class="sg-so-h">⭐ FEJLESZTÉSEK</div>
+        ${line('stash', '📦 Közös raktár', (l) => (l ? `${U.stash[l - 1].slots} hely (${t.stashCount || 0} foglalt), a saját menedékednél éred el` : 'még nincs'))}
+        ${line('bonus', '⭐ Csapatbónusz', (l) => (l ? `+${U.bonus[l - 1].pct}% jutalom a csapatküldetésekből` : 'még nincs'))}
+        ${lead ? '' : '<small class="sg-so-muted">A fejlesztést a vezető vagy a helyettes veheti meg a kasszából.</small>'}`;
 }
 function teamDeposit() {
     const i = document.getElementById('tm-dep'); const v = SurvivalMoney.toUnits(Number(i && i.value) || 0); // Ft-ban írja be (v0.1.53)

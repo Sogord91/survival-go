@@ -20,7 +20,8 @@ const R = {
     TURN_MS: 20000, PICK_MS: 30000, PICKS: 3, SURRENDER_MONEY: 0.5,
     FLEE_PROTECT_MS: 10 * 60000, PAIR_COOLDOWN_MS: 30 * 60000,
     BANDIT_MS: 30 * 60000, BAG_MS: 30 * 60000, BAG_RANGE: 30, HEAR: 500, HEAR_RADIO: 1500, HEAR_GAP_MS: 45000,
-    DMG_MULT: 1, MAX_ROUNDS: 40
+    DMG_MULT: 1, MAX_ROUNDS: 40,
+    BOUNTY_MIN: 10, BOUNTY_MAX: 10000 // vérdíj: 1 000 – 1 000 000 Ft (v0.1.58)
 };
 
 function makeModels() {
@@ -75,7 +76,7 @@ function setup(ctx) {
         const z = settings.safeZones.find(z => haversine(z.lat, z.lng, pos.lat, pos.lng) <= z.r);
         if (z) return z;
         if (ctx.partnerZoneAt) { const pz = ctx.partnerZoneAt(pos); if (pz) return pz; } // partnerhely körül (v0.1.51)
-        if (ctx.serviceZoneAt) { const sz = ctx.serviceZoneAt(pos); if (sz) return sz; } // bank és kereskedő körül (v0.1.53)
+        if (ctx.serviceZoneAt) { const sz = await ctx.serviceZoneAt(pos); if (sz) return sz; } // bank és kereskedő körül (v0.1.53)
         if (settings.squares.on && ctx.squareAt) {
             try { const t = await ctx.squareAt(pos, settings.squares.r); if (t) return { name: `${t.name} főtere`, lat: t.lat, lng: t.lng, r: settings.squares.r }; } catch (e) { /* ha nem érhető el, nem védünk */ }
         }
@@ -434,9 +435,10 @@ function setup(ctx) {
     }
 
     function dropAll(p, f, victim, killer) {
-        // a vesztes hátizsákja és felszerelése zsákba kerül (a pénze is)
+        // a vesztes hátizsákja és felszerelése zsákba kerül (a pénze is); a biztosított tárgy megmarad (v0.1.60)
+        if (ctx.beforeDrop) ctx.beforeDrop(p);
         const items = [];
-        (p.inventory || []).forEach(s => items.push({ key: s.key, count: s.count, dur: s.dur }));
+        (p.inventory || []).forEach(s => items.push({ key: s.key, count: s.count, dur: s.dur, ...(s.exp ? { exp: s.exp } : {}), ...(s.kg ? { kg: s.kg } : {}) })); // a romlandóság és a hal súlya is megmarad (v0.1.55)
         Object.entries(p.equipment || {}).forEach(([slot, key]) => { if (key) items.push({ key, count: 1, dur: p.equipmentDur && p.equipmentDur[slot] }); });
         Object.values(p.mods || {}).forEach(key => { if (key) items.push({ key, count: 1 }); }); p.mods = {};
         const money = p.money || 0;
@@ -463,7 +465,11 @@ function setup(ctx) {
             const w = winner === 'a' ? A : D, l = winner === 'a' ? D : A;
             const lv = (f.p[winner === 'a' ? 'd' : 'a'] || {}).level || 1;
             const xp = 40 + 12 * lv;
-            const rw = await withPlayer(w, (p) => { grantXp(p, xp); seasonAdd(p, 'pvp', 1); if (p.stats) p.stats.pvpWins = (p.stats.pvpWins || 0) + 1; return {}; });
+            // vérdíj (v0.1.58): a győztes megkapja, ami a vesztes fején volt
+            let bounty = 0;
+            try { const lu = await PlayerModel.findOne({ username: l }, { bounty: 1 }).lean(); bounty = Math.max(0, Math.floor((lu && lu.bounty) || 0)); if (bounty) await PlayerModel.updateOne({ username: l }, { bounty: 0 }); } catch (e) { bounty = 0; }
+            f.bountyWon = bounty;
+            const rw = await withPlayer(w, (p) => { if (bounty) p.money = Math.floor(p.money || 0) + bounty; grantXp(p, xp); seasonAdd(p, 'pvp', 1); if (p.stats) p.stats.pvpWins = (p.stats.pvpWins || 0) + 1; return {}; });
             const rl = await withPlayer(l, (p) => { if (p.stats) p.stats.pvpDeaths = (p.stats.pvpDeaths || 0) + 1; return {}; });
             if (rw && rw.p) sendPlayerState(w, rw.p);
             if (rl && rl.p) sendPlayerState(l, rl.p);
@@ -471,7 +477,7 @@ function setup(ctx) {
             const drop = f.drop || { items: [], money: 0 };
             await makeBag(l, w, drop.items, drop.money, pos);
             log(f, `💀 ${l} elesett. ${w} győzött (+${xp} XP). A zsák a földön maradt.`, 'end');
-            end[winner] = { result: 'won', text: `Győztél! +${xp} XP. ${l} zsákja ott maradt a földön – vedd fel, mielőtt más teszi! 🎒` };
+            end[winner] = { result: 'won', text: `Győztél! +${xp} XP.${bounty ? ` Megkaptad a vérdíjat: ${ftx(bounty)}!` : ''} ${l} zsákja ott maradt a földön – vedd fel, mielőtt más teszi! 🎒` };
             end[winner === 'a' ? 'd' : 'a'] = { result: 'lost', text: `Elestél. ${w} győzött. A cuccaid zsákban maradtak a helyszínen, 30 percig bárki felveheti.` };
             pairCool.set(pairKey(A, D), now() + R.PAIR_COOLDOWN_MS);
             Admin.logEvent('pvp_kill', w, { victim: l, rounds: f.round, items: drop.items.length });
@@ -511,6 +517,11 @@ function setup(ctx) {
         if (dist > R.BAG_RANGE) return { error: `Menj közelebb a zsákhoz! (${Math.round(dist)} m)` };
         return { ok: true, bag: { id: b._id, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', money: b.money || 0, until: b.until, items: b.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, name: (itemDatabase[s.key] || {}).name || s.key, icon: (itemDatabase[s.key] || {}).icon || '📦', img: (itemDatabase[s.key] || {}).img || null })) } };
     }
+    // tárgy a zsákból a hátizsákba: a romlandó étel lejárata és a hal súlya megmarad (v0.1.55)
+    function putSlot(p, s) {
+        if (s.kg) { for (let k = 0; k < s.count; k++) p.inventory.push({ key: s.key, count: 1, kg: s.kg, ...(s.exp ? { exp: s.exp } : {}) }); return; }
+        pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
+    }
     const bagLocks = new Map();
     async function bagTake(name, id, idx) {
         const prev = bagLocks.get(id) || Promise.resolve();
@@ -525,16 +536,16 @@ function setup(ctx) {
                 if (want.includes(-1) || idx === 'all') { money = b.money || 0; p.money = (p.money || 0) + money; }
                 want.filter(i => i >= 0).sort((x, y) => y - x).forEach(i => {
                     const s = keep[i]; if (!s) return;
-                    if (!canAddItem(p, s.key, s.count).ok) {
+                    if (!canAddItem(p, s.key, s.count, s.kg).ok) {
                         // v0.1.55: a halomból annyit vesz fel, amennyi elfér (pl. 4 húsból 2-t)
                         let n = s.count - 1;
-                        while (n > 0 && !canAddItem(p, s.key, n).ok) n--;
+                        while (n > 0 && !canAddItem(p, s.key, n, s.kg).ok) n--;
                         full = true;
                         if (n < 1) return;
-                        pushItem(p, s.key, n, s.dur); got.push({ ...s, count: n }); keep[i] = { ...s, count: s.count - n };
+                        putSlot(p, { ...s, count: n }); got.push({ ...s, count: n }); keep[i] = { ...s, count: s.count - n };
                         return;
                     }
-                    pushItem(p, s.key, s.count, s.dur); got.push(s); keep.splice(i, 1);
+                    putSlot(p, s); got.push(s); keep.splice(i, 1);
                 });
                 return got.length || money ? {} : { save: false };
             });
@@ -560,7 +571,7 @@ function setup(ctx) {
             const r = await ctx.butcher(name, s.key);
             if (!r || !r.result || r.result.error) return { error: (r && r.result && r.result.error) || 'Ezt nem lehet feldarabolni.' };
             sendPlayerState(name, r.p);
-            const parts = r.result.out.filter(([k]) => itemDatabase[k]).map(([key, count]) => ({ key, count }));
+            const parts = r.result.out.filter(([k]) => itemDatabase[k]).map(([key, count]) => { const ms = ctx.shelfMs ? ctx.shelfMs(key) : 0; return ms ? { key, count, exp: now() + ms } : { key, count }; });
             const items = b.items.slice();
             if (s.count > 1) items[idx] = { ...s, count: s.count - 1 }; else items.splice(idx, 1);
             items.push(...parts);
@@ -594,6 +605,27 @@ function setup(ctx) {
             res({ message: `🎒 Felvetted: ${[...r.got, r.money ? `${ftx(r.money)}` : ''].filter(Boolean).join(', ') || 'semmi'}${r.full ? ' (nem fért el minden)' : ''}` });
             const o = await bagOpen(me, d.id); socket.emit('bag_view', o.error ? null : o.bag);
             socket.emit('pvp_bags', await bagsNear(me));
+        }));
+        // VÉRDÍJ (v0.1.58): pénzt tehetsz egy bandita fejére; aki legyőzi, megkapja
+        socket.on('bounty_place', guard(async (d) => {
+            const target = String(d.name || ''), amt = Math.floor(Number(d.amount) || 0);
+            if (!target || target === me) return res({ error: 'Magadra nem tehetsz vérdíjat.' });
+            if (amt < R.BOUNTY_MIN || amt > R.BOUNTY_MAX) return res({ error: `A vérdíj ${ftx(R.BOUNTY_MIN)} és ${ftx(R.BOUNTY_MAX)} között lehet.` });
+            const t = await PlayerModel.findOne({ username: target }, { banditUntil: 1, bounty: 1 }).lean();
+            if (!t) return res({ error: 'Nincs ilyen túlélő.' });
+            if ((t.banditUntil || 0) <= now() && !((t.bounty || 0) > 0)) return res({ error: 'Vérdíjat csak banditára tűzhetsz ki (vagy arra, akinek már van).' });
+            const r = await withPlayer(me, (p) => {
+                if (Math.floor(p.money || 0) < amt) return { save: false, error: 'Nincs nálad ennyi pénz.' };
+                p.money = Math.floor(p.money || 0) - amt; return {};
+            });
+            if (!r || r.result.error) return res({ error: (r && r.result.error) || 'Hiba történt.' });
+            await PlayerModel.updateOne({ username: target }, { $inc: { bounty: amt } });
+            sendPlayerState(me, r.p);
+            const total = (t.bounty || 0) + amt;
+            Admin.logEvent('bounty', me, { target, amount: amt });
+            notify(target, '🎯 Vérdíj a fejeden', `Valaki ${ftx(amt)}-ot tűzött ki rád. Összesen: ${ftx(total)}.`);
+            emitTo(target, 'pvp_result', { success: true, message: `🎯 Vérdíjat tűztek ki a fejedre: ${ftx(amt)} (összesen ${ftx(total)}).` });
+            res({ message: `🎯 Vérdíj kitűzve ${target} fejére: ${ftx(amt)}. Összesen: ${ftx(total)}. Aki legyőzi, megkapja.` });
         }));
         socket.on('bag_butcher', guard(async (d) => {
             const r = await bagButcher(me, String(d.id || ''), Number(d.idx));
