@@ -103,6 +103,7 @@ const userSchema = new mongoose.Schema({
     banditUntil: { type: Number, default: 0 },   // PvP: eddig bandita (v0.1.26, pvp.js)
     dmBlocks: { type: [String], default: [] },   // privát üzenet: letiltott játékosok (v0.1.25, dm.js)
     dmFriendsOnly: { type: Boolean, default: false }, // csak a barátok írhatnak
+    radioMute: { type: Number, default: 0 },     // rádió: a stáb eddig némította (v0.1.49, radio.js)
     qrClaimed: { type: [String], default: [] },  // beváltott QR-matricák (v0.1.24, qrstickers.js)
     qrFrom: { type: String, default: null },     // melyik matricáról regisztrált
     qrDay: { type: mongoose.Schema.Types.Mixed, default: null }, // napi beváltási korlát

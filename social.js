@@ -164,6 +164,8 @@ function setup(ctx) {
     const dm = require('./dm').setup({ PlayerModel, activePlayers, Admin, emitTo, notify,
         isFriend: async (a, b) => { const f = await FriendModel.findById(pairId(a, b)).lean(); return !!(f && f.status === 'ok'); },
         levelOf: async (n) => { const a = (activePlayers[n] && activePlayers[n].level) || 0; const u = await PlayerModel.findOne({ username: n }, { 'playerData.level': 1 }).lean(); return Math.max(a, (u && u.playerData && u.playerData.level) || 1); } });
+    // ---------- RÁDIÓ (radio.js, v0.1.49) ----------
+    const radio = require('./radio').setup({ PlayerModel, activePlayers, Admin, emitTo });
     const flushTeams = () => teams.flush();
     const teamBoard = (rows) => teams.board(rows);
 
@@ -264,6 +266,7 @@ function setup(ctx) {
         // --- csapat (teams.js) ---
         teams.attach(socket, { ok, bad, guard, sendAll });
         dm.attach(socket);
+        radio.attach(socket);
         profile.attach(socket);
 
         // --- közösségi oldalak és megosztás ---
@@ -302,7 +305,7 @@ function setup(ctx) {
         }));
     }
 
-    return { dm, reward, attach, onRegister, checkReferral, onWalk, flushTeams, teamBoard, friendsOf, teams, onTeamEvent: (u, k, n) => teams.onEvent(u, k, n), REF_LEVEL, models: { FriendModel, TeamModel } };
+    return { dm, radio, reward, attach, onRegister, checkReferral, onWalk, flushTeams, teamBoard, friendsOf, teams, onTeamEvent: (u, k, n) => teams.onEvent(u, k, n), REF_LEVEL, models: { FriendModel, TeamModel } };
 }
 
 module.exports = { setup, CAMPAIGN, PLATFORMS, REF_LEVEL, GIFT_ITEMS };

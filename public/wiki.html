@@ -305,7 +305,7 @@ const GUIDES = [
     <h2>Kesztyűk</h2><p>Új felszerelési hely. A kesztyű gyorsítja a kutatást, a jobbak védelmet is adnak.</p>${list(it => it.type === 'gloves')}
     <h2>Álcaruha, rádió, adó-vevő</h2>
     <ul><li><b>Álcaruha</b>: a többi játékos csak közelről lát a térképen, és csak onnan támadhat meg. A csapattársaid mindig látnak.</li>
-      <li><b>Tábori rádió</b>: a lövéseket messzebbről is hallod.</li>
+      <li><b>Tábori rádió</b>: ha nálad van, a térképen megjelenik a rádió gomb. <b>40 csatorna</b> van: az <b>1-es az országos</b>, ezt mindenki hallja, akinél rádió van. A többi szabad csatorna: beszéljétek meg a társaiddal, melyikre hangoltok, és ott csak ti beszélgettek. A kijelzőre koppintva keresheted, hol szólnak éppen. Adni a 3. szinttől lehet. A lövéseket is messzebbről hallod. Műhelyben is elkészíthető.</li>
       <li><b>Adó-vevő</b>: ha neked és egy csapattársadnak is van, nagy távolságból is látjátok egymást a térképen.</li></ul>
     ${list((it, k) => it.camo || ['field_radio', 'walkie_talkie'].includes(k))}
     <h2>Tervrajzok</h2>

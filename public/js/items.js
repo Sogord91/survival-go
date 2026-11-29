@@ -532,7 +532,7 @@ const itemDatabase = {
     'ghillie_suit': { name: 'Ghillie Lesruha', type: 'torso', tier: 4, icon: '🌿', img: 'new/ghillie_suit', desc: 'Tier 4 - Mesterlövész lesruha: csak 30 m-ről látnak a térképen (+8 Véd.)', camo: 30, def: 8, hpBonus: 12, bonusSlots: 6, weight: 2.2, stackable: false, loot: { military: 0.2 } },
 
     // ===== RÁDIÓK (ha nálad vannak) =====
-    'field_radio': { name: 'Tábori Rádió', type: 'tool', passive: true, icon: '📻', img: 'new/field_radio', desc: 'Ha nálad van, a lövéseket 1,5 km-ről is hallod (500 m helyett).', weight: 1.2, stackable: false, loot: { military: 0.6, utility: 0.5, household: 0.2 } },
+    'field_radio': { name: 'Tábori Rádió', type: 'tool', passive: true, icon: '📻', img: 'new/field_radio', desc: 'Ha nálad van, rádiózhatsz: az 1-es csatorna országos, a többire a társaiddal hangolhattok. A lövéseket is 1,5 km-ről hallod (500 m helyett).', weight: 1.2, stackable: false, loot: { military: 0.6, utility: 0.5, household: 0.35, office: 0.2, police: 0.3 } },
     'walkie_talkie': { name: 'Adó-vevő', type: 'tool', passive: true, icon: '📡', img: 'new/walkie_talkie', desc: 'Ha neked és egy csapattársadnak is van, a térképen 5 km-ről is látjátok egymást.', weight: 0.4, stackable: false, loot: { police: 0.8, utility: 0.5, sport: 0.3 } },
 
     // ===== TERVRAJZOK (elolvasva megtanulod: új recept vagy menedék-építmény) =====
