@@ -62,7 +62,10 @@
         // lootRangeBonus: ennyivel messzebbről is átkutatható (nagy épület, nem kell bemenni)
         'Bevásárlóközpont / Pláza':                      { icon: '🏪', color: '#8b5cf6', groups: ['grocery', 'drinks', 'smallgoods', 'household', 'sport', 'medical'],
                                                            onlyTypes: ['food', 'drink', 'medicine', 'tool', 'material', 'backpack', 'torso', 'legs', 'shoes', 'gloves', 'helmet', 'valuable', 'collectible', 'curio'],
-                                                           empty: 0.40, encounter: 0.10, lootRangeBonus: 20 }
+                                                           empty: 0.40, encounter: 0.10, lootRangeBonus: 20 },
+        // Partnerhely (v0.1.51): valódi üzlet, amellyel együttműködünk. A zsákmányát és a kinézetét a partners.js adja
+        // (az admin panelben állítható), ezért nincs loot-csoportja; nincs benne ellenség. A wikiben külön oldalon van.
+        'Partnerhely':                                   { icon: '⭐', color: '#e8c35a', groups: [], empty: 0.25, encounter: 0, partner: true, hidden: true }
     };
 
     // Kiskereskedelmi típusok: ha egy sima épületben ilyen pont (bolt) van, az épület is ezt a típust kapja
@@ -231,7 +234,7 @@
     const SEARCH_SECONDS_SMALL = 8;
     const SEARCH_SECONDS_MEDIUM = 15;
     const SEARCH_SECONDS_LARGE = 30;
-    const SMALL_TYPES = ['Romos ház', 'Garázs', 'Kisbolt / Trafik', 'Temető', 'Ruházati bolt', 'Drogéria / Szépségbolt', 'Üzlet / Bolt'];
+    const SMALL_TYPES = ['Romos ház', 'Garázs', 'Kisbolt / Trafik', 'Temető', 'Ruházati bolt', 'Drogéria / Szépségbolt', 'Üzlet / Bolt', 'Partnerhely'];
     const LARGE_TYPES = ['Kórház', 'Rendőrség', 'Tűzoltóság', 'Katonai bázis', 'Kormányzati Bunker / Óvóhely',
         'Elhagyatott Katonai Ellenőrzőpont / Blokád', 'Katasztrófavédelmi / Vegyvédelmi Központ', 'Elhagyatott raktár',
         'Ipari létesítmény / Gyár', 'Vasútállomás / Rendezőpályaudvar', 'Szálloda / Hotel / Panzió', 'Stadion / Futballpálya',

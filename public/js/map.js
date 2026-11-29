@@ -380,6 +380,8 @@ function poiRing(hex) {
 }
 // v0.1.38: nagyobb, kontrasztosabb jelölő – sötét alap, a típus színes gyűrűje, világosított festett ikon
 function buildingMarkerIcon(bData, state) {
+    // partnerhely (v0.1.51): a partner logója (partners-ui.js)
+    if (bData.type === 'Partnerhely' && typeof partnerMarkerIcon === 'function' && state !== 'cache') { const pi = partnerMarkerIcon(bData, state); if (pi) return pi; }
     // v0.1.47: a műhely / olvasztó / edzőterem kis jelvényt kap (kifosztva is használható)
     const ti = SurvivalBuildings.typeInfo(bData.type), st = SurvivalBuildings.stationsAt(bData); // csak néhány épület műhely / olvasztó
     const badgeEmoji = ti.gym ? '💪' : st.includes('smelter') && !st.includes('workshop') ? '🔥' : st.length ? '🔨' : '';
@@ -460,6 +462,8 @@ function lootReachMeters(b) {
 }
 
 function interactWithBuilding(b) {
+    // partnerhely (v0.1.51): előbb a partner ablaka (leírás, nyitvatartás), onnan indul az átkutatás
+    if (b && b.type === 'Partnerhely' && !b._partnerGo && typeof partnerOpen === 'function' && partnerOpen(b)) return;
     if (!playerMarker) {
         logMessage("Várd meg a GPS pozíciót!");
         return;

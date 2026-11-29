@@ -642,6 +642,21 @@ function setup(c) {
         res.json({ success: true, ...r });
     }, 'events');
 
+    // ---- Partnerhelyek (v0.1.51): hely, logó, saját tárgyak, kupon, pultos link, statisztika (csak a tulajdonos) ----
+    const partnersApi = () => (ctx.partners ? ctx.partners() : null);
+    route('get', '/api/admin/partners', async (req, res) => {
+        const P = partnersApi(); if (!P) return res.json({ success: true, partners: [] });
+        res.json({ success: true, ...(await P.adminList()) });
+    }, 'partners');
+    route('post', '/api/admin/partners', async (req, res) => {
+        const P = partnersApi(); if (!P) return res.status(400).json({ success: false, message: 'Nem elérhető.' });
+        const b = req.body || {};
+        const r = await P.adminAction(req.admin, b);
+        if (!r || r.error) return res.status(400).json({ success: false, message: (r && r.error) || 'Hiba.' });
+        audit(req, 'partner_' + String(b.action || ''), String(b.id || r.id || ''), { name: b.name, active: b.active, item: b.item ? b.item.name : undefined });
+        res.json({ success: true, ...r });
+    }, 'partners');
+
     // ---- PvP (v0.1.26): ki-/bekapcsolás, biztonságos zónák, harcnapló ----
     const pvpApi = () => (ctx.pvp ? ctx.pvp() : null);
     route('get', '/api/admin/pvp', async (req, res) => {

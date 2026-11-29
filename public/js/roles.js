@@ -27,6 +27,7 @@
         server: from('superadmin'),                       // szerver állapot, hibák, mentés
         support: ['owner'],                               // csevegés a játékosokkal (egyelőre csak a tulajdonos kapja)
         premium: ['owner'],                               // prémium: rendelések jóváírása, credit kézi módosítása, napló
+        partners: ['owner'],                              // partnerhelyek (v0.1.51): üzleti megállapodás, kuponok
         emails: ['owner'], export: ['owner'], roles: ['owner']
     };
     const BAN_TEMP_MAX_HOURS = 168;

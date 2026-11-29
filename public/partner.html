@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Kupon beváltás – Survival GO</title>
+<style>
+  :root { --bg: #15170f; --card: #262a1c; --line: #4a4f36; --gold: #d9c58a; --text: #e8e3d0; --muted: #8f8a7a; --ok: #6fc05a; --bad: #e0703a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; justify-content: center; padding: 18px 12px 40px; }
+  main { width: min(420px, 100%); }
+  header { text-align: center; margin-bottom: 14px; }
+  header img { width: 96px; height: 96px; object-fit: contain; border-radius: 14px; border: 2px solid var(--gold); background: #1d2015; }
+  header h1 { margin: 8px 0 0; font-size: 20px; letter-spacing: .06em; color: var(--gold); }
+  header small { color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  label { display: block; font-weight: 700; margin-bottom: 6px; }
+  input { width: 100%; padding: 14px; font: 700 26px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .25em; text-align: center; text-transform: uppercase;
+          background: #1d2015; color: var(--text); border: 2px solid var(--line); border-radius: 10px; }
+  input:focus { outline: none; border-color: var(--gold); }
+  button { width: 100%; margin-top: 10px; padding: 14px; font: 800 16px system-ui, sans-serif; letter-spacing: .08em; border: 0; border-radius: 10px; cursor: pointer; }
+  .b-check { background: #3a4028; color: var(--text); }
+  .b-redeem { background: var(--ok); color: #10140b; }
+  .b-ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  #result { display: none; }
+  #result.ok { display: block; border-color: var(--ok); }
+  #result.bad { display: block; border-color: var(--bad); }
+  #result b.big { display: block; font-size: 20px; margin-bottom: 4px; }
+  #result.ok b.big { color: var(--ok); }
+  #result.bad b.big { color: var(--bad); }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat { background: #1d2015; border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 22px; color: var(--gold); }
+  .stat small { color: var(--muted); font-size: 12px; }
+  p.muted { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img id="logo" alt="" hidden>
+    <h1 id="name">Kupon beváltás</h1>
+    <small>Survival GO partnerhely</small>
+  </header>
+
+  <div class="card" id="form-card">
+    <label for="code">A kupon kódja (8 karakter)</label>
+    <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD2345">
+    <button class="b-check" id="btn-check">ELLENŐRZÉS</button>
+  </div>
+
+  <div class="card" id="result"></div>
+
+  <div class="card">
+    <label>Statisztika (a kezdetektől)</label>
+    <div class="stats" id="stats"></div>
+    <p class="muted">Átkutatás: hányszor kutatták át a helyet a játékban. Látogató: naponta egyedi játékosok. A stáb nem számít bele.</p>
+  </div>
+  <p class="muted">Ezt az oldalt csak a pultnál használd, és ne add ki a linkjét: aki ismeri, kuponokat tud vele beváltani.</p>
+</main>
+<script>
+  const slug = location.pathname.split('/').filter(Boolean)[1] || '';
+  const key = decodeURIComponent(location.hash.replace(/^#/, ''));
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let pending = null;
+
+  async function call(body) {
+    const r = await fetch('/api/partner/' + encodeURIComponent(slug), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, ...body }) });
+    return r.json().catch(() => ({ success: false, message: 'Hiba történt.' }));
+  }
+  function head(d) {
+    if (d.name) { $('name').textContent = d.name; document.title = 'Kupon beváltás – ' + d.name; }
+    if (d.logo) { $('logo').src = d.logo; $('logo').hidden = false; }
+    if (d.stats) {
+      const s = d.stats, k = (v, l) => `<div class="stat"><b>${v}</b><small>${l}</small></div>`;
+      $('stats').innerHTML = k(s.loots, 'átkutatás') + k(s.visits, 'látogató') + k(s.coupons, 'kiadott kupon') + k(s.used, 'beváltott kupon');
+    }
+  }
+  function show(cls, html) { const r = $('result'); r.className = 'card ' + cls; r.innerHTML = html; }
+  const until = (t) => new Date(t).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  async function check() {
+    const code = $('code').value.trim().toUpperCase();
+    if (code.length !== 8) { show('bad', '<b class="big">HIÁNYZIK A KÓD</b>A kupon kódja 8 karakter.'); return; }
+    const d = await call({ action: 'check', code }); head(d);
+    if (!d.success) { pending = null; show('bad', `<b class="big">NEM ÉRVÉNYES</b>${esc(d.message)}`); return; }
+    pending = code;
+    show('ok', `<b class="big">ÉRVÉNYES KUPON</b><div style="font-size:18px;margin:6px 0">${esc(d.coupon.text)}</div>
+      <p class="muted">Érvényes eddig: ${until(d.coupon.exp)}</p>
+      <button class="b-redeem" id="btn-redeem">BEVÁLTOM</button><button class="b-ghost" id="btn-cancel">MÉGSE</button>`);
+    $('btn-redeem').onclick = redeem; $('btn-cancel').onclick = reset;
+  }
+  async function redeem() {
+    if (!pending) return;
+    const d = await call({ action: 'redeem', code: pending }); head(d);
+    pending = null;
+    if (!d.success) { show('bad', `<b class="big">NEM SIKERÜLT</b>${esc(d.message)}`); return; }
+    show('ok', `<b class="big">BEVÁLTVA</b><div style="font-size:18px;margin:6px 0">${esc(d.coupon.text)}</div><p class="muted">A kupon felhasználva, többé nem váltható be. Most add meg a kedvezményt.</p><button class="b-check" id="btn-next">KÖVETKEZŐ KUPON</button>`);
+    $('btn-next').onclick = reset;
+  }
+  function reset() { pending = null; $('code').value = ''; $('result').className = 'card'; $('code').focus(); }
+
+  $('btn-check').onclick = check;
+  $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+  $('code').addEventListener('input', () => { $('code').value = $('code').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); });
+  if (!key) { show('bad', '<b class="big">HIÁNYOS LINK</b>Kérd el a teljes linket a játék üzemeltetőjétől.'); $('form-card').hidden = true; }
+  else call({ action: 'info' }).then(d => { head(d); if (!d.success) { show('bad', `<b class="big">HIBÁS LINK</b>${esc(d.message)}`); $('form-card').hidden = true; } });
+</script>
+</body>
+</html>

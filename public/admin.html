@@ -119,6 +119,7 @@ body.embed header h1 { font-size: 15px; }
   <button data-t="prog" data-perm="events">⭐ FEJLŐDÉS</button>
   <button data-t="teams">🏕 CSAPATOK</button>
   <button data-t="qr" data-perm="events">📮 QR</button>
+  <button data-t="part" data-perm="partners">PARTNEREK</button>
   <button data-t="pvp" data-perm="events">🔫 PvP</button>
   <button data-t="eco">GAZDASÁG</button>
   <button data-t="log">NAPLÓ</button>
@@ -322,6 +323,19 @@ body.embed header h1 { font-size: 15px; }
   </section>
 
   <!-- QR-MATRICÁK (v0.1.24): gyártás, nyomtatás, statisztika -->
+  <section class="tab" id="t-part">
+    <div class="card">
+      <h3>Új partnerhely</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <label>Azonosító (kisbetű, pl. tortuga)<br><input id="pt-new-id" maxlength="30" style="width:150px"></label>
+        <label>Név (pl. Tortuga Cocktail &amp; Beach Bar)<br><input id="pt-new-name" maxlength="40" style="width:240px"></label>
+        <button class="btn" onclick="ptCreate()">LÉTREHOZÁS</button>
+      </div>
+      <p class="muted">A partner a térképen a logójával látszik, az épületben csak a saját tárgyai esnek, körülötte biztonságos zóna van (nincs mutáns és PvP). Az ugyanott lévő térképes épület elrejtődik. Csak bekapcsolva és a szezonban látszik.</p>
+    </div>
+    <div id="pt-list"></div>
+  </section>
+
   <section class="tab" id="t-qr">
     <div class="grid cards" id="qr-kpis"></div>
     <div class="card" style="margin-top:10px"><h3>📍 Matrica kiragasztása (telefonról, a helyszínen)</h3>
@@ -465,6 +479,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'prog') { loadProgress(); loadSeasonAdmin(); loadGamePrices(); }
   if (curTab === 'teams') loadTeams();
   if (curTab === 'qr') loadQr();
+  if (curTab === 'part') loadPartners();
   if (curTab === 'pvp') loadPvp();
 });
 function showTab(t) { const b = document.querySelector(`#tabs button[data-t="${t}"]`); if (b && !b.classList.contains('hidden')) b.click(); }
@@ -969,6 +984,148 @@ async function pvpSave() {
   const d = await api('/api/admin/pvp', { method: 'POST', body: { enabled: $('pvp-on').checked, safeZones: PVP_ZONES, squares: { on: $('pvp-sq-on').checked, r: +$('pvp-sq-r').value } } });
   toast(d.message); loadPvp();
 }
+
+// ---------- PARTNERHELYEK (v0.1.51) ----------
+let PT_DATA = [], PT_EDIT = {};
+async function loadPartners() {
+  const d = await api('/api/admin/partners', { quiet: true }); if (!d || !d.success) return;
+  PT_DATA = d.partners || [];
+  $('pt-list').innerHTML = PT_DATA.length ? PT_DATA.map(ptCard).join('') : '<div class="card"><p class="muted">Még nincs partnerhely.</p></div>';
+}
+function ptCard(p) {
+  const i = p.id, s = p.stats || {}, c = p.coupon || {};
+  const k = (l, v) => `<div class="card kpi"><h3>${l}</h3><div class="v">${fmt(v)}</div></div>`;
+  const status = p.live ? '<b style="color:#6fc05a">ÉL</b>' : p.active ? '<b style="color:#e0b33a">SZEZONON KÍVÜL</b>' : '<b style="color:#8f8a7a">KIKAPCSOLVA</b>';
+  const link = location.origin + p.staffLink;
+  const items = (p.items || []).map(it => `<tr><td>${it.img ? `<img src="${esc(it.img)}" style="width:32px;height:32px;object-fit:contain">` : '–'}</td><td><b>${esc(it.name)}</b><br><small class="muted">${esc(it.desc || '')}</small></td>
+      <td>${it.type === 'drink' ? 'ital' : 'étel'}</td><td>${[it.hunger && '+' + it.hunger + ' éhség', it.thirst && '+' + it.thirst + ' szomj', it.hp && '+' + it.hp + ' élet', it.fatigue && '+' + (-it.fatigue) + ' energia'].filter(Boolean).join(', ')}</td>
+      <td>${it.weight} kg</td><td>${it.w}</td>
+      <td style="white-space:nowrap"><button class="btn ghost" style="padding:2px 7px" onclick="ptItemEdit('${i}','${esc(it.id)}')">SZERKESZT</button> <button class="btn red" style="padding:2px 7px" onclick="ptItemRemove('${i}','${esc(it.id)}')">TÖRÖL</button></td></tr>`).join('');
+  return `<div class="card" style="margin-top:10px" id="pt-${i}">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      ${p.logo ? `<img src="${esc(p.logo)}" style="width:64px;height:64px;object-fit:contain;border-radius:10px;border:1px solid #555">` : '<div style="width:64px;height:64px;border:1px dashed #555;border-radius:10px;display:flex;align-items:center;justify-content:center" class="muted">logó</div>'}
+      <div><h3 style="margin:0">${esc(p.name)}</h3><div class="muted">${esc(i)} · ${status}</div></div>
+    </div>
+    <div class="grid cards" style="margin-top:8px">${k('Átkutatás', s.loots)}${k('Látogató (napi egyedi)', s.visits)}${k('Kiadott kupon', s.coupons)}${k('Beváltott kupon', s.used)}</div>
+
+    <h3 style="margin-top:12px">Alapadatok</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <label>Név<br><input id="pt-name-${i}" value="${esc(p.name)}" maxlength="40" style="width:220px"></label>
+      <label>Település<br><input id="pt-city-${i}" value="${esc(p.city)}" maxlength="40" style="width:140px"></label>
+      <label>Nyitvatartás<br><input id="pt-hours-${i}" value="${esc(p.hours)}" maxlength="80" placeholder="pl. H–V 10–22" style="width:180px"></label>
+      <label style="flex-basis:100%">Leírás (a játékosok látják)<br><input id="pt-desc-${i}" value="${esc(p.desc)}" maxlength="300" style="width:100%"></label>
+      <label>Hely (szélesség, hosszúság)<br><input id="pt-pos-${i}" value="${p.lat !== null ? p.lat + ', ' + p.lng : ''}" placeholder="pl. 46.96, 18.94 (Google Térképről)" style="width:230px"></label>
+      <button class="btn ghost" onclick="ptHere('${i}')" title="A telefonod mostani helye">ITT VAGYOK</button>
+      <label>Biztonságos zóna (m)<br><input id="pt-r-${i}" type="number" min="20" max="300" value="${p.r}" style="width:80px"></label>
+      <label>Üres esély (%)<br><input id="pt-empty-${i}" type="number" min="0" max="90" value="${Math.round(p.empty * 100)}" style="width:70px"></label>
+      <label>Szezon kezdete (HH-NN)<br><input id="pt-sf-${i}" value="${esc(p.season ? p.season.from : '')}" placeholder="05-01" maxlength="5" style="width:80px"></label>
+      <label>Szezon vége<br><input id="pt-st-${i}" value="${esc(p.season ? p.season.to : '')}" placeholder="09-30" maxlength="5" style="width:80px"></label>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:700"><input type="checkbox" id="pt-wiki-${i}" ${p.wiki ? 'checked' : ''}> Látszik a wikiben</label>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:700"><input type="checkbox" id="pt-active-${i}" ${p.active ? 'checked' : ''}> Bekapcsolva</label>
+      <button class="btn" onclick="ptSave('${i}')">MENTÉS</button>
+    </div>
+    <p class="muted">Üres szezon: egész évben látszik. Hely: a Google Térképen nyomj hosszan a helyre, és másold ide a két számot.</p>
+
+    <h3 style="margin-top:12px">Logó</h3>
+    <input type="file" accept="image/*" id="pt-logo-${i}"> <button class="btn" onclick="ptLogo('${i}')">FELTÖLTÉS</button>
+    <span class="muted">Négyzetes kép a legjobb, 256×256-ra kicsinyítjük.</span>
+
+    <h3 style="margin-top:12px">Tárgyak (csak ezek esnek az épületben)</h3>
+    ${items ? `<div style="overflow-x:auto"><table><tr><th></th><th>Név</th><th>Fajta</th><th>Hatás</th><th>Súly</th><th>Gyakoriság</th><th></th></tr>${items}</table></div>` : '<p class="muted">Még nincs tárgy.</p>'}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:6px" id="pt-itemform-${i}">
+      <input type="hidden" id="pt-iid-${i}">
+      <label>Név<br><input id="pt-iname-${i}" maxlength="40" placeholder="pl. Tortuga Limonádé" style="width:180px"></label>
+      <label>Fajta<br><select id="pt-itype-${i}"><option value="drink">ital</option><option value="food">étel</option></select></label>
+      <label>Rövid leírás<br><input id="pt-idesc-${i}" maxlength="80" placeholder="pl. Friss, házi limonádé" style="width:200px"></label>
+      <label>Éhség +<br><input id="pt-ihunger-${i}" type="number" min="0" max="100" value="0" style="width:60px"></label>
+      <label>Szomjúság +<br><input id="pt-ithirst-${i}" type="number" min="0" max="100" value="0" style="width:60px"></label>
+      <label>Élet +<br><input id="pt-ihp-${i}" type="number" min="0" max="50" value="0" style="width:60px"></label>
+      <label>Energia +<br><input id="pt-ienergy-${i}" type="number" min="0" max="50" value="0" style="width:60px"></label>
+      <label>Súly (kg)<br><input id="pt-iweight-${i}" type="number" min="0.05" max="5" step="0.05" value="0.3" style="width:70px"></label>
+      <label>Gyakoriság<br><input id="pt-iw-${i}" type="number" min="0.1" max="100" value="10" style="width:60px"></label>
+      <label>Kép<br><input type="file" accept="image/*" id="pt-iimg-${i}"></label>
+      <button class="btn" onclick="ptItemSave('${i}')">TÁRGY MENTÉSE</button>
+      <button class="btn ghost" onclick="ptItemClear('${i}')">ÚJ TÁRGY</button>
+    </div>
+    <p class="muted">Gyakoriság: a nagyobb szám gyakrabban esik (10 = átlagos). Ötlet a hatásokhoz: egy üdítő +40 szomjúság, egy hot dog +45 éhség. Alkoholos italt ne tegyünk be.</p>
+
+    <h3 style="margin-top:12px">Kupon</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <label style="display:flex;gap:6px;align-items:center;font-weight:700"><input type="checkbox" id="pt-con-${i}" ${c.on ? 'checked' : ''}> Kupon bekapcsolva</label>
+      <label>Mit ad? (a játékos és a pultos is ezt látja)<br><input id="pt-ctext-${i}" value="${esc(c.text || '')}" maxlength="80" placeholder="pl. -10% egy limonádéra" style="width:240px"></label>
+      <label>Esély átkutatásonként (%)<br><input id="pt-cchance-${i}" type="number" min="0" max="100" step="0.5" value="${Math.round((c.chance || 0) * 1000) / 10}" style="width:70px"></label>
+      <label>Legfeljebb ennyi / hét / játékos<br><input id="pt-cweek-${i}" type="number" min="1" max="7" value="${c.perWeek || 1}" style="width:60px"></label>
+      <label>Érvényes (nap)<br><input id="pt-cdays-${i}" type="number" min="1" max="60" value="${c.days || 7}" style="width:60px"></label>
+      <button class="btn" onclick="ptCouponSave('${i}')">MENTÉS</button>
+    </div>
+    <p class="muted">A kupon nem cserélhető, ládából soha nem esik, és nem vész el halálkor. A stáb nem kap kupont.</p>
+
+    <h3 style="margin-top:12px">Pultos link (a kuponok beváltásához)</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input readonly value="${esc(link)}" style="width:min(520px,100%)" onclick="this.select()">
+      <button class="btn" onclick="navigator.clipboard.writeText('${esc(link)}').then(() => toast('Link kimásolva.'))">MÁSOLÁS</button>
+      <button class="btn ghost" onclick="ptNewKey('${i}')">ÚJ LINK (a régi megszűnik)</button>
+    </div>
+    <p class="muted">Ezt a linket kapja meg a partner. Bejelentkezés nélkül működik: a pultos beírja a kupon kódját, és beváltja. A statisztikát is ott látja.</p>
+  </div>`;
+}
+async function ptPost(body) { const d = await api('/api/admin/partners', { method: 'POST', body }); toast(d.message); await loadPartners(); return d; }
+async function ptCreate() { await ptPost({ action: 'create', id: $('pt-new-id').value.trim().toLowerCase(), name: $('pt-new-name').value.trim() }); $('pt-new-id').value = ''; $('pt-new-name').value = ''; }
+async function ptSave(i) {
+  const body = { action: 'update', id: i, name: $('pt-name-' + i).value, city: $('pt-city-' + i).value, hours: $('pt-hours-' + i).value, desc: $('pt-desc-' + i).value,
+    r: +$('pt-r-' + i).value, empty: (+$('pt-empty-' + i).value || 0) / 100, wiki: $('pt-wiki-' + i).checked, active: $('pt-active-' + i).checked,
+    season: { from: $('pt-sf-' + i).value.trim(), to: $('pt-st-' + i).value.trim() } };
+  const pos = $('pt-pos-' + i).value.trim();
+  if (pos) { const m = pos.split(/[,; ]+/).map(Number).filter(Number.isFinite); if (m.length !== 2) { toast('A hely két szám legyen, vesszővel: szélesség, hosszúság.', true); return; } body.lat = m[0]; body.lng = m[1]; }
+  await ptPost(body);
+}
+function ptHere(i) {
+  if (!navigator.geolocation) { toast('A böngésző nem adja a helyet.', true); return; }
+  navigator.geolocation.getCurrentPosition(p => { $('pt-pos-' + i).value = p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6); toast('Hely beírva. Nyomd meg a MENTÉS gombot!'); },
+    () => toast('Nem sikerült lekérni a helyet.', true), { enableHighAccuracy: true, timeout: 15000 });
+}
+// a kép kicsinyítése 256×256-ra (webp), hogy kicsi legyen
+function ptImage(input) {
+  return new Promise((res, rej) => {
+    const f = input && input.files && input.files[0]; if (!f) return res(null);
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const S = 256, c = document.createElement('canvas'); c.width = S; c.height = S;
+      const sc = Math.min(S / img.width, S / img.height), w = img.width * sc, h = img.height * sc;
+      c.getContext('2d').drawImage(img, (S - w) / 2, (S - h) / 2, w, h); URL.revokeObjectURL(url);
+      let d = c.toDataURL('image/webp', 0.85); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/png');
+      res(d);
+    };
+    img.onerror = () => rej(new Error('A képet nem sikerült beolvasni.'));
+    img.src = url;
+  });
+}
+async function ptLogo(i) {
+  let img; try { img = await ptImage($('pt-logo-' + i)); } catch (e) { toast(e.message, true); return; }
+  if (!img) { toast('Válassz ki egy képet!', true); return; }
+  await ptPost({ action: 'logo', id: i, img });
+}
+function ptItemClear(i) { ['iid', 'iname', 'idesc'].forEach(f => $(`pt-${f}-${i}`).value = ''); ['ihunger', 'ithirst', 'ihp', 'ienergy'].forEach(f => $(`pt-${f}-${i}`).value = 0); $('pt-iweight-' + i).value = 0.3; $('pt-iw-' + i).value = 10; $('pt-iimg-' + i).value = ''; }
+function ptItemEdit(i, id) {
+  const p = PT_DATA.find(x => x.id === i), it = p && p.items.find(x => x.id === id); if (!it) return;
+  $('pt-iid-' + i).value = it.id; $('pt-iname-' + i).value = it.name; $('pt-itype-' + i).value = it.type; $('pt-idesc-' + i).value = it.desc || '';
+  $('pt-ihunger-' + i).value = it.hunger || 0; $('pt-ithirst-' + i).value = it.thirst || 0; $('pt-ihp-' + i).value = it.hp || 0; $('pt-ienergy-' + i).value = -(it.fatigue || 0);
+  $('pt-iweight-' + i).value = it.weight; $('pt-iw-' + i).value = it.w;
+  $('pt-itemform-' + i).scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function ptItemSave(i) {
+  let img; try { img = await ptImage($('pt-iimg-' + i)); } catch (e) { toast(e.message, true); return; }
+  const item = { id: $('pt-iid-' + i).value || undefined, name: $('pt-iname-' + i).value, type: $('pt-itype-' + i).value, desc: $('pt-idesc-' + i).value,
+    hunger: +$('pt-ihunger-' + i).value, thirst: +$('pt-ithirst-' + i).value, hp: +$('pt-ihp-' + i).value, energy: +$('pt-ienergy-' + i).value,
+    weight: +$('pt-iweight-' + i).value, w: +$('pt-iw-' + i).value, img: img || undefined };
+  await ptPost({ action: 'item', id: i, item });
+}
+async function ptItemRemove(i, id) { if (!confirm('Kiveszed ezt a tárgyat a partner zsákmányából? (A játékosoknál lévő darabok megmaradnak.)')) return; await ptPost({ action: 'item_remove', id: i, itemId: id }); }
+async function ptCouponSave(i) {
+  await ptPost({ action: 'update', id: i, coupon: { on: $('pt-con-' + i).checked, text: $('pt-ctext-' + i).value, chance: (+$('pt-cchance-' + i).value || 0) / 100,
+    perWeek: +$('pt-cweek-' + i).value, days: +$('pt-cdays-' + i).value } });
+}
+async function ptNewKey(i) { if (!confirm('Új pultos linket készítesz? A régi link azonnal megszűnik, az újat el kell küldened a partnernek.')) return; await ptPost({ action: 'newkey', id: i }); }
 
 // ---------- QR-MATRICÁK (v0.1.24) ----------
 let QR_DATA = null, QR_OPEN = null;

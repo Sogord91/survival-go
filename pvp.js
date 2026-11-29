@@ -73,6 +73,7 @@ function setup(ctx) {
         if (!pos || pos.lat === null || pos.lat === undefined) return null;
         const z = settings.safeZones.find(z => haversine(z.lat, z.lng, pos.lat, pos.lng) <= z.r);
         if (z) return z;
+        if (ctx.partnerZoneAt) { const pz = ctx.partnerZoneAt(pos); if (pz) return pz; } // partnerhely körül (v0.1.51)
         if (settings.squares.on && ctx.squareAt) {
             try { const t = await ctx.squareAt(pos, settings.squares.r); if (t) return { name: `${t.name} főtere`, lat: t.lat, lng: t.lng, r: settings.squares.r }; } catch (e) { /* ha nem érhető el, nem védünk */ }
         }

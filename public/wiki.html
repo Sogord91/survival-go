@@ -111,6 +111,7 @@ ol li, ul li { margin: 4px 0; }
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ITEMS = itemDatabase, RECIPES = window.craftingRecipes || [], B = window.SurvivalBuildings, ST = window.SurvivalStats;
+if (B && B.BUILDING_TYPES) delete B.BUILDING_TYPES['Partnerhely']; // a partnerhelyeknek külön oldaluk van (v0.1.51)
 let W = null; // szerver adatai
 // Szilveszter: meglepetés – a tárgyai, receptjei és az oldala csak dec. 31-től látszanak a wikiben
 let NY_ON = true;
@@ -787,6 +788,17 @@ function buildingPage(sl) {
     <h2>Mit találhatsz? (${table.length} tárgy)</h2><p class="muted">A százalék azt mutatja, egy-egy talált tárgy mekkora eséllyel ez.</p>
     <div class="grid">${table.map(([k, w]) => card(k, ITEMS[k], (100 * w / total).toFixed(1) + '%')).join('')}</div>`;
 }
+// ---------- partnerhelyek (v0.1.51): csak azok, amelyek a partnerrel egyeztetve a wikiben is szerepelnek ----------
+function partnersPage() {
+  const list = (W && W.partners) || [];
+  const season = (p) => p.season && p.season.from ? ` · szezon: ${p.season.from.replace('-', '.')}.–${p.season.to.replace('-', '.')}.` : '';
+  return `<h1>Partnerhelyek</h1><p class="lead">Valódi helyek, amelyekkel a játék együttműködik. A térképen a saját logójukkal látszanak, és csak a saját ételeik, italaik találhatók bennük. Körülöttük biztonságos zóna van: nincs mutánstámadás és nincs PvP. Némelyikben kupon is akad, amit a helyszínen, a pultnál lehet beváltani.</p>
+    ${list.length ? list.map(p => `<div style="display:flex;gap:14px;align-items:flex-start;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px">
+      ${p.logo ? `<img src="${esc(p.logo)}" alt="" style="width:72px;height:72px;object-fit:contain;border-radius:10px;flex:none">` : ''}
+      <div><h2 style="margin:0">${esc(p.name)}</h2><p class="muted" style="margin:2px 0 6px">${esc(p.city || '')}${p.hours ? ' · ' + esc(p.hours) : ''}${season(p)}</p>
+      ${p.desc ? `<p>${esc(p.desc)}</p>` : ''}<p>Biztonságos zóna: ${p.r} m${p.coupon ? ' · kupon is található itt' : ''}</p>
+      ${p.items.length ? `<div class="grid">${p.items.map(k => card(k, ITEMS[k], '')).join('')}</div>` : ''}</div></div>`).join('') : '<p>Még nincs partnerhely a wikiben.</p>'}`;
+}
 function notFound() { return '<h1>Nincs ilyen oldal</h1><p><a href="#/">← Vissza a kezdőlapra</a></p>'; }
 
 // ---------- keresés ----------
@@ -815,6 +827,7 @@ function renderNav(active) {
   $('side').innerHTML = a('#/', '🏠 Kezdőlap') +
     Object.entries(groups).filter(([k]) => k).map(([k, list]) => `<h4>${k}</h4>` + list.map(g => a('#/oldal/' + g.slug, g.title)).join('')).join('') +
     `<h4>Adatbázis</h4>` + a('#/targyak', '🎒 Tárgyak') + a('#/receptek', '🔧 Receptek') + a('#/ellenfelek', '🧟 Ellenfelek') + a('#/epuletek', '🏚️ Épületek') +
+    (W && W.partners && W.partners.length ? a('#/partnerek', 'Partnerhelyek') : '') +
     `<h4>Egyéb</h4><a href="/">▶ Vissza a játékhoz</a><a href="/adatvedelem.html">Adatkezelés</a>`;
 }
 function route() {
@@ -831,6 +844,7 @@ function route() {
   else if (p1 === 'ellenfel') { html = enemyPage(p2); active = '#/ellenfelek'; }
   else if (p1 === 'epuletek') html = buildingsPage();
   else if (p1 === 'epulet') { html = buildingPage(p2); active = '#/epuletek'; }
+  else if (p1 === 'partnerek') html = partnersPage();
   else if (p1 === 'kereses') html = searchPage(p2 || '');
   else html = notFound();
   $('main').innerHTML = html + `<div class="foot">A wiki a játék saját adataiból készül, ezért mindig naprakész. Hibát találtál? Írj nekünk a játékban (Menü → Üzenet a stábnak) vagy az <a href="mailto:info@survivalgo.hu">info@survivalgo.hu</a> címre.</div>`;
@@ -843,7 +857,7 @@ function route() {
 let qt = null;
 $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { const v = $('q').value.trim(); if (v.length >= 2) location.hash = '#/kereses/' + encodeURIComponent(v); else if (!v && location.hash.startsWith('#/kereses')) location.hash = '#/'; }, 250); });
 window.addEventListener('hashchange', route);
-fetch('/api/wiki').then(r => r.json()).then(d => { W = d; if (d.premiumMode !== 'on') { const i = GUIDES.findIndex(g => g.slug === 'premium'); if (i >= 0) GUIDES.splice(i, 1); } hideNewYear(); route(); }).catch(() => { $('main').innerHTML = '<h1>Nem sikerült betölteni</h1><p>Ellenőrizd az internetkapcsolatot, és frissítsd az oldalt.</p>'; });
+fetch('/api/wiki').then(r => r.json()).then(d => { W = d; if (d.partnerItems) Object.assign(ITEMS, d.partnerItems); if (d.premiumMode !== 'on') { const i = GUIDES.findIndex(g => g.slug === 'premium'); if (i >= 0) GUIDES.splice(i, 1); } hideNewYear(); route(); }).catch(() => { $('main').innerHTML = '<h1>Nem sikerült betölteni</h1><p>Ellenőrizd az internetkapcsolatot, és frissítsd az oldalt.</p>'; });
 </script>
 <style>svg.gi,img.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-0.25em;fill:currentColor;object-fit:contain}</style>
 <script src="/js/icons.js"></script>
