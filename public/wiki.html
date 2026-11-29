@@ -86,6 +86,7 @@ ol li, ul li { margin: 4px 0; }
 </div>
 
 <script src="/js/money.js"></script>
+<script src="/js/changelog.js"></script>
 <script src="/js/items.js"></script>
 <script src="/js/recipes.js"></script>
 <script src="/js/stats.js"></script>
@@ -194,6 +195,10 @@ function itemFacts(it) {
 const R = () => W.rules;
 const GUIDES = [
   { slug: 'kezdolap', title: 'Kezdőlap', group: '', render: home },
+  { slug: 'ujdonsagok', title: 'Újdonságok', group: '', render: () => `
+    <h1>Újdonságok</h1>
+    <p>Minden frissítés, a legújabb elöl. A játékban is megtalálod: Menü → Újdonságok.</p>
+    ${(window.SurvivalChangelog ? SurvivalChangelog.CHANGELOG : []).map(e => `<h2>v${esc(e.v)} – ${esc(e.title)}${e.date ? ` <small style="font-weight:400">(${esc(e.date.replace(/-/g, '. '))}.)</small>` : ''}</h2><ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}` },
   { slug: 'hogyan-kezdj', title: 'Hogyan kezdj hozzá?', group: 'Útmutatók', render: () => `
     <h1>Hogyan kezdj hozzá?</h1><p class="lead">Az első fél órád a Zónában, lépésről lépésre.</p>
     <ol>

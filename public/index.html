@@ -1383,6 +1383,10 @@
         .sg-fish-mk { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #10202a; border: 3px solid #5bb0e0; box-shadow: 0 0 0 1.5px #050604, 0 0 10px rgba(91,176,224,.6); }
         .sg-fish-mk .sg-fish-img { width: 20px; height: 20px; }
         .sg-rd-msg.ad { background: rgba(233,196,90,.16); border-left: 3px solid #e9c45a; padding-left: 6px; } /* rádióhirdetés (v0.1.60) */
+        /* ÚJDONSÁGOK (v0.1.61, js/changelog-ui.js) */
+        .cl-entry { margin-bottom: 10px; padding: 8px 10px; background: rgba(0,0,0,.3); border: 1px solid rgba(16,185,129,.3); border-radius: 10px; }
+        .cl-h { font: 700 13px var(--sg-font); color: var(--sg-thread); margin-bottom: 4px; } .cl-h b { color: #e9c45a; } .cl-h small { color: var(--sg-muted); font-weight: 600; }
+        .cl-entry ul { margin: 0; padding-left: 16px; } .cl-entry li { font: 500 12px/1.45 var(--sg-font); color: #cfd8c4; list-style: disc; }
         /* ZÓNA LÁDA PÖRGETÉS (v0.1.59) */
         .ck-win { position: relative; height: 92px; overflow: hidden; margin: 8px 0; border: 2px solid var(--sg-dark); background: #15170f; }
         .ck-strip { position: absolute; left: 0; top: 6px; display: flex; gap: 6px; will-change: transform; }
@@ -1604,6 +1608,9 @@
                 </button>
                 <button onclick="qrManual()" class="w-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 py-2.5 rounded-xl text-xs font-bold text-emerald-200 flex items-center justify-center gap-2 transition shadow">
                     📮 QR-matrica kódjának beírása
+                </button>
+                <button onclick="openChangelog(false)" class="w-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 py-2.5 rounded-xl text-xs font-bold text-emerald-200 flex items-center justify-center gap-2 transition shadow">
+                    📰 Újdonságok (mi változott?)
                 </button>
                 <a href="/wiki" target="_blank" rel="noopener" class="w-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 py-2.5 rounded-xl text-xs font-bold text-emerald-200 flex items-center justify-center gap-2 transition shadow">
                     📖 Wiki: tárgyak, receptek, útmutatók
@@ -2234,6 +2241,8 @@
     <script src="js/crates.js"></script>
     <script src="js/market-ui.js"></script>
     <script src="js/services-ui.js"></script>
+    <script src="js/changelog.js"></script>
+    <script src="js/changelog-ui.js"></script>
     <script src="js/tutorial-ui.js"></script>
     <script src="js/advent-ui.js"></script>
     <script src="js/wheel-ui.js"></script>

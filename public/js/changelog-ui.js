@@ -1,0 +1,43 @@
+// changelog-ui.js – ÚJDONSÁGOK ablak (v0.1.61): Menü → Újdonságok; belépéskor egyszer felugrik, ha jött valami új
+(function () {
+    const E = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const KEY = 'sg_changelog_seen';
+    const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+    function entryHtml(e) {
+        const d = e.date ? new Date(e.date + 'T12:00:00').toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) : '';
+        return `<div class="cl-entry"><div class="cl-h"><b>v${E(e.v)}</b> ${E(e.title)}${d ? ` <small>${E(d)}</small>` : ''}</div><ul>${e.items.map(i => `<li>${E(i)}</li>`).join('')}</ul></div>`;
+    }
+    window.openChangelog = function (onlyNew) {
+        const C = window.SurvivalChangelog; if (!C) return;
+        let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) { /* */ }
+        const list = onlyNew && seen ? C.CHANGELOG.filter(e => cmp(e.v, seen) > 0) : C.CHANGELOG;
+        let m = document.getElementById('cl-modal');
+        if (!m) {
+            m = document.createElement('div'); m.id = 'cl-modal';
+            m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3500]';
+            m.addEventListener('click', (e) => { if (e.target === m) closeChangelog(); });
+            document.body.appendChild(m);
+        }
+        m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-5 flex flex-col max-h-[85vh] shadow-2xl clipped-panel border-amber-500/70" style="max-height:85vh;display:flex;flex-direction:column">
+            <div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2"><div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">📰 ÚJDONSÁGOK</h2><div class="text-[11px] text-emerald-300/80">${onlyNew ? 'Ez változott, mióta legutóbb jártál itt' : 'Minden frissítés, a legújabb elöl'}</div></div>
+            <button onclick="closeChangelog()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>
+            <div class="overflow-y-auto pr-1" style="overflow-y:auto;min-height:0;flex:1">${list.map(entryHtml).join('')}</div>
+            <div class="flex gap-2 mt-3">${onlyNew ? '<button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="openChangelog(false)">Mind</button>' : ''}<button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="closeChangelog()">Rendben</button></div></div>`;
+        m.classList.remove('hidden');
+    };
+    window.closeChangelog = function () {
+        const m = document.getElementById('cl-modal'); if (m) m.classList.add('hidden');
+        try { localStorage.setItem(KEY, window.SurvivalChangelog.latest); } catch (e) { /* */ }
+    };
+    // belépés után egyszer: ha van új tétel azóta, hogy legutóbb megnézte (az első belépéskor nem ugrik fel)
+    let shown = false;
+    socket.on('player_state', () => {
+        if (shown) return; shown = true;
+        setTimeout(() => {
+            const C = window.SurvivalChangelog; if (!C) return;
+            let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) { return; }
+            if (!seen) { try { localStorage.setItem(KEY, C.latest); } catch (e) { /* */ } return; }
+            if (cmp(C.latest, seen) > 0) openChangelog(true);
+        }, 4000);
+    });
+})();
