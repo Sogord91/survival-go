@@ -2581,7 +2581,10 @@ io.on('connection', (socket) => {
             if (cfx.craftXp) grantXp(p, cfx.craftXp); // Mesterremek
             const baseCount = recipe.byKg ? SurvivalHunting.portions(kgUsed) : (recipe.count || 1);
             let message = `Sikeresen megbarkácsoltad: ${recipe.name}${count > 1 ? ` (${count} db)` : ''}!${count > baseCount ? ' ✨ Dupla adag!' : ''}${recipe.byKg ? ` (${SurvivalHunting.fmtKg(kgUsed)} halból)` : ''}${thrift}`;
-            if (extraGot.length) message += ` Mellé: ${extraGot.join(', ')}.`;
+            if (recipe.cat === 'Szétszerelés') { // v0.1.50: szétszedéskor azt írjuk, mit kaptál
+                const src = Object.keys(recipe.req)[0];
+                message = `Szétszedted: ${itemName(src)}. Kaptál: ${[`${count} ${itemName(result)}`].concat(extraGot).join(', ')}.${count > baseCount ? ' ✨ Dupla adag!' : ''}${thrift}`;
+            } else if (extraGot.length) message += ` Mellé: ${extraGot.join(', ')}.`;
             if (extraLost.length) message += ` Nem fért el: ${extraLost.join(', ')}.`;
             if (broken.length > 0) message += ` Eltört: ${broken.join(', ')}.`;
             return { message, payload: { broken } };
