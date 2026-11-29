@@ -519,7 +519,7 @@ if (b.lockedUntil && Date.now() < b.lockedUntil) {
         return;
     }
 
-    if (player.inventory.length >= (player.maxInv || 10)) {
+    if ((player.usedInv ?? player.inventory.length) >= (player.maxInv || 10)) {
         logMessage("A hátizsákod tele van!");
         playSound('hit');
         return;

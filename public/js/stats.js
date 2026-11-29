@@ -4,7 +4,7 @@
 // mindig a felszerelésből és a szintből számoljuk újra, így nem csúszhatnak szét.
 (function (root) {
     // Alapértékek egy felszerelés nélküli, 1. szintű karakterre
-    const BASE = { maxHp: 100, defense: 0, slots: 15, maxWeight: 40, fatigueRate: 1 }; // v0.1.43: 10 -> 15 alap hely; v0.1.45: 35 kg; v0.1.47: 40 kg
+    const BASE = { maxHp: 100, defense: 0, slots: 15, maxWeight: 60, fatigueRate: 1 }; // v0.1.43: 10 -> 15 alap hely; v0.1.45: 35 kg; v0.1.47: 40 kg; v0.1.55: 60 kg
 
     // weapon = elsődleges fegyver, secondary = másodlagos (pisztoly), melee = közelharci
     const EQUIPMENT_SLOTS = ['helmet', 'torso', 'armor', 'legs', 'shoes', 'backpack', 'weapon', 'secondary', 'melee', 'gloves'];
@@ -55,6 +55,10 @@
         // Erőnlét (v0.1.45)
         const tk = trainingKg(player);
         if (tk > 0) bonuses.push({ source: 'training', maxWeight: tk });
+
+        // pénztárca (v0.1.53): a legjobb pénztárca extra helyet ad
+        const wallet = walletOf(player, itemDatabase);
+        if (wallet && num(wallet.wallet.slots, 0)) bonuses.push({ source: 'wallet', slots: num(wallet.wallet.slots, 0) });
 
         // Képességek (v0.1.20)
         const SK = skillsApi();
@@ -111,8 +115,41 @@
             const item = equipment[slot] && itemDatabase[equipment[slot]];
             if (item) total += num(item.weight, 0);
         });
+        total += cashWeight(player, itemDatabase); // a készpénz súlya (v0.1.53)
         return Math.round(total * 100) / 100;
     }
+
+    // KÉSZPÉNZ A HÁTIZSÁKBAN (v0.1.53): a pénz bankjegyekben és érmékben van nálad. A hátizsákban minden címlet
+    // külön helyet foglal; a pénztárcába (player.walletMoney) tett pénz nem foglal helyet. A kapott pénz a hátizsákba
+    // kerül, a kiadott előbb a hátizsákból fogy, utána a tárcából.
+    // A pénznek súlya is van (a bankjegy 1 g, az érme 4–9 g).
+    function moneyApi() {
+        if (root && root.SurvivalMoney) return root.SurvivalMoney;
+        if (typeof window !== 'undefined' && window.SurvivalMoney) return window.SurvivalMoney;
+        try { return require('./money.js'); } catch (e) { return null; }
+    }
+    const CASH_KG = { 200: 0.009, 100: 0.008, 50: 0.0077, 20: 0.0069, 10: 0.0061, 5: 0.0042 }; // bankjegy: 0,001 kg
+    const parts = (units) => { const M = moneyApi(); return M ? M.breakdown(Math.max(0, units)) : []; };
+    // a pénztárcában lévő összeg (egységben): csak ha van nálad pénztárca, és legfeljebb annyi, amennyi pénzed van
+    function walletMoney(player, itemDatabase) {
+        if (!itemDatabase || !walletOf(player, itemDatabase)) return 0;
+        return Math.max(0, Math.min(num(player && player.money, 0), num(player && player.walletMoney, 0)));
+    }
+    // a hátizsákban szabadon lévő bankjegyek és érmék (ezek foglalnak helyet): [[címlet, darab], ...]
+    function cashParts(player, itemDatabase) { return parts(num(player && player.money, 0) - walletMoney(player, itemDatabase)); }
+    function walletParts(player, itemDatabase) { return parts(walletMoney(player, itemDatabase)); }
+    function cashWeight(player, itemDatabase) { return cashParts(player, itemDatabase).concat(walletParts(player, itemDatabase)).reduce((w, [v, n]) => w + (CASH_KG[v] || 0.001) * n, 0); }
+    function walletOf(player, itemDatabase) {
+        let best = null;
+        (Array.isArray(player && player.inventory) ? player.inventory : []).forEach(s => {
+            const it = s && itemDatabase[s.key];
+            if (it && it.wallet && (!best || num(it.wallet.slots, 0) > num(best.wallet.slots, 0))) best = it;
+        });
+        return best;
+    }
+    function cashSlots(player, itemDatabase) { return cashParts(player, itemDatabase).length; }
+    // a foglalt helyek: a tárgyak + a pénztárca nélküli készpénz címletei
+    function usedSlots(player, itemDatabase) { return (Array.isArray(player && player.inventory) ? player.inventory.length : 0) + cashSlots(player, itemDatabase); }
 
     function computeStats(player, itemDatabase) {
         const stats = { ...BASE };
@@ -124,6 +161,7 @@
             stats.fatigueRate *= b.fatigueRate === undefined ? 1 : num(b.fatigueRate, 1);
         });
         stats.weight = carriedWeight(player, itemDatabase);
+        stats.used = usedSlots(player, itemDatabase); // tárgyak + a pénztárca nélküli készpénz (v0.1.53)
         stats.weightHardCap = Math.round(stats.maxWeight * OVERWEIGHT_HARD_CAP * 100) / 100;
         stats.overweightMultiplier = overweightMultiplier(stats.weight, stats.maxWeight);
         return stats;
@@ -194,7 +232,7 @@
 
     const api = {
         BASE, EQUIPMENT_SLOTS, HP_PER_LEVEL, OVERWEIGHT_FACTOR, OVERWEIGHT_HARD_CAP, EFFECT_KEYS,
-        num, collectBonuses, carriedWeight, slotWeight, TRAIN, trainingKg, trainGain, computeStats, overweightMultiplier,
+        num, collectBonuses, carriedWeight, slotWeight, cashParts, walletParts, walletMoney, cashWeight, cashSlots, walletOf, usedSlots, CASH_KG, TRAIN, trainingKg, trainGain, computeStats, overweightMultiplier,
         isConsumable, isEquippable, equipSlot, applyEffects, findUsableLight,
         equipmentDur, isBroken
     };

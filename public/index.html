@@ -1383,7 +1383,9 @@
         .sg-fish-mk { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #10202a; border: 3px solid #5bb0e0; box-shadow: 0 0 0 1.5px #050604, 0 0 10px rgba(91,176,224,.6); }
         .sg-fish-mk .sg-fish-img { width: 20px; height: 20px; }
         /* PÉNZTÁRCA, BANK, KERESKEDŐ, CSERE (v0.1.53, js/market-ui.js) */
-        .mk-card { max-width: 460px; width: 100%; max-height: 92vh; overflow-y: auto; }
+        .sg-cash-tile { padding: 3px; cursor: pointer; } .sg-cash-tile img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+        .mk-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 8px; } .mk-grid .inv-tile { aspect-ratio: 1; } .mk-sub b { color: #e9c45a; letter-spacing: .02em; }
+        .mk-card .sg-pv-note { font-size: 12px; }
         .mk-hico { width: 30px; height: 30px; flex: none; display: flex; } .mk-hico .gi, .mk-hico img { width: 30px; height: 30px; }
         .mk-inline { width: 16px; height: 16px; vertical-align: -3px; }
         .mk-sum { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 10px; margin-bottom: 6px; background: var(--sg-pocket); border: 2px solid var(--sg-dark); font: 700 12px var(--sg-font); letter-spacing: .12em; color: var(--sg-muted); }
@@ -1395,7 +1397,7 @@
         .mk-row { display: flex; gap: 6px; align-items: center; margin: 6px 0; } .mk-row input { flex: 1; min-width: 0; padding: 9px 10px; font: 700 15px var(--sg-font); color: var(--sg-thread); background: #1d1f18; border: 2px solid var(--sg-dark); }
         .mk-row span { font: 700 13px var(--sg-font); color: var(--sg-muted); } .mk-row button { padding: 9px 10px; font: 800 12px var(--sg-font); color: var(--sg-thread); background: #59652f; border: 2px solid var(--sg-dark); }
         .mk-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 6px; } .mk-quick button { padding: 6px 2px; font: 700 12px var(--sg-font); color: var(--sg-thread); background: var(--sg-pocket); border: 2px solid var(--sg-dark); }
-        .mk-list { display: flex; flex-direction: column; gap: 5px; max-height: 46vh; overflow-y: auto; margin-bottom: 6px; }
+        .mk-list { max-height: 52vh; }
         .mk-it { display: flex; align-items: center; gap: 8px; padding: 4px; background: var(--sg-pocket); border: 2px solid var(--sg-dark); } .mk-it.off { opacity: .5; }
         .mk-it .inv-tile { width: 46px; height: 46px; flex: none; padding: 0; } .mk-it-t { flex: 1; min-width: 0; } .mk-it-t b { display: block; font: 700 13px var(--sg-font); color: var(--sg-thread); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .mk-it-t small { font: 600 11px var(--sg-font); color: #e9c45a; } .mk-it button { flex: none; padding: 7px 8px; font: 800 11px var(--sg-font); color: var(--sg-thread); background: #59652f; border: 2px solid var(--sg-dark); } .mk-it button small { display: block; font: 700 9px var(--sg-font); color: #e9c45a; }
@@ -2048,7 +2050,7 @@
     </div>
     <!-- TÁMADÁS / PvP harcablak és zsák (v0.1.26, js/pvp-ui.js) -->
     <div id="pvp-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-3 z-[3400]"><div class="hud-panel sg-pv-card"><div id="pvp-body"></div></div></div>
-    <div id="bag-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-3 z-[3300]" onclick="if(event.target===this){pvpBagView=null;pvpBagRender()}"><div class="hud-panel sg-pv-card"><div id="bag-body"></div></div></div>
+    <div id="bag-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3300]" onclick="if(event.target===this){pvpBagView=null;pvpBagRender()}"><div class="hud-panel w-full max-w-sm rounded-2xl p-5 flex flex-col max-h-[85vh] shadow-2xl clipped-panel border-amber-500/70"><div id="bag-body" class="flex flex-col min-h-0"></div></div></div>
     <!-- KÖRMENÜ: hosszan nyomva egy játékoson (v0.1.25) -->
     <!-- KARAKTER-KÖZPONT (v0.1.27, js/hub.js): avatarra koppintva – Készlet, Képességek, Profil, Barátok, Üzenetek -->
     <div id="sg-hub" class="hidden"></div>

@@ -97,6 +97,8 @@ const craftingRecipes = [
     { key: 'scrap_lifeguard', cat: 'Szétszerelés', result: 'hemp_rope', count: 1, name: 'Mentőbója Kötele', desc: 'Kötél', req: { lifeguard_tube: 1 }, tools: [['knife', 'multitool']] },
     { key: 'scrap_thermometer', cat: 'Szétszerelés', result: 'glass_shards', count: 1, name: 'Lázmérő Szétszedése', desc: 'Üvegszilánk', req: { thermometer: 1 } },
     // --- v0.1.35: kézben (bárhol) ---
+    { key: 'wallet_cloth', cat: 'Ruha és táska', name: 'Vászon Pénztárca', desc: 'Rongyból varrt tárca: minden pénzed egy helyen, +1 hely', req: { rag: 2, cotton_cord: 1 }, tools: ['sewing_kit'] }, // v0.1.53
+    { key: 'wallet_leather', cat: 'Ruha és táska', name: 'Bőr Pénztárca', desc: 'Cserzett bőrből: minden pénzed egy helyen, +2 hely', req: { tanned_leather: 1, cotton_cord: 1 }, tools: ['sewing_kit'] },
     { key: 'work_gloves', cat: 'Ruha és táska', name: 'Munkakesztyű', desc: 'Bőrből varrt kesztyű', req: { leather: 2, cotton_cord: 1 }, tools: ['sewing_kit'] },
     { key: 'fingerless_gloves', cat: 'Ruha és táska', name: 'Ujjatlan Bőrkesztyű', desc: 'Cserzett bőrből, levágott ujjakkal', req: { tanned_leather: 1 }, tools: ['sewing_kit'] },
     { key: 'winter_gloves', cat: 'Ruha és táska', name: 'Bélelt Téli Kesztyű', desc: 'Bőr kesztyű rongybéléssel', req: { tanned_leather: 1, rag: 3 }, tools: ['sewing_kit'] },

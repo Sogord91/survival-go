@@ -150,6 +150,8 @@ const userSchema = new mongoose.Schema({
         fishing: { type: mongoose.Schema.Types.Mixed, default: null },    // kivetett horog (v0.1.42)
         strength: { type: mongoose.Schema.Types.Mixed, default: null },   // Erőnlét: { kg, m } (v0.1.45)
         bank: { type: Number, default: 0 },                               // bankszámla egyenlege, belső egységben (1 = 100 Ft); halál után megmarad (v0.1.53)
+        walletGift: { type: Number, default: 0 },                         // az egyszeri ajándék pénztárca megvolt (v0.1.53)
+        walletMoney: { type: Number, default: 0 },                        // ennyi pénz van a pénztárcában (egységben, v0.1.53)
         traderDay: { type: mongoose.Schema.Types.Mixed, default: null },  // kereskedő: { day, sold } a napi felvásárlási kerethez (v0.1.53)
         dangerUntil: { type: mongoose.Schema.Types.Mixed, default: {} },  // személyes zárak menekülés után: { épület-azonosító: lejárat }
         stats: { type: mongoose.Schema.Types.Mixed, default: {} },        // életre szóló statisztika (a halál után is megmarad; v0.1.10)
@@ -559,6 +561,8 @@ function normalizePlayerFields(p, equipment, inventory) {
         newyear: Math.floor(num(p.newyear, 0)),
         strength: normalizeStrength(p.strength),
         bank: Math.max(0, Math.floor(num(p.bank, 0))),
+        walletGift: num(p.walletGift, 0),
+        walletMoney: Math.max(0, Math.floor(num(p.walletMoney, 0))),
         traderDay: p.traderDay && typeof p.traderDay === 'object' ? { day: String(p.traderDay.day || ''), sold: Math.max(0, num(p.traderDay.sold, 0)) } : null,
         lifeStartedAt: (p.lifeStartedAt === null || p.lifeStartedAt === undefined) ? null : num(p.lifeStartedAt, null)
     };
@@ -650,6 +654,7 @@ function finalizePlayer(p) {
     p.fatigue = clamp(p.fatigue, 0, 100);
     p.hunger = clamp(p.hunger, 0, 100);
     p.thirst = clamp(p.thirst, 0, 100);
+    p.walletMoney = SurvivalStats.walletMoney(p, itemDatabase); // a tárcában nem lehet több, mint amennyi pénzed van (v0.1.53)
     if (p.hp <= 0) { // bármi viszi 0-ra a HP-t (éhezés, harc), a karakter meghal
         if (!p.dead && p.stats) {
             p.stats.deaths += 1;
@@ -684,8 +689,11 @@ function withPlayer(username, fn) {
         const before = Admin.snapshotBefore(p);
         const spoiled = spoilCheck(p); // v0.1.52: a lejárt friss étel megromlik
         if (spoiled.length) queueNotice(username, `🥩 Megromlott: ${spoiled.join(', ')}. Halcsalinak még jó!`);
+        // v0.1.53: a készpénz helyet foglal; a meglévő túlélők egyszer kapnak egy vászon pénztárcát
+        const walletGift = !p.walletGift && !p.dead;
+        if (walletGift) { p.walletGift = 1; p.inventory.push({ key: 'wallet_cloth', count: 1 }); p.walletMoney = Math.floor(num(p.money, 0)); queueNotice(username, '💰 Ajándék: Vászon Pénztárca, benne a pénzed! A pénz mostantól bankjegyekben és érmékben van nálad: a hátizsákban minden címlet külön helyet foglal, a tárcában viszont mind elfér. A kapott pénzt tedd a tárcába (koppints rá).'); }
         const result = (await fn(p)) || {};
-        if (result.save !== false || spoiled.length) {
+        if (result.save !== false || spoiled.length || walletGift) {
             finalizePlayer(p);
             const update = { playerData: p };
             if (result.extraUpdate) Object.assign(update, result.extraUpdate);
@@ -1206,7 +1214,7 @@ function canAddItem(p, key, count, kg) {
     const item = itemDatabase[key];
     if (!item) return { ok: false, reason: 'unknown' };
     const stats = playerStats(p);
-    if (p.inventory.length + slotsNeeded(p, key, count) > stats.slots) return { ok: false, reason: 'slots' };
+    if (stats.used + slotsNeeded(p, key, count) > stats.slots) return { ok: false, reason: 'slots' }; // a készpénz címletei is helyet foglalnak (v0.1.53)
     const each = item.kg && num(kg, 0) > 0 ? num(kg, 0) : num(item.weight, 0); // a halnak saját súlya van (v0.1.45)
     if (stats.weight + each * count > stats.weightHardCap + 1e-9) return { ok: false, reason: 'weight' };
     return { ok: true };
@@ -1225,6 +1233,38 @@ function addFish(p, key, kg) {
     if (!check.ok) return check;
     p.inventory.push(shelfMs(key) ? { key, count: 1, kg, exp: Date.now() + shelfMs(key) } : { key, count: 1, kg });
     return check;
+}
+// VADTETEM FELDARABOLÁSA (v0.1.55): a hús, bőr, csont, trófea listája; a kés kopik. A tetemet nem veszi el.
+// A nyúzás a hátizsákban és a földön (a nem elférő tetem zsákjában) is ugyanígy megy.
+function butcherCarcass(p, key) {
+    const sk = SurvivalHunting.SKIN[key];
+    if (!sk) return { error: 'Ezt nem lehet feldarabolni.' };
+    // kés a hátizsákban, vagy a felvett közelharci fegyver (pl. a kezdő kés)
+    const eqMelee = p.equipment && SurvivalHunting.SKIN_TOOLS.includes(p.equipment.melee) && !SurvivalStats.isBroken(p, 'melee') ? { key: p.equipment.melee, equipped: true } : null;
+    const knife = SurvivalHunting.SKIN_TOOLS.map(k => mostWorn(p, k)).find(Boolean) || eqMelee;
+    if (!knife) return { error: 'Kés kell hozzá (vadászkés, kés, bárd, bozótvágó vagy zsebszerszám).' };
+    const fx = skillFx(p);
+    let meat = sk.meat[1];
+    if (knife.key === 'hunting_knife' || knife.key === 'forged_knife') meat += 1; // vadászkés, kovácsolt kés
+    if (chance(fx.skinBonus)) meat += 1;               // Nyúzómester
+    const out = [[sk.meat[0], meat]];
+    if (sk.pelt) out.push([sk.pelt, 1]);
+    if (sk.bones) out.push(['bones', sk.bones]);
+    Object.entries(sk.extra || {}).forEach(([k, n]) => out.push([k, n]));
+    let trophy = null;
+    if (sk.trophy && Math.random() < sk.trophy[1] + (fx.trophyChance || 0)) { trophy = sk.trophy[0]; out.push([trophy, 1]); }
+    // a kés kopik
+    let wearNote = '';
+    if (knife.equipped) { const n = !chance(fx.toolSave) && wearEquipment(p, 'melee', 1); if (n) wearNote = ' ' + n; }
+    else if (knife.dur !== undefined && !chance(fx.toolSave)) { knife.dur -= 1; if (knife.dur <= 0) { p.inventory = p.inventory.filter(sl => sl !== knife); wearNote = ` Eltört: ${itemName(knife.key)}.`; } }
+    const merged = []; out.forEach(([k, n]) => { const m = merged.find(x => x[0] === k); if (m) m[1] += n; else merged.push([k, n]); }); // pl. a tehén bőre egyben
+    return { out: merged, trophy, wearNote };
+}
+// ami nem fér el: zsákban a játékos lába elé (30 percig ő és más is felveheti)
+function dropAtPlayer(username, items, kind) {
+    const e = activePlayers[username];
+    if (!e || e.lat === null || e.lat === undefined || !pvpHooks || !pvpHooks.dropBag) return;
+    pvpHooks.dropBag(username, 0, { lat: e.lat, lng: e.lng }, items, kind || 'hunt').catch(err => console.error('Zsák hiba:', err.message));
 }
 // Súlyos tárgyból (hal) egy darab kivétele: index szerint, különben a legkönnyebb / legnehezebb; visszaadja a súlyát
 function takeKgSlot(p, key, index, heaviest) {
@@ -1246,7 +1286,7 @@ function takeKgSlot(p, key, index, heaviest) {
 // Belefér-e a jelenlegi leltár (csere vagy levétel után)? null, 'slots' vagy 'weight'
 function capacityProblem(p) {
     const stats = playerStats(p);
-    if (p.inventory.length > stats.slots) return 'slots';
+    if (stats.used > stats.slots) return 'slots';
     if (stats.weight > stats.weightHardCap + 1e-9) return 'weight';
     return null;
 }
@@ -2257,8 +2297,8 @@ io.on('connection', (socket) => {
 
             // A levétel után is bele kell férnie (pl. a hátizsák levétele csökkenti a helyet és a teherbírást)
             const stats = playerStats(p);
-            if (p.inventory.length > stats.slots) {
-                return { save: false, error: `Nem veheted le! Túl sok tárgy van nálad (${p.inventory.length}/${stats.slots}), pakolj ki előbb!` };
+            if (stats.used > stats.slots) {
+                return { save: false, error: `Nem veheted le! Túl sok tárgy van nálad (${stats.used}/${stats.slots}), pakolj ki előbb!` };
             }
             if (stats.weight > stats.weightHardCap + 1e-9) {
                 return { save: false, error: 'Nem veheted le! Utána túl nehéz lenne a csomagod, pakolj ki előbb!' };
@@ -3098,7 +3138,7 @@ io.on('connection', (socket) => {
                 let msg = `Elejtetted: ${combat.enemy.name}! +${reward.xp} XP.`;
                 if (carcass && itemDatabase[carcass]) {
                     if (addItem(p, carcass, 1).ok) msg += ` A hátizsákodba tetted: ${itemDatabase[carcass].name}. Késsel megnyúzhatod (Barkács → Vadászat).`;
-                    else msg += ` A ${itemDatabase[carcass].name} nem fért el, ott kellett hagynod.`;
+                    else { dropAtPlayer(username, [{ key: carcass, count: 1 }]); msg += ` A ${itemDatabase[carcass].name} nem fért el: ott maradt a földön (a térképen zsák jelzi, 30 percig). Koppints rá, és késsel ott helyben feldarabolhatod, majd elviheted, ami elfér.`; }
                 }
                 Object.assign(payload, { items: [], xp: reward.xp, money: 0, buildingName: 'a vadonban', cache: null, hunt: true });
                 return { leveledUp: levels > 0, message: msg, payload };
@@ -3642,32 +3682,24 @@ io.on('connection', (socket) => {
     socket.on('skin_carcass', (data) => {
         if (!data || typeof data.key !== 'string') return;
         withPlayer(username, freeOnly((p) => {
-            const sk = SurvivalHunting.SKIN[data.key];
-            if (!sk || countItem(p, data.key) < 1) return { save: false, error: 'Nincs ilyen tetemed.' };
-            // kés a hátizsákban, vagy a felvett közelharci fegyver (pl. a kezdő kés)
-            const eqMelee = p.equipment && SurvivalHunting.SKIN_TOOLS.includes(p.equipment.melee) && !SurvivalStats.isBroken(p, 'melee') ? { key: p.equipment.melee, equipped: true } : null;
-            const knife = SurvivalHunting.SKIN_TOOLS.map(k => mostWorn(p, k)).find(Boolean) || eqMelee;
-            if (!knife) return { save: false, error: 'Kés kell hozzá (vadászkés, kés, bárd, bozótvágó vagy zsebszerszám).' };
-            const fx = skillFx(p);
+            if (!SurvivalHunting.SKIN[data.key] || countItem(p, data.key) < 1) return { save: false, error: 'Nincs ilyen tetemed.' };
+            const cut = butcherCarcass(p, data.key);
+            if (cut.error) return { save: false, error: cut.error };
             removeItem(p, data.key, 1);
-            let meat = sk.meat[1];
-            if (knife.key === 'hunting_knife' || knife.key === 'forged_knife') meat += 1; // vadászkés, kovácsolt kés
-            if (chance(fx.skinBonus)) meat += 1;               // Nyúzómester
-            const out = [[sk.meat[0], meat]];
-            if (sk.pelt) out.push([sk.pelt, 1]);
-            if (sk.bones) out.push(['bones', sk.bones]);
-            Object.entries(sk.extra || {}).forEach(([k, n]) => out.push([k, n]));
-            let trophy = null;
-            if (sk.trophy && Math.random() < sk.trophy[1] + (fx.trophyChance || 0)) { trophy = sk.trophy[0]; out.push([trophy, 1]); }
-            const got = [], lost = [];
-            out.forEach(([k, n]) => { if (!itemDatabase[k]) return; if (addItem(p, k, n).ok) got.push(`${n > 1 ? n + ' ' : ''}${itemName(k)}`); else lost.push(itemName(k)); });
-            // a kés kopik
-            let wearNote = '';
-            if (knife.equipped) { const n = !chance(fx.toolSave) && wearEquipment(p, 'melee', 1); if (n) wearNote = ' ' + n; }
-            else if (knife.dur !== undefined && !chance(fx.toolSave)) { knife.dur -= 1; if (knife.dur <= 0) { p.inventory = p.inventory.filter(sl => sl !== knife); wearNote = ` Eltört: ${itemName(knife.key)}.`; } }
+            const { out, trophy, wearNote } = cut;
+            // ami nem fér el, a földön marad (zsákban, 30 percig; v0.1.55)
+            const got = [], lost = [], drop = [];
+            out.forEach(([k, n]) => {
+                if (!itemDatabase[k]) return;
+                let left = n;
+                while (left > 0 && addItem(p, k, 1).ok) left--;
+                if (n - left > 0) got.push(`${n - left > 1 ? (n - left) + ' ' : ''}${itemName(k)}`);
+                if (left > 0) { lost.push(`${left > 1 ? left + ' ' : ''}${itemName(k)}`); drop.push({ key: k, count: left }); }
+            });
+            if (drop.length) dropAtPlayer(username, drop);
             questEvent(p, username, 'skin', { trophy: !!trophy }, qFlags());
             bumpStat(p, 'carcassesSkinned');
-            return { message: `${data.key === 'pheasant_carcass' ? 'Megkopasztottad' : 'Megnyúztad'}: ${got.join(', ')}.${trophy ? ' Trófea is lett belőle!' : ''}${lost.length ? ' Nem fért el: ' + lost.join(', ') + '.' : ''}${wearNote}`, payload: { trophy } };
+            return { message: `${data.key === 'pheasant_carcass' ? 'Megkopasztottad' : 'Megnyúztad'}: ${got.join(', ')}.${trophy ? ' Trófea is lett belőle!' : ''}${lost.length ? ' Nem fért el, a földön hagytad (30 percig felveheted): ' + lost.join(', ') + '.' : ''}${wearNote}`, payload: { trophy } };
         })).then(reply('skin_result')).catch(logError('Hiba a nyúzásnál:'));
     });
 
@@ -4142,7 +4174,7 @@ io.on('connection', (socket) => {
             if (!cash.pos) cash.money = 0;
             const keepTraderDay = p.traderDay || null;
             const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
-            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, shelter: keepShelter, blueprints: keepBlueprints || [], newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, lifeStartedAt: Date.now() });
+            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, shelter: keepShelter, blueprints: keepBlueprints || [], newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, walletGift: 1, lifeStartedAt: Date.now() });
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }
             const msg = keepBank > 0 ? `Új túlélő indult a Zónában. A bankszámládon ${ftx(keepBank)} vár. Sok szerencsét!` : 'Új túlélő indult a Zónában. Sok szerencsét!';
@@ -4245,6 +4277,7 @@ pvpHooks = require('./pvp').setup({
     squareAt: pvpSquareAt,
     partnerZoneAt: (pos) => (partnerHooks ? partnerHooks.zoneAt(pos) : null), // partnerhelyek zónája (v0.1.51)
     serviceZoneAt: (pos) => (marketHooks ? marketHooks.serviceZoneAt(pos) : null), // bank és kereskedő körül (v0.1.53)
+    butcher: (name, key) => withPlayer(name, (p) => { if (p.dead || p.combat) return { save: false, error: 'Most ezt nem teheted.' }; const r = butcherCarcass(p, key); if (r.error) return { save: false, error: r.error }; questEvent(p, name, 'skin', { trophy: !!r.trophy }, questFlags(Date.now(), false)); bumpStat(p, 'carcassesSkinned'); return r; }), // tetem feldarabolása a földön (v0.1.55)
     random: process.env.SG_TEST ? () => (global.__pvpRandom ? global.__pvpRandom() : Math.random()) : Math.random
 });
 if (process.env.SG_TEST) global.__pvpHooks = pvpHooks;

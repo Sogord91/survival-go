@@ -26,7 +26,7 @@ const R = {
 function makeModels() {
     const mongoose = require('mongoose');
     const Mixed = mongoose.Schema.Types.Mixed;
-    const bag = new mongoose.Schema({ _id: String, lat: Number, lng: Number, owner: String, killer: String, items: Mixed, money: Number, t: Number, until: Number });
+    const bag = new mongoose.Schema({ _id: String, lat: Number, lng: Number, owner: String, killer: String, kind: String, items: Mixed, money: Number, t: Number, until: Number });
     const log = new mongoose.Schema({ _id: String, t: Number, a: String, d: String, result: String, winner: String, rounds: Number, lat: Number, lng: Number, items: Number });
     return {
         BagModel: mongoose.models.SurvivalBag || mongoose.model('SurvivalBag', bag),
@@ -443,10 +443,10 @@ function setup(ctx) {
         p.inventory = []; Object.keys(p.equipment || {}).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {}; p.money = 0;
         f.drop = { items, money, victim, killer };
     }
-    async function makeBag(owner, killer, items, money, pos) {
+    async function makeBag(owner, killer, items, money, pos, kind) {
         if (!items.length && !money) return null;
         const id = 'b' + crypto.randomBytes(5).toString('hex');
-        const b = { _id: id, lat: pos.lat, lng: pos.lng, owner, killer, items, money: money || 0, t: now(), until: now() + R.BAG_MS };
+        const b = { _id: id, lat: pos.lat, lng: pos.lng, owner, killer, kind: kind || 'pvp', items, money: money || 0, t: now(), until: now() + R.BAG_MS };
         await BagModel.create(b);
         for (const name in activePlayers) { const e = activePlayers[name]; if (freshPos(e) && haversine(e.lat, e.lng, b.lat, b.lng) <= 300) emitTo(name, 'pvp_bags', await bagsNear(name)); }
         return b;
@@ -501,7 +501,7 @@ function setup(ctx) {
     async function bagsNear(name) {
         const e = activePlayers[name]; if (!freshPos(e)) return { bags: [] };
         const all = (await BagModel.find({}).lean()).filter(b => b.until > now());
-        return { bags: all.filter(b => haversine(e.lat, e.lng, b.lat, b.lng) <= 300).map(b => ({ id: b._id, lat: b.lat, lng: b.lng, owner: b.owner, killer: b.killer, n: b.items.length + (b.money ? 1 : 0), until: b.until, dist: Math.round(haversine(e.lat, e.lng, b.lat, b.lng)) })) };
+        return { bags: all.filter(b => haversine(e.lat, e.lng, b.lat, b.lng) <= 300).map(b => ({ id: b._id, lat: b.lat, lng: b.lng, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', n: b.items.length + (b.money ? 1 : 0), until: b.until, dist: Math.round(haversine(e.lat, e.lng, b.lat, b.lng)) })) };
     }
     async function bagOpen(name, id) {
         const b = await BagModel.findById(String(id || '')).lean();
@@ -509,7 +509,7 @@ function setup(ctx) {
         const e = activePlayers[name]; if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
         const dist = haversine(e.lat, e.lng, b.lat, b.lng);
         if (dist > R.BAG_RANGE) return { error: `Menj közelebb a zsákhoz! (${Math.round(dist)} m)` };
-        return { ok: true, bag: { id: b._id, owner: b.owner, killer: b.killer, money: b.money || 0, until: b.until, items: b.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, name: (itemDatabase[s.key] || {}).name || s.key, icon: (itemDatabase[s.key] || {}).icon || '📦', img: (itemDatabase[s.key] || {}).img || null })) } };
+        return { ok: true, bag: { id: b._id, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', money: b.money || 0, until: b.until, items: b.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, name: (itemDatabase[s.key] || {}).name || s.key, icon: (itemDatabase[s.key] || {}).icon || '📦', img: (itemDatabase[s.key] || {}).img || null })) } };
     }
     const bagLocks = new Map();
     async function bagTake(name, id, idx) {
@@ -525,7 +525,15 @@ function setup(ctx) {
                 if (want.includes(-1) || idx === 'all') { money = b.money || 0; p.money = (p.money || 0) + money; }
                 want.filter(i => i >= 0).sort((x, y) => y - x).forEach(i => {
                     const s = keep[i]; if (!s) return;
-                    if (!canAddItem(p, s.key, s.count).ok) { full = true; return; }
+                    if (!canAddItem(p, s.key, s.count).ok) {
+                        // v0.1.55: a halomból annyit vesz fel, amennyi elfér (pl. 4 húsból 2-t)
+                        let n = s.count - 1;
+                        while (n > 0 && !canAddItem(p, s.key, n).ok) n--;
+                        full = true;
+                        if (n < 1) return;
+                        pushItem(p, s.key, n, s.dur); got.push({ ...s, count: n }); keep[i] = { ...s, count: s.count - n };
+                        return;
+                    }
                     pushItem(p, s.key, s.count, s.dur); got.push(s); keep.splice(i, 1);
                 });
                 return got.length || money ? {} : { save: false };
@@ -537,6 +545,27 @@ function setup(ctx) {
             sendPlayerState(name, r.p);
             if (got.length || money) Admin.logEvent('pvp_loot', name, { bag: id, owner: b.owner, items: got.length, money });
             return { ok: true, got: got.map(s => `${(itemDatabase[s.key] || {}).name || s.key}${s.count > 1 ? ` ×${s.count}` : ''}`), money, full, empty: !left.length && !leftMoney };
+        });
+        bagLocks.set(id, run.finally(() => { if (bagLocks.get(id) === run) bagLocks.delete(id); }));
+        return run;
+    }
+    // tetem feldarabolása a földön (v0.1.55): a tetem helyére a hús, a bőr, a csont (és talán trófea) kerül a zsákba
+    async function bagButcher(name, id, idx) {
+        const prev = bagLocks.get(id) || Promise.resolve();
+        const run = prev.catch(() => { }).then(async () => {
+            const o = await bagOpen(name, id); if (o.error) return o;
+            const b = await BagModel.findById(id).lean();
+            const s = b.items[idx];
+            if (!s || !ctx.butcher) return { error: 'Ez már nincs a zsákban.' };
+            const r = await ctx.butcher(name, s.key);
+            if (!r || !r.result || r.result.error) return { error: (r && r.result && r.result.error) || 'Ezt nem lehet feldarabolni.' };
+            sendPlayerState(name, r.p);
+            const parts = r.result.out.filter(([k]) => itemDatabase[k]).map(([key, count]) => ({ key, count }));
+            const items = b.items.slice();
+            if (s.count > 1) items[idx] = { ...s, count: s.count - 1 }; else items.splice(idx, 1);
+            items.push(...parts);
+            await BagModel.updateOne({ _id: id }, { $set: { items } });
+            return { ok: true, got: parts.map(x => `${x.count > 1 ? x.count + ' ' : ''}${(itemDatabase[x.key] || {}).name || x.key}`), trophy: !!r.result.trophy, note: r.result.wearNote || '' };
         });
         bagLocks.set(id, run.finally(() => { if (bagLocks.get(id) === run) bagLocks.delete(id); }));
         return run;
@@ -566,6 +595,12 @@ function setup(ctx) {
             const o = await bagOpen(me, d.id); socket.emit('bag_view', o.error ? null : o.bag);
             socket.emit('pvp_bags', await bagsNear(me));
         }));
+        socket.on('bag_butcher', guard(async (d) => {
+            const r = await bagButcher(me, String(d.id || ''), Number(d.idx));
+            if (r.error) return res(r);
+            res({ message: `🔪 Feldaraboltad: ${r.got.join(', ')}.${r.trophy ? ' Trófea is lett belőle!' : ''} Vedd fel, ami elfér.${r.note}` });
+            const o = await bagOpen(me, d.id); socket.emit('bag_view', o.error ? null : o.bag);
+        }));
         socket.on('pvp_info', guard(async () => socket.emit('pvp_info', { enabled: settings.enabled, minLevel: R.MIN_LEVEL, range: R.RANGE, safeZones: settings.safeZones, squares: settings.squares })));
     }
 
@@ -582,7 +617,7 @@ function setup(ctx) {
         return { message: `PvP beállítások mentve (${settings.enabled ? 'bekapcsolva' : 'KIKAPCSOLVA'}, ${settings.safeZones.length} biztonságos zóna${settings.squares.on ? `, főterek ${settings.squares.r} m-es körben védettek` : ', főterek NEM védettek'}).` };
     }
 
-    return { attach, start, act, pickDone, dropBag: (owner, money, pos, items) => makeBag(owner, null, items || [], money, pos), bagTake, bagOpen, bagsNear, inFight: (n) => fightOf.has(n), banditUntil, adminState, adminSave, R, _fights: fights, settings: () => settings };
+    return { attach, start, act, pickDone, dropBag: (owner, money, pos, items, kind) => makeBag(owner, null, items || [], money, pos, kind || 'drop'), bagTake, bagOpen, bagsNear, inFight: (n) => fightOf.has(n), banditUntil, adminState, adminSave, R, _fights: fights, settings: () => settings };
 }
 
 module.exports = { setup, R };

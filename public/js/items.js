@@ -532,6 +532,9 @@ const itemDatabase = {
     'ghillie_suit': { name: 'Ghillie Lesruha', type: 'torso', tier: 4, icon: '🌿', img: 'new/ghillie_suit', desc: 'Tier 4 - Mesterlövész lesruha: csak 30 m-ről látnak a térképen (+8 Véd.)', camo: 30, def: 8, hpBonus: 12, bonusSlots: 6, weight: 2.2, stackable: false, loot: { military: 0.2 } },
 
     // ===== RÁDIÓK (ha nálad vannak) =====
+    // PÉNZTÁRCA (v0.1.53): ha nálad van, az összes készpénzed benne van (1 hely), és extra helyet is ad
+    'wallet_cloth': { name: 'Vászon Pénztárca', type: 'tool', passive: true, wallet: { slots: 1 }, icon: '💰', img: 'new/wallet_cloth', desc: 'Ha nálad van, az összes pénzed belefér: a bankjegyek és érmék nem foglalnak külön helyet. +1 hely a hátizsákban.', weight: 0.05, stackable: false, loot: { household: 0.5, smallgoods: 0.4, office: 0.3 } },
+    'wallet_leather': { name: 'Bőr Pénztárca', type: 'tool', passive: true, wallet: { slots: 2 }, icon: '💰', img: 'new/wallet_leather', desc: 'Strapabíró bőrtárca: az összes pénzed belefér, és +2 hely a hátizsákban.', weight: 0.12, stackable: false, loot: { valuables: 0.5, office: 0.3, household: 0.2, police: 0.2 } },
     'field_radio': { name: 'Tábori Rádió', type: 'tool', passive: true, icon: '📻', img: 'new/field_radio', desc: 'Ha nálad van, rádiózhatsz: az 1-es csatorna országos, a többire a társaiddal hangolhattok. A lövéseket is 1,5 km-ről hallod (500 m helyett).', weight: 1.2, stackable: false, loot: { military: 0.6, utility: 0.5, household: 0.35, office: 0.2, police: 0.3 } },
     'walkie_talkie': { name: 'Adó-vevő', type: 'tool', passive: true, icon: '📡', img: 'new/walkie_talkie', desc: 'Ha neked és egy csapattársadnak is van, a térképen 5 km-ről is látjátok egymást.', weight: 0.4, stackable: false, loot: { police: 0.8, utility: 0.5, sport: 0.3 } },
 
@@ -688,6 +691,8 @@ Object.assign(itemDatabase, {
     const set = (it, tier, def, hp, slots) => { it.tier = tier; it.def = def; it.hpBonus = hp; it.bonusSlots = slots; };
     Object.entries(T).forEach(([k, v]) => { if (itemDatabase[k]) set(itemDatabase[k], v[0], v[1], v[2], v[3]); });
     Object.entries(W).forEach(([k, v]) => { const it = itemDatabase[k]; if (it) { it.tier = v[0]; it.bonusSlots = v[1]; it.maxWeightBonus = v[2]; } });
+    // v0.1.55: a teherbírás a helyhez igazodik (helyenként 0,7 kg), hogy a hely is el tudjon fogyni, ne csak a súly
+    Object.values(itemDatabase).forEach(it => { if (it.type === 'backpack' && it.bonusSlots) it.maxWeightBonus = Math.round(it.bonusSlots * 0.7); });
     // a leírás zárójeles része a valódi értékekből (a kesztyűknél egyedi szöveg van, azt nem bántjuk)
     const statText = (it) => {
         const p = [];
@@ -728,6 +733,14 @@ Object.keys(itemDatabase).forEach(key => {
     const kind = isWeapon ? (item.slot === 'melee' ? 'melee' : 'ranged') : 'gear';
     const tier = Math.min(5, Math.max(1, Math.round(Number(item.tier) || 2)));
     item.durability = WEAR_TABLE[kind][tier - 1];
+});
+
+// --- KÖNNYEBB TÁRGYAK (v0.1.55) ---
+// Minden tárgy negyedével könnyebb, az 5 kg fölöttiek 40%-kal. A hal (saját kilója van) és a vadtetem nem változik.
+Object.values(itemDatabase).forEach(item => {
+    if (item.kg || item.type === 'carcass' || !(Number(item.weight) > 0)) return;
+    const w = Number(item.weight);
+    item.weight = Math.max(0.01, Math.round(w * (w > 5 ? 0.6 : 0.75) * 100) / 100);
 });
 
 // Böngésző támogatás (ha még nem létezett, rátesszük a window-ra)

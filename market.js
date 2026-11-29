@@ -1,7 +1,8 @@
 // market.js – BANK, KERESKEDŐ (csak felvásárol) és CSERE JÁTÉKOSOK KÖZÖTT (v0.1.53)
 // A pénz belső egysége a régi "$": 1 egység = 100 Ft (public/js/money.js). Minden összeg egész egység.
 'use strict';
-const { ftx } = require('./public/js/money.js');
+const { ftx, breakdown } = require('./public/js/money.js');
+const SurvivalStats = require('./public/js/stats.js');
 
 const M = {
     SERVICE_RANGE: 45,          // ennyire kell megközelíteni a bankot / kereskedőt (m)
@@ -249,6 +250,36 @@ function setup(ctx) {
             if (r.result.error) return res('bank_view', { error: r.result.error });
             sendPlayerState(username, r.p);
             res('bank_view', { ...r.result.view, message: r.result.message });
+        }));
+
+        // --- PÉNZTÁRCA: bankjegy / érme a hátizsák és a tárca között (v0.1.53) ---
+        // d: { dir: 'in' (a tárcába) | 'out' (a hátizsákba), v: címlet Ft-ban, all: true = mind }
+        socket.on('wallet_move', guard(async (d) => {
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                const w = SurvivalStats.walletOf(p, itemDatabase);
+                if (!w) return { save: false, error: 'Nincs nálad pénztárca.' };
+                const inW = SurvivalStats.walletMoney(p, itemDatabase), loose = Math.floor(p.money || 0) - inW;
+                const from = d.dir === 'out' ? inW : loose;
+                let amt;
+                if (d.all) amt = from;
+                else {
+                    const v = Number(d.v), part = breakdown(from).find(x => x[0] === v);
+                    if (!part) return { save: false, error: 'Ez a címlet már nincs ott.' };
+                    amt = v / 100;
+                }
+                if (!(amt > 0)) return { save: false, error: d.dir === 'out' ? 'Üres a pénztárca.' : 'Nincs pénz a hátizsákban.' };
+                if (d.dir === 'out') {
+                    p.walletMoney = inW - amt;
+                    // a hátizsákba kerülő címleteknek hely kell
+                    const st = SurvivalStats.computeStats(p, itemDatabase);
+                    if (st.used > st.slots) { p.walletMoney = inW; return { save: false, error: 'Nincs elég hely a hátizsákban.' }; }
+                } else p.walletMoney = inW + amt;
+                return { save: true };
+            });
+            if (!r) return;
+            if (r.result.error) return res('wallet_result', { error: r.result.error });
+            sendPlayerState(username, r.p);
         }));
 
         // --- KERESKEDŐ (egyelőre csak felvásárol) ---

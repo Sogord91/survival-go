@@ -544,7 +544,7 @@ function renderLootWindow() {
     document.getElementById('loot-building').textContent = buildingName + (cache.mine ? '' : ' · valaki itt hagyta');
     const weight = Math.round((player.weight || 0) * 10) / 10;
     document.getElementById('loot-capacity').textContent =
-        `Hely: ${player.inventory.length}/${player.maxInv || 10} · Súly: ${weight}/${player.maxWeight || 30} kg`;
+        `Hely: ${player.usedInv ?? player.inventory.length}/${player.maxInv || 10} · Súly: ${weight}/${player.maxWeight || 30} kg`;
     document.getElementById('loot-list').innerHTML = cache.items.map((it, index) => {
         const item = itemDatabase[it.key] || { name: it.key, icon: '📦', weight: 0 };
         const stats = itemStatLines(item).slice(0, 2).join(' · ');
@@ -797,6 +797,7 @@ function renderItemSheet() {
         // v0.1.34: tervrajz elolvasása, kiegészítő felszerelése lőfegyverre
         if (item.type === 'carcass') actions += btn(ref.key === 'pheasant_carcass' ? 'Megkopasztom' : 'Megnyúzom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('skin_carcass',{key:'${ref.key}'});closeItemSheet()`);
         if (item.special) actions += btn({ firework: 'Fellövöm', sparkler: 'Meggyújtom', horn: 'Megfújom', bottle: 'Kinyitom', treasure: 'Követem', piggy: 'Feltöröm', coinbox: 'Feltöröm' }[item.special] || 'Használ', 'bg-amber-600 hover:bg-amber-500', `socket.emit('special_use',{key:'${ref.key}'});closeItemSheet()`);
+        if (item.wallet) actions += btn('💰 Megnyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openWallet()`); // v0.1.53
         if (item.type === 'blueprint') actions += btn('Elolvasom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('learn_blueprint',{key:'${ref.key}'});closeItemSheet()`);
         if (item.attach) { const guns = ['weapon', 'secondary'].filter(sl => { const w = player.equipment && itemDatabase[player.equipment[sl]]; return w && w.reqAmmo; });
             if (!guns.length) actions += btn('Nincs felvett lőfegyver', 'bg-slate-700 opacity-50', '');
@@ -1026,15 +1027,20 @@ function updateUI() {
     updateHUD();
     renderQuickbar();
     if (!Array.isArray(player.inventory)) player.inventory = [];
-    document.getElementById('inv-count').textContent = player.inventory.length;
+    // v0.1.53: a hátizsákban lévő készpénz is helyet foglal (címletenként egyet); a pénztárcába tett nem
+    const cashTiles = window.SurvivalStats ? SurvivalStats.cashParts(player, itemDatabase) : []; // a tárcában lévő pénz nem foglal helyet
+    const used = player.inventory.length + cashTiles.length;
+    document.getElementById('inv-count').textContent = used;
     document.getElementById('inv-max').textContent = player.maxInv || 10;
 
     // Készlet: ikonrács (soronként 5), az üres helyek is látszanak. Koppintásra alul felcsúszik a tárgy lapja.
     const invGrid = document.getElementById('inventory-grid');
-    const capacity = Math.max(player.maxInv || 10, player.inventory.length);
+    const capacity = Math.max(player.maxInv || 10, used);
     let invHtml = '';
     for (let index = 0; index < capacity; index++) {
         const slot = player.inventory[index];
+        const cash = !slot && cashTiles[index - player.inventory.length];
+        if (cash) { invHtml += `<button class="inv-tile sg-cash-tile" onclick="openWallet()" title="${cash[0]} Ft"><img src="/images/money/${cash[0]}.webp" alt="${cash[0]} Ft">${cash[1] > 1 ? `<span class="tile-count">×${cash[1]}</span>` : ''}</button>`; continue; }
         if (!slot) { invHtml += `<div class="inv-tile empty" data-index="${index}"></div>`; continue; }
         const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦', desc: '', weight: 0 };
         const count = slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : '';

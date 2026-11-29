@@ -28,6 +28,7 @@ function applyStats(stats) {
     player.maxHp = stats.maxHp;
     player.defense = stats.defense;
     player.maxInv = stats.slots;
+    player.usedInv = stats.used; // tárgyak + pénztárca nélküli készpénz (v0.1.53)
     player.maxWeight = stats.maxWeight;
     player.weight = stats.weight;
     player.weightHardCap = stats.weightHardCap;
