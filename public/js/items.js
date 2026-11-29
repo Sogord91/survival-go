@@ -711,6 +711,26 @@ Object.assign(itemDatabase, {
     });
 })();
 
+// --- ÚJ TÁRGYAK (v0.1.61): ruhák, grillezés, füstölés, csapdák ---
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    // ruhák
+    add('tracksuit_top', { name: 'Melegítő Felső', type: 'torso', tier: 1, icon: '👕', img: 'new/tracksuit_top', desc: 'Tier 1 - Cipzáras melegítő (+2 Véd., +4 Max HP, +5 hely)', def: 2, hpBonus: 4, bonusSlots: 5, weight: 0.5, stackable: false, loot: { sport: 2, household: 1, school: 1 } });
+    add('tracksuit_pants', { name: 'Melegítő Nadrág', type: 'legs', tier: 1, icon: '👖', img: 'new/tracksuit_pants', desc: 'Tier 1 - Kényelmes, zsebes (+1 Véd., +3 Max HP, +4 hely)', def: 1, hpBonus: 3, bonusSlots: 4, weight: 0.4, stackable: false, loot: { sport: 2, household: 1, school: 1 } });
+    add('work_overalls', { name: 'Munkásoverál', type: 'legs', tier: 2, icon: '👖', img: 'new/work_overalls', desc: 'Tier 2 - Vastag vászon, sok zseb (+5 Véd., +8 Max HP, +14 hely)', def: 5, hpBonus: 8, bonusSlots: 14, weight: 1.1, stackable: false, loot: { hardware: 1, industrial: 1, auto: 1, farm: 0.6 } });
+    add('balaclava', { name: 'Símaszk', type: 'helmet', tier: 2, icon: '🧢', img: 'new/balaclava', desc: 'Tier 2 - Kötött arcmaszk (+3 Véd., +6 Max HP)', def: 3, hpBonus: 6, weight: 0.1, stackable: false, loot: { sport: 1, police: 0.6, military: 0.6, household: 0.3 } });
+    add('moto_jacket', { name: 'Motoros Bőrdzseki', type: 'torso', tier: 3, icon: '🧥', img: 'new/moto_jacket', desc: 'Tier 3 - Protektoros bőrdzseki (+11 Véd., +18 Max HP, +12 hely)', def: 11, hpBonus: 18, bonusSlots: 12, weight: 2.2, stackable: false, loot: { auto: 0.6, scrap: 0.6, household: 0.2 } });
+    add('hunting_jacket', { name: 'Vadászkabát', type: 'torso', tier: 3, icon: '🧥', img: 'new/hunting_jacket', desc: 'Tier 3 - Viaszolt vászon, töltényzsebek (+9 Véd., +16 Max HP, +24 hely)', def: 9, hpBonus: 16, bonusSlots: 24, weight: 1.8, stackable: false, loot: { farm: 0.7, sport: 0.5 } });
+    // grillezés, füstölés
+    add('grill_grate', { name: 'Grillrács', type: 'tool', durability: 40, icon: '🍽', img: 'new/grill_grate', desc: 'Tűz fölé: a hús grillezve laktatóbb (Barkács → Vadászat)', weight: 0.8, stackable: false, loot: { kitchen: 1, household: 0.8, farm: 0.4 } });
+    add('smoker_box', { name: 'Füstölőláda', type: 'tool', durability: 30, icon: '🔥', img: 'new/smoker_box', desc: 'A füstölt hús nem romlik meg (Barkács → Vadászat)', weight: 3, stackable: false, loot: { farm: 0.5, household: 0.2 } });
+    add('grilled_steak', { name: 'Grillezett Hús', type: 'food', icon: '🥩', img: 'new/grilled_steak', desc: '+45 Éhség. Rácson sütve, szaftos', effects: { hunger: 45 }, weight: 0.4, stackable: true, shelfH: 48 });
+    add('smoked_meat', { name: 'Füstölt Hús', type: 'food', icon: '🥓', img: 'new/smoked_meat', desc: '+35 Éhség. Füstölve: nem romlik meg', effects: { hunger: 35 }, weight: 0.3, stackable: true });
+    // csapdák: kihelyezed a térképen, pár óra múlva megnézed, van-e benne valami
+    add('rabbit_snare', { name: 'Nyúlcsapda', type: 'tool', trap: 'snare', icon: '🪤', img: 'new/rabbit_snare', desc: 'Helyezd ki bárhol (a tárgy lapján: Kihelyezem). 2 óra múlva nézd meg: nyúl vagy fácán lehet benne. 5-ször használható.', weight: 0.2, stackable: true, loot: { farm: 1, sport: 0.4, household: 0.3 } });
+    add('fish_trap', { name: 'Varsa', type: 'tool', trap: 'fish', icon: '🐟', img: 'new/fish_trap', desc: 'Víz mellé helyezd ki. 3 óra múlva nézd meg: hal lehet benne. 5-ször használható.', weight: 1, stackable: true, loot: { farm: 0.6, sport: 0.4 } });
+})();
+
 // --- TÁROLÓK ÉS REJTEKHELY (v0.1.60) ---
 // A tárolót a menedékbe lehet beépíteni (a raktár nagyobb lesz), a rejtekhely ládát bárhol el lehet ásni.
 (function () {

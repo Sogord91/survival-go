@@ -21,7 +21,9 @@ const S = {
     RADIO_AD: 50,                       // rádióhirdetés: 5 000 Ft
     INSURANCE: 200, INSURANCE_MS: 7 * 24 * 3600000,                    // biztosítás: 20 000 Ft / hét
     LOTTO_TICKET: 10, LOTTO_MAX: 50, LOTTO_SHARE: 0.8,                 // lottó: 1 000 Ft / szelvény, hetente legfeljebb 50, a befizetés 80%-a a nyeremény
-    HIDEOUT_MAX: 3, HIDEOUT_SLOTS: 12, HIDEOUT_RANGE: 25               // rejtekhely: legfeljebb 3, egyenként 12 hely, 25 m-ről nyitható
+    HIDEOUT_MAX: 3, HIDEOUT_SLOTS: 12, HIDEOUT_RANGE: 25,              // rejtekhely: legfeljebb 3, egyenként 12 hely, 25 m-ről nyitható
+    TRAP_MAX: 4, TRAP_USES: 5, TRAP_RANGE: 25,                         // csapdák (v0.1.61): legfeljebb 4 kint, 5 fogásig bírja
+    TRAPS: { snare: { item: 'rabbit_snare', readyMs: 2 * 3600000, chance: 0.6 }, fish: { item: 'fish_trap', readyMs: 3 * 3600000, chance: 0.65, water: 40 } }
 };
 const PUB_TYPES = ['Kocsma / Pub / Söröző', 'Étterem / Kávézó / Fagyizó / Csárda'];
 const MOTEL_TYPES = ['Motel / Kamionos pihenő', 'Szálloda / Hotel / Panzió'];
@@ -31,10 +33,12 @@ function makeModels() {
     const mongoose = require('mongoose');
     const Mixed = mongoose.Schema.Types.Mixed;
     const hide = new mongoose.Schema({ _id: String, owner: { type: String, index: true }, name: String, lat: Number, lng: Number, items: Mixed, t: Number });
+    const trap = new mongoose.Schema({ _id: String, owner: { type: String, index: true }, kind: String, lat: Number, lng: Number, t: Number, uses: Number });
     const lotto = new mongoose.Schema({ _id: String, tickets: Mixed, drawn: Boolean, winner: String, pot: Number, t: Number });
     return {
         HideoutModel: mongoose.models.SurvivalHideout || mongoose.model('SurvivalHideout', hide),
-        LottoModel: mongoose.models.SurvivalLotto || mongoose.model('SurvivalLotto', lotto)
+        LottoModel: mongoose.models.SurvivalLotto || mongoose.model('SurvivalLotto', lotto),
+        TrapModel: mongoose.models.SurvivalTrap || mongoose.model('SurvivalTrap', trap)
     };
 }
 
@@ -49,7 +53,7 @@ function lottoDrawAt(week) { return Date.parse(week + 'T00:00:00Z') + 7 * 864000
 
 function setup(ctx) {
     const { io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, cellBuildings } = ctx;
-    const { HideoutModel, LottoModel } = ctx.models || makeModels();
+    const { HideoutModel, LottoModel, TrapModel } = ctx.models || makeModels();
     const now = () => Date.now();
     const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
     const posAge = ctx.positionMaxAgeMs || 120000;
@@ -154,6 +158,19 @@ function setup(ctx) {
     const slotPub = (s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, name: name(s.key), icon: (itemDatabase[s.key] || {}).icon || '' });
     const hideLocks = new Map();
     const locked = (id, fn) => { const prev = hideLocks.get(id) || Promise.resolve(); const run = prev.catch(() => { }).then(fn); hideLocks.set(id, run.finally(() => { if (hideLocks.get(id) === run) hideLocks.delete(id); })); return run; };
+
+    // ---------- csapdák (v0.1.61) ----------
+    const trapPub = (t) => { const def = S.TRAPS[t.kind] || {}; return { id: t._id, kind: t.kind, lat: t.lat, lng: t.lng, ready: now() >= t.t + (def.readyMs || 0), readyAt: t.t + (def.readyMs || 0), uses: t.uses }; };
+    async function myTraps(username) { return (await TrapModel.find({ owner: username }).lean().catch(() => [])) || []; }
+    function trapCatch(kind) {
+        if (kind === 'fish') {
+            const H = require('./public/js/hunting.js');
+            const key = Math.random() < 0.7 ? 'fish_crucian' : 'fish_carp';
+            const kg = H.rollKg(key, Math.random, false);
+            return { key, kg: key === 'fish_carp' ? Math.min(kg, 3) : kg };
+        }
+        return { key: Math.random() < 0.75 ? 'rabbit_carcass' : 'pheasant_carcass' };
+    }
 
     function attach(socket, username) {
         const res = (r) => socket.emit('service_result', r);
@@ -297,6 +314,69 @@ function setup(ctx) {
             socket.emit('lotto_state', await lottoState(username));
         }));
 
+        // CSAPDÁK: kihelyezed, pár óra múlva megnézed (csak te látod a térképen)
+        const trapsSend = async () => socket.emit('traps', { list: (await myTraps(username)).map(trapPub) });
+        socket.on('traps', guard(trapsSend));
+        socket.on('trap_place', guard(async (d) => {
+            const kind = d.key === 'fish_trap' ? 'fish' : d.key === 'rabbit_snare' ? 'snare' : null;
+            if (!kind) return res({ error: 'Ez nem csapda.' });
+            const e = activePlayers[username];
+            if (!freshPos(e)) return res({ error: 'Várd meg a friss GPS pozíciót!' });
+            const mine = await myTraps(username);
+            if (mine.length >= S.TRAP_MAX) return res({ error: `Legfeljebb ${S.TRAP_MAX} csapdád lehet kint. Szedj fel egyet!` });
+            if (mine.some(t => SurvivalBuildings.haversine(e.lat, e.lng, t.lat, t.lng) < 30)) return res({ error: 'Itt a közelben már van egy csapdád.' });
+            if (kind === 'fish') {
+                let w = null; try { w = ctx.nearestWater ? await ctx.nearestWater(e) : null; } catch (err) { w = null; }
+                if (!w || w.dist > S.TRAPS.fish.water) return res({ error: `A varsát víz mellé kell tenni! ${w ? `(${Math.round(w.dist)} m)` : ''}` });
+            }
+            let ok = false;
+            await act((p) => { if (!ctx.removeItem(p, d.key, 1)) return { save: false, error: 'Nincs nálad ilyen csapda.' }; ok = true; return { message: `🪤 Kihelyezted: ${name(d.key)}. ${kind === 'fish' ? '3' : '2'} óra múlva nézd meg (a térképen csak te látod).` }; });
+            if (!ok) return;
+            await TrapModel.create({ _id: 't' + crypto.randomBytes(5).toString('hex'), owner: username, kind, lat: e.lat, lng: e.lng, t: now(), uses: S.TRAP_USES });
+            await trapsSend();
+        }));
+        const trapNear = async (id) => {
+            const t = await TrapModel.findById(String(id || '')).lean();
+            if (!t || t.owner !== username) return { error: 'Ez nem a te csapdád.' };
+            const e = activePlayers[username];
+            if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
+            const dist = SurvivalBuildings.haversine(e.lat, e.lng, t.lat, t.lng);
+            if (dist > S.TRAP_RANGE) return { error: `Menj közelebb a csapdához! (${Math.round(dist)} m)` };
+            return { t };
+        };
+        socket.on('trap_check', guard(async (d) => locked(String(d.id), async () => {
+            const v = await trapNear(d.id); if (v.error) return res(v);
+            const t = v.t, def = S.TRAPS[t.kind];
+            if (now() < t.t + def.readyMs) return res({ error: `Még üres. Nézz vissza kb. ${Math.ceil((t.t + def.readyMs - now()) / 60000)} perc múlva!` });
+            const hit = Math.random() < def.chance;
+            const uses = (t.uses || S.TRAP_USES) - 1;
+            if (!hit) {
+                if (uses <= 0) await TrapModel.deleteOne({ _id: t._id }); else await TrapModel.updateOne({ _id: t._id }, { $set: { t: now(), uses } });
+                res({ message: `Üres volt. ${uses > 0 ? 'Újra felállítottad.' : 'A csapda elhasználódott.'}` });
+                return trapsSend();
+            }
+            const c = trapCatch(t.kind);
+            let got = false, dropped = false;
+            await act((p) => {
+                if (canAddItem(p, c.key, 1, c.kg).ok) {
+                    if (c.kg) p.inventory.push(ctx.shelfMs && ctx.shelfMs(c.key) ? { key: c.key, count: 1, kg: c.kg, exp: now() + ctx.shelfMs(c.key) } : { key: c.key, count: 1, kg: c.kg });
+                    else pushItem(p, c.key, 1);
+                    got = true;
+                } else dropped = true;
+                return { message: `🪤 Fogás: ${name(c.key)}${c.kg ? ` (${String(Math.round(c.kg * 100) / 100).replace('.', ',')} kg)` : ''}!${dropped ? ' Nem fért el, a földön hagytad (30 percig felveheted).' : ''} ${uses > 0 ? 'Újra felállítottad.' : 'A csapda elhasználódott.'}` };
+            });
+            if (dropped && ctx.dropBag) { const e = activePlayers[username]; await ctx.dropBag(username, 0, { lat: e.lat, lng: e.lng }, [c.kg ? { key: c.key, count: 1, kg: c.kg } : { key: c.key, count: 1 }], 'hunt').catch(() => { }); }
+            if (got || dropped) { if (uses <= 0) await TrapModel.deleteOne({ _id: t._id }); else await TrapModel.updateOne({ _id: t._id }, { $set: { t: now(), uses } }); }
+            await trapsSend();
+        })));
+        socket.on('trap_pickup', guard(async (d) => locked(String(d.id), async () => {
+            const v = await trapNear(d.id); if (v.error) return res(v);
+            const key = S.TRAPS[v.t.kind].item;
+            let ok = false;
+            await act((p) => { if (!canAddItem(p, key, 1).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' }; pushItem(p, key, 1); ok = true; return { message: `Felszedted: ${name(key)}.` }; });
+            if (ok) { await TrapModel.deleteOne({ _id: v.t._id }); await trapsSend(); }
+        })));
+
         // REJTEKHELY: elásott láda bárhol, csak a gazdája látja és nyithatja
         socket.on('hideouts', guard(async () => socket.emit('hideouts', { list: (await myHideouts(username)).map(hidePub) })));
         socket.on('hideout_place', guard(async (d) => {
@@ -356,7 +436,7 @@ function setup(ctx) {
         })));
     }
 
-    return { attach, insuranceOnDeath, intelOnLoot, lottoDraw, lottoWeek, S, models: { HideoutModel, LottoModel } };
+    return { attach, insuranceOnDeath, intelOnLoot, lottoDraw, lottoWeek, S, models: { HideoutModel, LottoModel, TrapModel } };
 }
 
 module.exports = { setup, makeModels, S, lottoWeek, lottoDrawAt };

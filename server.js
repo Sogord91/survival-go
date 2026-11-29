@@ -4446,6 +4446,9 @@ servicesHooks = require('./services').setup({
     cellBuildings: (id) => { const c = cellCache.get(id); return c ? c.buildings : null; },
     positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000,
     notify: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'lotto' }).catch(() => { }); },
+    shelfMs: (key) => shelfMs(key),
+    nearestWater: async (e) => { const nat = await naturePointsAround(e.lat, e.lng); let best = null, bd = Infinity; for (const pt of nat.water) { const d = distanceMeters(e, { lat: pt[0], lng: pt[1] }); if (d < bd) { bd = d; best = pt; } } return best ? { lat: best[0], lng: best[1], dist: bd } : null; },
+    dropBag: (owner, money, pos, items, kind) => pvpHooks.dropBag(owner, money, pos, items, kind),
     advert: (from, text, opts) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert(from, text, opts) : Promise.resolve(null)),
     log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } }
 });

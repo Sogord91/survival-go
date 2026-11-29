@@ -150,6 +150,38 @@
             : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs közös raktára. A vezető a Csapat fülön, a Fejlesztéseknél veheti meg a kasszából.</div>'}${close}`);
     });
 
+    // ---------- CSAPDÁK A TÉRKÉPEN (v0.1.61) ----------
+    const trapMarkers = {};
+    let trapList = [];
+    function trapIcon(t) {
+        const ready = Date.now() >= t.readyAt;
+        return L.divIcon({ className: 'custom-icon', html: `<div class="sg-poi${ready ? ' sg-poi-glow' : ''}" style="--ring:${ready ? '#8fd14a' : '#6b6b5a'}" data-noicon>${typeof sgEmojiIcon === 'function' ? sgEmojiIcon(t.kind === 'fish' ? '🐟' : '🪤', 'sg-poi-img') : ''}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+    }
+    socket.on('traps', (d) => {
+        trapList = (d && d.list) || [];
+        if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+        const keep = new Set();
+        trapList.forEach(t => {
+            keep.add(t.id);
+            if (trapMarkers[t.id]) { trapMarkers[t.id].setIcon(trapIcon(t)); return; }
+            trapMarkers[t.id] = L.marker([t.lat, t.lng], { icon: trapIcon(t), zIndexOffset: 390 }).addTo(map).on('click', () => openTrap(t.id));
+        });
+        Object.keys(trapMarkers).forEach(id => { if (!keep.has(id)) { map.removeLayer(trapMarkers[id]); delete trapMarkers[id]; } });
+        if (cur === 'trap' && window.__svTrap) openTrap(window.__svTrap);
+    });
+    setInterval(() => { trapList.forEach(t => { if (trapMarkers[t.id]) trapMarkers[t.id].setIcon(trapIcon(t)); }); }, 60000);
+    socket.on('connect', () => setTimeout(() => socket.emit('traps'), 3500));
+    window.openTrap = function (id) {
+        const t = trapList.find(x => x.id === id); if (!t) { svClose(); return; }
+        window.__svTrap = id;
+        const ready = Date.now() >= t.readyAt;
+        const k = t.kind === 'fish' ? 'fish_trap' : 'rabbit_snare';
+        show('trap', `${head(t.kind === 'fish' ? '🐟' : '🪤', 'CSAPDA', (item(k) || {}).name || '')}
+            ${row(k, ready ? 'Megnézheted!' : 'Még vár', ready ? 'Lehet, hogy fogott valamit.' : `Kb. ${Math.ceil((t.readyAt - Date.now()) / 60000)} perc múlva nézd meg.`, '')}
+            <div class="text-[10px] text-amber-300/80 mt-2 text-center">Még ${t.uses} fogásig bírja. Csak te látod a térképen, 25 m-ről érheted el.</div>
+            <div class="flex gap-2 mt-3"><button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="socket.emit('trap_check',{id:'${J(id)}'})">Megnézem</button><button class="${BTN}" onclick="socket.emit('trap_pickup',{id:'${J(id)}'});svClose()">Felszedem</button></div>${close}`);
+    };
+
     // ---------- REJTEKHELYEK A TÉRKÉPEN ----------
     const hideMarkers = {};
     socket.on('hideouts', (d) => {

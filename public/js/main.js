@@ -799,6 +799,7 @@ function renderItemSheet() {
         if (item.type === 'carcass') actions += btn(ref.key === 'pheasant_carcass' ? 'Megkopasztom' : 'Megnyúzom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('skin_carcass',{key:'${ref.key}'});closeItemSheet()`);
         if (item.special) actions += btn({ firework: 'Fellövöm', sparkler: 'Meggyújtom', horn: 'Megfújom', bottle: 'Kinyitom', treasure: 'Követem', piggy: 'Feltöröm', coinbox: 'Feltöröm' }[item.special] || 'Használ', 'bg-amber-600 hover:bg-amber-500', `socket.emit('special_use',{key:'${ref.key}'});closeItemSheet()`);
         if (item.storage) actions += btn('🏠 Beépítem a menedékbe', 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();placeStorage('${ref.key}')`); // v0.1.60
+        if (item.trap) actions += btn('🪤 Kihelyezem', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();socket.emit('trap_place',{key:'${ref.key}'})`); // v0.1.61
         if (ref.key === 'hideout_box') actions += btn('🕳 Elásom itt', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();buryHideout()`);
         if (item.type === 'crate') actions += btn('📦 Kinyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openCrate('${ref.key}',${ref.index})`); // Zóna láda (v0.1.59)
         if (item.wallet) actions += btn('💰 Megnyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openWallet()`); // v0.1.53
