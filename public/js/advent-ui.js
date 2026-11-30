@@ -29,11 +29,13 @@ function closeAdventModal() { if (adventPending) return; document.getElementById
 function adventItemsHtml(items) {
     return items.map(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span data-ik="${escapeAttr(it.key)}" title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }).join('');
 }
+const FRAME_IMG = { frame_frost26: '/images/premium/frost_frame.webp', frame_rust_s1: '/images/premium/rust_frame.webp' };
 function adventCosmeticHtml(key) {
     const c = window.SurvivalShop && SurvivalShop.BY_KEY[key];
     if (!c) return '';
     return c.kind === 'frame'
-        ? `<span class="sg-adv-cos" title="${escapeAttr(c.name)}"><i class="sg-adv-frame" style="--cc:${c.color}"></i></span>`
+        ? (FRAME_IMG[key] ? `<span class="sg-adv-cos" title="${escapeAttr(c.name)}"><img class="sg-adv-frameimg" src="${FRAME_IMG[key]}" alt=""></span>`
+            : `<span class="sg-adv-cos" title="${escapeAttr(c.name)}"><i class="sg-adv-frame" style="--cc:${c.color}"></i></span>`)
         : `<span class="sg-adv-cos" title="${escapeAttr(c.name)}"><i class="sg-adv-title" style="color:${c.color}">${escapeAttr(c.name.toUpperCase())}</i></span>`;
 }
 

@@ -110,10 +110,12 @@ function inviteHtml(st) {
         <p class="sg-so-muted">Eddig ${r.joined} túlélő regisztrált a linkeddel, ebből ${r.done} érte el az ${r.level}. szintet.</p></div>`;
 }
 // kártya a Küldetés ablakban (v0.1.76): hívd meg a barátaidat
+// (a gomb onclickjében nem lehet „classList.add('hidden')”, mert a HUD-stílus bezáró X-nek venné)
+function inviteFromQuests() { const m = document.getElementById('quest-modal'); if (m) m.classList.add('hidden'); openSocial('invite'); }
 function inviteCardHtml() {
     const st = socialState; if (!st || !st.ref) return '';
     const r = st.ref;
-    return `<button class="sg-adv-card${st.refWinter ? ' hot' : ''}" onclick="document.getElementById('quest-modal').classList.add('hidden');openSocial('invite')"><span class="sg-adv-card-ic">🤝</span>
+    return `<button class="sg-adv-card${st.refWinter ? ' hot' : ''}" onclick="inviteFromQuests()"><span class="sg-adv-card-ic">🤝</span>
         <span><b>HÍVD MEG A BARÁTAIDAT</b><small>${st.refWinter ? 'Fagyos Csend bónusz: mindkettőtöknek Téli Láda jár!' : `Mindketten jutalmat kaptok · eddig ${r.done || 0} sikeres meghívás`}</small></span><span class="sg-adv-card-go">›</span></button>`;
 }
 function socialCopyLink() {

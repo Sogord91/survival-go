@@ -175,6 +175,10 @@ const userSchema = new mongoose.Schema({
         skills: { type: mongoose.Schema.Types.Mixed, default: null },
         season: { type: mongoose.Schema.Types.Mixed, default: null },     // havi szezon számlálói: { month, xp, meters, cells, quests } (v0.1.20; halálkor megmarad)     // képességfa: { ranks, freeUsed, respecs } (v0.1.20; halálkor elveszik)     // napi és heti küldetések, bejárt területek (v0.1.20)
         daily: { type: mongoose.Schema.Types.Mixed, default: null },      // napi bónusz: { lastDay: 'ÉÉÉÉ-HH-NN', streak }
+        advent: { type: mongoose.Schema.Types.Mixed, default: null },     // adventi naptár: { opened: [napok], catchupDay, test } (v0.1.82: eddig hiányzott a sémából, ezért nem mentődött)
+        winter: { type: mongoose.Schema.Types.Mixed, default: null },     // téli fa-díszítés állapota (v0.1.82: séma)
+        gifts: { type: mongoose.Schema.Types.Mixed, default: null },      // utcai ajándékok napi számlálója (v0.1.82: séma)
+        premiumSlots: { type: Number, default: 0 },                       // prémium: végleges +hely (v0.1.82: séma)
         shelter: { type: mongoose.Schema.Types.Mixed, default: null }     // menedék: hely, építmények, raktár (a halál után is megmarad; v0.1.12)
     }
 });

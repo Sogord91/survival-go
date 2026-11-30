@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.82', date: '2026-12-01', title: 'Javítás', items: [
+            'Javítottuk az adventi naptárat: minden ablak naponta egyszer nyitható.',
+            'Rendbe tettük a „Hívd meg a barátaidat” kártyát a Küldetések ablakban.'
+        ] },
         { v: '0.1.81', date: '2026-11-30', title: 'Megújult ranglista', items: [
             'A ranglista élén egy festett dobogón állnak a hónap legjobbjai: avatar a kerettel, név, cím és pont, a győztes fején koronával.',
             'A többieknél is látszik az avatar a keretével, a címe és a szintje; bárkire koppintva megnyílik a profilja.'
