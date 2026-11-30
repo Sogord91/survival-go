@@ -140,6 +140,7 @@ function teamInHtml(st) {
     const unread = teamChatUnread(st), reqs = (t.requests || []).length;
     const subs = [['home', '🏕️', 'Csapat'], ['base', '🏰', 'Bázis'], ['members', '👥', 'Tagok'], ['chat', '💬', 'Csevegés', unread], ['manage', '⚙️', lead ? 'Kezelés' : 'Meghívás', reqs]];
     let h = `<div class="sg-tm-head big">${teamEmblemHtml(t.emblem, 64)}<div><b>[${tE(t.tag)}] ${tE(t.name)}</b><small>${t.members.length} / ${t.max} tag · ${t.points} szezonpont a hónapban · ${TM() ? TM().ROLES[t.role] : ''}</small>${t.desc ? `<em>${tE(t.desc)}</em>` : ''}</div></div>`;
+    if (t.stashSlots) h += `<button class="tbs-stashbtn" onclick="socket.emit('team_stash_open')"><img src="/images/icons/toolbox.webp" alt=""><span><b>KÖZÖS RAKTÁR</b><small>${t.stashCount || 0} / ${t.stashSlots} hely · bárki használhatja</small></span><em>›</em></button>`;
     h += `<div class="sg-tm-sub five">${subs.map(([k, ic, n, b]) => `<button class="${teamSub === k ? 'on' : ''}" onclick="teamSubSet('${k}')"><span>${ic}</span>${n}${b ? `<i class="sg-tm-dot">${b > 1 ? b : ''}</i>` : ''}</button>`).join('')}</div>`;
     if (teamSub === 'members') h += teamMembersHtml(st);
     else if (teamSub === 'chat') h += teamChatHtml(st);
@@ -149,7 +150,7 @@ function teamInHtml(st) {
     return h;
 }
 function teamSubSet(k) {
-    teamSub = k;
+    teamSub = k; tbSheet = null;
     if (k === 'chat') { socket.emit('team_chat_load'); teamMarkRead(); }
     if (k === 'manage' && socialState && socialState.team) teamDraft = { ...socialState.team.emblem };
     renderSocial();
@@ -208,50 +209,122 @@ function tbMat(k, n, have) {
     const it = typeof itemDatabase !== 'undefined' && itemDatabase[k];
     return `<div class="tb-mat ${have >= n ? 'ok' : 'miss'}" data-ik="${tE(k)}" title="${tE(it ? it.name : k)}"><div class="inv-tile">${it && typeof tileIconHtml === 'function' ? tileIconHtml(it) : ''}</div><span>${have}/${n}</span></div>`;
 }
+// ===== TÁBOR-TÉRKÉP (v0.1.79): festett tér, körülötte az épületek; koppintásra alulról felcsúszó lap =====
+// A képek helye: /images/team/camp-bg.webp (háttér) és /images/team/b-<kulcs>.webp (épületek). Ha nincs kép, ikon jelenik meg.
+const TBS_SPOTS = { // a háttérkép telkeinek közepe (%)
+    command:   { x: 66.3, y: 27.2, short: 'Parancsnokság', name: 'Parancsnoki sátor', sub: 'Fejlesztések', ic: 'camping-tent' },
+    training:  { x: 35.4, y: 28.1, short: 'Kiképzés', name: 'Kiképzőtér', sub: 'Képességfa', ic: 'pine-tree' },
+    radio:     { x: 84.1, y: 37.1, short: 'Rádió', name: 'Rádióárboc', sub: 'Csapatakciók', ic: 'radio-tower' },
+    storage:   { x: 18.2, y: 38.5, short: 'Tároló', name: 'Csapattároló', sub: 'Közös raktár', ic: 'cardboard-box' },
+    workbench: { x: 85.4, y: 56.6, short: 'Műhely', name: 'Csapatműhely', ic: 'claw-hammer' },
+    infirmary: { x: 17.0, y: 58.4, short: 'Gyengélkedő', name: 'Gyengélkedő', ic: 'hospital-cross' },
+    traps:     { x: 42.4, y: 74.7, short: 'Csapdák', name: 'Csapdakert', ic: 'hook' },
+    smelter:   { x: 69.6, y: 72.5, short: 'Kohó', name: 'Csapatkohó', ic: 'flame' }
+};
+let tbSheet = null, tbSkillSel = null;
+function tbOpen(k) { tbSheet = k; if (k === 'training' && !tbSkillSel) tbSkillSel = Object.keys(window.SurvivalTeamBase.SKILLS)[0]; renderSocial(); }
+function tbClose() { tbSheet = null; renderSocial(); }
+function tbSprite(k) {
+    const sp = TBS_SPOTS[k];
+    return `<img class="tbs-img" src="/images/team/b-${k}.webp" alt="" onerror="this.outerHTML='<span class=&quot;tbs-ph&quot;><img src=&quot;/images/icons/${sp.ic}.webp&quot; alt=&quot;&quot;></span>'">`;
+}
+function tbStructState(t, k) {
+    const TB = window.SurvivalTeamBase, b = t.base, s = TB.STRUCT[k];
+    const lvl = TB.level(b, k), next = s.levels[lvl], have = t.stashHave || {};
+    const blocked = Object.entries(s.requires || {}).find(([rk, n]) => TB.level(b, rk) < n);
+    const enough = next && Object.entries(next.req).every(([rk, n]) => (have[rk] || 0) >= n);
+    return { lvl, max: s.levels.length, next, blocked, can: !!(next && !blocked && t.bank >= next.price && enough) };
+}
 function teamBaseHtml(st) {
     const t = st.team, TB = window.SurvivalTeamBase; if (!TB) return '';
-    const lead = t.role === 'owner' || t.role === 'officer', b = t.base, have = t.stashHave || {};
+    const lead = t.role === 'owner' || t.role === 'officer', b = t.base;
     let h = '';
-    if (!b) {
-        h += `<div class="tb-hero"><div class="tb-hero-art">${tbIc('village')}</div><div class="tb-hero-txt"><b>MÉG NINCS BÁZISOTOK</b><small>Saját hely a térképen: csapattároló, műhely, kohó, gyengélkedő és csapdakert. Oda kerül, ahol most állsz (más csapattól legalább ${TB.MIN_DIST} m).</small></div></div>`
-            + (lead ? `<button class="bg-amber-600 tb-wide" onclick="if(confirm('Ide alapítjátok a csapatbázist ${ftx(TB.FOUND)}-ért a kasszából?'))socket.emit('team_base_found')">BÁZIS ALAPÍTÁSA ITT<small>${ftx(TB.FOUND)} a kasszából</small></button>` : '<div class="tb-note">A bázist a vezető vagy a helyettes alapíthatja.</div>');
-    } else {
+    // a tér
+    const spots = Object.entries(TBS_SPOTS).map(([k, sp]) => {
+        let cls = '', pips = '', badge = '';
+        if (TB.STRUCT[k]) {
+            const x = b ? tbStructState(t, k) : { lvl: 0, max: TB.STRUCT[k].levels.length };
+            cls = x.lvl ? ' built' : ' ghost';
+            pips = tbPips(x.lvl, x.max);
+            if (b && lead && x.can) badge = '<i class="tbs-badge">ÉPÍTHETŐ</i>';
+        } else if (k === 'training') {
+            const free = Object.entries(TB.SKILLS).some(([sk, s2]) => TB.skillLevel(t.skills, sk) < s2.max && (t.tp || 0) >= TB.SKILL_COST[TB.skillLevel(t.skills, sk)]);
+            cls = ' built'; if (lead && free) badge = `<i class="tbs-badge">${t.tp} PONT</i>`;
+        } else if (k === 'radio') {
+            const on = Object.values(t.boosts || {}).some(v => v > Date.now()); cls = ' built' + (on ? ' live' : '');
+            if (on) badge = '<i class="tbs-badge live">AKTÍV</i>';
+        } else cls = ' built';
+        return `<button class="tbs-spot${cls}${tbSheet === k ? ' sel' : ''}" style="left:${sp.x}%;top:${sp.y}%" onclick="tbOpen('${k}')" ${b ? '' : 'disabled'}>
+            ${tbSprite(k)}<span class="tbs-name">${sp.short || sp.name}${pips}</span>${badge}</button>`;
+    }).join('');
+    h += `<div class="tbs-scene${b ? '' : ' empty'}"><div class="tbs-bg"></div>
+        <div class="tbs-fire"></div>
+        ${spots}`;
+    if (!b) h += `<div class="tbs-veil"><b>MÉG NINCS BÁZISOTOK</b><small>Saját hely a térképen: csapattároló, műhely, kohó, gyengélkedő és csapdakert. Oda kerül, ahol most állsz (más csapattól legalább ${TB.MIN_DIST} m).</small>
+        ${lead ? `<button class="bg-amber-600 tb-wide" onclick="if(confirm('Ide alapítjátok a csapatbázist ${ftx(TB.FOUND)}-ért a kasszából?'))socket.emit('team_base_found')">BÁZIS ALAPÍTÁSA ITT<small>${ftx(TB.FOUND)} a kasszából</small></button>` : '<div class="tb-note">A bázist a vezető vagy a helyettes alapíthatja.</div>'}</div>`;
+    h += `</div>`;
+    if (b) {
         const d = teamBaseDist(b), at = d !== null && d <= TB.RANGE;
         const moveOk = Date.now() - (b.movedAt || b.at) >= TB.MOVE_DAYS * 86400000;
-        const built = Object.keys(TB.STRUCT).filter(k => TB.level(b, k) > 0).length;
-        h += `<div class="tb-hero${at ? ' here' : ''}"><div class="tb-hero-art">${tbIc('village')}</div><div class="tb-hero-txt"><b>${at ? 'A BÁZISON VAGY' : d !== null ? `${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' KM' : Math.round(d) + ' M'} INNEN` : 'CSAPATBÁZIS'}</b><small>Alapítva: ${new Date(b.at).toLocaleDateString('hu-HU')} · ${built} / ${Object.keys(TB.STRUCT).length} épület</small></div>
+        h += `<div class="tbs-bar${at ? ' here' : ''}"><span><b>${at ? 'A BÁZISON VAGY' : d !== null ? `${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m'} a bázistól` : 'CSAPATBÁZIS'}</b><small>Kassza: ${ftx(t.bank || 0)} · ${t.tp || 0} csapatpont</small></span>
             <button class="bg-emerald-800 tb-sm" onclick="teamBaseShow()">TÉRKÉPEN</button></div>`;
-        if (t.stashSlots) h += `<button class="bg-emerald-800 tb-wide" onclick="socket.emit('team_stash_open')">${tbIc('toolbox')} KÖZÖS RAKTÁR<small>${t.stashCount || 0} / ${t.stashSlots} hely · innen fogy az építés anyaga</small></button>`;
-        h += tbH('brick-wall', 'ÉPÜLETEK');
-        h += Object.entries(TB.STRUCT).map(([k, s]) => {
-            const lvl = TB.level(b, k), next = s.levels[lvl], cur = lvl ? s.levels[lvl - 1] : null;
-            const blocked = Object.entries(s.requires || {}).find(([rk, n]) => TB.level(b, rk) < n);
-            const enough = next && Object.entries(next.req).every(([rk, n]) => (have[rk] || 0) >= n);
-            const can = next && !blocked && t.bank >= next.price && enough;
-            return `<div class="tb-card${lvl ? ' on' : ''}${next ? '' : ' max'}"><div class="tb-ic">${tbIc(k)}</div><div class="tb-main">
-                <div class="tb-t">${tE(s.name)}${tbPips(lvl, s.levels.length)}${!next ? '<span class="tb-tag">KÉSZ</span>' : ''}</div>
-                ${cur ? `<div class="tb-cur">${tE(cur.desc)}</div>` : ''}
-                ${next ? `<div class="tb-next">${lvl ? 'Következő: ' : ''}${tE(next.desc)}</div>${blocked ? `<div class="tb-lock">Előbb kell: ${tE(TB.STRUCT[blocked[0]].name)}</div>` : ''}
-                <div class="tb-req">${Object.entries(next.req).map(([rk, n]) => tbMat(rk, n, have[rk] || 0)).join('')}</div>
-                ${lead ? `<button class="bg-amber-600 tb-btn" ${can ? '' : 'disabled'} onclick="if(confirm('Megépítitek: ${tE(s.name)}? Az anyag a közös raktárból fogy, ${ftx(next.price)} a kasszából.'))socket.emit('team_base_build',{key:'${k}'})">${lvl ? 'FEJLESZT' : 'ÉPÍT'} · ${ftx(next.price)}</button>` : `<div class="tb-price">${ftx(next.price)} a kasszából</div>`}` : ''}
-            </div></div>`;
-        }).join('');
-        h += `<div class="tb-note">A műhely és a kohó a bázison áll a barkácsoláshoz: a Barkácsban elkészítheted ezeket a recepteket, amikor a bázison vagy. A csapdakert fogása magától a közös raktárba kerül.</div>`;
+        h += `<div class="tb-note">Koppints egy épületre. A műhely és a kohó a bázison áll a barkácsoláshoz, a csapdakert fogása magától a közös raktárba kerül.</div>`;
         if (lead) h += `<div class="tb-row"><span>Költöztetés ide, ahol most állsz<small>${ftx(TB.MOVE)} · ${TB.MOVE_DAYS} naponta${moveOk ? '' : ` · legközelebb ${new Date((b.movedAt || b.at) + TB.MOVE_DAYS * 86400000).toLocaleDateString('hu-HU')}`}</small></span><button class="bg-emerald-800 tb-sm" ${moveOk ? '' : 'disabled'} onclick="if(confirm('Ide költöztetitek a bázist ${ftx(TB.MOVE)}-ért? Az épületek megmaradnak.'))socket.emit('team_base_move')">KÖLTÖZÉS</button></div>`;
     }
-    // képességfa
-    h += tbH('pine-tree', 'CSAPAT-KÉPESSÉGFA', `${t.tp || 0} csapatpont`);
-    h += `<div class="tb-grid">${Object.entries(TB.SKILLS).map(([k, s]) => {
-        const lvl = TB.skillLevel(t.skills, k), cost = TB.SKILL_COST[lvl];
-        return `<div class="tb-cell${lvl ? ' on' : ''}"><div class="tb-cell-top"><span class="tb-ic sm">${tbIc(k)}</span><div><b>${tE(s.name)}</b>${tbPips(lvl, s.max)}</div></div>
-            <div class="tb-cur">${lvl ? tE(s.text(lvl * s.per)) : '<span class="tb-dim">még nincs</span>'}</div>
-            ${lvl < s.max ? `<div class="tb-next">Köv.: ${tE(s.text((lvl + 1) * s.per))}</div>${lead ? `<button class="bg-amber-600 tb-btn" ${(t.tp || 0) >= cost ? '' : 'disabled'} onclick="socket.emit('team_skill',{key:'${k}'})">+ ${cost} PONT</button>` : `<div class="tb-price">${cost} pont</div>`}` : '<span class="tb-tag">MAX</span>'}</div>`;
-    }).join('')}</div>`;
-    h += `<div class="tb-note">Csapatpont: minden kész heti csapatküldetés +${TB.TP_QUEST}, mind a három +${TB.TP_ALL}. A képességek minden tagnak járnak, bárhol vannak.</div>`;
-    h += teamUpgradesHtml(t);
+    if (b && tbSheet) h += tbSheetHtml(t, tbSheet);
     return h;
 }
-// CSAPATKASSZA FEJLESZTÉSEI (v0.1.60): közös raktár, csapatbónusz – a vezető vagy a helyettes veheti meg a kasszából
+// a felcsúszó lap
+function tbSheetHtml(t, k) {
+    const sp = TBS_SPOTS[k]; if (!sp) return '';
+    let body = '';
+    if (window.SurvivalTeamBase.STRUCT[k]) body = tbStructBody(t, k);
+    else if (k === 'training') body = tbSkillTreeHtml(t);
+    else if (k === 'command') body = teamUpgradesHtml(t);
+    else if (k === 'radio') body = teamBoostsHtml(t);
+    return `<div class="tbs-sheet-veil" onclick="tbClose()"></div><div class="tbs-sheet"><div class="tbs-banner" style="background-image:url(/images/team/i-${k}.webp)"></div><div class="tbs-sheet-head"><span class="tbs-sheet-art">${tbSprite(k)}</span><div><b>${sp.name}</b>${sp.sub ? `<small>${sp.sub}</small>` : ''}</div><button class="tbs-x" onclick="tbClose()">✕</button></div>
+        <div class="tbs-sheet-body">${body}</div></div>`;
+}
+function tbStructBody(t, k) {
+    const TB = window.SurvivalTeamBase, s = TB.STRUCT[k], lead = t.role === 'owner' || t.role === 'officer', have = t.stashHave || {};
+    const x = tbStructState(t, k), cur = x.lvl ? s.levels[x.lvl - 1] : null, next = x.next;
+    let h = `<div class="tbs-lvl">${x.lvl ? `${x.lvl}. szint` : 'Még nincs megépítve'}${tbPips(x.lvl, x.max)}</div>`;
+    if (cur) h += `<div class="tbs-now"><small>MOST</small>${tE(cur.desc)}</div>`;
+    if (next) {
+        h += `<div class="tbs-nextb"><small>${x.lvl ? 'KÖVETKEZŐ SZINT' : 'HA MEGÉPÍTITEK'}</small>${tE(next.desc)}</div>`;
+        if (x.blocked) h += `<div class="tb-lock">Előbb kell: ${tE(TB.STRUCT[x.blocked[0]].name)}</div>`;
+        h += `<div class="tbs-sub">ANYAGOK A KÖZÖS RAKTÁRBÓL</div><div class="tb-req">${Object.entries(next.req).map(([rk, n]) => tbMat(rk, n, have[rk] || 0)).join('')}</div>`;
+        h += lead ? `<button class="bg-amber-600 tb-wide" ${x.can ? '' : 'disabled'} onclick="if(confirm('Megépítitek: ${tE(s.name)}? Az anyag a közös raktárból fogy, ${ftx(next.price)} a kasszából.'))socket.emit('team_base_build',{key:'${k}'})">${x.lvl ? 'FEJLESZTÉS' : 'ÉPÍTÉS'}<small>${ftx(next.price)} a kasszából · kassza: ${ftx(t.bank || 0)}</small></button>`
+            : `<div class="tb-note">${ftx(next.price)} a kasszából. Építeni a vezető vagy a helyettes tud, de az anyagot bárki beteheti a közös raktárba.</div>`;
+    } else h += `<div class="tbs-max">KÉSZ, ELÉRTÉTEK A LEGMAGASABB SZINTET</div>`;
+    if (k === 'storage' && t.stashSlots) h += `<button class="bg-emerald-800 tb-wide" onclick="tbClose();socket.emit('team_stash_open')">KÖZÖS RAKTÁR MEGNYITÁSA<small>${t.stashCount || 0} / ${t.stashSlots} hely</small></button>`;
+    return h;
+}
+// KÉPESSÉGFA: igazi fa – gyökér (a csapat) és öt ág, kerek jelvényekkel
+function tbSkillTreeHtml(t) {
+    const TB = window.SurvivalTeamBase, lead = t.role === 'owner' || t.role === 'officer';
+    const keys = Object.keys(TB.SKILLS), N = keys.length;
+    const pos = keys.map((k, i) => { const a = Math.PI * (1.08 - 0.16 - i * (0.76 / (N - 1))); return [50 + 40 * Math.cos(a), 74 - 58 * Math.sin(a)]; });
+    const lines = keys.map((k, i) => { const lvl = TB.skillLevel(t.skills, k); const [x, y] = pos[i];
+        return `<path class="tbt-branch${lvl ? ' on' : ''}" d="M 50 90 Q 50 ${(90 + y) / 2 + 8} ${x} ${y}"/>`; }).join('');
+    const nodes = keys.map((k, i) => {
+        const s = TB.SKILLS[k], lvl = TB.skillLevel(t.skills, k), [x, y] = pos[i];
+        const ring = Array.from({ length: s.max }, (_, j) => `<i class="${j < lvl ? 'on' : ''}"></i>`).join('');
+        return `<button class="tbt-node${lvl ? ' on' : ''}${lvl >= s.max ? ' max' : ''}${tbSkillSel === k ? ' sel' : ''}" style="left:${x}%;top:${y}%" onclick="tbSkillSel='${k}';renderSocial()">
+            <span class="tbt-medal">${tbIc(k)}</span><span class="tbt-pips">${ring}</span><span class="tbt-name">${tE(s.name)}</span></button>`;
+    }).join('');
+    let h = `<div class="tbt-tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}
+        <div class="tbt-root"><b>${t.tp || 0}</b><small>csapatpont</small></div></div>`;
+    const k = tbSkillSel && TB.SKILLS[tbSkillSel] ? tbSkillSel : keys[0], s = TB.SKILLS[k], lvl = TB.skillLevel(t.skills, k), cost = TB.SKILL_COST[lvl];
+    h += `<div class="tbt-detail"><div class="tbt-dh"><span class="tb-ic sm">${tbIc(k)}</span><b>${tE(s.name)}</b>${tbPips(lvl, s.max)}</div>
+        <div class="tbs-now"><small>MOST</small>${lvl ? tE(s.text(lvl * s.per)) : 'még nincs'}</div>
+        ${lvl < s.max ? `<div class="tbs-nextb"><small>KÖVETKEZŐ SZINT</small>${tE(s.text((lvl + 1) * s.per))}</div>
+        ${lead ? `<button class="bg-amber-600 tb-wide" ${(t.tp || 0) >= cost ? '' : 'disabled'} onclick="socket.emit('team_skill',{key:'${k}'})">MEGNYITÁS<small>${cost} csapatpont · van: ${t.tp || 0}</small></button>` : `<div class="tb-note">${cost} csapatpont. A vezető vagy a helyettes nyithatja meg.</div>`}`
+        : '<div class="tbs-max">MAXIMÁLIS SZINT</div>'}</div>`;
+    h += `<div class="tb-note">Csapatpont: minden kész heti csapatküldetés +${TB.TP_QUEST}, mind a három +${TB.TP_ALL}. A képességek minden tagnak járnak, bárhol vannak.</div>`;
+    return h;
+}
+// FEJLESZTÉSEK (a parancsnoki sátorban): nagy, képes kártyák
 function teamUpgradesHtml(t) {
     const u = t.upgrades || { stash: 0, bonus: 0 }, U = t.upg; if (!U) return '';
     const lead = t.role === 'owner' || t.role === 'officer';
@@ -262,23 +335,27 @@ function teamUpgradesHtml(t) {
         ['loot', 'Felderítő hálózat', (l) => `${U.loot[l - 1].pct}%-kal kevesebb üres épület`],
         ['discount', 'Törzsvendég kártya', (l) => `${U.discount[l - 1].pct}% kedvezmény a szolgáltatásokból`]
     ].filter(([k]) => U[k]);
-    const cells = DEF.map(([k, name, fx]) => {
+    const cards = DEF.map(([k, name, fx]) => {
         const lvl = u[k] || 0, next = U[k][lvl];
-        return `<div class="tb-cell${lvl ? ' on' : ''}"><div class="tb-cell-top"><span class="tb-ic sm">${tbIc(k)}</span><div><b>${name}</b>${tbPips(lvl, U[k].length)}</div></div>
-            <div class="tb-cur">${lvl ? fx(lvl) : '<span class="tb-dim">még nincs</span>'}</div>
-            ${next ? (lead ? `<button class="bg-amber-600 tb-btn" ${t.bank >= next.price ? '' : 'disabled'} onclick="if(confirm('${name}: fejlesztitek ${ftx(next.price)}-ért a kasszából?'))socket.emit('team_upgrade',{kind:'${k}'})">${ftx(next.price)}</button>` : `<div class="tb-price">${ftx(next.price)}</div>`) : '<span class="tb-tag">MAX</span>'}</div>`;
+        return `<div class="tbu-card${lvl ? ' on' : ''}"><span class="tbu-medal">${tbIc(k)}</span><div class="tbu-main"><b>${name}</b>${tbPips(lvl, U[k].length)}
+            <div class="tbu-fx">${lvl ? fx(lvl) : '<span class="tb-dim">még nincs</span>'}</div>${next ? `<div class="tbu-next">Köv.: ${fx(lvl + 1)}</div>` : ''}</div>
+            ${next ? (lead ? `<button class="bg-amber-600 tbu-btn" ${t.bank >= next.price ? '' : 'disabled'} onclick="if(confirm('${name}: fejlesztitek ${ftx(next.price)}-ért a kasszából?'))socket.emit('team_upgrade',{kind:'${k}'})">${ftx(next.price)}</button>` : `<span class="tbu-price">${ftx(next.price)}</span>`) : '<span class="tb-tag">MAX</span>'}</div>`;
     }).join('');
-    // 24 órás csapatakciók (v0.1.69)
-    const B = t.boostDefs || {}, bs = t.boosts || {}, now = Date.now();
+    return `<div class="tbs-lvl">Kassza: ${ftx(t.bank || 0)}</div>${cards}
+        ${lead ? '' : '<div class="tb-note">A fejlesztést a vezető vagy a helyettes veheti meg a kasszából. Neked is jár, amit a csapat megvett.</div>'}`;
+}
+// CSAPATAKCIÓK (a rádióárbocnál): 24 órás bónuszok
+function teamBoostsHtml(t) {
+    const B = t.boostDefs || {}, bs = t.boosts || {}, now = Date.now(), lead = t.role === 'owner' || t.role === 'officer';
     const left = (ms) => { const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return h ? `${h} ó ${m} p` : `${m} p`; };
-    const boosts = Object.entries(B).map(([k, b]) => {
+    const cards = Object.entries(B).map(([k, b]) => {
         const on = (bs[k] || 0) > now;
-        return `<div class="tb-card sm${on ? ' on' : ''}"><div class="tb-ic">${tbIc(k)}</div><div class="tb-main"><div class="tb-t">${tE(b.name)}${on ? `<span class="tb-tag live">MÉG ${left(bs[k] - now)}</span>` : ''}</div><div class="tb-next">${tE(b.desc)}, ${b.hours} órára</div></div>
-            ${lead ? `<button class="bg-amber-600 tb-btn side" ${t.bank >= b.price ? '' : 'disabled'} onclick="if(confirm('${tE(b.name)} ${ftx(b.price)}-ért a kasszából?${on ? ' (meghosszabbítja)' : ''}'))socket.emit('team_boost',{kind:'${k}'})">${on ? 'HOSSZABBÍT' : 'INDÍT'}<small>${ftx(b.price)}</small></button>` : `<div class="tb-price side">${ftx(b.price)}</div>`}</div>`;
+        return `<div class="tbu-card${on ? ' on live' : ''}"><span class="tbu-medal">${tbIc(k)}</span><div class="tbu-main"><b>${tE(b.name)}</b>${on ? `<span class="tb-tag live">MÉG ${left(bs[k] - now)}</span>` : ''}
+            <div class="tbu-fx">${tE(b.desc)}, ${b.hours} órára</div></div>
+            ${lead ? `<button class="bg-amber-600 tbu-btn" ${t.bank >= b.price ? '' : 'disabled'} onclick="if(confirm('${tE(b.name)} ${ftx(b.price)}-ért a kasszából?${on ? ' (meghosszabbítja)' : ''}'))socket.emit('team_boost',{kind:'${k}'})">${on ? 'HOSSZABBÍT' : 'INDÍT'}<small>${ftx(b.price)}</small></button>` : `<span class="tbu-price">${ftx(b.price)}</span>`}</div>`;
     }).join('');
-    return `${tbH('round-star', 'FEJLESZTÉSEK', `kassza: ${ftx(t.bank || 0)}`)}<div class="tb-grid">${cells}</div>
-        ${boosts ? `${tbH('flame', 'CSAPATAKCIÓK', '24 órára')}${boosts}` : ''}
-        ${lead ? '' : '<div class="tb-note">A fejlesztést és az akciót a vezető vagy a helyettes veheti meg a kasszából. Neked is jár, amit a csapat megvett.</div>'}`;
+    return `<div class="tbs-lvl">Kassza: ${ftx(t.bank || 0)}</div>${cards || '<div class="tb-note">Most nincs elérhető akció.</div>'}
+        ${lead ? '' : '<div class="tb-note">Az akciót a vezető vagy a helyettes indíthatja. Minden tagnak jár.</div>'}`;
 }
 // gyorsgombok a befizetéshez (v0.1.74): +10 e / +50 e / +100 e Ft, MIND = az összes készpénzed, TÖRÖL
 function teamDepAdd(v) {

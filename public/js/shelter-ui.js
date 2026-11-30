@@ -6,7 +6,8 @@ let shelterList = [];             // a környék menedékei (szervertől)
 const shelterMarkers = new Map(); // tulajdonos -> Leaflet jelölő
 let shelterClaimMode = false;     // "Menedék elfoglalása" mód: a következő épület-koppintás elfoglal
 let shelterClaimTarget = null;    // a megerősítésre váró épület
-let shelterTab = 'stash';
+let shelterTab = 'home'; // v0.1.79: a ház (jelenet) az alap nézet
+let shSheet = null;
 let shelterTimer = null;
 
 // ---------- Segédek ----------
@@ -252,7 +253,7 @@ function closeShelterModal() {
     if (modal) modal.classList.add('hidden');
     clearInterval(shelterTimer);
 }
-function setShelterTab(tab) { shelterTab = tab; renderShelterModal(); }
+function setShelterTab(tab) { shelterTab = tab; shSheet = null; renderShelterModal(); }
 
 function shelterCostHtml(req, sh) {
     return Object.entries(req || {}).map(([key, need]) => {
@@ -297,6 +298,30 @@ function shelterStructureCard(key, sh, near) {
         <div class="sg-sh-pips">${pips}</div>${nextInfo}</div><div class="sg-sh-act">${action}</div></div>`;
 }
 
+// ===== A MENEDÉK HÁZA (v0.1.79): a ház belseje felülről, a berendezésre koppintva felcsúszik a lapja =====
+const SH_SPOTS = { stash: [24, 46], workbench: [47, 22], bed: [67, 32], hearth: [73, 47], rain: [12, 64], barricade: [51.5, 78],
+    wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88] };
+const SH_SHORT = { stash: 'Raktár', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
+function shOpen(k) { shSheet = k; renderShelterModal(); }
+function shClose() { shSheet = null; renderShelterModal(); }
+function shelterSceneHtml(sh, near) {
+    const spots = Object.entries(SH_SPOTS).filter(([k]) => SurvivalShelter.STRUCTURES[k]).map(([k, [x, y]]) => {
+        const def = SurvivalShelter.STRUCTURES[k], lvl = SurvivalShelter.level(sh, k), max = SurvivalShelter.maxLevel(k);
+        const built = lvl > 0 || k === 'stash', building = sh.build && sh.build.key === k;
+        const pips = max > 0 ? `<span class="tb-pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span>` : '';
+        return `<button class="shs-spot${built ? ' built' : ' ghost'}${building ? ' busy' : ''}" style="left:${x}%;top:${y}%" onclick="shOpen('${k}')">
+            <span class="shs-medal"><img src="/images/shelter/s-${k}.webp" alt=""></span><span class="tbs-name">${SH_SHORT[k] || escapeAttr(def.name)}${pips}</span>${building ? '<i class="tbs-badge">ÉPÜL</i>' : ''}</button>`;
+    }).join('');
+    return `<div class="tbs-scene shs-scene"><div class="tbs-bg shs-bg"></div>${spots}</div>
+        <div class="sg-sh-hint">Koppints a berendezésre: ott építheted és fejlesztheted. A raktár a RAKTÁR fülön van.</div>
+        <div class="sg-sh-note"><b>VÉDELEM: ${SurvivalShelter.structureHp(sh)} PONT.</b> A falak, a barikád és a csapda védi a menedéket. Szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe.</div>`;
+}
+function shelterSheetHtml(sh, near, k) {
+    const def = SurvivalShelter.STRUCTURES[k]; if (!def) return '';
+    const extra = k === 'stash' ? `<button class="bg-emerald-800 tb-wide" onclick="shSheet=null;setShelterTab('stash')">RAKTÁR MEGNYITÁSA<small>${sh.stash.length} / ${SurvivalShelter.stashSlots(sh)} hely</small></button>` : '';
+    return `<div class="tbs-sheet-veil" onclick="shClose()"></div><div class="tbs-sheet"><div class="tbs-sheet-head"><span class="tbs-sheet-art"><img class="tbs-img" src="/images/shelter/s-${k}.webp" alt=""></span><div><b>${escapeAttr(def.name)}</b><small>A menedékedben</small></div><button class="tbs-x" onclick="shClose()">✕</button></div>
+        <div class="tbs-sheet-body">${shelterStructureCard(k, sh, near)}${extra}</div></div>`;
+}
 function renderShelterModal() {
     const body = document.getElementById('shelter-body');
     if (!body) return;
@@ -364,6 +389,8 @@ function renderShelterModal() {
             <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${inv.length} / ${player.maxInv || 10}</span></div>
             <div class="sg-sh-hint">Koppints egy tárgyra, vagy húzd fel a raktárba.</div>
             <div class="sg-sh-grid" data-drop="bag">${bag}</div>`;
+    } else if (shelterTab === 'home') {
+        html += shelterSceneHtml(sh, near);
     } else if (shelterTab === 'stations') {
         html += `<div class="sg-sh-sect"><span>ÁLLOMÁSOK</span><span></span></div>
             ${shelterStructureCard('workbench', sh, near)}${shelterStructureCard('smelter', sh, near)}${shelterStructureCard('bed', sh, near)}${shelterStructureCard('hearth', sh, near)}${shelterStructureCard('rain', sh, near)}${shelterStructureCard('generator', sh, near)}
@@ -374,6 +401,7 @@ function renderShelterModal() {
             <div class="sg-sh-note"><b>RAID-IDŐ:</b> a PvP frissítéssel szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe. A szerkezeti pontot (fal + barikád) kell lebontani hozzá.</div>`;
     }
     html += `<button class="sg-sh-link" onclick="startShelterClaim()">Költözés másik épületbe</button>`;
+    if (shelterTab === 'home' && shSheet) html += shelterSheetHtml(sh, near, shSheet);
     body.innerHTML = html;
 }
 

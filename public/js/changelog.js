@@ -2,6 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.79', date: '2026-11-30', title: 'Megújult csapatbázis és menedék', items: [
+            'A Bázis fül most egy tábor: középen a tábortűz, körülötte az épületek. Koppints bármelyikre, és alulról felcsúszik a saját lapja a szinttel, az anyagokkal és az építés gombbal.',
+            'A csapat-képességfa igazi fa lett: a csapatpontokból ágaznak ki a képességek, kerek jelvényekkel.',
+            'A fejlesztések a Parancsnoki sátorban, a 24 órás csapatakciók a Rádióárbocnál vannak.',
+            'A közös raktár gombja a csapat fejlécébe került, bármelyik fülről egy koppintással elérhető.',
+            'Minden csapatépületnek saját belső képe van a lapja tetején.',
+            'A saját menedéked is megújult: a MENEDÉK fülön felülről látod a házadat, és a berendezésre koppintva építheted és fejlesztheted a fekhelyet, a tűzhelyet, a műhelyt, a falakat és a többit.'
+        ] },
         { v: '0.1.78', date: '2026-11-30', title: 'Felszerelés a profilokon', items: [
             'Mások profilján is látod, mi van rajtuk: a Profil fülön ugyanazon az alakon jelenik meg a felszerelésük, és koppintásra elolvashatod, melyik tárgy mire jó.',
             'Ha nem szeretnéd, hogy lássák, a Profil szerkesztésénél elrejtheted a sajátodat.'
