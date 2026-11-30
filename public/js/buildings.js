@@ -185,6 +185,36 @@
     function isRetailType(type) { return RETAIL_TYPES.includes(type); }
 
     // Megjelenő név: típus + (OSM név, ha van)
+    // --- TERÜLETHASZNÁLAT (v0.1.70) ---
+    // Az iparterületen, a kereskedelmi övezetben stb. álló, közelebbről meg nem jelölt épület (building=yes, hangar, shed...)
+    // ne romos ház legyen, hanem a területhez illő épület. Épületenként mindig ugyanaz (az azonosítóból sorsoljuk).
+    const ZONE_LANDUSE = ['industrial', 'retail', 'commercial', 'railway', 'farmyard', 'military', 'construction', 'brownfield', 'garages'];
+    const GENERIC_BUILDINGS = ['yes', 'hangar', 'shed', 'roof', 'service', 'storage_tank', 'manufacture', 'construction', 'ruins', 'barn', 'farm_auxiliary', 'outbuilding', 'commercial', 'retail', 'office', 'industrial'];
+    const ZONE_MIX = {
+        industrial: [['Elhagyatott raktár', 40], ['Ipari létesítmény / Gyár', 30], ['Autóbontó / Roncstelep', 10], ['Garázs', 10], ['Elektromos Alállomás / Trafóház', 5], ['Autószerviz / Gumis', 5]],
+        brownfield: [['Ipari létesítmény / Gyár', 45], ['Elhagyatott raktár', 35], ['Autóbontó / Roncstelep', 20]],
+        construction: [['Elhagyatott raktár', 50], ['Garázs', 30], ['Ipari létesítmény / Gyár', 20]],
+        garages: [['Garázs', 80], ['Autóbontó / Roncstelep', 20]],
+        retail: [['Üzlet / Bolt', 55], ['Diszkont / Áruház', 15], ['Ruházati bolt', 10], ['Élelmiszerbolt', 10], ['Elhagyatott raktár', 10]],
+        commercial: [['Üzlet / Bolt', 40], ['Elhagyatott raktár', 25], ['Bíróság / Ügyvédi Iroda', 15], ['Autószerviz / Gumis', 10], ['Garázs', 10]],
+        railway: [['Vasútállomás / Rendezőpályaudvar', 50], ['Elhagyatott raktár', 35], ['Elektromos Alállomás / Trafóház', 15]],
+        farmyard: [['Mezőgazdasági Géptelep / Téesz', 45], ['Állatfarm / Lovarda', 35], ['Malom / Gabonasiló', 10], ['Garázs', 10]],
+        military: [['Katonai bázis', 70], ['Elhagyatott Katonai Ellenőrzőpont / Blokád', 20], ['Kormányzati Bunker / Óvóhely', 10]]
+    };
+    function zoneEligible(type, tags) {
+        if (type !== DEFAULT_TYPE) return false;
+        const b = tags && tags.building;
+        if (!b || !GENERIC_BUILDINGS.includes(b)) return false; // lakóház (house, residential, apartments...) marad
+        return !(tags.shop || tags.amenity);
+    }
+    function zoneType(landuse, seed) {
+        const mix = ZONE_MIX[landuse]; if (!mix) return null;
+        let h = 2166136261; const s = String(seed); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+        let r = (h >>> 0) % 100;
+        for (const [t, w] of mix) { if (r < w) return BUILDING_TYPES[t] ? t : null; r -= w; }
+        return null;
+    }
+
     function displayName(type, tags) {
         return tags && typeof tags.name === 'string' && tags.name ? `${type} (${tags.name})` : type;
     }
@@ -263,7 +293,9 @@
     const STATION_CHANCE = { workshop: 20, smelter: 12 }; // százalék
     function idHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
     // KERESKEDŐ (v0.1.53): a piacon mindig, néhány benzinkúton, pályaudvaron, plázában, motelben is (az azonosítóból)
-    const TRADER_CHANCE = { 'Piac / Vásárcsarnok': 100, 'Vasútállomás / Rendezőpályaudvar': 35, 'Bevásárlóközpont / Pláza': 40, 'Motel / Kamionos pihenő': 25, 'Benzinkút / Kút': 15 };
+    // v0.1.67: kisebb településeken is legyen kereskedő (városháza, boltok)
+    const TRADER_CHANCE = { 'Piac / Vásárcsarnok': 100, 'Városháza / Polgármesteri Hivatal': 60, 'Bevásárlóközpont / Pláza': 40, 'Vasútállomás / Rendezőpályaudvar': 35, 'Diszkont / Áruház': 30,
+        'Motel / Kamionos pihenő': 25, 'Barkácsáruház': 20, 'Benzinkút / Kút': 15, 'Élelmiszerbolt': 12, 'Kisbolt / Trafik': 10, 'Üzlet / Bolt': 10, 'Ruházati bolt': 10 };
     function traderAt(b) { return !!(b && b.id && TRADER_CHANCE[b.type] && idHash(b.id + ':trader') % 100 < TRADER_CHANCE[b.type]); }
     function isBank(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].bank); }
     function isHospital(type) { return type === 'Kórház'; } // orvos (v0.1.57)
@@ -375,7 +407,7 @@
     const api = {
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
-        buildingId, parseBuildingId, classifyBuilding, displayName, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, isBank, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
+        buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, isBank, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,
         CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance
     };

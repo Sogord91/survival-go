@@ -157,7 +157,7 @@ function setup(ctx) {
     }
 
     // ---------- CSAPATOK (teams.js, v0.1.22) ----------
-    const teams = require('./teams').setup({ PlayerModel, activePlayers, Admin, weekKey, seasonMonth, reward, notify, emitTo, TeamModel, withPlayer, sendPlayerState, premium: ctx.premium });
+    const teams = require('./teams').setup({ PlayerModel, activePlayers, Admin, weekKey, seasonMonth, reward, notify, emitTo, TeamModel, withPlayer, sendPlayerState, premium: ctx.premium, itemDatabase });
     const onWalk = (u, m) => teams.onWalk(u, m);
     // ---------- JÁTÉKOSPROFIL (profile.js, v0.1.25) ----------
     const profile = require('./profile').setup({ PlayerModel, activePlayers, Admin, teams, FriendModel, pairId, seasonMonth, xpForLevel: ctx.xpForLevel || ((L) => 50 * Math.max(1, L || 1) * (Math.max(1, L || 1) - 1)) });

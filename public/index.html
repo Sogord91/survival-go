@@ -555,6 +555,29 @@
         .sg-tm-head.big { padding: 10px; background: rgba(0,0,0,.35); border: 1px solid rgba(217,197,138,.4); }
         .sg-tm-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 8px 0; }
         .sg-tm-sub.four { grid-template-columns: repeat(4, 1fr); }
+        .sg-tm-sub.five { grid-template-columns: repeat(5, 1fr); }
+        .sg-tbase { display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 2px 4px rgba(0,0,0,.8)); }
+        .sg-tbase > span:last-child { margin-top: 1px; padding: 0 5px; font: 800 10px var(--sg-font); letter-spacing: .06em; color: #f3e6bf; background: rgba(20,22,15,.9); border: 1px solid #8a7a4a; }
+        .sg-tbase.mine > span:last-child { color: #1b1d14; background: #e9c45a; border-color: #fff3c4; }
+        .sg-tm-basehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 8px; padding: 8px; background: rgba(0,0,0,.3); border: 1px solid rgba(217,197,138,.35); font: 500 12px var(--sg-font); color: #bdb8a8; }
+        .sg-tm-basehead b { display: block; color: var(--sg-thread); font-size: 13px; } .sg-tm-basehead small { color: #9c9786; }
+        .sg-tm-basehead button, .sg-tm-struct button, .sg-tm-skill button, .sg-tm-note button.ok { padding: 6px 9px; font: 800 10px var(--sg-font); letter-spacing: .05em; color: var(--sg-thread); background: #5a6b2c; border: 1px solid #8fa84a; white-space: nowrap; }
+        .sg-tm-struct button:disabled, .sg-tm-skill button:disabled { opacity: .4; }
+        .sg-tm-struct { position: relative; margin: 6px 0; padding: 8px; background: rgba(0,0,0,.25); border: 1px solid rgba(217,197,138,.22); font: 500 12px/1.35 var(--sg-font); color: #bdb8a8; }
+        .sg-tm-struct.on { border-color: rgba(143,168,74,.7); }
+        .sg-tm-struct b { color: var(--sg-thread); } .sg-tm-struct b small { color: #c9b98a; font-size: 10px; margin-left: 4px; }
+        .sg-tm-struct > button { position: absolute; right: 8px; top: 8px; }
+        .sg-tm-next { margin-top: 3px; color: #9c9786; font-size: 11px; padding-right: 60px; }
+        .sg-tm-req { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+        .sg-tm-req span { padding: 2px 6px; font-size: 10.5px; border: 1px solid rgba(217,197,138,.25); background: rgba(0,0,0,.25); }
+        .sg-tm-req span.ok { border-color: #6f8a3a; color: #c7dd7d; } .sg-tm-req span.miss { border-color: #8a4a3a; color: #e3a27a; }
+        .sg-tm-req i { font-style: normal; opacity: .7; }
+        .sg-tm-skill { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; padding: 7px 8px; background: rgba(0,0,0,.25); border: 1px solid rgba(217,197,138,.22); font: 500 12px/1.35 var(--sg-font); color: #bdb8a8; }
+        .sg-tm-skill.on { border-color: rgba(143,168,74,.6); }
+        .sg-tm-skill b { color: var(--sg-thread); } .sg-tm-skill small { display: block; color: #9c9786; font-size: 11px; }
+        .sg-tm-pips { display: inline-flex; gap: 3px; vertical-align: middle; } .sg-tm-pips i { width: 9px; height: 9px; border: 1px solid #8fa84a; transform: rotate(45deg); display: inline-block; margin: 0 2px; }
+        .sg-tm-pips i.on { background: #b5d77a; }
+        .sg-tm-tp { color: #e9c45a; }
         .sg-tm-sub button span { display: block; font-size: 15px; letter-spacing: 0; margin-bottom: 1px; }
         .sg-tm-sub button { position: relative; padding: 6px 2px; background: rgba(0,0,0,.3); border: 1px solid rgba(21,23,15,.9); border-bottom: 2px solid transparent; color: var(--sg-muted); font: 800 10px var(--sg-font); letter-spacing: .04em; text-transform: uppercase; }
         .sg-tm-sub button.on { background: rgba(0,0,0,.5); border-bottom-color: var(--sg-gold); color: var(--sg-thread); }
@@ -583,6 +606,13 @@
         .sg-tm-q > small b { color: #e3a27a; } .sg-tm-q > small b.ok { color: #9fc77a; }
         .sg-tm-q > small { display: block; font: 500 12px/1.3 var(--sg-font); margin-top: 3px; }
         .sg-tm-note { margin: 6px 0; font: 500 12px/1.4 var(--sg-font); color: #bdb8a8; }
+        .sg-tm-note button { margin-left: 4px; padding: 3px 7px; font: 800 10px var(--sg-font); letter-spacing: .05em; color: var(--sg-thread); background: #5a6b2c; border: 1px solid #8fa84a; }
+        .sg-tm-boost { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; padding: 7px 8px; background: rgba(0,0,0,.25); border: 1px solid rgba(217,197,138,.25); font: 500 12px/1.35 var(--sg-font); color: #bdb8a8; }
+        .sg-tm-boost.on { border-color: #8fa84a; background: rgba(90,107,44,.25); }
+        .sg-tm-boost b { color: var(--sg-thread); } .sg-tm-boost small { display: block; color: #9c9786; }
+        .sg-tm-bon { color: #b5d77a; font-weight: 700; font-size: 11px; margin-top: 2px; }
+        .sg-tm-boost button { flex: none; padding: 6px 8px; font: 800 10px var(--sg-font); letter-spacing: .05em; color: var(--sg-thread); background: #5a6b2c; border: 1px solid #8fa84a; white-space: nowrap; }
+        .sg-tm-stash { display: block; width: 100%; margin: 4px 0 8px; padding: 9px 10px; font: 800 12px var(--sg-font); letter-spacing: .08em; color: var(--sg-thread); background: #5a6b2c; border: 1px solid #8fa84a; cursor: pointer; }
         .sg-tm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
         .sg-tm-stats div { padding: 8px 4px; text-align: center; background: rgba(0,0,0,.3); border: 1px solid rgba(21,23,15,.9); }
         .sg-tm-stats b { display: block; font: 900 18px var(--sg-font); color: var(--sg-gold); }
@@ -2269,6 +2299,7 @@
     <script src="js/teams.js"></script>
     <script src="js/prices.js"></script>
     <script src="js/social-ui.js"></script>
+    <script src="js/teambase.js"></script>
     <script src="js/teams-ui.js"></script>
     <script src="js/qr-ui.js"></script>
     <script src="js/partners-ui.js"></script>

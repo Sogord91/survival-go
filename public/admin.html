@@ -388,6 +388,7 @@ body.embed header h1 { font-size: 15px; }
     <div class="grid two">
       <div class="card" style="grid-column:1/-1"><h3>Pénzkészlet a játékban (készpénz + bank, 6 óránként)</h3><div id="eco-chart"></div><p class="muted">Ha a görbe meredeken nő, több pénz jön be, mint amennyi elfolyik: érdemes drágítani vagy a kereskedő keretén szigorítani.</p></div>
       <div class="card" style="grid-column:1/-1"><h3>Pénzmozgás az elmúlt 7 napban</h3><div id="eco-flows"></div></div>
+      <div class="card" style="grid-column:1/-1"><h3>Banki átutalások (7 nap)</h3><div id="eco-transfer"></div><p class="muted">Piros: valószínű több fiókos pénzgyűjtés (3+ különböző küldő egy címzettnek, vagy friss fiók utal). Sárga: nagy összeg (2 000 000 Ft felett) vagy ugyanaz a pár 5+ alkalommal. A gyanú nem bizonyíték, nézd meg a játékost.</p></div>
       <div class="card"><h3>Zóna ládák (7 nap)</h3><div id="eco-crates"></div></div>
       <div class="card"><h3>Új rendszerek most</h3><div id="eco-sys"></div></div>
       <div class="card"><h3>Vérdíjak</h3><div id="eco-bounty"></div></div>
@@ -449,7 +450,7 @@ function applyPerms() {
   $('me-role').textContent = `${ME.username} · ${r ? r.name : ''}`; $('me-role').style.borderColor = r ? r.color : ''; $('me-role').style.color = r ? r.color : '';
 }
 const SLOT_HU = { weapon: 'Elsődleges fegyver', secondary: 'Másodlagos fegyver', melee: 'Közelharci', helmet: 'Sisak', torso: 'Felső', armor: 'Mellény', legs: 'Nadrág', shoes: 'Cipő', backpack: 'Hátizsák' };
-const EV_NAMES = { register: '🆕 regisztrált', login: '🔌 belépett', level_up: '⬆️ szintet lépett', death: '💀 meghalt', combat_won: '⚔️ harcot nyert', loot: '🏚 átkutatott egy épületet', craft: '🔧 barkácsolt', respawn: '♻️ újrakezdte', admin: '🛠️ admin'};
+const EV_NAMES = { register: '🆕 regisztrált', login: '🔌 belépett', level_up: '⬆️ szintet lépett', death: '💀 meghalt', combat_won: '⚔️ harcot nyert', loot: '🏚 átkutatott egy épületet', craft: '🔧 barkácsolt', respawn: '♻️ újrakezdte', admin: '🛠️ admin', transfer: '🏦 utalt', transfer_in: '🏦 utalást kapott', trade: '🤝 cserélt'};
 
 function toast(text, err) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (err ? ' err' : ''); clearTimeout(m._t); m._t = setTimeout(() => m.classList.add('hidden'), 5000); }
 async function api(url, opts) {
@@ -760,6 +761,14 @@ function renderEco() {
   const fl = E.flows || [];
   $('eco-flows').innerHTML = fl.length ? '<table><tr><th>Mire / honnan</th><th class="n">Alkalom</th><th class="n">Játékos</th><th class="n">Összeg</th></tr>' + fl.map(f => `<tr><td>${esc(f.name)}</td><td class="n">${fmt(f.n)}</td><td class="n">${fmt(f.users)}</td><td class="n" style="color:${f.sum < 0 ? '#e88' : '#8fd14a'}">${f.sum > 0 ? '+' : ''}${ftx(f.sum)}</td></tr>`).join('')
     + `<tr><td><b>Egyenleg</b> (+ játékosokhoz jutott, − elfolyt)</td><td></td><td></td><td class="n"><b>${ftx(fl.reduce((a, f) => a + f.sum, 0))}</b></td></tr></table>` : '<p class="muted">Még nincs adat (a v0.1.63-tól gyűlik).</p>';
+  const X = E.transfers || { n: 0, sum: 0, fees: 0, users: 0, alerts: [], recent: [], senders: [], receivers: [] };
+  const who = n => `<a href="#" onclick="openPlayer('${esc(n)}');return false">${esc(n)}</a>`;
+  const ptab = (rows, lbl) => rows.length ? `<table><tr><th>${lbl}</th><th class="n">Db</th><th class="n">Partner</th><th class="n">Összeg</th></tr>` + rows.map(r => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td>${esc(r.name)}</td><td class="n">${r.n}</td><td class="n">${r.peers}</td><td class="n">${ftx(r.sum)}</td></tr>`).join('') + '</table>' : '<p class="muted">–</p>';
+  $('eco-transfer').innerHTML = !X.n ? '<p class="muted">Az elmúlt 7 napban nem volt átutalás.</p>' :
+    `<div class="grid cards" style="margin-bottom:10px">${kpi(fmt(X.n), 'utalás')}${kpi(ftx(X.sum), 'átutalt összeg')}${kpi(ftx(X.fees), 'díj (elfolyt)')}${kpi(fmt(X.users), 'küldő játékos')}${kpi(fmt(X.alerts.length), 'gyanús jel')}</div>`
+    + (X.alerts.length ? '<h4>Gyanús minták</h4><table><tr><th></th><th>Címzett</th><th>Mi történt</th><th class="n">Összeg</th></tr>' + X.alerts.map(a => `<tr><td><span class="pill ${a.level === 'red' ? 'red' : 'gold'}">${a.level === 'red' ? 'erős' : 'figyelj'}</span></td><td>${who(a.who)}</td><td>${esc(a.text)}${a.t ? ` <span class="muted">(${new Date(a.t).toLocaleString('hu-HU')})</span>` : ''}</td><td class="n">${ftx(a.amount)}</td></tr>`).join('') + '</table>' : '<p class="muted">Nincs gyanús minta.</p>')
+    + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"><div><h4>Legtöbbet küldték</h4>${ptab(X.senders, 'Küldő')}</div><div><h4>Legtöbbet kapták</h4>${ptab(X.receivers, 'Címzett')}</div></div>`
+    + '<h4>Legutóbbi utalások</h4><table><tr><th>Mikor</th><th>Küldő</th><th>Címzett</th><th class="n">Összeg</th><th class="n">Díj</th></tr>' + X.recent.map(r => `<tr><td>${new Date(r.t).toLocaleString('hu-HU')}</td><td>${who(r.from)}</td><td>${who(r.to)}</td><td class="n">${ftx(r.amount)}</td><td class="n muted">${ftx(r.fee)}</td></tr>`).join('') + '</table>';
   const c = E.crates || {}, ct = (c.common || 0) + (c.rare || 0) + (c.epic || 0) + (c.legend || 0);
   $('eco-crates').innerHTML = `<table><tr><td>Kinyitva</td><td class="n">${ct}</td></tr><tr><td>Alap</td><td class="n">${c.common || 0}</td></tr><tr><td>Ritka</td><td class="n">${c.rare || 0}</td></tr><tr><td>Nagyon ritka</td><td class="n">${c.epic || 0}</td></tr><tr><td>Csak ládából</td><td class="n">${c.legend || 0}</td></tr></table>`
     + ((E.legends || []).length ? '<h4>„Csak ládából” nyertesek</h4><table>' + E.legends.map(l => `<tr><td>${new Date(l.t).toLocaleString('hu-HU')}</td><td>${esc(l.user)}</td><td>${esc(l.item)}</td></tr>`).join('') + '</table>' : '');
@@ -773,7 +782,7 @@ function renderEco() {
   const B = S.bounties || [];
   $('eco-bounty').innerHTML = B.length ? '<table><tr><th>Név</th><th class="n">Vérdíj</th><th>Most</th></tr>' + B.map(b => `<tr class="click" onclick="openPlayer('${esc(b.name)}')"><td>${esc(b.name)}</td><td class="n">${ftx(b.bounty)}</td><td>${b.bandit ? '<span class="pill red">bandita</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="muted">Senki fején nincs vérdíj.</p>';
   const T = S.teams || [];
-  $('eco-teams').innerHTML = T.length ? '<table><tr><th>Csapat</th><th class="n">Kassza</th><th class="n">Raktár</th><th class="n">Bónusz</th></tr>' + T.map(t => `<tr><td>[${esc(t.tag)}] ${esc(t.name)}</td><td class="n">${ftx(t.bank)}</td><td class="n">${t.stash ? `${t.stash}. szint (${t.items} tárgy)` : '–'}</td><td class="n">${t.bonus ? `${t.bonus}. szint` : '–'}</td></tr>`).join('') + '</table>' : '<p class="muted">Nincs csapat.</p>';
+  $('eco-teams').innerHTML = T.length ? '<table><tr><th>Csapat</th><th class="n">Kassza</th><th class="n">Raktár</th><th class="n">Küld.</th><th class="n">XP</th><th class="n">Felder.</th><th class="n">Kedv.</th><th>Most fut</th><th>Bázis</th><th class="n">Pont / képesség</th></tr>' + T.map(t => `<tr><td>[${esc(t.tag)}] ${esc(t.name)}</td><td class="n">${ftx(t.bank)}</td><td class="n">${t.stash ? `${t.stash}. (${t.items} tárgy)` : '–'}</td><td class="n">${t.bonus || '–'}</td><td class="n">${t.xp || '–'}</td><td class="n">${t.loot || '–'}</td><td class="n">${t.discount || '–'}</td><td>${(t.boosts || []).map(b => `<span class="pill on">${esc(b)}</span>`).join('') || '<span class="muted">–</span>'}</td><td>${t.base === null || t.base === undefined ? '<span class="muted">nincs</span>' : esc(t.base)}</td><td class="n">${t.tp || 0} / ${t.skills || 0}</td></tr>`).join('') + '</table><p class="muted">A számok a fejlesztés szintjét mutatják (Küld. = csapatküldetés-bónusz, Felder. = kevesebb üres épület, Kedv. = szolgáltatáskedvezmény).</p>' : '<p class="muted">Nincs csapat.</p>';
   $('eco-en').innerHTML = '<table><tr><th>Ellenfél</th><th class="n">Legyőzve</th><th class="n">Játékost ölt</th></tr>' + OV.enemies.map(e => `<tr><td>${esc(e.name)}</td><td class="n">${e.killed}</td><td class="n">${e.killedPlayers}</td></tr>`).join('') + '</table>';
   $('eco-items').innerHTML = '<table><tr><th>Tárgy</th><th>Kulcs</th><th class="n">Darab</th></tr>' + OV.economy.topItems.map(i => `<tr><td>${esc(i.name)}</td><td class="muted mono">${esc(i.key)}</td><td class="n">${fmt(i.count)}</td></tr>`).join('') + '</table>';
 }
@@ -787,6 +796,8 @@ function evLine(e) {
   else if (e.type === 'combat_won') extra = d.enemy ? `(${d.enemy})` : '';
   else if (e.type === 'admin') extra = `${d.action || ''} ${d.target || ''}`;
   else if (e.type === 'register' && d.early) extra = '★ korai túlélő';
+  else if (e.type === 'transfer') extra = `${ftx(d.amount || 0)} → ${d.to || '?'} (díj ${ftx(d.fee || 0)})`;
+  else if (e.type === 'transfer_in') extra = `${ftx(d.amount || 0)} ← ${d.from || '?'}`;
   return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || '')}</b> ${EV_NAMES[e.type] || esc(e.type)} <span class="muted">${esc(extra)}</span></div>`;
 }
 async function loadLog() {
@@ -1310,7 +1321,7 @@ async function openTeam(id, quiet) {
       <div class="card"><h3>E heti csapatküldetések (${esc(t.week)})</h3>${t.quests.map(q => hbar(`${q.icon} ${esc(q.title)}`, q.progress, q.target, `${q.div > 1 ? (q.progress / q.div).toFixed(1) : q.progress} / ${q.div > 1 ? q.target / q.div : q.target}${q.done ? ' ✓' : ''}`, q.done ? 'var(--green)' : 'var(--gold)')).join('')}
         <h3 style="margin-top:10px">Jelentkezők (${t.requests.length})</h3>${t.requests.length ? '<table>' + t.requests.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${r.level}. szint</td><td>${tAgo(r.t)}</td><td>${esc(r.msg || '')}</td></tr>`).join('') + '</table>' : '<p class="muted">nincs</p>'}
         ${t.invites.length ? `<p class="muted">Meghívottak: ${t.invites.map(esc).join(', ')}</p>` : ''}</div>
-      <div class="card"><h3>Csapatkassza: ${ftx(t.bank)}</h3>${mod ? `<div class="row" style="gap:6px;margin-bottom:6px"><input id="tb-amt" type="number" placeholder="± összeg" style="width:110px"><button class="btn ghost" style="padding:3px 8px" onclick="teamBank('${esc(id)}')">JÓVÁÍRÁS / LEVONÁS</button></div>` : ''}
+      <div class="card"><h3>Csapatkassza: ${ftx(t.bank)}</h3>${mod ? `<div class="row" style="gap:6px;margin-bottom:6px"><input id="tb-amt" type="number" step="1000" placeholder="± összeg (Ft)" style="width:130px"><button class="btn ghost" style="padding:3px 8px" onclick="teamBank('${esc(id)}')">JÓVÁÍRÁS / LEVONÁS</button></div>` : ''}
         <div style="max-height:220px;overflow-y:auto">${(t.bankLog || []).length ? t.bankLog.map(l => `<div style="padding:2px 0"><span class="muted">${new Date(l.t).toLocaleString('hu-HU')}</span> <b style="color:${l.amount >= 0 ? 'var(--green)' : '#e3a27a'}">${l.amount >= 0 ? '+' : ''}${ftx(l.amount)}</b> ${esc(l.what)}${l.who ? ' · ' + esc(l.who) : ''}</div>`).join('') : '<p class="muted">Még nem volt mozgás.</p>'}</div>
         <p class="muted">Ingyenes első alkalmak felhasználva: ${Object.keys(t.free || {}).filter(k => t.free[k]).join(', ') || 'egyik sem'} · e heti küldetéscsere: ${t.rerolls || 0}</p></div>
       <div class="card" style="grid-column:1/-1"><h3>Csevegés (összesen ${fmt(t.chatTotal || t.chat.length)} üzenet)</h3>
@@ -1323,7 +1334,7 @@ async function openTeam(id, quiet) {
   if (!quiet) $('team-detail').scrollIntoView({ behavior: 'smooth' });
 }
 async function teamBank(id) {
-  const v = Math.round(+$('tb-amt').value || 0); if (!v) return;
+  const v = U($('tb-amt').value); if (!v) return; // Ft-ban írja be (v0.1.68)
   if (!confirm(`${v > 0 ? 'Jóváírsz' : 'Levonsz'} ${ftx(Math.abs(v))}-ot a csapatkasszában?`)) return;
   const d = await api('/api/admin/team/' + encodeURIComponent(id), { method: 'POST', body: { action: 'bank_add', amount: v } });
   toast(d.message); loadTeams();

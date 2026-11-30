@@ -138,12 +138,13 @@ function teamEmblemPicker(d, fn) {
 function teamInHtml(st) {
     const t = st.team, lead = t.role === 'owner' || t.role === 'officer';
     const unread = teamChatUnread(st), reqs = (t.requests || []).length;
-    const subs = [['home', '🏕️', 'Csapat'], ['members', '👥', 'Tagok'], ['chat', '💬', 'Csevegés', unread], ['manage', '⚙️', lead ? 'Kezelés' : 'Meghívás', reqs]];
+    const subs = [['home', '🏕️', 'Csapat'], ['base', '🏰', 'Bázis'], ['members', '👥', 'Tagok'], ['chat', '💬', 'Csevegés', unread], ['manage', '⚙️', lead ? 'Kezelés' : 'Meghívás', reqs]];
     let h = `<div class="sg-tm-head big">${teamEmblemHtml(t.emblem, 64)}<div><b>[${tE(t.tag)}] ${tE(t.name)}</b><small>${t.members.length} / ${t.max} tag · ${t.points} szezonpont a hónapban · ${TM() ? TM().ROLES[t.role] : ''}</small>${t.desc ? `<em>${tE(t.desc)}</em>` : ''}</div></div>`;
-    h += `<div class="sg-tm-sub four">${subs.map(([k, ic, n, b]) => `<button class="${teamSub === k ? 'on' : ''}" onclick="teamSubSet('${k}')"><span>${ic}</span>${n}${b ? `<i class="sg-tm-dot">${b > 1 ? b : ''}</i>` : ''}</button>`).join('')}</div>`;
+    h += `<div class="sg-tm-sub five">${subs.map(([k, ic, n, b]) => `<button class="${teamSub === k ? 'on' : ''}" onclick="teamSubSet('${k}')"><span>${ic}</span>${n}${b ? `<i class="sg-tm-dot">${b > 1 ? b : ''}</i>` : ''}</button>`).join('')}</div>`;
     if (teamSub === 'members') h += teamMembersHtml(st);
     else if (teamSub === 'chat') h += teamChatHtml(st);
     else if (teamSub === 'manage') h += lead ? teamManageHtml(st) : teamInviteHtml(st);
+    else if (teamSub === 'base') h += teamBaseHtml(st);
     else h += teamHomeHtml(st);
     return h;
 }
@@ -181,7 +182,55 @@ function teamBankHtml(st) {
     return `<div class="sg-so-h">🏦 CSAPATKASSZA</div><div class="sg-tm-bank"><div class="sg-tm-bal"><b>${ftx(t.bank || 0)}</b><small>a csapat közös pénze</small></div>
         <div class="sg-so-add"><input id="tm-dep" type="number" min="${(r.depositMin || 10) * 100}" step="1000" placeholder="Összeg (Ft)"><button class="ok" onclick="teamDeposit()">BEFIZETEK</button></div>
         <small class="sg-so-muted">Bárki befizethet, kivenni nem lehet: a vezetők a csapatra költik (új címer, átnevezés, másik küldetés). Minden kész csapatküldetésért +${ftx(r.bankQuest || 50)}, mind a háromért még +${ftx(r.bankAll || 100)} kerül a kasszába.</small>
-        ${log ? `<div class="sg-tm-blog">${log}</div>` : ''}</div>${teamUpgradesHtml(t)}`;
+        ${log ? `<div class="sg-tm-blog">${log}</div>` : ''}</div><div class="sg-tm-note">A kasszából bázist építhettek, fejleszthettek és csapatakciót indíthattok: <button class="ok" onclick="teamSubSet('base')">🏰 BÁZIS ÉS FEJLESZTÉSEK</button></div>`;
+}
+// CSAPATBÁZIS ÉS KÉPESSÉGFA (v0.1.71): külön fül – bázis, épületek, csapatpontok, kasszás fejlesztések, csapatakciók
+function teamBaseDist(b) {
+    const pos = typeof playerMarker !== 'undefined' && playerMarker ? playerMarker.getLatLng() : null;
+    if (!pos || !b) return null;
+    const R = 6371000, r = (x) => x * Math.PI / 180;
+    const h = Math.sin(r(b.lat - pos.lat) / 2) ** 2 + Math.cos(r(pos.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - pos.lng) / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+}
+function teamBaseShow() {
+    const t = socialState && socialState.team; if (!t || !t.base || typeof map === 'undefined') return;
+    closeSocial(); map.setView([t.base.lat, t.base.lng], Math.max(map.getZoom(), 17));
+}
+function teamBaseHtml(st) {
+    const t = st.team, TB = window.SurvivalTeamBase; if (!TB) return '';
+    const lead = t.role === 'owner' || t.role === 'officer', b = t.base, have = t.stashHave || {};
+    const iname = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] ? itemDatabase[k].name : k);
+    let h = `<div class="sg-so-h">🏰 CSAPATBÁZIS</div>`;
+    if (!b) {
+        h += `<div class="sg-tm-note">A csapatnak még nincs bázisa. A bázis egy saját hely a térképen: itt építhettek <b>csapattárolót</b>, <b>műhelyt</b>, <b>kohót</b>, <b>gyengélkedőt</b> és <b>csapdakertet</b>. Ahol most állsz, oda kerül (legalább ${TB.MIN_DIST} m-re más csapat bázisától).</div>`
+            + (lead ? `<button class="ok sg-tm-stash" onclick="if(confirm('Ide alapítjátok a csapatbázist ${ftx(TB.FOUND)}-ért a kasszából?'))socket.emit('team_base_found')">🏰 BÁZIS ALAPÍTÁSA ITT · ${ftx(TB.FOUND)}</button>` : '<small class="sg-so-muted">A bázist a vezető vagy a helyettes alapíthatja.</small>');
+    } else {
+        const d = teamBaseDist(b), at = d !== null && d <= TB.RANGE;
+        const moveOk = Date.now() - (b.movedAt || b.at) >= TB.MOVE_DAYS * 86400000;
+        h += `<div class="sg-tm-basehead"><div><b>${at ? '📍 A bázison vagy' : d !== null ? `${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m'} innen` : 'A térképen jelölve'}</b><small>Alapítva: ${new Date(b.at).toLocaleDateString('hu-HU')}</small></div><button class="ok" onclick="teamBaseShow()">🗺 TÉRKÉPEN</button></div>`;
+        h += Object.entries(TB.STRUCT).map(([k, s]) => {
+            const lvl = TB.level(b, k), next = s.levels[lvl], cur = lvl ? s.levels[lvl - 1] : null;
+            const blocked = Object.entries(s.requires || {}).find(([rk, n]) => TB.level(b, rk) < n);
+            const reqs = next ? Object.entries(next.req).map(([rk, n]) => `<span class="${(have[rk] || 0) >= n ? 'ok' : 'miss'}">${n}× ${tE(iname(rk))} <i>(${have[rk] || 0})</i></span>`).join('') : '';
+            const can = next && !blocked && t.bank >= next.price && Object.entries(next.req).every(([rk, n]) => (have[rk] || 0) >= n);
+            return `<div class="sg-tm-struct${lvl ? ' on' : ''}"><div class="sg-tm-sh"><b>${s.icon} ${tE(s.name)}${s.levels.length > 1 ? ` <small>${lvl} / ${s.levels.length}</small>` : lvl ? ' <small>kész</small>' : ''}</b>${cur ? `<div class="sg-tm-bon">${tE(cur.desc)}</div>` : ''}</div>
+                ${next ? `<div class="sg-tm-next">${lvl ? 'Következő: ' : ''}${tE(next.desc)}${blocked ? ` · előbb kell: ${tE(TB.STRUCT[blocked[0]].name)}` : ''}</div><div class="sg-tm-req">${reqs}<span class="${t.bank >= next.price ? 'ok' : 'miss'}">${ftx(next.price)} a kasszából</span></div>
+                ${lead ? `<button class="ok" ${can ? '' : 'disabled'} onclick="if(confirm('Megépítitek: ${tE(s.name)}? Az anyag a közös raktárból fogy.'))socket.emit('team_base_build',{key:'${k}'})">ÉPÍT</button>` : ''}` : '<div class="sg-tm-next">Teljesen kiépítve.</div>'}</div>`;
+        }).join('');
+        h += `<small class="sg-so-muted">Az épületek anyaga a <b>közös raktárból</b> fogy: tegyétek be, ami kell. A műhely és a kohó a bázison áll a barkácsoláshoz (koppints a Barkácsban a receptre, amikor a bázison vagy). A csapdakert fogása magától a közös raktárba kerül.</small>`;
+        if (lead) h += `<div class="sg-tm-note">Költöztetés ide, ahol most állsz: ${ftx(TB.MOVE)} · ${TB.MOVE_DAYS} naponta egyszer ${moveOk ? `<button class="ok" onclick="if(confirm('Ide költöztetitek a bázist ${ftx(TB.MOVE)}-ért? Az épületek megmaradnak.'))socket.emit('team_base_move')">KÖLTÖZTETÉS</button>` : `· legközelebb ${new Date((b.movedAt || b.at) + TB.MOVE_DAYS * 86400000).toLocaleDateString('hu-HU')}`}</div>`;
+    }
+    // képességfa
+    h += `<div class="sg-so-h">🌳 CSAPAT-KÉPESSÉGFA · <b class="sg-tm-tp">${t.tp || 0} csapatpont</b></div>`;
+    h += Object.entries(TB.SKILLS).map(([k, s]) => {
+        const lvl = TB.skillLevel(t.skills, k), cost = TB.SKILL_COST[lvl];
+        const pips = Array.from({ length: s.max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+        return `<div class="sg-tm-skill${lvl ? ' on' : ''}"><div><b>${s.icon} ${tE(s.name)}</b> <span class="sg-tm-pips">${pips}</span><small>${lvl ? `Most: ${tE(s.text(lvl * s.per))}` : 'Még nincs'}${lvl < s.max ? ` · következő: ${tE(s.text((lvl + 1) * s.per))}` : ''}</small></div>
+            ${lvl < s.max ? (lead ? `<button class="ok" ${(t.tp || 0) >= cost ? '' : 'disabled'} onclick="socket.emit('team_skill',{key:'${k}'})">+ ${cost} PONT</button>` : `<span class="sg-so-muted">${cost} pont</span>`) : '<span class="sg-tm-bon">MAX</span>'}</div>`;
+    }).join('');
+    h += `<small class="sg-so-muted">Csapatpont: minden kész heti csapatküldetés +${TB.TP_QUEST}, mind a három +${TB.TP_ALL}. A képességek minden tagnak járnak, bárhol vannak.</small>`;
+    h += teamUpgradesHtml(t);
+    return h;
 }
 // CSAPATKASSZA FEJLESZTÉSEI (v0.1.60): közös raktár, csapatbónusz – a vezető vagy a helyettes veheti meg a kasszából
 function teamUpgradesHtml(t) {
@@ -191,10 +240,24 @@ function teamUpgradesHtml(t) {
         const lvl = u[kind] || 0, next = U[kind][lvl];
         return `<div class="sg-tm-note">${title}: <b>${desc(lvl)}</b>${next ? ` · következő szint: ${ftx(next.price)} ${lead ? `<button class="ok" onclick="if(confirm('Fejlesztitek ${ftx(next.price)}-ért a kasszából?'))socket.emit('team_upgrade',{kind:'${kind}'})">FEJLESZT</button>` : ''}` : ' · teljesen kifejlesztve'}</div>`;
     };
+    const pct = (k, txt) => (l) => (l ? txt(U[k][l - 1].pct) : 'még nincs');
+    // 24 órás csapatakciók (v0.1.69)
+    const B = t.boostDefs || {}, bs = t.boosts || {}, now = Date.now();
+    const left = (ms) => { const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return h ? `${h} ó ${m} p` : `${m} p`; };
+    const boosts = Object.entries(B).map(([k, b]) => {
+        const on = (bs[k] || 0) > now;
+        return `<div class="sg-tm-boost${on ? ' on' : ''}"><div><b>🔥 ${tE(b.name)}</b> <small>${tE(b.desc)}, ${b.hours} órára</small>${on ? `<div class="sg-tm-bon">Aktív még ${left(bs[k] - now)}</div>` : ''}</div>
+            ${lead ? `<button class="ok" onclick="if(confirm('${tE(b.name)} ${ftx(b.price)}-ért a kasszából?${on ? ' (meghosszabbítja)' : ''}'))socket.emit('team_boost',{kind:'${k}'})">${on ? 'HOSSZABBÍT' : 'INDÍT'} · ${ftx(b.price)}</button>` : `<span class="sg-so-muted">${ftx(b.price)}</span>`}</div>`;
+    }).join('');
     return `<div class="sg-so-h">⭐ FEJLESZTÉSEK</div>
-        ${line('stash', '📦 Közös raktár', (l) => (l ? `${U.stash[l - 1].slots} hely (${t.stashCount || 0} foglalt), a saját menedékednél éred el` : 'még nincs'))}
-        ${line('bonus', '⭐ Csapatbónusz', (l) => (l ? `+${U.bonus[l - 1].pct}% jutalom a csapatküldetésekből` : 'még nincs'))}
-        ${lead ? '' : '<small class="sg-so-muted">A fejlesztést a vezető vagy a helyettes veheti meg a kasszából.</small>'}`;
+        ${line('stash', '📦 Közös raktár', (l) => (l ? `${U.stash[l - 1].slots} hely (${t.stashCount || 0} foglalt), bármelyik tag bárhonnan elérheti` : 'még nincs'))}
+        ${t.stashSlots ? `<button class="ok sg-tm-stash" onclick="socket.emit('team_stash_open')">📦 KÖZÖS RAKTÁR MEGNYITÁSA (${t.stashCount || 0} / ${t.stashSlots})</button>` : ''}
+        ${line('bonus', '⭐ Csapatbónusz', pct('bonus', p => `+${p}% jutalom a csapatküldetésekből`))}
+        ${U.xp ? line('xp', '🎖 Közös tapasztalat', pct('xp', p => `+${p}% XP minden tagnak, mindenből`)) : ''}
+        ${U.loot ? line('loot', '🔍 Felderítő hálózat', pct('loot', p => `${p}%-kal kevesebb üres épület minden tagnak`)) : ''}
+        ${U.discount ? line('discount', '🏷 Törzsvendég kártya', pct('discount', p => `${p}% kedvezmény: orvos, műhelyes, edzőterem, finomítás, felújítás, kocsma, motel`)) : ''}
+        ${boosts ? `<div class="sg-so-h">🔥 CSAPATAKCIÓK · 24 ÓRA, MINDEN TAGNAK</div>${boosts}` : ''}
+        ${lead ? '' : '<small class="sg-so-muted">A fejlesztést és az akciót a vezető vagy a helyettes veheti meg a kasszából. Neked is jár, amit a csapat megvett.</small>'}`;
 }
 function teamDeposit() {
     const i = document.getElementById('tm-dep'); const v = SurvivalMoney.toUnits(Number(i && i.value) || 0); // Ft-ban írja be (v0.1.53)

@@ -6,6 +6,7 @@
 const { ftx } = require('./public/js/money.js'); // forint kijelzés (v0.1.53)
 const crypto = require('crypto');
 const T = require('./public/js/teams');
+const TB = require('./public/js/teambase'); // csapatbázis és képességfa (v0.1.71)
 
 const NAME_RE = /^[\p{L}\p{N} ._-]{3,24}$/u;
 const TAG_RE = /^[A-Z0-9ÁÉÍÓÖŐÚÜŰ]{2,4}$/;
@@ -23,6 +24,8 @@ function makeModel() {
         week: String, prog: Mixed, qdone: Mixed, allDone: Boolean, contrib: Mixed, joined: Mixed,
         chat: Mixed, log: Mixed, stats: Mixed, bank: Number, bankLog: Mixed, free: Mixed, kinds: Mixed, rerolls: Number,
         upgrades: Mixed, stash: Mixed, // csapatkassza fejlesztései: közös raktár, csapatbónusz (v0.1.60)
+        boosts: Mixed,                 // 24 órás csapatakciók (v0.1.69)
+        base: Mixed, tp: Number, skills: Mixed, // csapatbázis, csapatpont, képességfa (v0.1.71)
         meters: Number, done: Boolean // régi (v0.1.21) mezők: az első heti váltáskor átvesszük őket
     });
     return mongoose.models.SurvivalTeam || mongoose.model('SurvivalTeam', team);
@@ -71,9 +74,34 @@ function setup(ctx) {
     // CSAPATKASSZA FEJLESZTÉSEI (v0.1.60): közös raktár (20/40/60 hely) és csapatbónusz (+10/+20% csapatküldetés-jutalom)
     const UPG = {
         stash: [{ price: 1000, slots: 20 }, { price: 2500, slots: 40 }, { price: 5000, slots: 60 }],
-        bonus: [{ price: 1500, pct: 10 }, { price: 4000, pct: 20 }]
+        bonus: [{ price: 1500, pct: 10 }, { price: 4000, pct: 20 }],
+        // v0.1.69: tartós tagbónuszok (minden tagra, mindenhol érvényes)
+        xp: [{ price: 2000, pct: 3 }, { price: 5000, pct: 6 }, { price: 10000, pct: 10 }],      // több XP mindenből
+        loot: [{ price: 2500, pct: 5 }, { price: 6000, pct: 10 }],                             // kevesebb üres épület
+        discount: [{ price: 1500, pct: 10 }, { price: 4000, pct: 20 }]                         // olcsóbb szolgáltatások
     };
-    const stashSlots = (t) => (t.upgrades.stash ? UPG.stash[t.upgrades.stash - 1].slots : 0);
+    const UPG_KINDS = Object.keys(UPG);
+    const UPG_NAME = { stash: 'Közös raktár', bonus: 'Csapatbónusz', xp: 'Közös tapasztalat', loot: 'Felderítő hálózat', discount: 'Törzsvendég kártya' };
+    // v0.1.69: 24 órás csapatakciók a kasszából (újra megvéve meghosszabbodik, legfeljebb 3 napra előre)
+    const BOOSTS = {
+        feast: { name: 'Lakoma', price: 300, hours: 24, needs: 25, desc: 'az éhség és a szomjúság 25%-kal lassabban fogy' },
+        camp: { name: 'Edzőtábor', price: 500, hours: 24, xp: 15, desc: '+15% XP mindenből' },
+        luck: { name: 'Szerencsenap', price: 500, hours: 24, loot: 10, desc: '10%-kal kevesebb üres épület' }
+    };
+    const BOOST_MAX_MS = 72 * 3600000;
+    // a tagok bónuszai memóriában (a szerver minden XP-nél, átkutatásnál, fizetésnél kérdezi, ezért nem várhat az adatbázisra)
+    const perkCache = new Map();
+    const perkRaw = (t) => { const sk = TB.skillPerks(t.skills); return { xp: (t.upgrades.xp ? UPG.xp[t.upgrades.xp - 1].pct : 0) + sk.xp, loot: (t.upgrades.loot ? UPG.loot[t.upgrades.loot - 1].pct : 0) + sk.loot,
+        discount: (t.upgrades.discount ? UPG.discount[t.upgrades.discount - 1].pct : 0) + sk.discount, needs: sk.needs, fatigue: sk.fatigue, boosts: { ...t.boosts },
+        base: t.base ? { lat: t.base.lat, lng: t.base.lng, heal: TB.infirmary(t.base), workshop: TB.level(t.base, 'workbench') >= 1, smelter: TB.level(t.base, 'smelter') >= 1 } : null }; };
+    const NO_PERKS = { xp: 0, loot: 0, needs: 0, discount: 0, fatigue: 0, base: null };
+    function perksNow(raw) {
+        if (!raw) return NO_PERKS;
+        const n = Date.now(), on = (k) => (raw.boosts[k] || 0) > n;
+        return { xp: raw.xp + (on('camp') ? BOOSTS.camp.xp : 0), loot: raw.loot + (on('luck') ? BOOSTS.luck.loot : 0), needs: Math.min(60, (raw.needs || 0) + (on('feast') ? BOOSTS.feast.needs : 0)),
+            discount: Math.min(40, raw.discount), fatigue: Math.min(40, raw.fatigue || 0), base: raw.base };
+    }
+    const stashSlots = (t) => (t.upgrades.stash ? UPG.stash[t.upgrades.stash - 1].slots : 0) + TB.storageSlots(t.base); // + a bázis csapattárolója (v0.1.71)
     const bonusMult = (t) => 1 + (t.upgrades.bonus ? UPG.bonus[t.upgrades.bonus - 1].pct : 0) / 100;
     const boosted = (r, t) => { const m = bonusMult(t); return m === 1 ? r : { ...r, xp: Math.round((r.xp || 0) * m), money: Math.round((r.money || 0) * m) }; };
     function withTeam(id, fn) {
@@ -83,11 +111,12 @@ function setup(ctx) {
             if (!doc) { const o = await fn(null); return { t: null, out: o && (o.__nosave || o.__delete) ? o.value : o }; }
             const t = normalize(doc);
             const out = await fn(t);
-            if (out && out.__delete) { await TeamModel.deleteOne({ _id: id }); return { t: null, out: out.value }; }
+            if (out && out.__delete) { await TeamModel.deleteOne({ _id: id }); perkCache.delete(String(id)); return { t: null, out: out.value }; }
             if (!(out && out.__nosave)) {
                 const { _id, __v, meters, done, ...rest } = t;
                 await TeamModel.updateOne({ _id: id }, { $set: rest });
             }
+            perkCache.set(String(id), perkRaw(t));
             return { t, out: out && (out.__nosave || out.__delete) ? out.value : out };
         });
         locks.set(id, run.finally(() => { if (locks.get(id) === run) locks.delete(id); }));
@@ -114,7 +143,14 @@ function setup(ctx) {
         t.bankLog = Array.isArray(t.bankLog) ? t.bankLog : [];
         t.free = t.free && typeof t.free === 'object' ? t.free : {}; // melyik ingyenes első alkalmat használták már el
         t.rerolls = Math.max(0, Math.floor(Number(t.rerolls) || 0));
-        t.upgrades = { stash: Math.max(0, Math.min(UPG.stash.length, Math.floor(Number(t.upgrades && t.upgrades.stash) || 0))), bonus: Math.max(0, Math.min(UPG.bonus.length, Math.floor(Number(t.upgrades && t.upgrades.bonus) || 0))) };
+        t.upgrades = Object.fromEntries(UPG_KINDS.map(k => [k, Math.max(0, Math.min(UPG[k].length, Math.floor(Number(t.upgrades && t.upgrades[k]) || 0)))]));
+        t.boosts = Object.fromEntries(Object.keys(BOOSTS).map(k => [k, Math.max(0, Math.floor(Number(t.boosts && t.boosts[k]) || 0))]));
+        // csapatbázis és képességfa (v0.1.71); a csapatpont induláskor a már kész csapatküldetések száma
+        t.base = t.base && typeof t.base.lat === 'number' && typeof t.base.lng === 'number'
+            ? { lat: t.base.lat, lng: t.base.lng, at: Number(t.base.at) || 0, movedAt: Number(t.base.movedAt) || 0, trapAt: Number(t.base.trapAt) || 0,
+                levels: Object.fromEntries(Object.keys(TB.STRUCT).map(k => [k, TB.level(t.base, k)])) } : null;
+        t.tp = Number.isFinite(Number(t.tp)) && t.tp !== null ? Math.max(0, Math.floor(Number(t.tp))) : Math.max(0, Math.floor(Number(t.stats && t.stats.quests) || 0));
+        t.skills = Object.fromEntries(Object.keys(TB.SKILLS).map(k => [k, TB.skillLevel(t.skills, k)]));
         t.stash = Array.isArray(t.stash) ? t.stash.filter(x => x && typeof x.key === 'string' && x.count > 0) : [];
         if (!t.prog || typeof t.prog !== 'object') { // átállás a régi heti séta-célról
             t.prog = { walk: Number(t.meters) || 0 };
@@ -216,9 +252,9 @@ function setup(ctx) {
                     if (k === 'walk') t.stats.km = Math.round(((t.stats.km || 0) + v / 1000) * 10) / 10;
                 }
                 const need = T.helpersNeeded(n), helpers = (k) => t.members.filter(m => t.contrib[m] && t.contrib[m][k] > 0).length;
-                kinds.forEach(k => { if (!t.qdone[k] && (t.prog[k] || 0) >= T.target(k, n) && helpers(k) >= need) { t.qdone[k] = true; t.stats.quests = (t.stats.quests || 0) + 1; done.push(k); addLog(t, `✅ Kész a csapatküldetés: ${T.QUESTS[k].icon} ${T.QUESTS[k].title}`); addBank(t, T.BANK_QUEST, null, `Csapatküldetés: ${T.QUESTS[k].title}`); } });
+                kinds.forEach(k => { if (!t.qdone[k] && (t.prog[k] || 0) >= T.target(k, n) && helpers(k) >= need) { t.qdone[k] = true; t.stats.quests = (t.stats.quests || 0) + 1; t.tp += TB.TP_QUEST; done.push(k); addLog(t, `✅ Kész a csapatküldetés: ${T.QUESTS[k].icon} ${T.QUESTS[k].title}`); addBank(t, T.BANK_QUEST, null, `Csapatküldetés: ${T.QUESTS[k].title}`); } });
                 let all = false;
-                if (!t.allDone && kinds.every(k => t.qdone[k])) { t.allDone = true; all = true; addLog(t, '🏆 Mind a 3 heti csapatküldetés kész!'); addBank(t, T.BANK_ALL, null, 'Mind a 3 heti csapatküldetés'); }
+                if (!t.allDone && kinds.every(k => t.qdone[k])) { t.allDone = true; all = true; t.tp += TB.TP_ALL; addLog(t, '🏆 Mind a 3 heti csapatküldetés kész!'); addBank(t, T.BANK_ALL, null, 'Mind a 3 heti csapatküldetés'); }
                 if (!done.length && !all) return {};
                 return { all };
             });
@@ -283,7 +319,8 @@ function setup(ctx) {
             stats: t.stats, log: t.log.slice(-20).reverse(),
             requests: lead ? t.requests : [], invited: t.invites,
             bank: t.bank, bankLog: t.bankLog.slice(-15).reverse(), free: t.free, rerolls: t.rerolls, rerollMax: REROLL_MAX,
-            upgrades: t.upgrades, upg: UPG, stashSlots: stashSlots(t), stashCount: t.stash.length,
+            upgrades: t.upgrades, upg: UPG, stashSlots: stashSlots(t), stashCount: t.stash.length, boosts: t.boosts, boostDefs: BOOSTS,
+            base: t.base, tp: t.tp, skills: t.skills, stashHave: Object.fromEntries(TB.reqKeys().map(k => [k, t.stash.reduce((a, s) => a + (s.key === k ? s.count : 0), 0)])),
             chatLast: t.chat.length ? t.chat[t.chat.length - 1].t : 0
         } };
     }
@@ -609,17 +646,110 @@ function setup(ctx) {
             ping(r.t); ok(R, `🏦 Befizettél ${ftx(amount)}-ot a csapatkasszába.`); return sendAll();
         }));
         socket.on('team_upgrade', guard(async (d) => {
-            const kind = d.kind === 'bonus' ? 'bonus' : 'stash';
+            const kind = UPG_KINDS.includes(d.kind) ? d.kind : 'stash';
+            const EFFECT = { stash: (s) => `${s.slots} hely a közös raktárban`, bonus: (s) => `+${s.pct}% jutalom a csapatküldetésekből`, xp: (s) => `+${s.pct}% XP minden tagnak`,
+                loot: (s) => `${s.pct}%-kal kevesebb üres épület minden tagnak`, discount: (s) => `${s.pct}% kedvezmény a szolgáltatásokból minden tagnak` };
             const r = await asLeader((t) => {
                 const lvl = t.upgrades[kind], step = UPG[kind][lvl];
-                if (!step) return { error: 'Ez már a legmagasabb szint.' };
-                if (t.bank < step.price) return { error: `Ehhez ${ftx(step.price)} kell a csapatkasszában, most ${ftx(t.bank)} van.` };
-                addBank(t, -step.price, username, kind === 'stash' ? `Közös raktár ${lvl + 1}. szint` : `Csapatbónusz ${lvl + 1}. szint`);
+                if (!step) return nosave({ error: 'Ez már a legmagasabb szint.' });
+                if (t.bank < step.price) return nosave({ error: `Ehhez ${ftx(step.price)} kell a csapatkasszában, most ${ftx(t.bank)} van.` });
+                addBank(t, -step.price, username, `${UPG_NAME[kind]} ${lvl + 1}. szint`);
                 t.upgrades[kind] = lvl + 1;
-                t.log.push({ t: Date.now(), text: kind === 'stash' ? `📦 ${username} bővítette a közös raktárt: ${step.slots} hely` : `⭐ ${username} fejlesztette a csapatbónuszt: +${step.pct}% csapatküldetés-jutalom` });
-                return { ok: true, msg: kind === 'stash' ? `Közös raktár: ${step.slots} hely. Bármelyik tag elérheti a saját menedékénél.` : `Csapatbónusz: +${step.pct}% jutalom a csapatküldetésekből.` };
+                addLog(t, `⭐ ${username} fejlesztette: ${UPG_NAME[kind]} ${lvl + 1}. szint (${EFFECT[kind](step)})`);
+                return { ok: true, msg: `${UPG_NAME[kind]}: ${EFFECT[kind](step)}.` };
             });
             if (r.error) return bad(R, r.error);
+            if (r.t) tell(r.t, `⭐ [${r.t.tag}] Új csapatfejlesztés: ${r.msg}`, username);
+            ok(R, r.msg); return sendAll();
+        }));
+        // ---------- CSAPATBÁZIS (v0.1.71) ----------
+        const here = () => { const e = activePlayers[username]; return e && typeof e.lat === 'number' && (!e.positionAt || Date.now() - e.positionAt <= 120000) ? { lat: e.lat, lng: e.lng } : null; };
+        const placeBase = async (move) => {
+            const pos = here(); if (!pos) return bad(R, 'Várd meg a friss GPS pozíciót!');
+            const others = await basesAll();
+            const r = await asLeader((t) => {
+                if (move ? !t.base : t.base) return nosave({ error: move ? 'A csapatnak még nincs bázisa.' : 'A csapatnak már van bázisa. Költöztetni a bázis lapján lehet.' });
+                if (move && Date.now() - (t.base.movedAt || t.base.at) < TB.MOVE_DAYS * 86400000) return nosave({ error: `A bázist ${TB.MOVE_DAYS} naponta lehet költöztetni. Legközelebb: ${new Date((t.base.movedAt || t.base.at) + TB.MOVE_DAYS * 86400000).toLocaleDateString('hu-HU')}.` });
+                const near = others.find(o => o.id !== t._id && dist(pos, o) < TB.MIN_DIST);
+                if (near) return nosave({ error: `Túl közel van a(z) [${near.tag}] csapat bázisához (${Math.round(dist(pos, near))} m). Legalább ${TB.MIN_DIST} m kell.` });
+                const price = move ? TB.MOVE : TB.FOUND;
+                if (t.bank < price) return nosave({ error: `Ehhez ${ftx(price)} kell a csapatkasszában, most ${ftx(t.bank)} van.` });
+                addBank(t, -price, username, move ? 'Bázis költöztetése' : 'Csapatbázis alapítása');
+                if (move) { t.base.lat = pos.lat; t.base.lng = pos.lng; t.base.movedAt = Date.now(); }
+                else t.base = { lat: pos.lat, lng: pos.lng, at: Date.now(), movedAt: 0, trapAt: Date.now(), levels: Object.fromEntries(Object.keys(TB.STRUCT).map(k => [k, 0])) };
+                addLog(t, move ? `🏰 ${username} elköltöztette a csapatbázist.` : `🏰 ${username} megalapította a csapatbázist!`);
+                return { ok: true };
+            });
+            if (r.error) return bad(R, r.error);
+            basesCache = null;
+            if (r.t) tell(r.t, move ? `🏰 [${r.t.tag}] A csapatbázis új helyre költözött.` : `🏰 [${r.t.tag}] ${username} megalapította a csapatbázist! Nézd meg a térképen.`, username);
+            ok(R, move ? '🏰 A bázis átköltözött ide.' : '🏰 Megvan a csapatbázis! Itt építhettek tárolót, műhelyt, gyengélkedőt, csapdakertet.');
+            broadcastBases();
+            return sendAll();
+        };
+        socket.on('team_base_found', guard(async () => placeBase(false)));
+        socket.on('team_base_move', guard(async () => placeBase(true)));
+        socket.on('team_base_build', guard(async (d) => {
+            const key = String(d.key || ''); const def = TB.STRUCT[key]; if (!def) return;
+            const r = await asLeader((t) => {
+                if (!t.base) return nosave({ error: 'Előbb alapítsátok meg a csapatbázist.' });
+                const lvl = TB.level(t.base, key), step = def.levels[lvl];
+                if (!step) return nosave({ error: 'Ez már a legmagasabb szint.' });
+                for (const [k, n] of Object.entries(def.requires || {})) if (TB.level(t.base, k) < n) return nosave({ error: `Előbb kell: ${TB.STRUCT[k].name}.` });
+                if (t.bank < step.price) return nosave({ error: `Ehhez ${ftx(step.price)} kell a csapatkasszában, most ${ftx(t.bank)} van.` });
+                const have = (k) => t.stash.reduce((a, s) => a + (s.key === k ? s.count : 0), 0);
+                const miss = Object.entries(step.req).filter(([k, n]) => have(k) < n).map(([k, n]) => `${n - have(k)}× ${itemName(k)}`);
+                if (miss.length) return nosave({ error: `Hiányzik a közös raktárból: ${miss.join(', ')}.` });
+                for (const [k, n] of Object.entries(step.req)) {
+                    let left = n;
+                    for (let i = t.stash.length - 1; i >= 0 && left > 0; i--) {
+                        const s = t.stash[i]; if (s.key !== k) continue;
+                        const take = Math.min(left, s.count); s.count -= take; left -= take;
+                        if (s.count <= 0) t.stash.splice(i, 1);
+                    }
+                }
+                addBank(t, -step.price, username, `${def.name} ${lvl + 1}. szint`);
+                t.base.levels[key] = lvl + 1;
+                if (key === 'traps' && lvl === 0) t.base.trapAt = Date.now();
+                addLog(t, `🏰 ${username} megépítette: ${def.name}${def.levels.length > 1 ? ` ${lvl + 1}. szint` : ''} (${step.desc})`);
+                return { ok: true, msg: `${def.name}: ${step.desc}.` };
+            });
+            if (r.error) return bad(R, r.error);
+            if (r.t) tell(r.t, `🏰 [${r.t.tag}] Új a bázison: ${r.msg}`, username);
+            ok(R, '🏰 ' + r.msg); return sendAll();
+        }));
+        // CSAPAT-KÉPESSÉGFA (v0.1.71): csapatpontból
+        socket.on('team_skill', guard(async (d) => {
+            const key = String(d.key || ''); const def = TB.SKILLS[key]; if (!def) return;
+            const r = await asLeader((t) => {
+                const lvl = TB.skillLevel(t.skills, key);
+                if (lvl >= def.max) return nosave({ error: 'Ez már a legmagasabb szint.' });
+                const cost = TB.SKILL_COST[lvl];
+                if (t.tp < cost) return nosave({ error: `Ehhez ${cost} csapatpont kell, most ${t.tp} van. Csapatpontot a heti csapatküldetések adnak.` });
+                t.tp -= cost; t.skills[key] = lvl + 1;
+                addLog(t, `🌳 ${username} fejlesztette: ${def.name} ${lvl + 1}. szint (${def.text((lvl + 1) * def.per)})`);
+                return { ok: true, msg: `${def.name} ${lvl + 1}. szint: ${def.text((lvl + 1) * def.per)}, minden tagnak.` };
+            });
+            if (r.error) return bad(R, r.error);
+            if (r.t) tell(r.t, `🌳 [${r.t.tag}] ${r.msg}`, username);
+            ok(R, '🌳 ' + r.msg); return sendAll();
+        }));
+        socket.on('team_bases', guard(async () => { socket.emit('team_bases', { list: await basesFor(username) }); }));
+
+        // 24 órás csapatakció a kasszából (v0.1.69)
+        socket.on('team_boost', guard(async (d) => {
+            const b = BOOSTS[d.kind]; if (!b) return;
+            const r = await asLeader((t) => {
+                const n = Date.now(), from = Math.max(n, t.boosts[d.kind] || 0);
+                if (from + b.hours * 3600000 - n > BOOST_MAX_MS) return nosave({ error: 'Legfeljebb 3 napra előre veheted meg.' });
+                if (t.bank < b.price) return nosave({ error: `Ehhez ${ftx(b.price)} kell a csapatkasszában, most ${ftx(t.bank)} van.` });
+                addBank(t, -b.price, username, `${b.name} (${b.hours} óra)`);
+                t.boosts[d.kind] = from + b.hours * 3600000;
+                addLog(t, `🔥 ${username} elindította: ${b.name} – ${b.desc}`);
+                return { ok: true, msg: `${b.name}: ${b.desc}, minden tagnak.` };
+            });
+            if (r.error) return bad(R, r.error);
+            if (r.t) tell(r.t, `🔥 [${r.t.tag}] ${username} elindította: ${b.name} – ${b.desc}!`, username);
             ok(R, r.msg); return sendAll();
         }));
         socket.on('team_board', guard(async (d) => {
@@ -738,7 +868,7 @@ function setup(ctx) {
         await ChatModel.updateMany({ from }, { $set: { from: to } }).catch(() => { });
     }
 
-    // közös raktár (a szerver hívja, a játékos a saját menedékénél van)
+    // közös raktár (a szerver hívja; v0.1.68 óta bárhonnan elérhető)
     async function stashView(id) { const d = await TeamModel.findById(id).lean(); if (!d) return null; const t = normalize(d); return { slots: stashSlots(t), items: t.stash, name: t.name }; }
     async function stashPut(id, slot) {
         const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); if (!stashSlots(t)) return nosave({ error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' }); if (t.stash.length >= stashSlots(t)) return nosave({ error: 'Tele a közös raktár.' }); t.stash.push(slot); return { ok: true }; });
@@ -749,7 +879,76 @@ function setup(ctx) {
         return r.out || { error: 'Hiba.' };
     }
     async function stashReturn(id, slot) { await withTeam(id, (t) => { if (!t) return nosave(null); t.stash.push(slot); return { ok: true }; }); }
-    return { stashView, stashPut, stashTake, stashReturn, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
+    // ---------- CSAPATBÁZISOK A TÉRKÉPEN (v0.1.71) ----------
+    const dist = (a, b) => { const R = 6371000, r = (x) => x * Math.PI / 180; const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+    const itemName = (k) => (ctx.itemDatabase && ctx.itemDatabase[k] ? ctx.itemDatabase[k].name : k);
+    let basesCache = null, basesAt = 0;
+    async function basesAll() {
+        if (basesCache && Date.now() - basesAt < 60000) return basesCache;
+        const docs = await TeamModel.find({ base: { $ne: null } }, { name: 1, tag: 1, base: 1, emblem: 1, owner: 1 }).lean();
+        basesCache = docs.filter(d => d.base && typeof d.base.lat === 'number' && !staffTeam(d)).map(d => ({ id: d._id, name: d.name, tag: d.tag, lat: d.base.lat, lng: d.base.lng, emblem: T.normEmblem(d.emblem) }));
+        basesAt = Date.now();
+        return basesCache;
+    }
+    async function basesFor(username) {
+        const mineId = await myTeamId(username);
+        const list = (await basesAll()).map(b => ({ ...b, mine: b.id === mineId }));
+        if (mineId && !list.some(b => b.mine)) { // a stáb csapata a listában nincs, de a saját tagjai lássák
+            const d = await TeamModel.findById(mineId, { name: 1, tag: 1, base: 1, emblem: 1 }).lean();
+            if (d && d.base && typeof d.base.lat === 'number') list.push({ id: d._id, name: d.name, tag: d.tag, lat: d.base.lat, lng: d.base.lng, emblem: T.normEmblem(d.emblem), mine: true });
+        }
+        return list;
+    }
+    function broadcastBases() { basesCache = null; for (const n of Object.keys(activePlayers)) basesFor(n).then(list => emitTo(n, 'team_bases', { list })).catch(() => { }); }
+    // a csapat bázisa egy épp ott álló tagnak: műhely / olvasztó a barkácsoláshoz
+    async function baseStation(username, station) {
+        const id = await myTeamId(username); if (!id) return false;
+        const d = await TeamModel.findById(id, { base: 1 }).lean(); if (!d || !d.base || typeof d.base.lat !== 'number') return false;
+        const key = station === 'smelter' ? 'smelter' : station === 'workshop' ? 'workbench' : null; if (!key || TB.level(d.base, key) < 1) return false;
+        const e = activePlayers[username]; if (!e || typeof e.lat !== 'number') return false;
+        return dist(e, d.base) <= TB.RANGE + 10;
+    }
+    // CSAPDAKERT: 6 óránként fog a közös raktárba (legfeljebb 4 kör gyűlik össze)
+    function trapCatch() { const r = Math.random(); return r < 0.65 ? 'rabbit_carcass' : 'pheasant_carcass'; }
+    async function baseTick() {
+        const docs = await TeamModel.find({ 'base.levels.traps': { $gt: 0 } }, { _id: 1 }).lean();
+        for (const d of docs) {
+            await withTeam(d._id, (t) => {
+                if (!t || !t.base) return nosave(null);
+                const c = TB.catches(t.base); if (!c) return nosave(null);
+                const every = TB.TRAP_EVERY_H * 3600000, rounds = Math.floor((Date.now() - (t.base.trapAt || Date.now())) / every);
+                if (rounds < 1) return nosave(null);
+                t.base.trapAt = Math.max(t.base.trapAt + rounds * every, Date.now() - TB.TRAP_MAX_ROUNDS * every);
+                const n = Math.min(rounds, TB.TRAP_MAX_ROUNDS);
+                const got = {};
+                for (let i = 0; i < n * c; i++) {
+                    if (Math.random() >= TB.TRAP_CHANCE) continue;
+                    if (t.stash.length >= stashSlots(t)) break;
+                    const key = trapCatch(); t.stash.push({ key, count: 1 }); got[key] = (got[key] || 0) + 1;
+                }
+                const txt = Object.entries(got).map(([k, v]) => `${v}× ${itemName(k)}`).join(', ');
+                if (txt) addLog(t, `🪤 A csapdakert fogott: ${txt}`);
+                return { ok: true };
+            }).catch(() => { });
+        }
+    }
+    if (!process.env.SG_NO_TIMERS) setInterval(() => baseTick().catch(e => console.error('Csapatbázis hiba:', e.message)), 10 * 60000);
+
+    // a játékos csapatának bónuszai most (szinkron; ha még nincs betöltve, betölti a háttérben és addig nincs bónusz)
+    function perks(username) {
+        if (!username) return NO_PERKS;
+        const id = teamOf.get(username);
+        if (id === undefined) { myTeamId(username).catch(() => { }); return NO_PERKS; }
+        if (!id) return NO_PERKS;
+        const raw = perkCache.get(String(id));
+        if (!perkCache.has(String(id))) {
+            perkCache.set(String(id), null);
+            TeamModel.findById(id).lean().then(d => { if (d) perkCache.set(String(id), perkRaw(normalize(d))); else perkCache.delete(String(id)); }).catch(() => perkCache.delete(String(id)));
+            return NO_PERKS;
+        }
+        return perksNow(raw); // null = épp töltődik → perksNow(null) = nincs bónusz
+    }
+    return { perks, baseStation, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
 }
 
 module.exports = { setup, makeModel, makeChatModel, NAME_RE, TAG_RE };

@@ -41,6 +41,7 @@ let marketHooks = null;
 let servicesHooks = null;        // pénzes szolgáltatások, rejtekhelyek (services.js, v0.1.60)          // BANK, KERESKEDŐ, CSERE (market.js, v0.1.53)             // TÁMADÁS / PvP (pvp.js, v0.1.26)
 let premiumHooks = null;         // a fájl végén áll össze (Premium.setup)
 const SurvivalShelter = require('./public/js/shelter'); // menedék: építmények, raktár (v0.1.12)
+const SurvivalTeamBase = require('./public/js/teambase'); // csapatbázis, csapat-képességfa (v0.1.71)
 
 const app = express();
 const server = http.createServer(app);
@@ -702,6 +703,7 @@ function withPlayer(username, fn) {
             ? user.playerData.toObject()
             : user.playerData;
         const p = normalizePlayer(raw);
+        Object.defineProperty(p, '__user', { value: username, enumerable: false, configurable: true }); // csapatbónuszokhoz (v0.1.69), nem mentődik
         const before = Admin.snapshotBefore(p);
         const spoiled = spoilCheck(p); // v0.1.52: a lejárt friss étel megromlik
         if (spoiled.length) queueNotice(username, `🥩 Megromlott: ${spoiled.join(', ')}. Halcsalinak még jó!`);
@@ -1330,10 +1332,18 @@ const CAPACITY_MESSAGES = {
     unknown: 'Ismeretlen tárgy!'
 };
 
+// A játékos csapatának bónuszai (v0.1.69): { xp, loot, needs, discount } százalékban. p.__user-t a withPlayer teszi rá (nem mentődik).
+const NO_TEAM_PERKS = { xp: 0, loot: 0, needs: 0, discount: 0, fatigue: 0, base: null };
+function teamPerks(who) {
+    const u = typeof who === 'string' ? who : who && who.__user;
+    try { return (u && socialHooks && socialHooks.teams && socialHooks.teams.perks) ? socialHooks.teams.perks(u) : NO_TEAM_PERKS; } catch (e) { return NO_TEAM_PERKS; }
+}
+const teamPrice = (who, cost) => Math.max(1, Math.round(cost * (1 - (teamPerks(who).discount || 0) / 100)));
+
 // XP jóváírása (több szintlépés is lehet egyszerre). Szintlépéskor teljes gyógyulás.
 function grantXp(p, amount, raw) {
     // event (pl. dupla XP hétvége): az admin oldalon állítható szorzó; az admin ajándéka (raw) nem szorzódik
-    if (!raw) amount = Math.round(amount * Admin.xpMultiplier());
+    if (!raw) amount = Math.round(amount * Admin.xpMultiplier() * (1 + (teamPerks(p).xp || 0) / 100)); // + csapat XP bónusz (v0.1.69)
     if (!raw && p.stats) { // összes valaha szerzett XP (v0.1.24); a régieknél a jelenlegi szintből indul
         p.stats.xpTotal = Math.max(p.stats.xpTotal || 0, SurvivalSeason.xpForLevel(p.level) + (p.xp || 0)) + amount;
     }
@@ -1353,7 +1363,8 @@ function grantXp(p, amount, raw) {
 function addFatigue(p, amount) {
     const stats = playerStats(p);
     const pub = num(p.pubUntil, 0) > Date.now() && amount > 0 ? 0.5 : 1; // kocsmai ital: fele annyi fáradás (v0.1.60)
-    p.fatigue = clamp(p.fatigue + amount * stats.fatigueRate * stats.overweightMultiplier * pub, 0, 100);
+    const team = amount > 0 ? 1 - (teamPerks(p).fatigue || 0) / 100 : 1; // Edzett csapat (csapat-képességfa, v0.1.71)
+    p.fatigue = clamp(p.fatigue + amount * stats.fatigueRate * stats.overweightMultiplier * pub * team, 0, 100);
 }
 
 // Pihenés: 100%-ról 0-ra FATIGUE_FULL_REST_MINUTES alatt
@@ -1377,7 +1388,7 @@ function distanceMeters(a, b) {
 function applySurvival(p, ms) {
     const minutes = Math.max(0, ms) / 60000;
     const maxHp = playerStats(p).maxHp;
-    const needs = 1 - Math.min(0.5, skillFx(p).needSave || 0); // Takarékos szervezet (Túlélő)
+    const needs = (1 - Math.min(0.5, skillFx(p).needSave || 0)) * (1 - (teamPerks(p).needs || 0) / 100); // Takarékos szervezet (Túlélő) + csapat Lakoma (v0.1.69)
     p.hunger = clamp(p.hunger - needs * minutes * 100 / config.HUNGER_FULL_MINUTES, 0, 100);
     p.thirst = clamp(p.thirst - needs * minutes * 100 / config.THIRST_FULL_MINUTES, 0, 100);
 
@@ -1492,6 +1503,13 @@ setInterval(() => {
                 const gen = onBed && SurvivalShelter.level(p.shelter, 'generator') >= 1;
                 const bag = !onBed && hasItem(p, 'sleeping_bag') ? 1.5 : 1; // hálózsák a szabadban (v0.1.35)
                 restFatigue(p, dt * (gen ? SurvivalShelter.GENERATOR_REST_MULTIPLIER : onBed ? SurvivalShelter.BED_REST_MULTIPLIER : bag));
+            }
+            // csapatbázis gyengélkedője (v0.1.71): a bázison gyorsabban gyógyulsz és pihensz (a többlet a rendes ütem felett)
+            const tb = teamPerks(username).base;
+            if (tb && tb.heal > 1 && entry.lat !== null && !p.combat && distanceMeters(entry, tb) <= SurvivalTeamBase.RANGE + 10) {
+                const extra = tb.heal - 1, maxHp = playerStats(p).maxHp;
+                if (p.hunger > 0 && p.thirst > 0) p.hp = clamp(p.hp + extra * (dt / 60000) * maxHp / config.REGEN_FULL_MINUTES, 0, maxHp);
+                if (now - entry.lastMovedAt >= config.REST_IDLE_MINUTES * 60 * 1000) restFatigue(p, dt * extra);
             }
 
             // Éjszaka (a játékos helyén) ég a fényforrás
@@ -1756,6 +1774,40 @@ function shopPointsOf(elements) {
     return out;
 }
 
+// --- TERÜLETHASZNÁLAT (v0.1.70): az iparterületen álló „sima” épület gyár, raktár, garázs... lesz, nem romos ház ---
+function landuseZones(elements) {
+    const zones = [];
+    const add = (lu, pts) => {
+        if (!pts || pts.length < 3) return;
+        let minlat = 90, maxlat = -90, minlon = 180, maxlon = -180;
+        const poly = pts.map(g => { minlat = Math.min(minlat, g.lat); maxlat = Math.max(maxlat, g.lat); minlon = Math.min(minlon, g.lon); maxlon = Math.max(maxlon, g.lon); return [g.lat, g.lon]; });
+        zones.push({ lu, poly, minlat, maxlat, minlon, maxlon });
+    };
+    elements.forEach(el => {
+        const lu = el && el.tags && el.tags.landuse; if (!lu) return;
+        if (el.type === 'way' && Array.isArray(el.geometry)) add(lu, el.geometry);
+        else if (el.type === 'relation' && Array.isArray(el.members)) el.members.forEach(m => { if (m.role !== 'inner' && Array.isArray(m.geometry)) add(lu, m.geometry); });
+    });
+    return zones;
+}
+function inPoly(lat, lng, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [yi, xi] = poly[i], [yj, xj] = poly[j];
+        if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+}
+function zoneTypeOf(b, el, zones) {
+    if (!zones.length || !SurvivalBuildings.zoneEligible(b.type, el.tags)) return;
+    const z = zones.find(z => b.lat >= z.minlat && b.lat <= z.maxlat && b.lng >= z.minlon && b.lng <= z.maxlon && inPoly(b.lat, b.lng, z.poly));
+    if (!z) return;
+    const t = SurvivalBuildings.zoneType(z.lu, b.id);
+    if (!t) return;
+    b.type = t;
+    b.name = SurvivalBuildings.displayName(t, el.tags);
+}
+
 function adoptShopType(b, el, shops) {
     if (!b.bounds || shops.length === 0 || !SurvivalBuildings.canAdoptShop(b.type, el.tags)) return;
     const inside = shops.filter(s => s.lat >= b.bounds.minlat && s.lat <= b.bounds.maxlat && s.lng >= b.bounds.minlon && s.lng <= b.bounds.maxlon);
@@ -1797,7 +1849,7 @@ const CELL_CACHE_LIMIT = 3000;
 const CELL_FETCH_CHUNK = 9;    // egy Overpass lekérdezésben legfeljebb ennyi cella (kb. 600 x 600 m)
 
 // Ha az épületek besorolása változik (pl. új bolttípusok), ezt emeljük: a régebbi cellákat újra lekérdezzük.
-const CELL_CLASSIFY_VERSION = 3; // 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53)
+const CELL_CLASSIFY_VERSION = 4; // 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
 function cellIsFresh(fetchedAt, now, v) {
     if (v !== undefined && v !== CELL_CLASSIFY_VERSION) return false;
     return typeof fetchedAt === 'number' && now - fetchedAt < config.AREA_CELL_TTL_DAYS * 24 * 60 * 60 * 1000;
@@ -1819,16 +1871,20 @@ async function fetchCellsFromOsm(cellIds) {
     const query = `[out:json][timeout:25][bbox:${bbox}];` +
         '(node[shop];node[amenity];node[tourism];node[leisure];node[building];)->.n;' +
         '(way[building];way[shop];way[amenity];)->.w;' +
-        '.n out body;.w out tags bb;';
+        `(way[landuse~"^(${SurvivalBuildings.ZONE_LANDUSE.join('|')})$"];relation[landuse~"^(${SurvivalBuildings.ZONE_LANDUSE.join('|')})$"];)->.l;` +
+        '.n out body;.w out tags bb;.l out geom;';
     const json = await overpassQuery(query, config.AREA_OVERPASS_TIMEOUT_MS);
 
     const result = new Map(cellIds.map(id => [id, []]));
     const seen = new Set();
     const shopTypeAt = shopPointsOf(json.elements); // boltok pontként (sokszor egy épületen belül)
+    const zones = landuseZones(json.elements);       // iparterület, kereskedelmi övezet... (v0.1.70)
     json.elements.forEach(el => {
+        if (el.geometry || el.members) return;        // a területek körvonala (out geom) nem épület
         const b = buildingFromElement(el);
         if (!b || seen.has(b.id)) return;
         adoptShopType(b, el, shopTypeAt);
+        zoneTypeOf(b, el, zones);
         const list = result.get(SurvivalBuildings.cellOf(b.lat, b.lng));
         if (!list) return; // a közös téglalap szélén, de nem a kért cellákban
         seen.add(b.id);
@@ -2062,7 +2118,7 @@ function rollBuildingLoot(building, emptyFactor, fx) {
     fx = fx || {};
     // event: több zsákmány szorzó (kevesebb üres épület, több darab)
     const mult = Admin.lootMultiplier();
-    emptyFactor = emptyFactor * (1 - Math.min(0.6, (fx.emptySave || 0) + (fx.lucky ? 0.1 : 0))); // Éles szem (Felderítő), kéményseprő
+    emptyFactor = emptyFactor * (1 - Math.min(0.6, (fx.emptySave || 0) + (fx.lucky ? 0.1 : 0) + (fx.teamLoot || 0))); // Éles szem (Felderítő), kéményseprő, csapat (v0.1.69)
     const roll = () => SurvivalBuildings.rollLoot(building.type, itemDatabase, Math.random, { emptyFactor: emptyFactor / mult })
         .map(({ key, count }) => ({ key, count: mult > 1 ? Math.max(1, Math.round(count * mult)) : count }));
     const found = roll();
@@ -2394,6 +2450,7 @@ io.on('connection', (socket) => {
                 }
                 if (!toolKeys.some(k => has(k))) { workshopTool = true; toolKeys = []; missing.push(`${itemName(isGear ? 'sewing_kit' : isFirearm ? 'gun_cleaning_kit' : 'claw_hammer')} (kölcsön)`); }
                 workshopFee += WORKSHOP_LABOR(item);
+                workshopFee = teamPrice(username, workshopFee); // csapat Törzsvendég kártya (v0.1.69)
                 if (Math.floor(p.money || 0) < workshopFee) return { save: false, error: `A műhelyes ${ftx(workshopFee)}-ért megcsinálná (${missing.join(', ')} + munkadíj), de nincs nálad ennyi pénz.` };
                 p.money = Math.floor(p.money || 0) - workshopFee;
                 Admin.logEvent('money', username, { kind: 'workshop_repair', amount: -workshopFee });
@@ -2598,7 +2655,9 @@ io.on('connection', (socket) => {
                 // v0.1.47: a térképen lévő műhelyben / olvasztóban (autószerviz, géptelep, gyár, autóbontó),
                 // vagy – kiváltságként – a menedék saját barkácsasztalánál / olvasztókemencéjénél
                 const st = SurvivalShelter.STATIONS[recipe.station], label = SurvivalBuildings.STATION_LABELS[recipe.station] || 'Műhely';
-                const homeOk = p.shelter && SurvivalShelter.level(p.shelter, st) >= 1 && atShelter(activePlayers[username], p.shelter).ok;
+                let homeOk = p.shelter && SurvivalShelter.level(p.shelter, st) >= 1 && atShelter(activePlayers[username], p.shelter).ok;
+                // v0.1.71: a csapatbázis műhelye / kohója is jó
+                if (!homeOk && socialHooks && socialHooks.teams && socialHooks.teams.baseStation) { try { homeOk = await socialHooks.teams.baseStation(username, recipe.station); } catch (err) { homeOk = false; } }
                 if (!homeOk) {
                     const e = activePlayers[username];
                     let b = null;
@@ -2910,7 +2969,7 @@ io.on('connection', (socket) => {
 
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
-                : rollBuildingLoot(building, pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest() });
+                : rollBuildingLoot(building, pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100 });
             // hírszerző tippje (v0.1.60): a megjelölt épületben egy Zóna láda vár
             const intelCrate = servicesHooks ? servicesHooks.intelOnLoot(p, buildingId) : null;
             if (intelCrate) found.push({ key: intelCrate, count: 1 });
@@ -3214,7 +3273,7 @@ io.on('connection', (socket) => {
                 // Győzelem után átkutatod az épületet (kisebb eséllyel üres); az ellenfélnél lévő tárgy is a zsákmányba kerül.
                 // Minden a Zsákmány ablakba megy, amit nem teszel el, az LOOT_CACHE_MINUTES percig az épületben marad.
                 const pick = useLockpick(p);
-                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest() });
+                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100 });
                 if (pick.broke) messages.push(`Eltört: ${itemDatabase.lockpick.name}.`);
                 if (reward.drop) {
                     found.unshift({ key: reward.drop, count: 1 });
@@ -4196,8 +4255,7 @@ io.on('connection', (socket) => {
             if (v.items.length >= v.slots) return io.to(socket.id).emit('team_stash', { error: 'Tele a közös raktár.' });
             let moved = null;
             const r = await withPlayer(username, freeOnly((p) => {
-                const at = atShelter(activePlayers[username], p.shelter); if (at.error) return { save: false, error: at.error };
-                const i = Number(data && data.idx), s = p.inventory[i];
+                const i = Number(data && data.idx), s = p.inventory[i]; // v0.1.68: bárhonnan elérhető (a Csapat oldalról), csak harc közben nem
                 if (!Number.isInteger(i) || !s || s.key !== (data && data.key)) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
                 p.inventory.splice(i, 1); moved = s; return { message: `A közös raktárba tetted: ${itemName(s.key)}.` };
             }));
@@ -4212,12 +4270,13 @@ io.on('connection', (socket) => {
         (async () => {
             const id = socialHooks && await socialHooks.teams.myTeamId(username);
             if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
-            const chk = await withPlayer(username, (p) => ({ save: false, at: atShelter(activePlayers[username], p.shelter) }));
-            if (!chk || chk.result.at.error) return io.to(socket.id).emit('team_stash', { error: chk ? chk.result.at.error : 'Hiba.' });
+            const chk = await withPlayer(username, freeOnly(() => ({ save: false })));
+            if (!chk || chk.result.error) return io.to(socket.id).emit('team_stash', { error: chk ? chk.result.error : 'Hiba.' });
             const t = await socialHooks.teams.stashTake(id, Number(data && data.idx), String(data && data.key));
             if (t.error) return io.to(socket.id).emit('team_stash', { error: t.error });
             const s = t.slot;
             const r = await withPlayer(username, (p) => {
+                if (p.dead || p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
                 if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
                 return { message: `Kivetted a közös raktárból: ${itemName(s.key)}.` };
@@ -4406,7 +4465,7 @@ socialHooks = require('./social').setup({
     questEvent: (p, username, kind) => questEvent(p, username, kind, null, questFlags(Date.now(), false))
 });
 
-if (process.env.SG_TEST) global.__socialHooks = socialHooks; // a tesztekhez
+if (process.env.SG_TEST) { global.__socialHooks = socialHooks; global.__actives = activePlayers; } // a tesztekhez
 qrHooks = require('./qrstickers').setup({ app, PlayerModel, Admin, reward: socialHooks.reward, activePlayers, haversine: SurvivalBuildings.haversine,
     emitTo: (n, ev, d) => { const e = activePlayers[n]; if (e) io.to(e.socketId).emit(ev, d); } });
 partnerHooks = require('./partners').setup({ app, io, BuildingModel, Admin, itemDatabase, activePlayers, haversine: SurvivalBuildings.haversine,
@@ -4436,12 +4495,14 @@ if (process.env.SG_TEST) global.__pvpHooks = pvpHooks;
 marketHooks = require('./market').setup({
     io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem,
     maxHp: (p) => playerStats(p).maxHp,
+    notify: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'bank' }).catch(() => { }); },
     cellBuildings: (id) => { const c = cellCache.get(id); return c ? c.buildings : null; },
     positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000,
     inFight: (n) => !!(pvpHooks && pvpHooks.inFight(n)),
     dropBag: (owner, money, pos, items, kind) => pvpHooks.dropBag(owner, money, pos, items, kind),
     announce: (text) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert('Zóna Láda', text, { toast: true }) : null),
-    log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } }
+    log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } },
+    teamPrice
 });
 if (process.env.SG_TEST) global.__marketHooks = marketHooks;
 servicesHooks = require('./services').setup({
@@ -4453,7 +4514,8 @@ servicesHooks = require('./services').setup({
     nearestWater: async (e) => { const nat = await naturePointsAround(e.lat, e.lng); let best = null, bd = Infinity; for (const pt of nat.water) { const d = distanceMeters(e, { lat: pt[0], lng: pt[1] }); if (d < bd) { bd = d; best = pt; } } return best ? { lat: best[0], lng: best[1], dist: bd } : null; },
     dropBag: (owner, money, pos, items, kind) => pvpHooks.dropBag(owner, money, pos, items, kind),
     advert: (from, text, opts) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert(from, text, opts) : Promise.resolve(null)),
-    log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } }
+    log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } },
+    teamPrice
 });
 if (process.env.SG_TEST) global.__servicesHooks = servicesHooks;
 

@@ -137,7 +137,7 @@
         socket.emit('hideout_place', { name: n.trim() });
     };
 
-    // ---------- CSAPAT KÖZÖS RAKTÁRA (a menedéknél) ----------
+    // ---------- CSAPAT KÖZÖS RAKTÁRA (a Csapat oldalról, bárhonnan; v0.1.68) ----------
     socket.on('team_stash', (v) => {
         if (!v) return;
         if (v.error) { toast(v.error); return; }
@@ -147,7 +147,7 @@
         show('tstash', `${head('📦', 'KÖZÖS RAKTÁR', v.name)}
             ${v.slots ? `<div class="mk-sub">A CSAPATÉ <b>${v.items.length} / ${v.slots}</b> <small>koppints, és kiveszed</small></div><div class="mk-grid">${cells.join('')}</div>
             <div class="mk-sub">A HÁTIZSÁKOD <small>koppints, és beteszed</small></div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
-            : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs közös raktára. A vezető a Csapat fülön, a Fejlesztéseknél veheti meg a kasszából.</div>'}${close}`);
+            : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs közös raktára. A vezető vagy a helyettes a Csapat oldalon, a Fejlesztéseknél veheti meg a kasszából.</div>'}${close}`);
     });
 
     // ---------- CSAPDÁK A TÉRKÉPEN (v0.1.61) ----------
@@ -181,6 +181,28 @@
             <div class="text-[10px] text-amber-300/80 mt-2 text-center">Még ${t.uses} fogásig bírja. Csak te látod a térképen, 25 m-ről érheted el.</div>
             <div class="flex gap-2 mt-3"><button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="socket.emit('trap_check',{id:'${J(id)}'})">Megnézem</button><button class="${BTN}" onclick="socket.emit('trap_pickup',{id:'${J(id)}'});svClose()">Felszedem</button></div>${close}`);
     };
+
+    // ---------- CSAPATBÁZISOK A TÉRKÉPEN (v0.1.71): mindenki látja; a sajátodé arany keretes, körülötte a 40 m-es bázisterület ----------
+    const baseMarkers = {};
+    socket.on('team_bases', (d) => {
+        if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+        const keep = new Set();
+        ((d && d.list) || []).forEach(b => {
+            keep.add(b.id);
+            const emb = typeof teamEmblemHtml === 'function' ? teamEmblemHtml(b.emblem, b.mine ? 40 : 32) : '';
+            const icon = L.divIcon({ className: 'custom-icon', html: `<div class="sg-tbase${b.mine ? ' mine' : ''}">${emb}<span>${E(b.tag)}</span></div>`, iconSize: [60, 58], iconAnchor: [30, 26] });
+            const old = baseMarkers[b.id];
+            if (old) { map.removeLayer(old.m); if (old.c) map.removeLayer(old.c); }
+            const m = L.marker([b.lat, b.lng], { icon, zIndexOffset: 420 }).addTo(map).on('click', () => {
+                if (b.mine) { if (typeof teamSub !== 'undefined') teamSub = 'base'; if (typeof openSocial === 'function') openSocial('team'); }
+                else toast(`🏰 A(z) [${b.tag}] ${b.name} csapat bázisa.`);
+            });
+            const c = b.mine ? L.circle([b.lat, b.lng], { radius: (window.SurvivalTeamBase || {}).RANGE || 40, color: '#e9c45a', weight: 2, dashArray: '4 6', fillColor: '#e9c45a', fillOpacity: 0.07, interactive: false }).addTo(map) : null;
+            baseMarkers[b.id] = { m, c };
+        });
+        Object.keys(baseMarkers).forEach(id => { if (!keep.has(id)) { map.removeLayer(baseMarkers[id].m); if (baseMarkers[id].c) map.removeLayer(baseMarkers[id].c); delete baseMarkers[id]; } });
+    });
+    socket.on('connect', () => setTimeout(() => socket.emit('team_bases'), 4000));
 
     // ---------- REJTEKHELYEK A TÉRKÉPEN ----------
     const hideMarkers = {};

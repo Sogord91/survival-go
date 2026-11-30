@@ -9,6 +9,8 @@ const M = {
     SAFE_MAX: 20,               // bankszéf: legfeljebb ennyi rekesz
     DOCTOR_MIN: 5,              // orvos: legalább 500 Ft (életpontonként 100 Ft, v0.1.58)
     WITHDRAW_FEE: 0.01,         // banki pénzfelvétel díja: 1%, legalább 100 Ft (v0.1.58)
+    TRANSFER_FEE: 0.02,         // banki átutalás díja: 2%, legalább 100 Ft (v0.1.66)
+    TRANSFER_MAX: 100000,       // egy átutalás legfeljebb 10 000 000 Ft
     SERVICE_RANGE: 45,          // ennyire kell megközelíteni a bankot / kereskedőt (m)
     TRADER_DAILY: 250,          // a kereskedő naponta ennyiért vásárol fel egy játékostól (25 000 Ft; a kincs nem számít bele, v0.1.58)
     TRADE_RANGE: 50,            // csere: ennyire lehet a másik túlélő (m)
@@ -363,6 +365,38 @@ function setup(ctx) {
             if (r.result.payload.won.tier === 'legend' && ctx.announce) ctx.announce(`${username} egy ${itemDatabase[r.result.payload.crate].name}ból ezt húzta: ${itemDatabase[r.result.payload.won.key].name}!`);
         }));
 
+        // --- BANKI ÁTUTALÁS (v0.1.66): a számládról bárki számlájára, 2% díjjal ---
+        socket.on('bank_transfer', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'bank');
+            if (n.error) return res('bank_view', { error: n.error });
+            const to = String(d.to || '').trim();
+            const amt = Math.floor(num(d.amount, 0));
+            if (!to) return res('bank_view', { error: 'Kinek utalsz? Írd be a nevét!' });
+            if (to.toLowerCase() === username.toLowerCase()) return res('bank_view', { error: 'Magadnak nem utalhatsz.' });
+            if (!(amt >= 1) || amt > M.TRANSFER_MAX) return res('bank_view', { error: `Az összeg 100 Ft és ${ftx(M.TRANSFER_MAX)} között lehet.` });
+            const fee = Math.max(1, Math.ceil(amt * M.TRANSFER_FEE));
+            // 1. levonjuk a küldő számlájáról
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (Math.floor(p.bank || 0) < amt + fee) return { save: false, error: `Nincs ennyi a számládon a díjjal együtt (${ftx(amt + fee)}).` };
+                p.bank = Math.floor(p.bank || 0) - amt - fee;
+                return {};
+            });
+            if (!r || r.result.error) return res('bank_view', { error: (r && r.result.error) || 'Hiba történt.' });
+            // 2. jóváírjuk a címzettnek (ha nincs ilyen játékos, visszakapod)
+            const t = await withPlayer(to, (p) => { p.bank = Math.floor(p.bank || 0) + amt; return {}; });
+            if (!t) {
+                const back = await withPlayer(username, (p) => { p.bank = Math.floor(p.bank || 0) + amt + fee; return { view: bankView(p, n.b) }; });
+                return res('bank_view', { ...(back ? back.result.view : {}), error: `Nincs „${to}” nevű túlélő. A pénzt visszakaptad.` });
+            }
+            flow(username, 'transfer_fee', -fee);
+            if (ctx.log) { ctx.log('transfer', username, { to, amount: amt, fee }); ctx.log('transfer_in', to, { from: username, amount: amt }); }
+            if (activePlayers[to]) { sendPlayerState(to, t.p); emitTo(to, 'wallet_result', { message: `🏦 ${username} ${ftx(amt)}-ot utalt a bankszámládra.` }); }
+            if (ctx.notify) ctx.notify(to, '🏦 Átutalás érkezett', `${username} ${ftx(amt)}-ot utalt a bankszámládra.`);
+            const me = await withPlayer(username, (p) => ({ save: false, view: bankView(p, n.b) }));
+            res('bank_view', { ...(me ? me.result.view : {}), message: `Átutaltál ${to} számlájára: ${ftx(amt)} (díj: ${ftx(fee)}).` });
+        }));
+
         // --- BANKSZÉF (v0.1.57) ---
         const safeAct = (fn) => guard(async (d) => {
             const n = await nearService(username, d.buildingId, 'bank');
@@ -411,7 +445,7 @@ function setup(ctx) {
                 if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 const max = ctx.maxHp ? ctx.maxHp(p) : p.maxHp || 100, miss = Math.max(0, Math.ceil(max - (p.hp || 0)));
                 if (miss < 1) return { save: false, error: 'Az orvos szerint kutya bajod.' };
-                const cost = Math.max(M.DOCTOR_MIN, miss);
+                const cost = ctx.teamPrice ? ctx.teamPrice(username, Math.max(M.DOCTOR_MIN, miss)) : Math.max(M.DOCTOR_MIN, miss); // csapatkedvezmény (v0.1.69)
                 if (Math.floor(p.money || 0) < cost) return { save: false, error: `A kezelés ${ftx(cost)}, nincs nálad ennyi pénz.` };
                 p.money = Math.floor(p.money || 0) - cost; p.hp = max; flow(username, 'doctor', -cost);
                 return { message: `Az orvos rendbe tett: teljes életerő. Fizettél: ${ftx(cost)}.` };

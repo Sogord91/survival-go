@@ -421,6 +421,10 @@ function refreshMapMarkers() {
             const marker = L.marker([bData.lat, bData.lng], { icon: buildingMarkerIcon(bData, state) }).addTo(map);
             obj = { id: bData.id, lat: bData.lat, lng: bData.lng, bounds: bData.bounds, name: bData.name, type: bData.type, looted: locked, state, lockedUntil: bData.lockedUntil, marker };
             marker.on('click', () => { if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return; interactWithBuilding(obj); });
+            // bank és kereskedő körül biztonságos zóna: zöld szaggatott kör (v0.1.67)
+            if (SurvivalBuildings.isBank(bData.type) || SurvivalBuildings.traderAt(bData)) {
+                obj.zone = L.circle([bData.lat, bData.lng], { radius: SurvivalBuildings.SERVICE_ZONE_METERS || 75, color: '#5fbf6a', weight: 2, dashArray: '6 6', fillColor: '#5fbf6a', fillOpacity: 0.08, interactive: false }).addTo(map);
+            }
             markerById.set(bData.id, obj);
         } else if (obj.state !== state) {
             obj.marker.setIcon(buildingMarkerIcon(bData, state));
@@ -442,6 +446,7 @@ function refreshMapMarkers() {
     markerById.forEach((obj, id) => {
         if (alive.has(id)) return;
         if (obj.visible !== false) map.removeLayer(obj.marker);
+        if (obj.zone) map.removeLayer(obj.zone);
         markerById.delete(id);
     });
     buildings = Array.from(markerById.values());

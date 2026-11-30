@@ -2,6 +2,35 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.72', date: '2026-11-30', title: 'Nagyobb csapattároló', items: [
+            'A csapatbázis tárolója 5 szintes lett, és sokkal több helyet ad: +40, +80, +130, +190, végül +260 hely a közös raktárban.'
+        ] },
+        { v: '0.1.71', date: '2026-11-30', title: 'Csapatbázis és csapat-képességfa', items: [
+            'A csapat saját bázist alapíthat a térképen (Csapat → Bázis fül). Mindenki látja a bázisokat, a sajátodat arany keret jelzi.',
+            'A bázison építhettek csapattárolót (több hely a közös raktárban), műhelyt, kohót, gyengélkedőt (gyorsabb gyógyulás és pihenés) és csapdakertet (magától fog a közös raktárba). Az anyag a közös raktárból fogy.',
+            'Csapat-képességfa: a heti csapatküldetésekért csapatpont jár, ebből minden tagnak szóló képességeket nyithattok (kevesebb üres épület, több XP, lassabb éhezés, lassabb fáradás, kedvezmény).',
+            'A csapat fejlesztései és akciói is a Bázis fülre kerültek.'
+        ] },
+        { v: '0.1.70', date: '2026-11-30', title: 'Kevesebb romos ház az iparterületeken', items: [
+            'Az iparterületeken, kereskedelmi övezetekben, vasúti területeken, tanyákon és katonai területeken álló épületek a környékhez illő épületek lettek: raktár, gyár, garázs, autóbontó, bolt, géptelep és így tovább. A lakóházak továbbra is romos házak.',
+            'A térkép környékenként frissül: ahol jársz, ott a környék betöltésekor megjelennek az új épülettípusok.'
+        ] },
+        { v: '0.1.69', date: '2026-11-30', title: 'Új csapatfejlesztések és csapatakciók', items: [
+            'A csapatkasszából tartós tagbónuszokat vehettek: több XP (Közös tapasztalat), kevesebb üres épület (Felderítő hálózat) és kedvezmény a szolgáltatásokból (Törzsvendég kártya).',
+            'Csapatakciók 24 órára, minden tagnak: Lakoma (lassabban éhezel, szomjazol), Edzőtábor (+15% XP), Szerencsenap (kevesebb üres épület).',
+            'A vezető vagy a helyettes veszi meg a Csapat oldalon; minden tag értesítést kap róla.'
+        ] },
+        { v: '0.1.68', date: '2026-11-30', title: 'Közös raktár a Csapat oldalon', items: [
+            'A csapat közös raktárát a Csapat oldalon nyitod meg, és bárhonnan használhatod, nem kell a menedékedhez menned. Bármelyik tag betehet és kivehet. Harc közben nem érhető el.'
+        ] },
+        { v: '0.1.67', date: '2026-11-30', title: 'Biztonságos zónák a térképen, több kereskedő', items: [
+            'A bankok és a kereskedők körüli biztonságos zónát zöld szaggatott kör mutatja a térképen.',
+            'Kisebb településeken is van kereskedő: a városházák egy részén, és néhány boltban, áruházban, barkácsáruházban.'
+        ] },
+        { v: '0.1.66', date: '2026-11-30', title: 'Banki átutalás', items: [
+            'A bankban bárkinek utalhatsz pénzt a számládról az ő számlájára, akkor is, ha messze van. A díja 2% (legalább 100 Ft), a címzett értesítést kap.',
+            'Csere: a beírt készpénz nem vész el gépelés közben, és magától elmegy; látszik, mennyi pénz van nálad.'
+        ] },
         { v: '0.1.64', date: '2026-11-30', title: 'Új barkács ablak', items: [
             'A receptek lenyíló csoportokban vannak; a játék megjegyzi, melyik csoportot nyitottad le.',
             'A hozzávalók, szerszámok, a tűz és a víz képekkel látszanak: zöld keret, ha megvan, piros, ha hiányzik, alatta hogy mennyi van és mennyi kell.',

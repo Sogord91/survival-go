@@ -62,7 +62,16 @@ function setup(ctx) {
     const name = (k) => (itemDatabase[k] ? itemDatabase[k].name : k);
     const money = (p) => Math.floor(p.money || 0);
     let payer = null; // az aktuális act() játékosa (a naplóhoz)
-    const pay = (p, cost, kind) => { if (money(p) < cost) return `Ehhez ${ftx(cost)} kell, nincs nálad ennyi.`; p.money = money(p) - cost; if (ctx.log && kind) ctx.log('money', payer, { kind, amount: -cost }); return null; };
+    // v0.1.69: a csapat Törzsvendég kártyája kedvezményt ad a helyi szolgáltatásokra (az üzenet végére kiírjuk, mennyit spórolt)
+    const DISCOUNTED = ['gym_pass', 'refine', 'renovate', 'pub', 'motel'];
+    const pay = (p, cost, kind) => {
+        const who = p.__user || payer;
+        const real = DISCOUNTED.includes(kind) && ctx.teamPrice ? ctx.teamPrice(who, cost) : cost;
+        if (money(p) < real) return `Ehhez ${ftx(real)} kell, nincs nálad ennyi.`;
+        p.money = money(p) - real;
+        Object.defineProperty(p, '__saved', { value: { saved: cost - real, paid: real }, enumerable: false, configurable: true }); // nem mentődik
+        if (ctx.log && kind) ctx.log('money', who, { kind, amount: -real }); return null;
+    };
 
     async function atBuilding(username, buildingId, test, what) {
         if (typeof buildingId !== 'string' || !SurvivalBuildings.parseBuildingId(buildingId)) return { error: 'Ismeretlen épület.' };
@@ -186,7 +195,10 @@ function setup(ctx) {
             if (!r) return;
             if (r.result.error) return res({ error: r.result.error });
             sendPlayerState(username, r.p);
-            res({ message: r.result.message, ...(r.result.payload || {}) });
+            const sv = r.p && r.p.__saved;
+            let msg = r.result.message;
+            if (msg && sv && sv.saved > 0) { const note = `Fizettél: ${ftx(sv.paid)} (csapatkedvezmény: −${ftx(sv.saved)}).`; msg = /Fizettél: [^.]*\./.test(msg) ? msg.replace(/Fizettél: [^.]*\./, note) : `${msg} ${note}`; }
+            res({ message: msg, ...(r.result.payload || {}) });
         };
 
         // EDZŐTERMI BÉRLET

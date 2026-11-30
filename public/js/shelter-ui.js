@@ -356,7 +356,6 @@ function renderShelterModal() {
             bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
-            ${near ? `<div class="sg-sh-hint"><button class="sg-sh-btn" onclick="socket.emit('team_stash_open')">CSAPAT KÖZÖS RAKTÁRA</button></div>` : ''}
             <div class="sg-sh-sect"><span>RAKTÁR · halál után is megmarad</span><span class="mono">${sh.stash.length} / ${cap}</span></div>
             <div class="sg-sh-hint">Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba.</div>
             <div class="sg-sh-grid" data-drop="stash">${grid}</div>
