@@ -25,6 +25,13 @@ function setup(ctx) {
         try { if (u._id && typeof u._id.getTimestamp === 'function') return u._id.getTimestamp().getTime(); } catch (e) { /* */ }
         return null;
     }
+    // a viselt felszerelés: csak a tárgykulcsok (helyenként)
+    const GEAR_SLOTS = ['helmet', 'torso', 'armor', 'legs', 'shoes', 'backpack', 'weapon', 'secondary', 'melee', 'gloves'];
+    function gearOf(pd) {
+        const eq = pd.equipment || {}, out = {};
+        GEAR_SLOTS.forEach(s => { const v = eq[s]; const k = typeof v === 'string' ? v : v && v.key; if (k) out[s] = k; });
+        return out;
+    }
     async function view(viewer, name) {
         const u = await findUser(name);
         if (!u) return { error: 'Nincs ilyen nevű túlélő.' };
@@ -51,6 +58,7 @@ function setup(ctx) {
             name: u.username, me, avatar: u.avatar || 'avatar1.png', level: pd.level || 1, dead: !!pd.dead, early: !!u.earlySurvivor,
             staff: isStaff(u.username), role: u.role || '', frame: pr.frame || '', title: pr.title || '',
             profile: prof, stats: prof.hideStats && !me ? null : stats, team, friends, friend,
+            gear: prof.hideGear && !me ? null : gearOf(pd), // v0.1.77: a felszerelés az alakon
             online: !!activePlayers[u.username], lastSeen: activePlayers[u.username] ? Date.now() : (pd.lastSeen || null), joined: joinedAt(u),
             blocked: !!(v && Array.isArray(v.dmBlocks) && v.dmBlocks.includes(u.username)),
             sameTeam: !!(v && v.team && u.team && v.team === u.team), viewerTeam: !!(v && v.team),

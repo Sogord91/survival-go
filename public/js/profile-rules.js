@@ -21,7 +21,7 @@
         { key: 'fishCount', name: 'Kifogott halak', icon: '🪝', unit: 'db' }
     ];
     const BIO_MAX = 160;
-    const DEFAULT = { bio: '', color: '#7d8f3a', pattern: 'camo', badge: '', show: ['km', 'xp', 'wins'], hideStats: false };
+    const DEFAULT = { bio: '', color: '#7d8f3a', pattern: 'camo', badge: '', show: ['km', 'xp', 'wins'], hideStats: false, hideGear: false };
 
     function normalize(p) {
         const x = p && typeof p === 'object' ? p : {};
@@ -33,7 +33,8 @@
             pattern: PATTERNS.some(q => q.key === x.pattern) ? x.pattern : DEFAULT.pattern,
             badge: BADGES.includes(x.badge) ? x.badge : '',
             show: show.length ? show : DEFAULT.show.slice(),
-            hideStats: !!x.hideStats
+            hideStats: !!x.hideStats,
+            hideGear: !!x.hideGear // v0.1.77: a felszerelés elrejtése
         };
     }
 

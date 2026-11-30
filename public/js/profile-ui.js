@@ -65,6 +65,7 @@ function profRender() {
             h += `<div class="sg-pf-stats">${rest.map(s => `<div><span>${s.icon} ${s.name}</span><b>${profNum(d.stats[s.key], s.unit)} <small>${s.unit}</small></b></div>`).join('')}
                 <div><span>💀 Halálok</span><b>${d.stats.deaths}</b></div><div><span>☠️ Legyőzött ellenség</span><b>${Number(d.stats.kills).toLocaleString('hu-HU')}</b></div></div>`;
         } else h += `<div class="sg-pf-bio empty">🔒 ${pE(d.name)} elrejtette a statisztikáit.</div>`;
+        h += profGearHtml(d);
         h += d.me ? `<div class="sg-pf-actions one"><button class="ok" onclick="profStartEdit()">✏️ PROFIL SZERKESZTÉSE</button></div>` : profActionsHtml(d);
     }
     body.innerHTML = h;
@@ -76,6 +77,24 @@ function bountyPlace(name, cur) {
     const units = SurvivalMoney.toUnits(Number(String(v).replace(/\s/g, '')) || 0);
     if (units < 10) { if (typeof showToast === 'function') showToast('Legalább 1 000 Ft legyen.'); return; }
     socket.emit('bounty_place', { name, amount: units });
+}
+// FELSZERELÉS AZ ALAKON (v0.1.77): ugyanaz a nézet, mint a Készletben; koppintásra a tárgy leírása
+const PROF_GEAR_POS = { helmet: [50.3, 12.3], torso: [50.3, 28.6], armor: [50.3, 43], legs: [50.3, 64], shoes: [50.3, 92.6],
+    weapon: [30.5, 27], backpack: [69.5, 27], gloves: [32.2, 54.3], melee: [68.5, 54.3], secondary: [40, 78.5] };
+const PROF_GEAR_EMPTY = { helmet: '🪖', torso: '👕', armor: '🦺', legs: '👖', shoes: '👞', weapon: '🔫', secondary: '🔫', melee: '🔪', backpack: '🎒', gloves: '🧤' };
+function profGearHtml(d) {
+    if (d.gear === undefined) return '';
+    if (d.gear === null) return `<div class="sg-pf-h">FELSZERELÉS</div><div class="sg-pf-bio empty">🔒 ${pE(d.name)} elrejtette a felszerelését.</div>`;
+    const T = 14, R = 900 / 1003;
+    const tiles = Object.entries(PROF_GEAR_POS).map(([slot, [x, y]]) => {
+        const key = d.gear[slot], it = key && typeof itemDatabase !== 'undefined' ? itemDatabase[key] : null;
+        const st = `position:absolute;left:${(x - T / 2).toFixed(2)}%;top:${(y - T * R / 2).toFixed(2)}%;width:${T}%`;
+        return it ? `<button class="eq-tile" data-ik="${key}" style="${st}" title="${pE(it.name)}">${typeof tileIconHtml === 'function' ? tileIconHtml(it) : ''}</button>`
+            : `<span class="eq-tile empty" style="${st}"><span class="tile-emoji">${PROF_GEAR_EMPTY[slot]}</span></span>`;
+    }).join('');
+    const n = Object.keys(d.gear).length;
+    return `<div class="sg-pf-h">FELSZERELÉS <small>${n ? 'koppints egy tárgyra a leírásához' : 'nincs rajta semmi'}</small></div>
+        <div class="eq-doll sg-pf-gear"><div class="eq-doll-fig" aria-hidden="true"></div>${tiles}</div>`;
 }
 function profActionsHtml(d) {
     const n = pJ(d.name);
@@ -149,6 +168,7 @@ function profEditHtml() {
         <label>JELVÉNY AZ AVATARON</label><div class="sg-tm-pick"><div>${S.BADGES.map(b => `<button class="${e.badge === b ? 'on' : ''}" onclick="profPick('badge','${b}')">${b || '✕'}</button>`).join('')}</div></div>
         <label>KIEMELT STATISZTIKÁK <small>(legfeljebb 3)</small></label><div class="sg-pf-pick3">${S.SHOW.map(s => `<button class="${e.show.includes(s.key) ? 'on' : ''}" onclick="profPick('show','${s.key}')">${s.icon} ${s.name}</button>`).join('')}</div>
         <label class="sg-tm-radio"><input type="checkbox" ${e.hideStats ? 'checked' : ''} onchange="profEdit.hideStats=this.checked"><span><b>Statisztikáim elrejtése</b><small>Mások csak a nevedet, szintedet, csapatodat és a bemutatkozásodat látják.</small></span></label>
+        <label class="sg-tm-radio"><input type="checkbox" ${e.hideGear ? 'checked' : ''} onchange="profEdit.hideGear=this.checked"><span><b>Felszerelésem elrejtése</b><small>Mások nem látják, mi van rajtad.</small></span></label>
         <div class="sg-pf-actions two"><button onclick="profEdit=null;profRender()">MÉGSE</button><button class="ok" onclick="profSave()">✓ MENTÉS</button></div>
         <small class="sg-so-muted">A bemutatkozásban ne adj meg lakcímet, telefonszámot. A sértő szöveget a többiek jelenthetik.</small></div>`;
 }

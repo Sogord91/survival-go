@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.78', date: '2026-11-30', title: 'Felszerelés a profilokon', items: [
+            'Mások profilján is látod, mi van rajtuk: a Profil fülön ugyanazon az alakon jelenik meg a felszerelésük, és koppintásra elolvashatod, melyik tárgy mire jó.',
+            'Ha nem szeretnéd, hogy lássák, a Profil szerkesztésénél elrejtheted a sajátodat.'
+        ] },
         { v: '0.1.77', date: '2026-11-30', title: 'Megújult adventi naptár', items: [
             'Az adventi naptárból december 18-ig összegyűjtheted a teljes Falusi téli szettet: kesztyű, sapka, nadrág, csizma és pulóver.',
             'Az advent szombatjain (december 5., 12. és 19.) Téli Láda vár az ablak mögött.',
