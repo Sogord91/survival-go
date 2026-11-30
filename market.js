@@ -111,6 +111,7 @@ function setup(ctx) {
     const { io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, cellBuildings, isStaff } = ctx;
     const haversine = SurvivalBuildings.haversine;
     const now = () => Date.now();
+    const flow = (who, kind, amount) => { if (ctx.log && amount) ctx.log('money', who, { kind, amount }); }; // pénzmozgás a gazdasági monitorhoz (v0.1.63)
     const posAge = ctx.positionMaxAgeMs || 120000;
     const freshPos = (e) => e && e.lat !== null && e.lat !== undefined && (!e.positionAt || now() - e.positionAt <= posAge);
     const emitTo = (name, ev, data) => { const e = activePlayers[name]; if (e) io.to(e.socketId).emit(ev, data); };
@@ -321,7 +322,7 @@ function setup(ctx) {
                     fee = Math.max(1, Math.ceil(amt * M.WITHDRAW_FEE));
                     let out = amt; if (out + fee > have) out = have - fee;
                     if (out < 1) return { save: false, error: 'Ennyi a díjjal együtt már nincs a számládon.' };
-                    p.bank = have - out - fee; p.money = Math.floor(p.money || 0) + out;
+                    p.bank = have - out - fee; p.money = Math.floor(p.money || 0) + out; flow(username, 'bank_fee', -fee);
                     return { message: `Felvéve: ${ftx(out)} (díj: ${ftx(fee)}).`, view: bankView(p, n.b) };
                 }
                 return { message: `Befizetve: ${ftx(amt)}. A bankban halál után is megmarad.`, view: bankView(p, n.b) };
@@ -350,7 +351,7 @@ function setup(ctx) {
                 if (canAddItem(p, won.key, won.count).ok) pushItem(p, won.key, won.count);
                 else { drop = { key: won.key, count: won.count }; note = ' Nem fért el, a lábad elé tetted (30 percig felveheted).'; }
                 const name = itemDatabase[won.key].name, label = Crates.TIER_NAMES[won.tier];
-                if (won.tier !== 'common' && ctx.log) ctx.log('crate_' + won.tier, username, { crate, item: won.key });
+                if (ctx.log) ctx.log('crate', username, { crate, item: won.key, tier: won.tier });
                 return { message: `${label === 'Alap' ? '' : label.toUpperCase() + '! '}${name}${won.count > 1 ? ` ×${won.count}` : ''}.${note}`,
                     payload: { crate, won, strip: Crates.strip(crate, won, 44, 36, Math.random) } };
             });
@@ -382,7 +383,7 @@ function setup(ctx) {
             const cost = safePrice(p);
             if (!cost) return { error: 'Ennél nagyobb széfet nem bérelhetsz.' };
             if (Math.floor(p.money || 0) < cost) return { error: `Egy új rekesz ${ftx(cost)}, nincs nálad ennyi pénz.` };
-            p.money = Math.floor(p.money || 0) - cost; p.safe.slots += 1;
+            p.money = Math.floor(p.money || 0) - cost; p.safe.slots += 1; flow(username, 'safe_buy', -cost);
             return { message: `Új széfrekesz: ${p.safe.slots} rekeszed van. Fizettél: ${ftx(cost)}.` };
         }));
         socket.on('safe_put', safeAct((p, d) => {
@@ -412,7 +413,7 @@ function setup(ctx) {
                 if (miss < 1) return { save: false, error: 'Az orvos szerint kutya bajod.' };
                 const cost = Math.max(M.DOCTOR_MIN, miss);
                 if (Math.floor(p.money || 0) < cost) return { save: false, error: `A kezelés ${ftx(cost)}, nincs nálad ennyi pénz.` };
-                p.money = Math.floor(p.money || 0) - cost; p.hp = max;
+                p.money = Math.floor(p.money || 0) - cost; p.hp = max; flow(username, 'doctor', -cost);
                 return { message: `Az orvos rendbe tett: teljes életerő. Fizettél: ${ftx(cost)}.` };
             });
             if (!r) return;
@@ -480,6 +481,7 @@ function setup(ctx) {
                 const td = p.traderDay && p.traderDay.day === day ? p.traderDay : { day, sold: 0, bought: {} };
                 p.traderDay = { day, sold: num(td.sold, 0) + (treasure ? 0 : total), bought: td.bought || {} };
                 if (p.stats) p.stats.traded = (p.stats.traded || 0) + total;
+                flow(username, 'trader_sell', total);
                 return { message: `Eladtad: ${name}${count > 1 ? ` ×${count}` : ''}. Kaptál ${ftx(total)}.`, view: traderView(p, n.b) };
             });
             if (!r) return;
@@ -510,6 +512,7 @@ function setup(ctx) {
                 p.money = Math.floor(p.money || 0) - price * count;
                 bought[row[0]] = (bought[row[0]] || 0) + count;
                 p.traderDay = { day, sold: num(td.sold, 0), bought };
+                flow(username, Crates.CRATES[row[0]] ? 'crate_buy' : 'trader_buy', -price * count);
                 return { message: `Megvetted: ${itemDatabase[row[0]].name}${count > 1 ? ` ×${count}` : ''} (${ftx(price * count)}).`, view: traderView(p, n.b) };
             });
             if (!r) return;

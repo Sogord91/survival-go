@@ -40,7 +40,9 @@ function renderMenuBadges() {
     const set = (id, n) => { const el = document.getElementById(id); if (el) { el.textContent = n; el.classList.toggle('hidden', !n); } };
     set('support-badge', supportUnread);
     set('admin-badge', staffUnread);
-    set('nav-menu-badge', supportUnread + staffUnread);
+    const news = typeof changelogUnread === 'function' ? changelogUnread() : 0; // újdonság (v0.1.65)
+    set('changelog-badge', news ? 'ÚJ' : 0);
+    set('nav-menu-badge', supportUnread + staffUnread + news);
 }
 
 // ---------- Csevegés a stábbal (játékos oldal) ----------

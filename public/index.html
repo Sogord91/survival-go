@@ -1383,6 +1383,40 @@
         .sg-fish-mk { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #10202a; border: 3px solid #5bb0e0; box-shadow: 0 0 0 1.5px #050604, 0 0 10px rgba(91,176,224,.6); }
         .sg-fish-mk .sg-fish-img { width: 20px; height: 20px; }
         .sg-rd-msg.ad { background: rgba(233,196,90,.16); border-left: 3px solid #e9c45a; padding-left: 6px; } /* rádióhirdetés (v0.1.60) */
+        /* BARKÁCS ABLAK (v0.1.64): lenyíló csoportok, képes hozzávalók */
+        .cr-tools { display: flex; gap: 6px; margin-bottom: 8px; }
+        .cr-tools input { flex: 1; min-width: 0; padding: 8px 10px; font: 600 13px var(--sg-font); color: var(--sg-thread); background: #1d1f18; border: 2px solid var(--sg-dark); }
+        .cr-chip { flex: none; padding: 6px 10px; font: 800 11px var(--sg-font); letter-spacing: .04em; color: var(--sg-muted); background: var(--sg-pocket); border: 2px solid var(--sg-dark); }
+        .cr-chip.on { color: #10130b; background: #8fd14a; }
+        .cr-note { font: 600 11px/1.4 var(--sg-font); color: #a7c48b; background: rgba(6,40,25,.45); border: 1px solid rgba(16,185,129,.3); border-radius: 10px; padding: 6px 8px; margin-bottom: 6px; }
+        .cr-note.st { color: #fed7aa; background: rgba(67,20,7,.4); border-color: rgba(249,115,22,.4); }
+        .cr-cat { margin-bottom: 6px; border: 2px solid var(--sg-dark); background: rgba(0,0,0,.25); }
+        .cr-cat > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 10px; font: 800 12px var(--sg-font); letter-spacing: .1em; color: var(--sg-thread); text-transform: uppercase; background: var(--sg-pocket); }
+        .cr-cat > summary::-webkit-details-marker { display: none; }
+        .cr-cat > summary::before { content: '▸'; color: #e9c45a; transition: transform .15s; }
+        .cr-cat[open] > summary::before { transform: rotate(90deg); }
+        .cr-cat > summary .cr-cnt { margin-left: auto; font: 700 11px var(--sg-font); letter-spacing: 0; color: var(--sg-muted); text-transform: none; }
+        .cr-cat > summary .cr-cnt b { color: #8fd14a; }
+        .cr-body { padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+        .cr-r { display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; align-items: center; padding: 6px; background: rgba(6,40,25,.35); border: 1px solid rgba(16,185,129,.25); border-radius: 10px; }
+        .cr-r.ok { border-color: rgba(143,209,74,.7); box-shadow: 0 0 0 1px rgba(143,209,74,.25) inset; }
+        .cr-r .cr-res { width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; position: relative; }
+        .cr-r .cr-res img { width: 42px; height: 42px; object-fit: contain; }
+        .cr-r .cr-res em { position: absolute; right: -2px; bottom: -2px; font: 800 10px var(--sg-font); font-style: normal; color: #fff; background: #2b2b22; padding: 0 3px; border: 1px solid var(--sg-dark); }
+        .cr-r .cr-name { font: 800 13px var(--sg-font); color: #6ee7b7; line-height: 1.15; }
+        .cr-r .cr-desc { font: 500 10px/1.3 var(--sg-font); color: rgba(167,196,139,.85); margin-top: 1px; }
+        .cr-ing { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+        .cr-i { position: relative; width: 36px; height: 36px; padding: 2px; border: 2px solid #b94a3a; background: #1b1d15; border-radius: 6px; }
+        .cr-i.ok { border-color: #5f9a37; }
+        .cr-i img { width: 100%; height: 100%; object-fit: contain; } .cr-i .text-xl { font-size: 18px; line-height: 28px; display: block; text-align: center; }
+        .cr-i b { position: absolute; left: -2px; right: -2px; bottom: -6px; text-align: center; font: 800 9px var(--sg-font); color: #fff; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+        .cr-i.tool::after { content: ''; position: absolute; top: -5px; right: -5px; width: 13px; height: 13px; border-radius: 50%; background: #3b6ea5 url('/images/icons/spanner.webp') center/9px no-repeat; border: 1px solid #0b0c08; }
+        .cr-i.fire { border-style: dashed; } .cr-i.water { border-style: dashed; }
+        .cr-sep { width: 1px; align-self: stretch; background: rgba(255,255,255,.12); margin: 0 2px; }
+        .cr-where { font: 600 10px var(--sg-font); color: #fdba74; margin-top: 3px; } .cr-where.ok { color: #8fd14a; }
+        .cr-go { padding: 8px 10px; font: 800 11px var(--sg-font); color: #e5f5d0; background: #3f6a2a; border: 2px solid var(--sg-dark); }
+        .cr-go:disabled { opacity: .4; background: #2a2f22; }
+        .cr-empty { font: 600 12px var(--sg-font); color: var(--sg-muted); padding: 10px; text-align: center; }
         /* ÚJDONSÁGOK (v0.1.61, js/changelog-ui.js) */
         .cl-entry { margin-bottom: 10px; padding: 8px 10px; background: rgba(0,0,0,.3); border: 1px solid rgba(16,185,129,.3); border-radius: 10px; }
         .cl-h { font: 700 13px var(--sg-font); color: var(--sg-thread); margin-bottom: 4px; } .cl-h b { color: #e9c45a; } .cl-h small { color: var(--sg-muted); font-weight: 600; }
@@ -1610,7 +1644,7 @@
                     📮 QR-matrica kódjának beírása
                 </button>
                 <button onclick="openChangelog(false)" class="w-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 py-2.5 rounded-xl text-xs font-bold text-emerald-200 flex items-center justify-center gap-2 transition shadow">
-                    📰 Újdonságok (mi változott?)
+                    📰 Újdonságok (mi változott?) <b id="changelog-badge" class="sg-inline-badge hidden">ÚJ</b>
                 </button>
                 <a href="/wiki" target="_blank" rel="noopener" class="w-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 py-2.5 rounded-xl text-xs font-bold text-emerald-200 flex items-center justify-center gap-2 transition shadow">
                     📖 Wiki: tárgyak, receptek, útmutatók
@@ -2168,10 +2202,15 @@
     <div id="crafting-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3000]">
         <div class="hud-panel w-full max-w-md rounded-2xl p-5 flex flex-col max-h-[80vh] clipped-panel shadow-2xl">
             <div class="flex justify-between items-center mb-4 border-b border-emerald-500/30 pb-2">
-                <h2 class="text-sm font-bold text-emerald-400 tracking-wider">🛠️ BÁRKÁCSOLÁSI RECEPTEK</h2>
+                <h2 class="text-sm font-bold text-emerald-400 tracking-wider">🛠️ BARKÁCS</h2>
                 <button id="btn-close-crafting" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button>
             </div>
-            <div id="crafting-list" class="space-y-3 overflow-y-auto pr-1 flex-1"></div>
+            <!-- v0.1.64: keresés és szűrő (a lista újrarajzolásakor sem veszik el) -->
+            <div class="cr-tools">
+                <input id="cr-search" type="search" placeholder="Keresés: pl. kötszer, nyíl…" oninput="renderCraftList()" autocomplete="off">
+                <button id="cr-only" class="cr-chip" onclick="crToggleOnly()">Csak ami kész</button>
+            </div>
+            <div id="crafting-list" class="overflow-y-auto pr-1 flex-1"></div>
         </div>
     </div>
 

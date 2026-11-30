@@ -2,6 +2,12 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.64', date: '2026-11-30', title: 'Új barkács ablak', items: [
+            'A receptek lenyíló csoportokban vannak; a játék megjegyzi, melyik csoportot nyitottad le.',
+            'A hozzávalók, szerszámok, a tűz és a víz képekkel látszanak: zöld keret, ha megvan, piros, ha hiányzik, alatta hogy mennyi van és mennyi kell.',
+            'Keresés a receptek között, és „Csak ami kész” szűrő. Ami elkészíthető, az mindig a csoport elejére kerül.',
+            'Ha újdonság van, piros jelzés mutatja a Menü gombon, amíg meg nem nézed.'
+        ] },
         { v: '0.1.62', date: '2026-11-29', title: 'Újdonságok', items: [
             'Menü → Újdonságok: itt mindig megtalálod, mi változott. Frissítés után belépéskor egyszer magától is felugrik.',
             'A wikiben is van Újdonságok oldal.'

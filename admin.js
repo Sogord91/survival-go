@@ -184,6 +184,15 @@ function setup(c) {
     };
     if (!c.noTimers) { setTimeout(snap, 30000); setInterval(snap, 10 * 60000); }
 
+    // GAZDASÁG PILLANATKÉP (v0.1.63): 6 óránként a játékban lévő összes készpénz és banki pénz (a pénzkészlet görbéjéhez)
+    const econSnap = async () => {
+        try {
+            const r = await PlayerModel.aggregate([{ $group: { _id: null, cash: { $sum: { $ifNull: ['$playerData.money', 0] } }, bank: { $sum: { $ifNull: ['$playerData.bank', 0] } }, n: { $sum: 1 } } }]);
+            const g = r && r[0]; if (g) logEvent('econ', null, { cash: Math.round(g.cash), bank: Math.round(g.bank), players: g.n });
+        } catch (e) { /* adatbázis nélkül kihagyjuk */ }
+    };
+    if (!c.noTimers) { setTimeout(econSnap, 60000); setInterval(econSnap, 6 * 3600000); }
+
     // --- hitelesítés: a játék tokenje + ADMIN_USERS ---
     const needAdmin = (perm) => async (req, res, next) => {
         let payload;
@@ -213,6 +222,7 @@ function setup(c) {
 
     // ---- áttekintés ----
     let overviewCache = null;
+    if (process.env.SG_TEST) global.__buildOverview = () => buildOverview();
     route('get', '/api/admin/overview', async (req, res) => {
         if (overviewCache && Date.now() - overviewCache.t < 8000) return res.json(redact(overviewCache.data, req.role));
         const data = await buildOverview();
@@ -223,6 +233,60 @@ function setup(c) {
     function redact(data, role) {
         if (Roles.can(role, 'server')) return data;
         return { ...data, server: { ...data.server, recentErrors: [] } };
+    }
+    // GAZDASÁG ÉS AZ ÚJ RENDSZEREK FIGYELÉSE (v0.1.63)
+    async function economyDetails(users, events, now) {
+        const W = now - 7 * DAY;
+        let bank = 0, safeItems = 0, safeSlots = 0, insured = 0, gym = 0, pub = 0, refined = 0, walletMoney = 0;
+        const bounties = [];
+        users.forEach(u => {
+            const p = u.playerData || {};
+            bank += num(p.bank); walletMoney += num(p.walletMoney);
+            if (p.safe) { safeSlots += num(p.safe.slots); safeItems += (p.safe.items || []).length; }
+            if (num(p.insuredUntil) > now) insured++;
+            if (num(p.gymPass) > now) gym++;
+            if (num(p.pubUntil) > now) pub++;
+            if (p.refine && Object.keys(p.refine).length) refined++;
+            if (num(u.bounty) > 0) bounties.push({ name: u.username, bounty: num(u.bounty), bandit: num(u.banditUntil) > now });
+        });
+        bounties.sort((a, b) => b.bounty - a.bounty);
+        // pénzmozgás az elmúlt 7 napban (a 'money' naplóból: + bevétel, - kiadás)
+        const flows = {};
+        const KIND = { trader_sell: 'Eladás a kereskedőnek', trader_buy: 'Vásárlás a kereskedőtől', crate_buy: 'Láda vásárlás', safe_buy: 'Bankszéf rekesz', doctor: 'Orvos', bank_fee: 'Banki díj',
+            gym_pass: 'Edzőtermi bérlet', refine: 'Fegyverfinomítás', renovate: 'Felújítás', pub: 'Kocsma', intel: 'Hírszerző', motel: 'Motel', radio_ad: 'Rádióhirdetés', insurance: 'Biztosítás',
+            lotto: 'Lottószelvény', lotto_win: 'Lottónyeremény', workshop_repair: 'Műhelyes javítás', shelter_rush: 'Építés gyorsítása', shelter_space: 'Raktárbővítés', bounty: 'Vérdíj kitűzése', bounty_won: 'Vérdíj kifizetve' };
+        const crates = { common: 0, rare: 0, epic: 0, legend: 0 }, legends = [];
+        let trades = 0;
+        events.forEach(e => {
+            if (e.t < W) return;
+            if (e.type === 'money' && e.data) {
+                const k = e.data.kind || '?'; const f = flows[k] || (flows[k] = { kind: k, name: KIND[k] || k, n: 0, sum: 0, users: new Set() });
+                f.n++; f.sum += num(e.data.amount); f.users.add(e.user);
+            } else if (e.type === 'crate' && e.data) {
+                crates[e.data.tier] = (crates[e.data.tier] || 0) + 1;
+                if (e.data.tier === 'legend') legends.push({ t: e.t, user: e.user, item: (ctx.itemDatabase[e.data.item] || {}).name || e.data.item });
+            } else if (e.type === 'lotto_win' && e.data) {
+                const f = flows.lotto_win || (flows.lotto_win = { kind: 'lotto_win', name: KIND.lotto_win, n: 0, sum: 0, users: new Set() }); f.n++; f.sum += num(e.data.pot); f.users.add(e.user);
+            } else if (e.type === 'trade') trades++;
+        });
+        const flowList = Object.values(flows).map(f => ({ kind: f.kind, name: f.name, n: f.n, sum: f.sum, users: f.users.size })).sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum));
+        // pénzkészlet görbe (6 óránkénti pillanatképek, 30 nap)
+        const snaps = events.filter(e => e.type === 'econ' && e.data).map(e => ({ t: e.t, cash: num(e.data.cash), bank: num(e.data.bank) })).sort((a, b) => a.t - b.t);
+        // rendszerek az adatbázisból
+        const count = async (model, q) => { try { const M = mongoose.models[model]; return M ? await M.countDocuments(q || {}) : null; } catch (e) { return null; } };
+        let lotto = null;
+        try {
+            const L = mongoose.models.SurvivalLotto;
+            if (L) { const docs = await L.find({}).lean(); const open = docs.filter(d => !d.drawn).sort((a, b) => (a._id < b._id ? 1 : -1))[0]; const last = docs.filter(d => d.drawn).sort((a, b) => num(b.t) - num(a.t))[0];
+                const total = open ? Object.values(open.tickets || {}).reduce((a, n) => a + num(n), 0) : 0;
+                lotto = { week: open ? open._id : null, tickets: total, players: open ? Object.keys(open.tickets || {}).length : 0, pot: Math.floor(total * 10 * 0.8), last: last ? { winner: last.winner || null, pot: num(last.pot), t: last.t } : null }; }
+        } catch (e) { lotto = null; }
+        let teams = [];
+        try { const T = mongoose.models.SurvivalTeam; if (T) teams = (await T.find({}, { name: 1, tag: 1, bank: 1, upgrades: 1, stash: 1 }).lean()).map(t => ({ name: t.name, tag: t.tag, bank: num(t.bank), stash: num(t.upgrades && t.upgrades.stash), bonus: num(t.upgrades && t.upgrades.bonus), items: (t.stash || []).length })).sort((a, b) => b.bank - a.bank); } catch (e) { teams = []; }
+        return {
+            bank, walletMoney, safeItems, safeSlots, flows: flowList, crates, legends: legends.sort((a, b) => b.t - a.t).slice(0, 20), trades, snaps,
+            systems: { hideouts: await count('SurvivalHideout'), traps: await count('SurvivalTrap'), insured, gym, pub, refined, bounties: bounties.slice(0, 15), lotto, teams: teams.slice(0, 20) }
+        };
     }
     async function allUsers() {
         return PlayerModel.find({}, { password: 0 }).lean();
@@ -279,7 +343,8 @@ function setup(c) {
         });
         const itemName = (k) => (ctx.itemDatabase[k] && ctx.itemDatabase[k].name) || k;
         const topItems = Object.entries(items).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => ({ key: k, name: itemName(k), count: v }));
-        const richest = users.map(u => ({ name: u.username, money: num(u.playerData && u.playerData.money) })).sort((a, b) => b.money - a.money).slice(0, 10);
+        const richest = users.map(u => ({ name: u.username, money: num(u.playerData && u.playerData.money), bank: num(u.playerData && u.playerData.bank) })).sort((a, b) => (b.money + b.bank) - (a.money + a.bank)).slice(0, 15);
+        const econ = await economyDetails(users, events, now);
 
         // ellenfelek: kit győztek le, ki öl
         const kills = {}, deathsBy = {};
@@ -329,7 +394,7 @@ function setup(c) {
             daily, byHour, peak: { online: peak.online, t: peak.t },
             retention: { d1: d1Base ? Math.round(100 * d1Hit / d1Base) : null, d1Base, d7: d7Base ? Math.round(100 * d7Hit / d7Base) : null, d7Base },
             funnel: { registered: users.length, played: playedOnce, steps: funnel, claimed: users.filter(u => u.playerData && u.playerData.tutorial && u.playerData.tutorial.finalClaimed).length },
-            economy: { money, topItems, richest },
+            economy: { money, topItems, richest, ...econ },
             enemies, online,
             server: {
                 uptimeSec: Math.round((now - startedAt) / 1000), node: process.version, rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576),
@@ -344,7 +409,7 @@ function setup(c) {
         const p = u.playerData || {}, s = p.stats || {};
         const kills = Object.values(s.kills || {}).reduce((a, b) => a + num(b), 0);
         return {
-            name: u.username, email: u.email, role: roleOf(u), early: !!u.earlySurvivor, level: num(p.level, 1), xp: num(p.xp), money: num(p.money),
+            name: u.username, email: u.email, role: roleOf(u), early: !!u.earlySurvivor, level: num(p.level, 1), xp: num(p.xp), money: num(p.money), bank: num(p.bank), bounty: num(u.bounty),
             hp: Math.round(num(p.hp)), maxHp: Math.round(num(p.maxHp)), hunger: Math.round(num(p.hunger)), thirst: Math.round(num(p.thirst)), fatigue: Math.round(num(p.fatigue)),
             dead: !!p.dead, combat: !!p.combat, online: !!activePlayers[u.username],
             kills, deaths: num(s.deaths), looted: num(s.buildingsLooted), crafted: num(s.itemsCrafted), won: num(s.combatsWon), km: +(num(s.walkedMeters) / 1000).toFixed(2),
@@ -473,7 +538,7 @@ function setup(c) {
                 return { message: '❤️ Az adminisztrátor meggyógyított.' };
             }
             if (action === 'set') {
-                const fields = ['level', 'xp', 'money', 'hp', 'hunger', 'thirst', 'fatigue'];
+                const fields = ['level', 'xp', 'money', 'bank', 'hp', 'hunger', 'thirst', 'fatigue']; // bank: v0.1.63
                 const changed = [];
                 fields.forEach(f => { if (body[f] !== undefined && body[f] !== '' && Number.isFinite(Number(body[f]))) { p[f] = Math.max(f === 'level' ? 1 : 0, Math.floor(Number(body[f]))); changed.push(f); } });
                 if (!changed.length) return { save: false, error: 'Nincs megadott érték.' };

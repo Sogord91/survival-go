@@ -2396,6 +2396,7 @@ io.on('connection', (socket) => {
                 workshopFee += WORKSHOP_LABOR(item);
                 if (Math.floor(p.money || 0) < workshopFee) return { save: false, error: `A műhelyes ${ftx(workshopFee)}-ért megcsinálná (${missing.join(', ')} + munkadíj), de nincs nálad ennyi pénz.` };
                 p.money = Math.floor(p.money || 0) - workshopFee;
+                Admin.logEvent('money', username, { kind: 'workshop_repair', amount: -workshopFee });
                 workshopNote = ` A műhelyes pótolta: ${missing.join(', ')}. Fizettél: ${ftx(workshopFee)}.`;
             }
             else if (isGear) { toolKeys = ['sewing_kit']; materials = { rag: 1 }; fraction = config.REPAIR_GEAR_FRACTION; }
@@ -4171,6 +4172,7 @@ io.on('connection', (socket) => {
             const cost = SurvivalShelter.rushPrice(p.shelter.build, Date.now());
             if (Math.floor(p.money || 0) < cost) return { save: false, error: `A gyorsítás ${ftx(cost)}, nincs nálad ennyi pénz.` };
             p.money = Math.floor(p.money || 0) - cost;
+            Admin.logEvent('money', username, { kind: 'shelter_rush', amount: -cost });
             const def = SurvivalShelter.STRUCTURES[p.shelter.build.key];
             p.shelter.build.until = Date.now();
             p.shelter = SurvivalShelter.settle(p.shelter, Date.now());
@@ -4249,6 +4251,7 @@ io.on('connection', (socket) => {
             if (!cost) return { save: false, error: 'A raktárt pénzért már nem lehet tovább bővíteni.' };
             if (Math.floor(p.money || 0) < cost) return { save: false, error: `A bővítés ${ftx(cost)}, nincs nálad ennyi pénz.` };
             p.money = Math.floor(p.money || 0) - cost;
+            Admin.logEvent('money', username, { kind: 'shelter_space', amount: -cost });
             p.shelter.space = (p.shelter.space || 0) + 1;
             return { message: `Bővítetted a raktárt: +${SurvivalShelter.SPACE_STEP} hely (${SurvivalShelter.stashSlots(p.shelter)} hely). Fizettél: ${ftx(cost)}.` };
         })).then(reply('shelter_result')).catch(logError('Hiba a raktárbővítésnél:'));

@@ -469,6 +469,7 @@ function setup(ctx) {
             let bounty = 0;
             try { const lu = await PlayerModel.findOne({ username: l }, { bounty: 1 }).lean(); bounty = Math.max(0, Math.floor((lu && lu.bounty) || 0)); if (bounty) await PlayerModel.updateOne({ username: l }, { bounty: 0 }); } catch (e) { bounty = 0; }
             f.bountyWon = bounty;
+            if (bounty) Admin.logEvent('money', w, { kind: 'bounty_won', amount: bounty, from: l });
             const rw = await withPlayer(w, (p) => { if (bounty) p.money = Math.floor(p.money || 0) + bounty; grantXp(p, xp); seasonAdd(p, 'pvp', 1); if (p.stats) p.stats.pvpWins = (p.stats.pvpWins || 0) + 1; return {}; });
             const rl = await withPlayer(l, (p) => { if (p.stats) p.stats.pvpDeaths = (p.stats.pvpDeaths || 0) + 1; return {}; });
             if (rw && rw.p) sendPlayerState(w, rw.p);
@@ -623,6 +624,7 @@ function setup(ctx) {
             sendPlayerState(me, r.p);
             const total = (t.bounty || 0) + amt;
             Admin.logEvent('bounty', me, { target, amount: amt });
+            Admin.logEvent('money', me, { kind: 'bounty', amount: -amt });
             notify(target, '🎯 Vérdíj a fejeden', `Valaki ${ftx(amt)}-ot tűzött ki rád. Összesen: ${ftx(total)}.`);
             emitTo(target, 'pvp_result', { success: true, message: `🎯 Vérdíjat tűztek ki a fejedre: ${ftx(amt)} (összesen ${ftx(total)}).` });
             res({ message: `🎯 Vérdíj kitűzve ${target} fejére: ${ftx(amt)}. Összesen: ${ftx(total)}. Aki legyőzi, megkapja.` });

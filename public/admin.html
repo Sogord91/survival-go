@@ -384,7 +384,14 @@ body.embed header h1 { font-size: 15px; }
 
   <!-- GAZDASÁG -->
   <section class="tab" id="t-eco">
+    <div class="grid cards" id="eco-kpis" style="margin-bottom:12px"></div>
     <div class="grid two">
+      <div class="card" style="grid-column:1/-1"><h3>Pénzkészlet a játékban (készpénz + bank, 6 óránként)</h3><div id="eco-chart"></div><p class="muted">Ha a görbe meredeken nő, több pénz jön be, mint amennyi elfolyik: érdemes drágítani vagy a kereskedő keretén szigorítani.</p></div>
+      <div class="card" style="grid-column:1/-1"><h3>Pénzmozgás az elmúlt 7 napban</h3><div id="eco-flows"></div></div>
+      <div class="card"><h3>Zóna ládák (7 nap)</h3><div id="eco-crates"></div></div>
+      <div class="card"><h3>Új rendszerek most</h3><div id="eco-sys"></div></div>
+      <div class="card"><h3>Vérdíjak</h3><div id="eco-bounty"></div></div>
+      <div class="card"><h3>Csapatkasszák és fejlesztések</h3><div id="eco-teams"></div></div>
       <div class="card"><h3>Leggazdagabbak</h3><div id="eco-rich"></div></div>
       <div class="card"><h3>Ellenfelek: hányszor győzték le / hány játékost öltek meg</h3><div id="eco-en"></div></div>
       <div class="card" style="grid-column:1/-1"><h3>A leggyakoribb tárgyak a játékosoknál (hátizsák + felszerelés)</h3><div id="eco-items"></div></div>
@@ -637,8 +644,8 @@ function pwP() { const p = prompt('Új jelszó (legalább 4 karakter). Közöld 
 function openSet() {
   const r = curPlayer.row;
   const f = (k, l, v) => `<div><label>${l}</label><input id="set-${k}" type="number" value="${v}" style="width:100px"></div>`;
-  $('p-extra').innerHTML = `<div class="card" style="margin-top:10px"><h3>Értékek átírása</h3><div class="row">${f('level', 'Szint', r.level)}${f('xp', 'XP', r.xp)}${f('money', 'Pénz (Ft)', F(r.money))}${f('hp', 'Élet', r.hp)}${f('hunger', 'Étel %', r.hunger)}${f('thirst', 'Víz %', r.thirst)}${f('fatigue', 'Fáradtság %', r.fatigue)}</div>
-    <div style="margin-top:8px"><button class="btn" onclick="pAct('set', Object.fromEntries(['level','xp','money','hp','hunger','thirst','fatigue'].map(k => [k, k === 'money' ? U($('set-' + k).value) : $('set-' + k).value])))">MENTÉS</button></div></div>`;
+  $('p-extra').innerHTML = `<div class="card" style="margin-top:10px"><h3>Értékek átírása</h3><div class="row">${f('level', 'Szint', r.level)}${f('xp', 'XP', r.xp)}${f('money', 'Készpénz (Ft)', F(r.money))}${f('bank', 'Bankszámla (Ft)', F(r.bank || 0))}${f('hp', 'Élet', r.hp)}${f('hunger', 'Étel %', r.hunger)}${f('thirst', 'Víz %', r.thirst)}${f('fatigue', 'Fáradtság %', r.fatigue)}</div>
+    <div style="margin-top:8px"><button class="btn" onclick="pAct('set', Object.fromEntries(['level','xp','money','bank','hp','hunger','thirst','fatigue'].map(k => [k, k === 'money' || k === 'bank' ? U($('set-' + k).value) : $('set-' + k).value])))">MENTÉS</button></div></div>`;
 }
 // ajándék: egy játékosnak vagy mindenkinek
 let giftTarget = null;
@@ -732,7 +739,41 @@ async function stopEvent() { const d = await api('/api/admin/settings', { method
 // ---------- gazdaság ----------
 function renderEco() {
   if (!OV) return;
-  $('eco-rich').innerHTML = '<table>' + OV.economy.richest.map((r, i) => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td class="n">${i + 1}.</td><td>${esc(r.name)}</td><td class="n">${ftx(r.money)}</td></tr>`).join('') + '</table>';
+  const E = OV.economy, S = E.systems || {};
+  $('eco-rich').innerHTML = '<table><tr><th></th><th>Név</th><th class="n">Készpénz</th><th class="n">Bank</th></tr>' + E.richest.map((r, i) => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td class="n">${i + 1}.</td><td>${esc(r.name)}</td><td class="n">${ftx(r.money)}</td><td class="n">${ftx(r.bank || 0)}</td></tr>`).join('') + '</table>';
+  // v0.1.63: gazdaság monitor
+  const players = Math.max(1, OV.totals.users);
+  const kpi = (v, l) => `<div class="card kpi"><div class="v" style="font-size:22px">${v}</div><div class="s">${l}</div></div>`;
+  $('eco-kpis').innerHTML = kpi(ftx(E.money), 'készpénz összesen') + kpi(ftx(E.bank || 0), 'bankban') + kpi(ftx(Math.round(((E.money || 0) + (E.bank || 0)) / players)), 'átlag / játékos')
+    + kpi(fmt(E.trades || 0), 'csere (7 nap)') + kpi(`${E.safeItems || 0} / ${E.safeSlots || 0}`, 'bankszéf (tárgy / rekesz)');
+  const sn = E.snaps || [];
+  if (sn.length >= 2) {
+    const W = 640, H = 160, pad = 46, t0 = sn[0].t, t1 = sn[sn.length - 1].t, max = Math.max(1, ...sn.map(x => x.cash + x.bank));
+    const X = (t) => pad + (W - pad) * (t - t0) / Math.max(1, t1 - t0), Y = (v) => H - (H - 10) * v / max;
+    let g = `<svg viewBox="0 0 ${W} ${H + 18}" width="100%" preserveAspectRatio="none">`;
+    for (let i = 0; i <= 4; i++) { const v = max * i / 4; g += `<line x1="${pad}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2c3123"/><text x="0" y="${Y(v) + 4}">${ftx(Math.round(v)).replace(' Ft', '')}</text>`; }
+    g += `<polyline fill="none" stroke="#e9c45a" stroke-width="2" points="${sn.map(x => `${X(x.t)},${Y(x.cash + x.bank)}`).join(' ')}"><title>összesen</title></polyline>`;
+    g += `<polyline fill="none" stroke="#7fb6ee" stroke-width="2" points="${sn.map(x => `${X(x.t)},${Y(x.bank)}`).join(' ')}"><title>bankban</title></polyline>`;
+    g += `<text x="${pad}" y="${H + 14}">${new Date(t0).toLocaleDateString('hu-HU')}</text><text x="${W}" y="${H + 14}" text-anchor="end">${new Date(t1).toLocaleDateString('hu-HU')}</text></svg>`;
+    $('eco-chart').innerHTML = g + '<p class="muted"><span style="color:#e9c45a">■</span> készpénz + bank · <span style="color:#7fb6ee">■</span> ebből bankban</p>';
+  } else $('eco-chart').innerHTML = '<p class="muted">A görbéhez legalább két pillanatkép kell (6 óránként készül, az első a szerver indulása után 1 perccel).</p>';
+  const fl = E.flows || [];
+  $('eco-flows').innerHTML = fl.length ? '<table><tr><th>Mire / honnan</th><th class="n">Alkalom</th><th class="n">Játékos</th><th class="n">Összeg</th></tr>' + fl.map(f => `<tr><td>${esc(f.name)}</td><td class="n">${fmt(f.n)}</td><td class="n">${fmt(f.users)}</td><td class="n" style="color:${f.sum < 0 ? '#e88' : '#8fd14a'}">${f.sum > 0 ? '+' : ''}${ftx(f.sum)}</td></tr>`).join('')
+    + `<tr><td><b>Egyenleg</b> (+ játékosokhoz jutott, − elfolyt)</td><td></td><td></td><td class="n"><b>${ftx(fl.reduce((a, f) => a + f.sum, 0))}</b></td></tr></table>` : '<p class="muted">Még nincs adat (a v0.1.63-tól gyűlik).</p>';
+  const c = E.crates || {}, ct = (c.common || 0) + (c.rare || 0) + (c.epic || 0) + (c.legend || 0);
+  $('eco-crates').innerHTML = `<table><tr><td>Kinyitva</td><td class="n">${ct}</td></tr><tr><td>Alap</td><td class="n">${c.common || 0}</td></tr><tr><td>Ritka</td><td class="n">${c.rare || 0}</td></tr><tr><td>Nagyon ritka</td><td class="n">${c.epic || 0}</td></tr><tr><td>Csak ládából</td><td class="n">${c.legend || 0}</td></tr></table>`
+    + ((E.legends || []).length ? '<h4>„Csak ládából” nyertesek</h4><table>' + E.legends.map(l => `<tr><td>${new Date(l.t).toLocaleString('hu-HU')}</td><td>${esc(l.user)}</td><td>${esc(l.item)}</td></tr>`).join('') + '</table>' : '');
+  const L = S.lotto;
+  $('eco-sys').innerHTML = `<table>
+    <tr><td>Rejtekhelyek</td><td class="n">${S.hideouts ?? '?'}</td></tr><tr><td>Kint lévő csapdák</td><td class="n">${S.traps ?? '?'}</td></tr>
+    <tr><td>Érvényes biztosítás</td><td class="n">${S.insured || 0}</td></tr><tr><td>Érvényes edzőtermi bérlet</td><td class="n">${S.gym || 0}</td></tr>
+    <tr><td>Kocsmai ital hat</td><td class="n">${S.pub || 0}</td></tr><tr><td>Finomított fegyverű játékos</td><td class="n">${S.refined || 0}</td></tr>
+    <tr><td>Lottó, e heti nyeremény</td><td class="n">${L ? `${ftx(L.pot)} (${L.tickets} szelvény, ${L.players} játékos)` : '–'}</td></tr>
+    <tr><td>Legutóbbi lottónyertes</td><td class="n">${L && L.last ? `${esc(L.last.winner || 'nem volt')} · ${ftx(L.last.pot)}` : '–'}</td></tr></table>`;
+  const B = S.bounties || [];
+  $('eco-bounty').innerHTML = B.length ? '<table><tr><th>Név</th><th class="n">Vérdíj</th><th>Most</th></tr>' + B.map(b => `<tr class="click" onclick="openPlayer('${esc(b.name)}')"><td>${esc(b.name)}</td><td class="n">${ftx(b.bounty)}</td><td>${b.bandit ? '<span class="pill red">bandita</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="muted">Senki fején nincs vérdíj.</p>';
+  const T = S.teams || [];
+  $('eco-teams').innerHTML = T.length ? '<table><tr><th>Csapat</th><th class="n">Kassza</th><th class="n">Raktár</th><th class="n">Bónusz</th></tr>' + T.map(t => `<tr><td>[${esc(t.tag)}] ${esc(t.name)}</td><td class="n">${ftx(t.bank)}</td><td class="n">${t.stash ? `${t.stash}. szint (${t.items} tárgy)` : '–'}</td><td class="n">${t.bonus ? `${t.bonus}. szint` : '–'}</td></tr>`).join('') + '</table>' : '<p class="muted">Nincs csapat.</p>';
   $('eco-en').innerHTML = '<table><tr><th>Ellenfél</th><th class="n">Legyőzve</th><th class="n">Játékost ölt</th></tr>' + OV.enemies.map(e => `<tr><td>${esc(e.name)}</td><td class="n">${e.killed}</td><td class="n">${e.killedPlayers}</td></tr>`).join('') + '</table>';
   $('eco-items').innerHTML = '<table><tr><th>Tárgy</th><th>Kulcs</th><th class="n">Darab</th></tr>' + OV.economy.topItems.map(i => `<tr><td>${esc(i.name)}</td><td class="muted mono">${esc(i.key)}</td><td class="n">${fmt(i.count)}</td></tr>`).join('') + '</table>';
 }

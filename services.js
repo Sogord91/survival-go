@@ -61,7 +61,8 @@ function setup(ctx) {
     const emitTo = (name, ev, data) => { const e = activePlayers[name]; if (e) io.to(e.socketId).emit(ev, data); };
     const name = (k) => (itemDatabase[k] ? itemDatabase[k].name : k);
     const money = (p) => Math.floor(p.money || 0);
-    const pay = (p, cost) => { if (money(p) < cost) return `Ehhez ${ftx(cost)} kell, nincs nálad ennyi.`; p.money = money(p) - cost; return null; };
+    let payer = null; // az aktuális act() játékosa (a naplóhoz)
+    const pay = (p, cost, kind) => { if (money(p) < cost) return `Ehhez ${ftx(cost)} kell, nincs nálad ennyi.`; p.money = money(p) - cost; if (ctx.log && kind) ctx.log('money', payer, { kind, amount: -cost }); return null; };
 
     async function atBuilding(username, buildingId, test, what) {
         if (typeof buildingId !== 'string' || !SurvivalBuildings.parseBuildingId(buildingId)) return { error: 'Ismeretlen épület.' };
@@ -177,6 +178,7 @@ function setup(ctx) {
         const guard = (fn) => (d) => { Promise.resolve(fn(d || {})).catch(err => { console.error('Szolgáltatás hiba:', err); res({ error: 'Hiba történt.' }); }); };
         const act = async (fn) => {
             const r = await withPlayer(username, (p) => {
+                payer = username;
                 if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
                 if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 return fn(p);
@@ -191,7 +193,7 @@ function setup(ctx) {
         socket.on('gym_pass', guard(async (d) => {
             const at = await atBuilding(username, d.buildingId, isGym, 'edzőterem'); if (at.error) return res(at);
             await act((p) => {
-                const e = pay(p, S.GYM_PASS); if (e) return { save: false, error: e };
+                const e = pay(p, S.GYM_PASS, 'gym_pass'); if (e) return { save: false, error: e };
                 p.gymPass = Math.max(num(p.gymPass, 0), now()) + S.GYM_PASS_MS;
                 // ha most pihen az izom, a bérlettel rövidebb a hátralévő idő
                 if (p.strength && num(p.strength.next, 0) > now()) p.strength.next = Math.min(p.strength.next, now() + S.GYM_COOLDOWN_H * 3600000);
@@ -212,7 +214,7 @@ function setup(ctx) {
                 const step = S.REFINE[cur];
                 const lack = Object.entries(step.req).filter(([k, n]) => p.inventory.reduce((a, s) => a + (s.key === k ? s.count : 0), 0) < n);
                 if (lack.length) return { save: false, error: `A finomításhoz kell: ${Object.entries(step.req).map(([k, n]) => `${n}× ${name(k)}`).join(', ')}.` };
-                const e = pay(p, step.price); if (e) return { save: false, error: e };
+                const e = pay(p, step.price, 'refine'); if (e) return { save: false, error: e };
                 Object.entries(step.req).forEach(([k, n]) => { ctx.removeItem(p, k, n); });
                 p.refine[slot] = { key, lvl: cur + 1 };
                 return { message: `🔧 A műhelyes beállította: ${name(key)} +${(cur + 1) * 5}% sebzés. Fizettél: ${ftx(step.price)}.` };
@@ -230,7 +232,7 @@ function setup(ctx) {
                 if (!it || !it.durability) return { save: false, error: 'Ezt nem lehet felújítani.' };
                 if (cur === undefined || cur === null || cur >= it.durability) return { save: false, error: 'Ez a tárgy nem szorul felújításra.' };
                 const cost = Math.max(S.RENOVATE_MIN, Math.round(Market.baseValue(itemDatabase, key) * 0.5));
-                const e = pay(p, cost); if (e) return { save: false, error: e };
+                const e = pay(p, cost, 'renovate'); if (e) return { save: false, error: e };
                 set(it.durability);
                 return { message: `✨ Felújíttattad: ${it.name} (${it.durability}/${it.durability}). Fizettél: ${ftx(cost)}.` };
             });
@@ -240,7 +242,7 @@ function setup(ctx) {
         socket.on('pub_drink', guard(async (d) => {
             const at = await atBuilding(username, d.buildingId, isPub, 'kocsma'); if (at.error) return res(at);
             await act((p) => {
-                const e = pay(p, S.PUB_DRINK); if (e) return { save: false, error: e };
+                const e = pay(p, S.PUB_DRINK, 'pub'); if (e) return { save: false, error: e };
                 p.pubUntil = now() + S.PUB_MS;
                 p.fatigue = Math.max(0, num(p.fatigue, 0) - S.PUB_FATIGUE);
                 return { message: `🍺 Jólesett. Egy óráig fele annyit fáradsz. Fizettél: ${ftx(S.PUB_DRINK)}.` };
@@ -262,7 +264,7 @@ function setup(ctx) {
             if (!list.length) return res({ error: 'A csapos vállat von: errefelé most semmi érdekeset nem hallott.' });
             const pick = list[Math.floor(Math.random() * list.length)].b;
             await act((p) => {
-                const e = pay(p, S.INTEL); if (e) return { save: false, error: e };
+                const e = pay(p, S.INTEL, 'intel'); if (e) return { save: false, error: e };
                 p.intel = { buildingId: pick.id, name: pick.name || pick.type.split(' / ')[0], lat: pick.lat, lng: pick.lng, until: now() + S.INTEL_MS };
                 return { message: `🕵️ A csapos súgja: „${p.intel.name}” épületben valaki elrejtett egy ládát. A térképen megjelöltem, 24 óráig érdemes megnézni. Fizettél: ${ftx(S.INTEL)}.`, payload: { intel: p.intel } };
             });
@@ -274,7 +276,7 @@ function setup(ctx) {
             await act((p) => {
                 const wait = num(p.motelAt, 0) + S.MOTEL_COOLDOWN_MS - now();
                 if (wait > 0) return { save: false, error: `Még nem vagy álmos. ${Math.ceil(wait / 3600000)} óra múlva vehetsz ki újra szobát.` };
-                const e = pay(p, S.MOTEL); if (e) return { save: false, error: e };
+                const e = pay(p, S.MOTEL, 'motel'); if (e) return { save: false, error: e };
                 p.fatigue = 0; p.motelAt = now();
                 return { message: `🛏 Kialudtad magad egy rendes ágyban: teljesen kipihent vagy. Fizettél: ${ftx(S.MOTEL)}.` };
             });
@@ -286,7 +288,7 @@ function setup(ctx) {
             if (text.length < 3) return res({ error: 'Írj egy rövid hirdetést!' });
             if (!ctx.advert) return res({ error: 'A rádió most nem érhető el.' });
             let ok = false;
-            await act((p) => { const e = pay(p, S.RADIO_AD); if (e) return { save: false, error: e }; ok = true; return { message: `📢 A hirdetésed elment az országos csatornán. Fizettél: ${ftx(S.RADIO_AD)}.` }; });
+            await act((p) => { const e = pay(p, S.RADIO_AD, 'radio_ad'); if (e) return { save: false, error: e }; ok = true; return { message: `📢 A hirdetésed elment az országos csatornán. Fizettél: ${ftx(S.RADIO_AD)}.` }; });
             if (ok) await ctx.advert(username, text);
         }));
 
@@ -294,7 +296,7 @@ function setup(ctx) {
         socket.on('insurance_buy', guard(async (d) => {
             const at = await atBuilding(username, d.buildingId, isBank, 'bank'); if (at.error) return res(at);
             await act((p) => {
-                const e = pay(p, S.INSURANCE); if (e) return { save: false, error: e };
+                const e = pay(p, S.INSURANCE, 'insurance'); if (e) return { save: false, error: e };
                 p.insuredUntil = Math.max(num(p.insuredUntil, 0), now()) + S.INSURANCE_MS;
                 return { message: `🛡 Biztosítás ${new Date(p.insuredUntil).toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'short', day: 'numeric' })}-ig: ha meghalsz, a legértékesebb felvett tárgyad megmarad. Fizettél: ${ftx(S.INSURANCE)}.` };
             });
@@ -309,7 +311,7 @@ function setup(ctx) {
             const n = Math.max(1, Math.min(S.LOTTO_MAX - st.mine, Math.floor(num(d.count, 1))));
             if (st.mine >= S.LOTTO_MAX) return res({ error: `Egy héten legfeljebb ${S.LOTTO_MAX} szelvényt vehetsz.` });
             let paid = false;
-            await act((p) => { const e = pay(p, n * S.LOTTO_TICKET); if (e) return { save: false, error: e }; paid = true; return { message: `🎟 ${n} lottószelvény (${ftx(n * S.LOTTO_TICKET)}). Húzás vasárnap 20:00-kor, a nyeremény a bankszámládra megy.` }; });
+            await act((p) => { const e = pay(p, n * S.LOTTO_TICKET, 'lotto'); if (e) return { save: false, error: e }; paid = true; return { message: `🎟 ${n} lottószelvény (${ftx(n * S.LOTTO_TICKET)}). Húzás vasárnap 20:00-kor, a nyeremény a bankszámládra megy.` }; });
             if (paid) await LottoModel.updateOne({ _id: wk }, { $inc: { ['tickets.' + username]: n } }, { upsert: true });
             socket.emit('lotto_state', await lottoState(username));
         }));

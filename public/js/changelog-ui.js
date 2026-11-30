@@ -8,6 +8,8 @@
         return `<div class="cl-entry"><div class="cl-h"><b>v${E(e.v)}</b> ${E(e.title)}${d ? ` <small>${E(d)}</small>` : ''}</div><ul>${e.items.map(i => `<li>${E(i)}</li>`).join('')}</ul></div>`;
     }
     window.openChangelog = function (onlyNew) {
+        try { const C0 = window.SurvivalChangelog; if (C0 && !onlyNew) localStorage.setItem(KEY, C0.latest); } catch (e) { /* */ }
+        setTimeout(() => { if (typeof renderMenuBadges === 'function') renderMenuBadges(); }, 0);
         const C = window.SurvivalChangelog; if (!C) return;
         let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) { /* */ }
         const list = onlyNew && seen ? C.CHANGELOG.filter(e => cmp(e.v, seen) > 0) : C.CHANGELOG;
@@ -28,6 +30,13 @@
     window.closeChangelog = function () {
         const m = document.getElementById('cl-modal'); if (m) m.classList.add('hidden');
         try { localStorage.setItem(KEY, window.SurvivalChangelog.latest); } catch (e) { /* */ }
+        if (typeof renderMenuBadges === 'function') renderMenuBadges();
+    };
+    // piros jelvény a Menü gombon és az Újdonságok soron, amíg meg nem nézi (v0.1.65)
+    window.changelogUnread = function () {
+        const C = window.SurvivalChangelog; if (!C) return 0;
+        let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) { return 0; }
+        return seen && cmp(C.latest, seen) > 0 ? 1 : 0;
     };
     // belépés után egyszer: ha van új tétel azóta, hogy legutóbb megnézte (az első belépéskor nem ugrik fel)
     let shown = false;
@@ -37,6 +46,7 @@
             const C = window.SurvivalChangelog; if (!C) return;
             let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) { return; }
             if (!seen) { try { localStorage.setItem(KEY, C.latest); } catch (e) { /* */ } return; }
+            if (typeof renderMenuBadges === 'function') renderMenuBadges();
             if (cmp(C.latest, seen) > 0) openChangelog(true);
         }, 4000);
     });

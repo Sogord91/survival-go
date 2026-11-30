@@ -1190,6 +1190,15 @@ function durabilityHtml(slot, item) {
     return `<div class="flex items-center gap-1 mt-0.5"><div class="w-16 h-1.5 bg-gray-900 rounded overflow-hidden"><div class="${color} h-full" style="width:${pct}%"></div></div><span class="text-[9px] text-gray-400">${label}</span></div>`;
 }
 
+// Barkács ablak állapota (v0.1.64): melyik csoport van lenyitva, és a „csak ami kész” szűrő (a böngésző megjegyzi)
+function crStore() { try { return JSON.parse(localStorage.getItem('sg_craft_ui') || '{}'); } catch (e) { return {}; } }
+function crSave(v) { try { localStorage.setItem('sg_craft_ui', JSON.stringify(v)); } catch (e) { /* */ } }
+function crOpen(cat) { const s = crStore(); return !!(s.open && s.open[cat]); }
+function crRemember(cat, open) {
+    if (((document.getElementById('cr-search') || {}).value || '').trim() || crOnlyReady()) return; // keresés / szűrés közben nem jegyezzük meg
+    const s = crStore(); s.open = s.open || {}; if (open) s.open[cat] = 1; else delete s.open[cat]; crSave(s); }
+function crOnlyReady() { return !!crStore().only; }
+function crToggleOnly() { const s = crStore(); s.only = !s.only; crSave(s); renderCraftList(); }
 // Barkácsreceptek csoportonként: alapanyag és szerszám (zöld: megvan, piros: hiányzik).
 // A műhelyes / olvasztós receptek (station) itt nem jelennek meg: azok majd az épület ablakában lesznek.
 function renderCraftList() {
@@ -1225,45 +1234,55 @@ function renderCraftList() {
     const categories = (window.CRAFT_CATEGORIES || []).slice();
     recipes.forEach(r => { if (!r.cat && r.station) r.cat = SurvivalBuildings.STATION_LABELS[r.station] || stationName(r); const c = r.cat || 'Egyéb'; if (!categories.includes(c)) categories.push(c); });
 
+    // v0.1.64: lenyíló csoportok, képes hozzávalók, keresés és „csak ami kész” szűrő
+    const q = ((document.getElementById('cr-search') || {}).value || '').trim().toLowerCase();
+    const onlyReady = crOnlyReady();
+    const onlyBtn = document.getElementById('cr-only'); if (onlyBtn) onlyBtn.classList.toggle('on', onlyReady);
+    const ready = (r) => hasMaterials(r) && hasTools(r) && hasWater(r) && atStation(r);
+    const match = (r) => !q || [r.name, r.desc, name(r.result || r.key), ...Object.keys(r.req).map(name)].some(t => String(t || '').toLowerCase().includes(q));
+    const tile = (key, needTxt, ok, cls) => `<div class="cr-i${ok ? ' ok' : ''}${cls ? ' ' + cls : ''}" title="${escapeAttr(name(key))}">${itemIconHtml(itemDatabase[key] || {}, '')}${needTxt ? `<b>${needTxt}</b>` : ''}</div>`;
+    const recipeHtml = (recipe) => {
+        const result = itemDatabase[recipe.result || recipe.key] || {};
+        const ok = ready(recipe);
+        const mats = Object.entries(recipe.req).map(([mat, qty]) => tile(mat, `${Math.min(have(mat), 999)}/${qty}`, have(mat) >= qty)).join('');
+        const tools = (recipe.tools || []).map(entry => {
+            const options = toolOptions(entry);
+            const owned = options.find(k => have(k) > 0);
+            return tile(owned || options[0], options.length > 1 ? `+${options.length - 1}` : '', !!owned, 'tool');
+        }).join('');
+        const fireT = recipe.fire ? tile(fire.find(k => have(k) > 0) || (have('camping_stove') > 0 ? 'camping_stove' : fire[0]), 'tűz', hasFire(recipe), 'fire') : '';
+        const waterT = recipe.water ? tile(waters.find(k => have(k) > 0) || waters[0], `${recipe.water} víz`, hasWater(recipe), 'water') : '';
+        const extras = tools + fireT + waterT;
+        const toolNames = (recipe.tools || []).map(entry => toolOptions(entry).map(name).join(' / ')).join(', ');
+        return `<div class="cr-r${ok ? ' ok' : ''}">
+            <div class="cr-res">${itemIconHtml(result, '')}${recipe.count > 1 ? `<em>×${recipe.count}</em>` : ''}</div>
+            <div class="min-w-0">
+                <div class="cr-name">${escapeAttr(recipe.name)}</div>
+                <div class="cr-desc">${escapeAttr(recipe.desc || '')}${recipe.extra ? ` · Mellé: ${Object.entries(recipe.extra).map(([k, n]) => `${n} ${escapeAttr(name(k))}`).join(', ')}` : ''}</div>
+                <div class="cr-ing">${mats}${extras ? `<span class="cr-sep"></span>${extras}` : ''}</div>
+                ${toolNames ? `<div class="cr-desc" style="margin-top:6px">Szerszám (kopik): ${escapeAttr(toolNames)}</div>` : ''}
+                ${recipe.station ? `<div class="cr-where${atStation(recipe) ? ' ok' : ''}">${atStation(recipe) ? 'Itt elkészítheted' : `${SurvivalBuildings.STATION_LABELS[recipe.station]} kell (${stationWhere(recipe.station)}) vagy saját ${stationName(recipe).toLowerCase()} a menedékben`}</div>` : ''}
+            </div>
+            <button class="cr-go" ${ok ? '' : 'disabled'} onclick="craftItem({ key: '${recipe.key}' })">Barkács</button>
+        </div>`;
+    };
+
     let html = '';
-    if (stationList) html += `<div class="text-[11px] text-orange-200 bg-orange-950/40 border border-orange-500/40 rounded-xl p-2 mb-1">${stationList.map(s => SurvivalBuildings.STATION_LABELS[s]).join(' és ')}: <b>${escapeAttr(craftStation.home ? 'a menedékedben' : (at.name || ''))}</b>. Itt a nagyobb, jobb holmik készülnek, és itt kétszer olyan jól javítasz. <button class="underline text-orange-300" onclick="craftStation=null;renderCraftList()">Kézi receptek</button></div>`;
-    else html += `<div class="text-[10px] text-emerald-300/80 bg-emerald-950/40 border border-emerald-600/30 rounded-xl p-2 mb-1">Itt a helyben, kézzel készíthető dolgok vannak. A nagyobb, jobb holmik <b>műhelyben</b> és <b>olvasztóban</b> készülnek: a térképen kis kalapács vagy láng jelzi őket.</div>`;
+    if (stationList) html += `<div class="cr-note st">${stationList.map(s => SurvivalBuildings.STATION_LABELS[s]).join(' és ')}: <b>${escapeAttr(craftStation.home ? 'a menedékedben' : (at.name || ''))}</b>. Itt a nagyobb, jobb holmik készülnek, és itt kétszer olyan jól javítasz. <button class="underline" onclick="craftStation=null;renderCraftList()">Kézi receptek</button></div>`;
+    else html += `<div class="cr-note">Itt a kézzel készíthető dolgok vannak. A nagyobb holmik <b>műhelyben</b> és <b>olvasztóban</b> készülnek (a térképen kalapács vagy láng jelzi őket). Zöld keret: megvan, piros: hiányzik.</div>`;
+    let shown = 0;
     categories.forEach(cat => {
-        const group = recipes.filter(r => (r.cat || 'Egyéb') === cat);
+        const group = recipes.filter(r => (r.cat || 'Egyéb') === cat && match(r) && (!onlyReady || ready(r)));
         if (!group.length) return;
-        const ready = group.filter(r => hasMaterials(r) && hasTools(r) && hasWater(r) && atStation(r)).length;
-        html += `<div class="text-[10px] font-bold tracking-wider text-emerald-500 uppercase mt-2 mb-1 flex justify-between"><span>${escapeAttr(cat)}</span>${ready ? `<span class="text-emerald-300">${ready} elkészíthető</span>` : ''}</div>`;
-        group.forEach(recipe => {
-            const result = itemDatabase[recipe.result || recipe.key] || {};
-            const reqText = Object.entries(recipe.req).map(([mat, qty]) => {
-                const ok = have(mat) >= qty;
-                return `<span class="${ok ? 'text-emerald-300' : 'text-red-400'}">${qty}× ${name(mat)}</span>`;
-            }).join(', ');
-            const toolText = (recipe.tools || []).map(entry => {
-                const options = toolOptions(entry);
-                const ok = options.some(k => have(k) > 0);
-                return `<span class="${ok ? 'text-emerald-300' : 'text-red-400'}">${options.map(name).join(' / ')}</span>`;
-            }).join(', ');
-            const canCraft = hasMaterials(recipe) && hasTools(recipe) && hasWater(recipe) && atStation(recipe);
-            html += `
-            <div class="hud-panel border border-emerald-600/40 p-3 rounded-xl flex items-center justify-between bg-emerald-950/40 ${canCraft ? '' : 'opacity-75'}">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 flex items-center justify-center">${itemIconHtml(result, 'w-8 h-8')}</div>
-                    <div>
-                        <div class="text-xs font-bold text-emerald-300">${recipe.name}${recipe.count > 1 ? ` (${recipe.count} db)` : ''}</div>
-                        <div class="text-[10px] text-emerald-400/80">${recipe.desc}</div>
-                        <div class="text-[9px] text-amber-300/80">Kell: ${reqText}</div>
-                        ${recipe.water ? `<div class="text-[9px] text-sky-300/80">Víz: <span class="${hasWater(recipe) ? 'text-emerald-300' : 'text-red-400'}">${recipe.water} adag, bármilyen (a szennyezett is jó)</span></div>` : ''}
-                        ${recipe.fire ? `<div class="text-[9px] text-orange-300/80">Tűz: <span class="${hasFire(recipe) ? 'text-emerald-300' : 'text-red-400'}">${name(fire[0])} (fogy) / ${name(fire[1])} (kopik)</span></div>` : ''}
-                        ${toolText ? `<div class="text-[9px] text-sky-300/80">Szerszám (kopik): ${toolText}</div>` : ''}
-                        ${recipe.extra ? `<div class="text-[9px] text-emerald-300/80">Mellé: ${Object.entries(recipe.extra).map(([k, n]) => `${n} ${itemDatabase[k] ? itemDatabase[k].name : k}`).join(', ')}</div>` : ''}
-                        ${recipe.station ? `<div class="text-[9px] text-orange-300/80">Hely: <span class="${atStation(recipe) ? 'text-emerald-300' : 'text-red-400'}">${SurvivalBuildings.STATION_LABELS[recipe.station]} a térképen (${stationWhere(recipe.station)}) vagy saját ${stationName(recipe).toLowerCase()} a menedékben</span></div>` : ''}
-                    </div>
-                </div>
-                <button onclick="craftItem({ key: '${recipe.key}' })" class="${canCraft ? '' : 'opacity-50 '}bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 px-3 py-1.5 clipped-badge text-xs font-bold text-emerald-200 transition shadow">Barkács</button>
-            </div>`;
-        });
+        shown += group.length;
+        const nReady = group.filter(ready).length;
+        group.sort((a, b) => (ready(b) ? 1 : 0) - (ready(a) ? 1 : 0)); // ami elkészíthető, előre
+        const open = q || onlyReady || crOpen(cat);
+        html += `<details class="cr-cat"${open ? ' open' : ''} data-cat="${escapeAttr(cat)}" ontoggle="crRemember(this.dataset.cat, this.open)">
+            <summary>${escapeAttr(cat)}<span class="cr-cnt">${nReady ? `<b>${nReady} kész</b> · ` : ''}${group.length} recept</span></summary>
+            <div class="cr-body">${group.map(recipeHtml).join('')}</div></details>`;
     });
+    if (!shown) html += `<div class="cr-empty">${q ? 'Nincs ilyen recept.' : onlyReady ? 'Most nincs olyan recept, amihez minden megvan.' : 'Nincs recept.'}</div>`;
     craftList.innerHTML = html;
 }
 
