@@ -4348,16 +4348,18 @@ io.on('connection', (socket) => {
             if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
             const v = await socialHooks.teams.stashView(id);
             if (!v || !v.slots) return io.to(socket.id).emit('team_stash', { error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' });
-            if (v.items.length >= v.slots) return io.to(socket.id).emit('team_stash', { error: 'Tele a közös raktár.' });
             let moved = null;
             const r = await withPlayer(username, freeOnly((p) => {
                 const i = Number(data && data.idx), s = p.inventory[i]; // v0.1.68: bárhonnan elérhető (a Csapat oldalról), csak harc közben nem
                 if (!Number.isInteger(i) || !s || s.key !== (data && data.key)) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
-                p.inventory.splice(i, 1); moved = s; return { message: `A közös raktárba tetted: ${itemName(s.key)}.` };
+                const n = Math.floor(Number(data && data.count)); // v0.1.83: darabszám
+                if (n >= 1 && n < (s.count || 1) && !s.kg) { s.count -= n; moved = { ...s, count: n }; }
+                else { p.inventory.splice(i, 1); moved = s; }
+                return { message: `A közös raktárba tetted: ${moved.count > 1 ? moved.count + ' db ' : ''}${itemName(s.key)}.` };
             }));
             if (!r || r.result.error) return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' });
             const put = await socialHooks.teams.stashPut(id, moved);
-            if (put.error) { await withPlayer(username, (p) => { p.inventory.push(moved); return {}; }).then(x => x && sendPlayerState(username, x.p)); return io.to(socket.id).emit('team_stash', { error: put.error }); }
+            if (put.error) { await withPlayer(username, (p) => { if (moved.kg || moved.dur != null) p.inventory.push(moved); else pushItem(p, moved.key, moved.count, moved.dur, moved.exp ? { exp: moved.exp } : undefined); return {}; }).then(x => x && sendPlayerState(username, x.p)); return io.to(socket.id).emit('team_stash', { error: put.error }); }
             sendPlayerState(username, r.p);
             await teamStashSend();
         })().catch(logError('Közös raktár hiba:'));
@@ -4368,14 +4370,14 @@ io.on('connection', (socket) => {
             if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
             const chk = await withPlayer(username, freeOnly(() => ({ save: false })));
             if (!chk || chk.result.error) return io.to(socket.id).emit('team_stash', { error: chk ? chk.result.error : 'Hiba.' });
-            const t = await socialHooks.teams.stashTake(id, Number(data && data.idx), String(data && data.key));
+            const t = await socialHooks.teams.stashTake(id, Number(data && data.idx), String(data && data.key), Number(data && data.count) || 0);
             if (t.error) return io.to(socket.id).emit('team_stash', { error: t.error });
             const s = t.slot;
             const r = await withPlayer(username, (p) => {
                 if (p.dead || p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
                 if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
-                return { message: `Kivetted a közös raktárból: ${itemName(s.key)}.` };
+                return { message: `Kivetted a közös raktárból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)}.` };
             });
             if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
             sendPlayerState(username, r.p);

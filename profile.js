@@ -12,7 +12,7 @@ function setup(ctx) {
     async function findUser(name) {
         name = String(name || '').trim(); if (!name) return null;
         const proj = { bounty: 1, banditUntil: 1, username: 1, avatar: 1, role: 1, earlySurvivor: 1, premium: 1, profile: 1, team: 1, dmBlocks: 1, bannedUntil: 1, _id: 1,
-            'playerData.level': 1, 'playerData.xp': 1, 'playerData.stats': 1, 'playerData.season': 1, 'playerData.lastSeen': 1, 'playerData.dead': 1, 'playerData.lifeStartedAt': 1, 'playerData.quests.cells': 1 };
+            'playerData.level': 1, 'playerData.xp': 1, 'playerData.stats': 1, 'playerData.season': 1, 'playerData.lastSeen': 1, 'playerData.dead': 1, 'playerData.lifeStartedAt': 1, 'playerData.quests.cells': 1, 'playerData.equipment': 1 }; // v0.1.83: a felszerelés az alakhoz
         let u = await PlayerModel.findOne({ username: name }, proj).lean();
         if (!u) {
             const lo = name.toLocaleLowerCase('hu');

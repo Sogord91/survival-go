@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.83', date: '2026-12-01', title: 'Darabszám a közös raktárnál', items: [
+            'A csapat közös raktárában kiválaszthatod, mennyit teszel be vagy veszel ki egy halomból (például 50 lőszerből 20-at): −/+, FELE vagy MIND.',
+            'Az egyforma tárgyak a közös raktárban egy halomba kerülnek, így kevesebb helyet foglalnak.',
+            'Javítás: a profilokon most már látszik a felszerelés.'
+        ] },
         { v: '0.1.82', date: '2026-12-01', title: 'Javítás', items: [
             'Javítottuk az adventi naptárat: minden ablak naponta egyszer nyitható.',
             'Rendbe tettük a „Hívd meg a barátaidat” kártyát a Küldetések ablakban.'

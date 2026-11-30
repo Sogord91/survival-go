@@ -599,6 +599,18 @@
         .lb-nm { min-width: 0; } .lb-nm b { display: block; font: 900 14.5px/1.15 var(--sg-font); color: #f2ead2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .lb-nm i { color: #e8c35a; font-style: normal; } .lb-nm small { display: block; font: 600 11.5px var(--sg-font); color: #a9a28a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lb-nm em { font-style: normal; font-weight: 800; }
         .lb-v { font: 900 14px var(--sg-font); color: #ffe39a; white-space: nowrap; text-align: right; } .lb-v small { font-size: 10.5px; color: #b9b29a; font-weight: 700; }
+        /* darabszám-választó (v0.1.83) */
+        .ts-pick-veil { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); }
+        .ts-pick { width: 100%; max-width: 440px; padding: 14px 14px 18px; background: linear-gradient(180deg, #2c3322, #191d12); border: 1.5px solid rgba(217,197,138,.5); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.6); animation: tbsUp .2s ease-out; }
+        .ts-pick-h { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .ts-pick-ic { width: 52px; height: 52px; flex: 0 0 52px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); border-radius: 10px; } .ts-pick-ic img { width: 90%; height: 90%; object-fit: contain; }
+        .ts-pick-h b { display: block; font: 900 15px var(--sg-font); color: #f0e6c4; } .ts-pick-h small { font: 600 12px var(--sg-font); color: #c9c2a8; }
+        .ts-pick-row { display: grid; grid-template-columns: 1fr 1fr 1.6fr 1fr 1fr; gap: 6px; }
+        .ts-pick-row button, .ts-pick-q button { padding: 10px 0; font: 900 15px var(--sg-font); color: #f0e6c4; background: rgba(0,0,0,.35); border: 1px solid rgba(217,197,138,.35); border-radius: 10px; }
+        .ts-pick-row input { width: 100%; text-align: center; font: 900 20px var(--sg-font); color: #ffe39a; background: rgba(0,0,0,.5); border: 1.5px solid #e8c35a; border-radius: 10px; }
+        .ts-pick-q { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; } .ts-pick-q button { font-size: 12.5px; letter-spacing: .08em; }
+        .ts-pick-go { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 12px; }
+        .ts-pick-go button { padding: 12px 0; font: 900 14px var(--sg-font); letter-spacing: .06em; border-radius: 10px; color: #fff; }
+        .ts-pick-go .x { background: rgba(0,0,0,.4); border: 1px solid rgba(217,197,138,.35); } .ts-pick-go .ok { background: linear-gradient(180deg, #4d7a2e, #2f5418); border: 1px solid #8fd14a; }
         /* ===== CSAPATTAGOK (v0.1.80) ===== */
         .tmm-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 10px; }
         .tmm-sum > div { padding: 8px 4px; text-align: center; background: rgba(0,0,0,.28); border: 1px solid rgba(217,197,138,.25); border-radius: 10px; }

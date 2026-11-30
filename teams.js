@@ -872,14 +872,17 @@ function setup(ctx) {
     // közös raktár (a szerver hívja; v0.1.68 óta bárhonnan elérhető)
     async function stashView(id) { const d = await TeamModel.findById(id).lean(); if (!d) return null; const t = normalize(d); return { slots: stashSlots(t), items: t.stash, name: t.name }; }
     async function stashPut(id, slot) {
-        const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); if (!stashSlots(t)) return nosave({ error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' }); if (t.stash.length >= stashSlots(t)) return nosave({ error: 'Tele a közös raktár.' }); t.stash.push(slot); return { ok: true }; });
+        const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); if (!stashSlots(t)) return nosave({ error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' }); if (mergeInto(t.stash, slot)) return { ok: true }; if (t.stash.length >= stashSlots(t)) return nosave({ error: 'Tele a közös raktár.' }); t.stash.push(slot); return { ok: true }; });
         return r.out || { error: 'Hiba.' };
     }
-    async function stashTake(id, idx, key) {
-        const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); const s = t.stash[idx]; if (!s || s.key !== key) return nosave({ error: 'Ez már nincs a közös raktárban.' }); t.stash.splice(idx, 1); return { ok: true, slot: s }; });
+    // v0.1.83: egyforma, egyszerű halmok összeolvadnak (lőszer, étel…); a kopó, súlyos vagy romló tárgyak külön maradnak
+    const plain = (s) => s && !s.kg && s.dur == null && !s.exp && !s.mods && Object.keys(s).every(k => k === 'key' || k === 'count');
+    function mergeInto(list, slot) { if (!plain(slot)) return false; const e = list.find(x => x.key === slot.key && plain(x)); if (!e) return false; e.count += slot.count; return true; }
+    async function stashTake(id, idx, key, n) {
+        const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); const s = t.stash[idx]; if (!s || s.key !== key) return nosave({ error: 'Ez már nincs a közös raktárban.' }); const want = Math.floor(Number(n)); if (want >= 1 && want < (s.count || 1) && !s.kg) { s.count -= want; return { ok: true, slot: { ...s, count: want } }; } t.stash.splice(idx, 1); return { ok: true, slot: s }; });
         return r.out || { error: 'Hiba.' };
     }
-    async function stashReturn(id, slot) { await withTeam(id, (t) => { if (!t) return nosave(null); t.stash.push(slot); return { ok: true }; }); }
+    async function stashReturn(id, slot) { await withTeam(id, (t) => { if (!t) return nosave(null); if (!mergeInto(t.stash, slot)) t.stash.push(slot); return { ok: true }; }); }
     // ---------- CSAPATBÁZISOK A TÉRKÉPEN (v0.1.71) ----------
     const dist = (a, b) => { const R = 6371000, r = (x) => x * Math.PI / 180; const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
     const itemName = (k) => (ctx.itemDatabase && ctx.itemDatabase[k] ? ctx.itemDatabase[k].name : k);
