@@ -6,29 +6,60 @@
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalCrates = api;
 })(this, function () {
-    // v0.1.60: négy fiók – alap 80%, ritka 15%, nagyon ritka 4% (amit a Zónában is csak ritkán találni), csak ládából 1%
+    // v0.1.60: négy fiók. v0.1.73: sokkal több tárgy minden fiókban, és kisebb esély a nagy nyereményre:
+    // alap 85%, ritka 11,5%, nagyon ritka 3%, csak ládából 0,5%. Új: Téli Láda (csak a Fagyos Csend alatt).
+    const W = { common: 85, rare: 11.5, epic: 3, legend: 0.5 };
+    const T = (common, rare, epic, legend) => [{ tier: 'common', w: W.common, items: common }, { tier: 'rare', w: W.rare, items: rare }, { tier: 'epic', w: W.epic, items: epic }, { tier: 'legend', w: W.legend, items: legend }];
+    const one = (...keys) => keys.map(k => [k, 1, 1]);
     const CRATES = {
-        crate_survival: { price: 100, daily: 5, tiers: [
-            { tier: 'common', w: 80, items: [['canned_food', 2, 4], ['water_bottle', 2, 3], ['bandage', 1, 2], ['rag_bandage', 2, 3], ['painkillers', 1, 2], ['energy_bar', 2, 3], ['matchbox', 1, 2], ['candle', 1, 1], ['aa_batteries', 2, 2], ['dry_galette', 2, 4], ['antiseptic_wipes', 1, 2]] },
-            { tier: 'rare', w: 15, items: [['medkit', 1, 1], ['morphine', 1, 1], ['antibiotics', 1, 1], ['mre_ration', 2, 2], ['first_aid_pouch', 1, 1], ['hiker_med_kit', 1, 1], ['wallet_leather', 1, 1], ['sleeping_bag', 1, 1], ['thermos', 1, 1]] },
-            { tier: 'epic', w: 4, items: [['repair_kit', 1, 1], ['artifact_mama_beads', 1, 1], ['diamond_gem', 1, 1], ['gold_bar', 1, 1], ['night_vision', 1, 1]] },
-            { tier: 'legend', w: 1, items: [['zx_patko', 1, 1], ['zx_bakancs', 1, 1]] }] },
-        crate_weapon: { price: 300, daily: 3, tiers: [
-            { tier: 'common', w: 80, items: [['ammo_9mm', 10, 20], ['ammo_buckshot', 6, 12], ['arrow', 6, 10], ['knife', 1, 1], ['baseball_bat', 1, 1], ['pipe_pistol', 1, 1], ['makarov', 1, 1], ['crowbar', 1, 1], ['spear', 1, 1]] },
-            { tier: 'rare', w: 15, items: [['double_barrel', 1, 1], ['revolver_nagant', 1, 1], ['sks_rifle', 1, 1], ['ammo_762', 10, 20], ['hunting_knife', 1, 1], ['axe', 1, 1], ['silencer', 1, 1], ['ext_mag', 1, 1]] },
-            { tier: 'epic', w: 4, items: [['m4a1_carbine', 1, 1], ['ordogszeker', 1, 1], ['vasvarju_dmr', 1, 1], ['kalapacs12', 1, 1], ['darazs_smg', 1, 1], ['frag_grenade', 2, 3], ['val_rifle', 1, 1], ['vintorez_sniper', 1, 1]] },
-            { tier: 'legend', w: 1, items: [['zx_karabely', 1, 1], ['zx_macseta', 1, 1]] }] },
-        crate_gear: { price: 240, daily: 3, tiers: [
-            { tier: 'common', w: 80, items: [['tshirt', 1, 1], ['flannel_shirt', 1, 1], ['hoodie', 1, 1], ['jeans', 1, 1], ['work_pants', 1, 1], ['sneakers', 1, 1], ['rubber_boots', 1, 1], ['beanie', 1, 1], ['cap', 1, 1], ['work_gloves', 1, 1], ['fanny_pack', 1, 1], ['school_backpack', 1, 1]] },
-            { tier: 'rare', w: 15, items: [['parka', 1, 1], ['leather_jacket', 1, 1], ['tactical_gloves', 1, 1], ['hiking_boots', 1, 1], ['leather_pants', 1, 1], ['daypack', 1, 1], ['hunter_backpack', 1, 1], ['motorcycle_helmet', 1, 1]] },
-            { tier: 'epic', w: 4, items: [['rhino_plate', 1, 1], ['police_tac_vest', 1, 1], ['rhino_helmet', 1, 1], ['rhino_pants', 1, 1], ['rhino_boots', 1, 1], ['mountain_boots', 1, 1], ['ghillie_suit', 1, 1], ['rhino_combat', 1, 1], ['shearling_coat', 1, 1], ['nordvarg_70l', 1, 1], ['rhino_3day', 1, 1], ['expedition_backpack', 1, 1], ['altyn_helmet', 1, 1], ['kevlar_boots', 1, 1]] },
-            { tier: 'legend', w: 1, items: [['zx_parka', 1, 1], ['zx_pack', 1, 1], ['zx_sisak', 1, 1], ['zx_kesztyu', 1, 1]] }] },
-        crate_tools: { price: 200, daily: 3, tiers: [
-            { tier: 'common', w: 80, items: [['nails', 10, 20], ['duct_tape', 2, 3], ['metal_scrap', 4, 8], ['rag', 4, 8], ['cotton_cord', 3, 5], ['copper_wire', 2, 4], ['glue', 1, 2], ['machine_oil', 1, 2], ['coil_spring', 1, 2]] },
-            { tier: 'rare', w: 15, items: [['toolbox', 1, 1], ['multitool', 1, 1], ['sewing_kit', 1, 1], ['gun_cleaning_kit', 1, 1], ['repair_kit', 1, 1]] },
-            { tier: 'epic', w: 4, items: [['bp_grenade', 1, 1], ['bp_scope', 1, 1], ['bp_silencer', 1, 1], ['bp_ext_mag', 1, 1], ['bp_trap', 1, 1], ['bp_flashbang', 1, 1], ['bp_smoke', 1, 1], ['cast_iron_pot', 1, 1], ['iron_banded_chest', 1, 1]] },
-            { tier: 'legend', w: 1, items: [['bp_workbench', 1, 1], ['bp_smelter', 1, 1], ['zx_patko', 1, 1]] }] }
+        crate_survival: { price: 100, daily: 5, tiers: T(
+            [['canned_food', 2, 4], ['tuna_can', 1, 2], ['water_bottle', 2, 3], ['mineral_water', 2, 3], ['energy_bar', 2, 3], ['dry_galette', 2, 4], ['canned_peaches', 1, 2], ['canned_beans_rice', 1, 2],
+             ['soup_packets', 2, 3], ['instant_oatmeal', 2, 3], ['instant_noodles', 2, 3], ['trail_mix', 1, 2], ['cookies', 1, 2], ['lentil_can', 1, 2], ['coffee', 1, 2], ['mint_tea', 1, 2], ['iso_drink', 1, 2],
+             ['bandage', 1, 2], ['rag_bandage', 2, 3], ['band_aid', 2, 4], ['gauze_pad', 1, 2], ['painkillers', 1, 2], ['antiseptic_wipes', 1, 2], ['iodine', 1, 1], ['vitamin_pills', 1, 1], ['charcoal_tablets', 1, 1],
+             ['matchbox', 1, 2], ['candle', 1, 2], ['aa_batteries', 2, 2], ['torch', 1, 1], ['rescue_whistle', 1, 1]],
+            [['medkit', 1, 1], ['morphine', 1, 1], ['antibiotics', 1, 1], ['mre_ration', 2, 2], ['pemmican', 2, 2], ['salmon_jerky', 2, 2], ['canned_bacon', 2, 2], ['energy_drink', 2, 2],
+             ...one('first_aid_pouch', 'hiker_med_kit', 'suture_kit', 'tourniquet', 'splint', 'burn_ointment', 'antirad_pills', 'honey_syrup', 'wallet_leather', 'sleeping_bag', 'thermos', 'straw_filter', 'ferro_rod', 'headlamp', 'camping_stove', 'flashlight'),
+             ['compression_bandage', 2, 2], ['hemostatic_gauze', 1, 2]],
+            [...one('repair_kit', 'artifact_mama_beads', 'artifact_medusa', 'diamond_gem', 'gold_bar', 'rolex_watch', 'night_vision', 'adrenaline_shot', 'blood_bag', 'chest_seal', 'led_lantern', 'power_bank', 'field_radio', 'geiger_counter', 'pearl_strand')],
+            one('zx_patko', 'zx_bakancs')) },
+        crate_weapon: { price: 300, daily: 3, tiers: T(
+            [['ammo_9mm', 10, 20], ['ammo_buckshot', 6, 12], ['arrow', 6, 10], ['ammo_762', 6, 10], ...one('knife', 'baseball_bat', 'pipe_pistol', 'makarov', 'crowbar', 'spear', 'wrench', 'machete', 'baton', 'folding_shovel', 'bayonet', 'butcher_cleaver', 'hand_crossbow', 'varju9', 'tisza_single'),
+             ['molotov', 1, 2], ['smoke_grenade', 1, 1], ['whetstone', 1, 1], ['gun_cleaning_kit', 1, 1]],
+            [...one('double_barrel', 'revolver_nagant', 'sks_rifle', 'hunting_knife', 'axe', 'silencer', 'ext_mag', 'shotgun', 'submachine_ppsh', 'hussar_saber', 'ice_axe', 'kotro38', 'crossbow', 'bow', 'rifle_scope', 'demo_hammer'),
+             ['ammo_762', 15, 25], ['ammo_556', 10, 20], ['flashbang', 1, 2], ['frag_grenade', 1, 1]],
+            [...one('m4a1_carbine', 'ordogszeker', 'vasvarju_dmr', 'kalapacs12', 'darazs_smg', 'val_rifle', 'vintorez_sniper', 'ak47', 'hunting_rifle', 'combat_shotgun', 'chainsaw', 'rpk_machinegun', 'medve_lmg'), ['frag_grenade', 2, 3], ['ammo_sniper', 10, 15]],
+            one('zx_karabely', 'zx_macseta')) },
+        crate_gear: { price: 240, daily: 3, tiers: T(
+            one('tshirt', 'flannel_shirt', 'hoodie', 'jeans', 'work_pants', 'sneakers', 'rubber_boots', 'beanie', 'cap', 'work_gloves', 'fanny_pack', 'school_backpack', 'shorts', 'windbreaker', 'tracksuit_top', 'tracksuit_pants',
+                'canvas_shoes', 'approach_shoes', 'garden_gloves', 'fingerless_gloves', 'market_tote', 'field_satchel', 'hivis_vest', 'security_vest', 'earflap_cap', 'balaclava', 'wool_trousers', 'work_overalls', 'knit_wool_hat', 'knit_sweater', 'knit_mittens', 'lined_work_pants', 'felt_boots'),
+            one('parka', 'leather_jacket', 'tactical_gloves', 'hiking_boots', 'leather_pants', 'daypack', 'hunter_backpack', 'motorcycle_helmet', 'ushanka', 'moto_jacket', 'hunting_jacket', 'camo_hunting_pants', 'steel_toe_boots', 'desert_boots',
+                'winter_gloves', 'moto_gloves', 'paca_vest', 'hunting_vest', 'leather_backpack', 'medical_bag', 'nordvarg_coat', 'nordvarg_snowboots',
+                'fur_hunter_hat', 'hunter_winter_coat', 'insulated_hunter_pants', 'hunter_snow_boots', 'hunter_shooting_mitts'),
+            one('rhino_plate', 'police_tac_vest', 'rhino_helmet', 'rhino_pants', 'rhino_boots', 'mountain_boots', 'ghillie_suit', 'rhino_combat', 'shearling_coat', 'nordvarg_70l', 'rhino_3day', 'expedition_backpack', 'altyn_helmet', 'kevlar_boots',
+                'kevlar_gloves', 'kevlar_vest', 'tactical_backpack', 'combat_boots', 'tactical_helmet', 'military_jacket', 'tactical_pants',
+                'arctic_hood', 'arctic_down_parka', 'arctic_bib_pants', 'arctic_expedition_boots', 'arctic_gauntlets'),
+            one('zx_parka', 'zx_pack', 'zx_sisak', 'zx_kesztyu')) },
+        crate_tools: { price: 200, daily: 3, tiers: T(
+            [['nails', 10, 20], ['duct_tape', 2, 3], ['metal_scrap', 4, 8], ['rag', 4, 8], ['cotton_cord', 3, 5], ['copper_wire', 2, 4], ['glue', 1, 2], ['machine_oil', 1, 2], ['coil_spring', 1, 2],
+             ['rusty_bolts', 5, 10], ['wire', 2, 4], ['hemp_rope', 1, 2], ['zip_ties', 3, 6], ['heavy_nails', 5, 10], ['pipe', 1, 2], ['iron_sheet', 1, 2], ['wall_planks', 2, 3], ['canvas_roll', 1, 2], ['leather', 1, 2],
+             ['lamp_oil', 1, 2], ['alcohol', 1, 2], ['battery', 1, 2], ['electrical_switch', 1, 1], ['ball_bearing', 1, 2], ['fishing_line', 1, 2], ['fish_hook', 2, 4], ...one('screwdriver', 'pliers', 'claw_hammer', 'whetstone')],
+            [...one('toolbox', 'multitool', 'sewing_kit', 'gun_cleaning_kit', 'repair_kit', 'socket_wrench', 'pipe_wrench', 'bolt_cutters', 'tin_snips', 'bow_saw', 'hand_riveter', 'lockpick', 'grappling_hook', 'blowtorch', 'fishing_rod', 'rabbit_snare', 'fish_trap', 'grill_grate', 'storage_crate', 'supply_crate', 'hinge_latch'),
+             ['steel_plate', 1, 2], ['timber_beam', 1, 2], ['concrete_mix', 1, 2], ['steel_cable', 1, 1], ['gear_wheel', 1, 1]],
+            [...one('bp_grenade', 'bp_scope', 'bp_silencer', 'bp_ext_mag', 'bp_trap', 'bp_flashbang', 'bp_smoke', 'bp_rain', 'cast_iron_pot', 'iron_banded_chest', 'metal_locker', 'smoker_box', 'car_battery', 'solar_panel', 'generator_part', 'kevlar_fabric', 'hideout_box')],
+            one('bp_workbench', 'bp_smelter', 'bp_generator', 'zx_patko', 'gun_safe')) },
+        // TÉLI LÁDA (v0.1.73): csak a Fagyos Csend alatt árulja a kereskedő
+        crate_winter: { price: 250, daily: 3, season: ['2026-12-01', '2027-01-06'], tiers: T(
+            [['hot_cocoa', 2, 3], ['mint_tea', 2, 3], ['honey_water', 1, 2], ['soup_packets', 2, 3], ['pogacsa', 2, 4], ['teli_szalami', 1, 1], ['kolbasz', 1, 2], ['muffin', 2, 3], ['cookies', 2, 3], ['candle', 2, 3],
+             ...one('thermos', 'beanie', 'earflap_cap', 'wool_trousers', 'winter_gloves', 'nordvarg_beanie', 'knit_wool_hat', 'knit_sweater', 'knit_mittens', 'lined_work_pants', 'felt_boots', 'sleeping_bag', 'ferro_rod'),
+             ['orn_capstar', 1, 2], ['orn_canball', 1, 1]],
+            [...one('parka', 'ushanka', 'nordvarg_coat', 'nordvarg_snowboots', 'fur_hunter_hat', 'hunter_winter_coat', 'insulated_hunter_pants', 'hunter_snow_boots', 'hunter_shooting_mitts', 'camping_stove', 'honey_syrup'),
+             ['orn_angel', 1, 1], ['orn_bulb', 1, 1], ['orn_icicle', 1, 1]],
+            [...one('arctic_hood', 'arctic_down_parka', 'arctic_bib_pants', 'arctic_expedition_boots', 'arctic_gauntlets', 'shearling_coat', 'mountain_boots', 'orn_gasmask_santa')],
+            one('zx_parka', 'zx_kesztyu', 'zx_bakancs')) }
     };
+    // a szezonális ládát csak az időszakában árulják (magyar dátum szerint)
+    const dayKey = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms || Date.now()));
+    function onSale(key, now) { const c = CRATES[key]; if (!c) return false; if (!c.season) return true; const k = dayKey(now); return k >= c.season[0] && k <= c.season[1]; }
     const KEYS = Object.keys(CRATES);
     const TIER_NAMES = { common: 'Alap', rare: 'Ritka', epic: 'Nagyon ritka', legend: 'Csak ládából' };
     function pick(list, rnd) { return list[Math.floor(rnd() * list.length) % list.length]; }
@@ -51,5 +82,5 @@
     }
     // esélyek a kliensnek (százalékban)
     function odds(crateKey) { const c = CRATES[crateKey]; if (!c) return []; const total = c.tiers.reduce((a, t) => a + t.w, 0); return c.tiers.map(t => ({ tier: t.tier, name: TIER_NAMES[t.tier], pct: Math.round(t.w / total * 1000) / 10, items: t.items.map(i => i[0]) })); }
-    return { CRATES, KEYS, TIER_NAMES, roll, strip, odds };
+    return { CRATES, KEYS, TIER_NAMES, roll, strip, odds, onSale };
 });

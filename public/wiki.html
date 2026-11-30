@@ -246,8 +246,9 @@ const GUIDES = [
     <ul><li><b>Túlélő Láda</b> (10 000 Ft): étel, ital, elsősegély; ritkán orvosi táska, morfium, bőr pénztárca, hálózsák.</li>
       <li><b>Fegyveres Láda</b> (30 000 Ft): lőszer, egyszerű fegyver; ritkán SKS, revolver, duplacsövű, hangtompító.</li>
       <li><b>Ruhaláda</b> (24 000 Ft): egyszerű ruha; ritkán parka, bőrdzseki, túrahátizsák.</li>
-      <li><b>Műhelyláda</b> (20 000 Ft): alapanyag; ritkán szerszámosláda, varrókészlet, szerelőkészlet.</li></ul>
-    <p>Esélyek: <b>alap 80%</b>, <b>ritka 15%</b>, <b>nagyon ritka 4%</b> (a Zónában is csak ritkán talált tárgyak, például M4A1, Vintorez, Rhino felszerelés, Altyn sisak, Expedíciós hátizsák, ritka tervrajzok, aranytömb), <b>csak ládából 1%</b>. A „csak ládából” tárgyakat (Zóna Vadász Karabély, Aranyozott Macseta, Zóna Vadász Parka, Fosztogató Hátizsák, Fekete Holló Sisak, Zóna Futár Bakancs, Mesterlövész Kesztyű, Szerencsepatkó) <b>máshogy nem lehet megszerezni</b>, csak cserével attól, aki kihúzta. Minden ládánál a „Mi lehet benne?” megmutatja a pontos listát.</p>
+      <li><b>Műhelyláda</b> (20 000 Ft): alapanyag; ritkán szerszámosláda, varrókészlet, szerelőkészlet.</li>
+      <li><b>Téli Láda</b> (25 000 Ft, csak a Fagyos Csend alatt, dec. 1. – jan. 6.): meleg ruha, téli étel és ital, díszek; ritkán a Vadász és a Sarki téli szett darabjai.</li></ul>
+    <p>Minden láda sok tárgyból sorsol (ládánként 50–90 féle). Esélyek: <b>alap 85%</b>, <b>ritka 11,5%</b>, <b>nagyon ritka 3%</b> (a Zónában is csak ritkán talált tárgyak, például M4A1, Vintorez, Rhino felszerelés, Altyn sisak, Expedíciós hátizsák, ritka tervrajzok, aranytömb), <b>csak ládából 0,5%</b>. A „csak ládából” tárgyakat (Zóna Vadász Karabély, Aranyozott Macseta, Zóna Vadász Parka, Fosztogató Hátizsák, Fekete Holló Sisak, Zóna Futár Bakancs, Mesterlövész Kesztyű, Szerencsepatkó) <b>máshogy nem lehet megszerezni</b>, csak cserével attól, aki kihúzta. Minden ládánál a „Mi lehet benne?” megmutatja a pontos listát.</p>
     <h2>🏦 Bankszéf</h2>
     <p>A bankban <b>széfrekeszt</b> bérelhetsz (az első 5000 Ft, minden további 2500 Ft-tal drágább, legfeljebb 20). Rekeszenként egy tárgyat vagy köteget tehetsz be, és <b>a széf tartalma halál után is megmarad</b>.</p>
     <h2>🏥 Orvos</h2>
@@ -446,6 +447,10 @@ const GUIDES = [
     <ul><li>Ruha, páncél, táska: ${itemLink('sewing_kit')} + ${itemLink('rag')} → +${pct(R().repairGear)}</li>
       <li>Lőfegyver: ${itemLink('gun_cleaning_kit')} → +${pct(R().repairFirearm)}, vagy gyorsjavítás: ${itemLink('machine_oil')} + ${itemLink('rag')} → +${pct(R().repairMachineOil)}</li>
       <li>Közelharci fegyver, íj, parittya: ${itemLink('duct_tape')} + kalapács vagy fogó → +${pct(R().repairOther)}</li></ul>
+    <h2>Meleg szettek</h2>
+    <p>Három téli szett van, mindegyik 5 darabból áll (sapka, felső, nadrág, cipő, kesztyű). Ha <b>3 darabot</b> viselsz egy szettből, szettbónusz jár, ha <b>mind az 5-öt</b>, nagyobb. A tárgy lapján látod, melyik szetthez tartozik, és hány darab van rajtad.</p>
+    <div class="tbl"><table><tr><th>Szett</th><th>Hol találod</th><th>3 darab</th><th>5 darab</th></tr>
+      ${Object.entries(window.SurvivalStats.SETS).map(([k, s]) => `<tr><td><b>${s.name}</b><br><small>${Object.entries(ITEMS).filter(([, it]) => it.set === k).map(([key]) => itemLink(key)).join(' ')}</small></td><td>${{ falusi: 'házakban, tanyákon; több darabja varrható', vadasz: 'sport- és vadászboltokban, tanyákon; a sapka és a kesztyű varrható', sarki: 'nagyon ritkán katonai helyeken, ládákban, a Téli Ládában' }[k]}</td><td>${window.SurvivalStats.SET_TEXT(s.half)}</td><td>${window.SurvivalStats.SET_TEXT(s.full)}</td></tr>`).join('')}</table></div>
     <p>A felszerelés listája típusonként: ${['weapon', 'helmet', 'torso', 'armor', 'legs', 'shoes', 'gloves', 'backpack', 'throwable', 'attachment', 'blueprint'].map(t => `<a class="pill" href="#/targyak/${t}">${TYPE_HU[t]}</a>`).join('')}</p>` },
   { slug: 'suly', title: 'Súly és hátizsák', group: 'Útmutatók', render: () => `
     <h1>Súly és hátizsák</h1>

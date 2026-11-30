@@ -111,6 +111,12 @@ const craftingRecipes = [
     { key: 'wallet_leather', cat: 'Ruha és táska', name: 'Bőr Pénztárca', desc: 'Cserzett bőrből: minden pénzed egy helyen, +2 hely', req: { tanned_leather: 1, cotton_cord: 1 }, tools: ['sewing_kit'] },
     { key: 'work_gloves', cat: 'Ruha és táska', name: 'Munkakesztyű', desc: 'Bőrből varrt kesztyű', req: { leather: 2, cotton_cord: 1 }, tools: ['sewing_kit'] },
     { key: 'fingerless_gloves', cat: 'Ruha és táska', name: 'Ujjatlan Bőrkesztyű', desc: 'Cserzett bőrből, levágott ujjakkal', req: { tanned_leather: 1 }, tools: ['sewing_kit'] },
+    // --- v0.1.73: meleg szettek (a falusi szett és a vadász szett egyes darabjai varrhatók) ---
+    { key: 'knit_mittens', cat: 'Ruha és táska', name: 'Kötött Egyujjas Kesztyű', desc: 'Falusi téli szett: rongyból, zsinórral kötve', req: { rag: 4, cotton_cord: 2 }, tools: ['sewing_kit'] },
+    { key: 'knit_wool_hat', cat: 'Ruha és táska', name: 'Kötött Gyapjúsapka', desc: 'Falusi téli szett: nyúlprém bélés, rongy', req: { rag: 3, rabbit_fur: 1, cotton_cord: 1 }, tools: ['sewing_kit'] },
+    { key: 'felt_boots', cat: 'Ruha és táska', name: 'Nemezcsizma', desc: 'Falusi téli szett: vastag nemez, bőrtalp', req: { rag: 6, leather: 2, cotton_cord: 2 }, tools: ['sewing_kit'] },
+    { key: 'fur_hunter_hat', cat: 'Ruha és táska', name: 'Prémes Vadászsapka', desc: 'Vadász téli szett: rókaprém és cserzett bőr', req: { tanned_leather: 1, rabbit_fur: 2, cotton_cord: 1 }, tools: ['sewing_kit'] },
+    { key: 'hunter_shooting_mitts', cat: 'Ruha és táska', name: 'Lövészkesztyű Ujjvédővel', desc: 'Vadász téli szett: cserzett bőr, prémbélés', req: { tanned_leather: 2, rabbit_fur: 1 }, tools: ['sewing_kit'] },
     { key: 'winter_gloves', cat: 'Ruha és táska', name: 'Bélelt Téli Kesztyű', desc: 'Bőr kesztyű rongybéléssel', req: { tanned_leather: 1, rag: 3 }, tools: ['sewing_kit'] },
     { key: 'camo_cloak', cat: 'Ruha és táska', name: 'Álcaponyó', desc: 'Vászon, rávarrt rongycsíkokkal', req: { canvas_roll: 2, rag: 4, hemp_rope: 1 }, tools: ['sewing_kit'] },
     { key: 'treasure_map', cat: 'Eszközök és fény', name: 'Kincses Térkép', desc: 'A négy darab összeillesztve', req: { map_piece: 4 } },

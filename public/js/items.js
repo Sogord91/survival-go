@@ -741,6 +741,34 @@ Object.assign(itemDatabase, {
     add('hideout_box', { name: 'Rejtekhely Láda', type: 'tool', icon: '🕳', img: 'new/hideout_box', desc: 'Áss el bárhol: 12 helyes titkos rejtekhely, amit csak te látsz a térképen és csak te nyithatsz ki. Legfeljebb 3 lehet.', weight: 3, stackable: true, loot: { warehouse: 0.1, farm: 0.1 } });
 })();
 
+// --- MELEG SZETTEK (v0.1.73) ---
+// Három téli szett, darabonként 5 ruhával (sapka, felső, nadrág, cipő, kesztyű). Ha 3 darabot viselsz egy szettből,
+// szettbónusz jár, mind az 5-nél nagyobb (public/js/stats.js, SETS).
+(function () {
+    const add = (key, def) => { itemDatabase[key] = { stackable: false, ...def }; };
+    // 1) Falusi téli szett – gyakori, háztartásokban
+    const F = { set: 'falusi' };
+    add('knit_wool_hat', { ...F, name: 'Kötött Gyapjúsapka', type: 'helmet', tier: 2, icon: '🧢', img: 'new/knit_wool_hat', desc: 'Tier 2 - Falusi téli szett (+3 Véd., +6 élet)', def: 3, hpBonus: 6, weight: 0.2, loot: { household: 1.2, smallgoods: 0.6 } });
+    add('knit_sweater', { ...F, name: 'Vastag Kötött Pulóver', type: 'torso', tier: 2, icon: '👕', img: 'new/knit_sweater', desc: 'Tier 2 - Falusi téli szett (+5 Véd., +9 élet, +8 hely)', def: 5, hpBonus: 9, bonusSlots: 8, weight: 0.9, loot: { household: 1 } });
+    add('lined_work_pants', { ...F, name: 'Bélelt Munkanadrág', type: 'legs', tier: 2, icon: '👖', img: 'new/lined_work_pants', desc: 'Tier 2 - Falusi téli szett (+4 Véd., +7 élet, +8 hely)', def: 4, hpBonus: 7, bonusSlots: 8, weight: 0.9, loot: { household: 0.8, farm: 0.6, hardware: 0.3 } });
+    add('felt_boots', { ...F, name: 'Nemezcsizma', type: 'shoes', tier: 2, icon: '🥾', img: 'new/felt_boots', desc: 'Tier 2 - Falusi téli szett (+3 Véd., +6 élet, -3% fáradás)', def: 3, hpBonus: 6, fatigueRate: 0.97, weight: 1.1, loot: { household: 0.8, farm: 0.6 } });
+    add('knit_mittens', { ...F, name: 'Kötött Egyujjas Kesztyű', type: 'gloves', tier: 1, icon: '🧤', img: 'new/knit_mittens', desc: 'Tier 1 - Falusi téli szett (+2 Véd., +4 élet)', def: 2, hpBonus: 4, weight: 0.2, loot: { household: 1.2, smallgoods: 0.5 } });
+    // 2) Vadász téli szett – ritkább, vadász- és sportboltokban, tanyákon
+    const V = { set: 'vadasz' };
+    add('fur_hunter_hat', { ...V, name: 'Prémes Vadászsapka', type: 'helmet', tier: 3, icon: '🎩', img: 'new/fur_hunter_hat', desc: 'Tier 3 - Vadász téli szett (+5 Véd., +9 élet)', def: 5, hpBonus: 9, bonusSlots: 1, weight: 0.4, loot: { sport: 0.5, farm: 0.4 } });
+    add('hunter_winter_coat', { ...V, name: 'Bundás Vadászkabát', type: 'torso', tier: 3, icon: '🧥', img: 'new/hunter_winter_coat', desc: 'Tier 3 - Vadász téli szett (+10 Véd., +18 élet, +24 hely)', def: 10, hpBonus: 18, bonusSlots: 24, weight: 2, loot: { sport: 0.4, farm: 0.4 } });
+    add('insulated_hunter_pants', { ...V, name: 'Bélelt Vadásznadrág', type: 'legs', tier: 3, icon: '👖', img: 'new/insulated_hunter_pants', desc: 'Tier 3 - Vadász téli szett (+6 Véd., +10 élet, +10 hely)', def: 6, hpBonus: 10, bonusSlots: 10, weight: 1, loot: { sport: 0.4, farm: 0.4 } });
+    add('hunter_snow_boots', { ...V, name: 'Vadász Hócsizma', type: 'shoes', tier: 3, icon: '🥾', img: 'new/hunter_snow_boots', desc: 'Tier 3 - Vadász téli szett (+5 Véd., +9 élet, -6% fáradás)', def: 5, hpBonus: 9, fatigueRate: 0.94, bonusSlots: 1, weight: 1.5, loot: { sport: 0.4, farm: 0.3 } });
+    add('hunter_shooting_mitts', { ...V, name: 'Lövészkesztyű Ujjvédővel', type: 'gloves', tier: 3, icon: '🧤', img: 'new/hunter_shooting_mitts', desc: 'Tier 3 - Vadász téli szett (+4 Véd., +7 élet)', def: 4, hpBonus: 7, weight: 0.3, loot: { sport: 0.5, farm: 0.3 } });
+    // 3) Sarki expedíciós szett – nagyon ritka: katonai helyeken, ládákban, a téli ládában
+    const S = { set: 'sarki' };
+    add('arctic_hood', { ...S, name: 'Sarki Prémes Csuklya', type: 'helmet', tier: 4, icon: '🪖', img: 'new/arctic_hood', desc: 'Tier 4 - Sarki expedíciós szett (+8 Véd., +14 élet)', def: 8, hpBonus: 14, bonusSlots: 1, weight: 0.4, loot: { military: 0.12, sport: 0.08 } });
+    add('arctic_down_parka', { ...S, name: 'Expedíciós Pehelyparka', type: 'torso', tier: 4, icon: '🧥', img: 'new/arctic_down_parka', desc: 'Tier 4 - Sarki expedíciós szett (+14 Véd., +26 élet, +28 hely)', def: 14, hpBonus: 26, bonusSlots: 28, weight: 2.2, loot: { military: 0.1, sport: 0.06 } });
+    add('arctic_bib_pants', { ...S, name: 'Sarki Kantáros Nadrág', type: 'legs', tier: 4, icon: '👖', img: 'new/arctic_bib_pants', desc: 'Tier 4 - Sarki expedíciós szett (+10 Véd., +18 élet, +14 hely)', def: 10, hpBonus: 18, bonusSlots: 14, weight: 1.4, loot: { military: 0.1, sport: 0.06 } });
+    add('arctic_expedition_boots', { ...S, name: 'Expedíciós Bakancs', type: 'shoes', tier: 4, icon: '🥾', img: 'new/arctic_expedition_boots', desc: 'Tier 4 - Sarki expedíciós szett (+8 Véd., +14 élet, -10% fáradás)', def: 8, hpBonus: 14, fatigueRate: 0.9, bonusSlots: 2, weight: 1.8, loot: { military: 0.1, sport: 0.06 } });
+    add('arctic_gauntlets', { ...S, name: 'Sarki Bélelt Kesztyű', type: 'gloves', tier: 4, icon: '🧤', img: 'new/arctic_gauntlets', desc: 'Tier 4 - Sarki expedíciós szett (+6 Véd., +10 élet, -3% fáradás)', def: 6, hpBonus: 10, fatigueRate: 0.97, weight: 0.4, loot: { military: 0.12, sport: 0.06 } });
+})();
+
 // --- ZÓNA LÁDÁK (v0.1.59) ---
 // Forintért a kereskedőnél vehető (ritkán épületben is található) ládák. A Készletben „Kinyitom”: pörgetés,
 // többnyire alapdolgot ad, kis eséllyel jobbat, nagyon ritkán CSAK LÁDÁBÓL szerezhető tárgyat (crateOnly).
@@ -750,6 +778,7 @@ Object.assign(itemDatabase, {
     add('crate_survival', { name: 'Túlélő Láda', type: 'crate', icon: '📦', img: 'new/crate_survival', desc: 'Nyisd ki! Többnyire étel, ital és elsősegély, kis eséllyel ritka holmi, nagyon ritkán csak ládából szerezhető tárgy.', weight: 1, stackable: true, loot: { military: 0.15, warehouse: 0.15, police: 0.05 } });
     add('crate_weapon', { name: 'Fegyveres Láda', type: 'crate', icon: '📦', img: 'new/crate_weapon', desc: 'Nyisd ki! Többnyire lőszer és egyszerű fegyver, kis eséllyel jobb fegyver, nagyon ritkán csak ládából szerezhető fegyver.', weight: 2, stackable: true, loot: { military: 0.1, police: 0.05 } });
     add('crate_gear', { name: 'Ruhaláda', type: 'crate', icon: '📦', img: 'new/crate_gear', desc: 'Nyisd ki! Többnyire egyszerű ruha, kis eséllyel jobb darab, nagyon ritkán csak ládából szerezhető felszerelés.', weight: 1.5, stackable: true, loot: { warehouse: 0.15, sport: 0.05 } });
+    add('crate_winter', { name: 'Téli Láda', type: 'crate', icon: '🎁', img: 'new/crate_winter', desc: 'Csak a Fagyos Csend alatt! Nyisd ki: meleg ruha, téli étel és ital, kis eséllyel a ritka téli szettek darabjai, nagyon ritkán csak ládából szerezhető tárgy.', weight: 1.5, stackable: true });
     add('crate_tools', { name: 'Műhelyláda', type: 'crate', icon: '📦', img: 'new/crate_tools', desc: 'Nyisd ki! Többnyire alapanyag, kis eséllyel szerszám vagy tervrajz, nagyon ritkán csak ládából szerezhető tárgy.', weight: 2, stackable: true, loot: { industrial: 0.12, hardware: 0.1, warehouse: 0.1 } });
     // csak ládából szerezhető tárgyak (nincs loot táblájuk)
     const X = { crateOnly: true, stackable: false };

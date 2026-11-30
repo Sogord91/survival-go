@@ -30,7 +30,12 @@
         { w: 10, xp: 40 },
         { w: 8, items: [{ key: 'orn_capstar', count: 1 }] },
         { w: 5, items: [{ key: 'orn_canball', count: 1 }] },
-        { w: 3, items: [{ key: 'orn_angel', count: 1 }] }
+        { w: 3, items: [{ key: 'orn_angel', count: 1 }] },
+        // v0.1.73: több tárgy
+        { w: 6, items: [{ key: 'pogacsa', count: 2 }] }, { w: 6, items: [{ key: 'mint_tea', count: 1 }] }, { w: 6, items: [{ key: 'soup_packets', count: 2 }] },
+        { w: 6, items: [{ key: 'energy_bar', count: 1 }] }, { w: 5, items: [{ key: 'band_aid', count: 3 }] }, { w: 5, items: [{ key: 'matchbox', count: 1 }] },
+        { w: 5, items: [{ key: 'muffin', count: 1 }] }, { w: 4, items: [{ key: 'honey_water', count: 1 }] },
+        { w: 3, items: [{ key: 'knit_mittens', count: 1 }] }, { w: 3, items: [{ key: 'knit_wool_hat', count: 1 }] }, { w: 2, items: [{ key: 'felt_boots', count: 1 }] }
     ];
     const GOLD = [
         { w: 12, items: [{ key: 'mre_ration', count: 2 }] },
@@ -41,7 +46,12 @@
         { w: 10, items: [{ key: 'orn_bulb', count: 2 }] },
         { w: 8, items: [{ key: 'orn_icicle', count: 2 }] },
         { w: 5, items: [{ key: 'orn_gasmask_santa', count: 1 }] },
-        { w: 1, items: [{ key: 'orn_radball', count: 1 }] }
+        { w: 1, items: [{ key: 'orn_radball', count: 1 }] },
+        // v0.1.73: több tárgy, köztük a meleg szettek darabjai és a Téli Láda
+        { w: 8, items: [{ key: 'pemmican', count: 2 }] }, { w: 8, items: [{ key: 'hot_cocoa', count: 3 }] }, { w: 7, items: [{ key: 'thermos', count: 1 }] },
+        { w: 6, items: [{ key: 'knit_sweater', count: 1 }] }, { w: 6, items: [{ key: 'lined_work_pants', count: 1 }] }, { w: 5, items: [{ key: 'crate_winter', count: 1 }] },
+        { w: 4, items: [{ key: 'fur_hunter_hat', count: 1 }] }, { w: 4, items: [{ key: 'hunter_shooting_mitts', count: 1 }] }, { w: 3, items: [{ key: 'hunter_snow_boots', count: 1 }] },
+        { w: 2, items: [{ key: 'insulated_hunter_pants', count: 1 }] }, { w: 1, items: [{ key: 'hunter_winter_coat', count: 1 }] }, { w: 0.5, items: [{ key: 'arctic_gauntlets', count: 1 }] }
     ];
 
     function dayKey(ms) { return new Intl.DateTimeFormat('sv-SE', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms)); }

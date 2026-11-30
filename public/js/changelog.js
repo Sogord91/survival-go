@@ -2,6 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.73', date: '2026-11-30', title: 'Meleg szettek, téli láda, új kereskedő ablak', items: [
+            'Három meleg téli szett érkezett: Falusi, Vadász és Sarki expedíciós. Ha 3 darabot viselsz egy szettből, szettbónusz jár (több élet, lassabb fáradás), mind az 5-nél még nagyobb. Néhány darab varrható is.',
+            'Téli Láda a kereskedőnél, csak a Fagyos Csend alatt: meleg ruhák, téli étel, díszek és a ritka téli szettek.',
+            'A ládákban sokkal több féle tárgy lehet, a legnagyobb nyeremény viszont ritkább lett. Az ajándékcsomagokba is több tárgy került.',
+            'Új kereskedő ablak: a teljes hátizsákod egy rácsban, minden tárgyon ott az ár. Jelöld ki, amit eladnál, és egy gombbal eladod.',
+            'Szebb lett a csapat Bázis füle: kártyák, képek, az építéshez kellő anyagok képpel.',
+            'A bank és a kereskedő körüli biztonságos zóna jobban látszik a térképen.'
+        ] },
         { v: '0.1.72', date: '2026-11-30', title: 'Nagyobb csapattároló', items: [
             'A csapatbázis tárolója 5 szintes lett, és sokkal több helyet ad: +40, +80, +130, +190, végül +260 hely a közös raktárban.'
         ] },

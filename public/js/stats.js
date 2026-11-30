@@ -27,6 +27,13 @@
     // A bónuszok listája. Minden forrás (szint, felszerelés, később képességek) ugyanilyen
     // bejegyzést ad, a számolás pedig csak összegzi őket. Új bónuszforrás = új bejegyzés.
     //   { source, maxHp, defense, slots, maxWeight, fatigueRate (szorzó) }
+    // MELEG SZETTEK (v0.1.73): ha 3 darabot viselsz egy szettből, kisebb, ha mind az 5-öt, nagyobb bónusz jár
+    const SETS = {
+        falusi: { name: 'Falusi téli szett', half: { maxHp: 8, fatigueRate: 0.96 }, full: { maxHp: 16, defense: 3, fatigueRate: 0.92 } },
+        vadasz: { name: 'Vadász téli szett', half: { maxHp: 12, defense: 2, fatigueRate: 0.94 }, full: { maxHp: 26, defense: 5, fatigueRate: 0.87 } },
+        sarki: { name: 'Sarki expedíciós szett', half: { maxHp: 18, defense: 3, fatigueRate: 0.92 }, full: { maxHp: 36, defense: 8, fatigueRate: 0.82, slots: 6 } }
+    };
+    const SET_TEXT = (b) => [b.maxHp ? `+${b.maxHp} élet` : '', b.defense ? `+${b.defense} Véd.` : '', b.fatigueRate ? `${Math.round((1 - b.fatigueRate) * 100)}%-kal lassabb fáradás` : '', b.slots ? `+${b.slots} hely` : ''].filter(Boolean).join(', ');
     function collectBonuses(player, itemDatabase) {
         const bonuses = [];
         const level = Math.max(1, Math.floor(num(player && player.level, 1)));
@@ -51,6 +58,11 @@
                 fatigueRate: item.fatigueRate === undefined ? 1 : num(item.fatigueRate, 1)
             });
         });
+
+        // szettbónusz (v0.1.73): 3 / 5 darab ugyanabból a szettből
+        const worn = {};
+        EQUIPMENT_SLOTS.forEach(slot => { const it = equipment[slot] && itemDatabase[equipment[slot]]; if (it && it.set && !isBroken(player, slot)) worn[it.set] = (worn[it.set] || 0) + 1; });
+        Object.entries(worn).forEach(([set, n]) => { const def = SETS[set]; if (!def) return; const b = n >= 5 ? def.full : n >= 3 ? def.half : null; if (b) bonuses.push({ source: 'set:' + set, ...b }); });
 
         // Erőnlét (v0.1.45)
         const tk = trainingKg(player);
@@ -230,7 +242,7 @@
         return null;
     }
 
-    const api = {
+    const api = { SETS, SET_TEXT,
         BASE, EQUIPMENT_SLOTS, HP_PER_LEVEL, OVERWEIGHT_FACTOR, OVERWEIGHT_HARD_CAP, EFFECT_KEYS,
         num, collectBonuses, carriedWeight, slotWeight, cashParts, walletParts, walletMoney, cashWeight, cashSlots, walletOf, usedSlots, CASH_KG, TRAIN, trainingKg, trainGain, computeStats, overweightMultiplier,
         isConsumable, isEquippable, equipSlot, applyEffects, findUsableLight,

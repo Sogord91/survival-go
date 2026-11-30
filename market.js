@@ -166,7 +166,7 @@ function setup(ctx) {
             items.push({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, exp: s.exp || 0, name: it.name || s.key, img: it.img || null, icon: it.icon || '', price, treasure: isTreasure(itemDatabase, s.key) });
         });
         const today = p.traderDay && p.traderDay.day === dayKey() ? (p.traderDay.bought || {}) : {};
-        const shop = SHOP.filter(([k]) => itemDatabase[k]).map(([key, lim]) => {
+        const shop = SHOP.filter(([k]) => itemDatabase[k] && (!Crates.CRATES[k] || Crates.onSale(k))).map(([key, lim]) => { // a téli láda csak a szezonban (v0.1.73)
             const it = itemDatabase[key];
             return { key, name: it.name, img: it.img || null, icon: it.icon || '', price: shopPrice(itemDatabase, key), left: Math.max(0, lim - (today[key] || 0)), limit: lim };
         });
@@ -524,10 +524,52 @@ function setup(ctx) {
             res('trader_view', { ...r.result.view, message: r.result.message });
         }));
 
+        // több tárgy eladása egyszerre (v0.1.73, az új kereskedő ablak): list = [{ idx, key, count }]
+        socket.on('trader_sell_many', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'trader');
+            if (n.error) return res('trader_view', { error: n.error });
+            const list = Array.isArray(d.list) ? d.list.slice(0, 120) : [];
+            if (!list.length) return;
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                const day = dayKey();
+                const td = p.traderDay && p.traderDay.day === day ? p.traderDay : { day, sold: 0, bought: {} };
+                let sold = num(td.sold, 0), total = 0, pieces = 0, capped = false, gone = false;
+                const names = [];
+                const seen = new Set();
+                // csökkenő sorrendben, hogy a kivett helyek ne csússzanak el
+                list.map(x => ({ idx: Math.floor(Number(x && x.idx)), key: String(x && x.key || ''), count: Math.floor(num(x && x.count, 1)) }))
+                    .filter(x => Number.isInteger(x.idx) && !seen.has(x.idx) && seen.add(x.idx))
+                    .sort((a, b) => b.idx - a.idx).forEach(x => {
+                        const s = p.inventory[x.idx];
+                        if (!s || s.key !== x.key) { gone = true; return; }
+                        const price = valueOf(itemDatabase, s); if (!price) return;
+                        const treasure = isTreasure(itemDatabase, s.key);
+                        let count = Math.max(1, Math.min(s.count, x.count));
+                        if (!treasure) { const can = Math.floor(Math.max(0, M.TRADER_DAILY - sold) / price); if (can < count) { capped = true; count = can; } }
+                        if (count < 1) return;
+                        s.count -= count; if (s.count <= 0) p.inventory.splice(x.idx, 1);
+                        total += price * count; pieces += count; if (!treasure) sold += price * count;
+                        names.push(`${(itemDatabase[s.key] || {}).name || s.key}${count > 1 ? ` ×${count}` : ''}`);
+                    });
+                if (!pieces) return { save: false, error: capped ? 'A kereskedő mára nem vesz tőled többet. Holnap gyere vissza!' : gone ? 'Ezek a tárgyak már nincsenek nálad.' : 'Ezeket a kereskedő nem veszi meg.' };
+                p.money = Math.floor(p.money || 0) + total;
+                p.traderDay = { day, sold, bought: td.bought || {} };
+                if (p.stats) p.stats.traded = (p.stats.traded || 0) + total;
+                flow(username, 'trader_sell', total);
+                return { message: `Eladtad: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` és még ${names.length - 4} tétel` : ''}. Kaptál ${ftx(total)}.${capped ? ' A mai keret elfogyott, a többit nem vette meg.' : ''}`, view: traderView(p, n.b) };
+            });
+            if (!r) return;
+            if (r.result.error) return res('trader_view', { error: r.result.error });
+            sendPlayerState(username, r.p);
+            res('trader_view', { ...r.result.view, message: r.result.message, sold: true });
+        }));
+
         socket.on('trader_buy', guard(async (d) => {
             const n = await nearService(username, d.buildingId, 'trader');
             if (n.error) return res('trader_view', { error: n.error });
-            const row = SHOP.find(([k]) => k === d.key);
+            const row = SHOP.find(([k]) => k === d.key && (!Crates.CRATES[k] || Crates.onSale(k)));
             if (!row || !itemDatabase[row[0]]) return res('trader_view', { error: 'Ezt a kereskedő nem árulja.' });
             const r = await withPlayer(username, (p) => {
                 if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };

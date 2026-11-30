@@ -742,6 +742,16 @@ function refreshItemSheet() {
     renderItemSheet();
 }
 
+// meleg szettek (v0.1.73): melyik szett, hány darab van rajtad, mit ad 3 és 5 darab
+function itemSetHtml(item) {
+    const S = item && item.set && SurvivalStats.SETS && SurvivalStats.SETS[item.set]; if (!S) return '';
+    const pieces = Object.entries(itemDatabase).filter(([, it]) => it.set === item.set);
+    const eq = player.equipment || {};
+    const worn = pieces.filter(([k]) => Object.values(eq).includes(k)).length;
+    return `<div class="sg-set"><b>${escapeAttr(S.name)} · ${worn} / ${pieces.length} rajtad</b>
+        <div class="${worn >= 3 ? 'on' : ''}">3 darab: ${escapeAttr(SurvivalStats.SET_TEXT(S.half))}</div><div class="${worn >= 5 ? 'on' : ''}">5 darab: ${escapeAttr(SurvivalStats.SET_TEXT(S.full))}</div>
+        <small>${pieces.map(([k, it]) => `<span class="${Object.values(eq).includes(k) ? 'on' : ''}">${escapeAttr(it.name)}</span>`).join(' · ')}</small></div>`;
+}
 function renderItemSheet() {
     const ref = itemSheetRef;
     if (!ref) return;
@@ -772,7 +782,8 @@ function renderItemSheet() {
     document.getElementById('item-sheet-dur').innerHTML = durabilityHtml(durSlot, item)
         + (broken ? `<div class="text-[10px] font-bold text-red-400 mt-1">💥 Tönkrement: amíg meg nem javítod, nem ad bónuszt.</div>` : '')
         + (repairInfo ? `<div class="text-[9px] mt-0.5 ${repairInfo.ok ? 'text-sky-300/90' : 'text-red-400/90'}">🔧 Javítás (+${repairInfo.percent}%): ${escapeAttr(repairInfo.text)}</div>` : '')
-        + (ref.source === 'inv' ? scrapInfoHtml(ref.key) : '');
+        + (ref.source === 'inv' ? scrapInfoHtml(ref.key) : '')
+        + itemSetHtml(item);
     const usesBox = document.getElementById('item-sheet-uses');
     if (usesBox) {
         const html = itemUsesHtml(ref.key);

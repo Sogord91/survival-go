@@ -21,13 +21,14 @@
         }
         return m;
     }
-    function show(html) { const m = modal(); document.getElementById('mk-body').innerHTML = html; m.classList.remove('hidden'); }
+    function show(html) { const m = modal(); if (!view || view.kind !== 'trader') m.classList.remove('tr-mode'); document.getElementById('mk-body').innerHTML = html; m.classList.remove('hidden'); }
     function head(icon, title, closeJs, sub) { // v0.1.55: ugyanolyan fejléc, mint a Zsákmány ablakban
         return `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
             <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${icon} ${E(title)}</h2>${sub ? `<div class="text-[11px] text-emerald-300/80 truncate">${E(sub)}</div>` : ''}</div>
             <button onclick="${closeJs || 'mkClose()'}" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>`;
     }
     window.mkClose = function () { view = null; const m = document.getElementById('mk-modal'); if (m) m.classList.add('hidden'); };
+
     function toast(msg) { if (!msg) return; if (typeof showToast === 'function') showToast(msg); else if (typeof logMessage === 'function') logMessage(msg); }
 
     // bankjegyek és érmék képei egy összeghez
@@ -135,36 +136,102 @@
     });
 
     // ---------- KERESKEDŐ (csak felvásárol) ----------
+    // ---------- KERESKEDŐ (v0.1.73: új ablak) ----------
+    // Egy rácsban a teljes hátizsák: koppintással kijelölöd, amit eladnál (minden csempén ott az ár), alul egy gombbal eladod.
+    // A Vesz fülön ugyanígy rács: koppints a tárgyra, alul megveheted.
+    let traderTab = 'sell';
+    let trSel = {};          // inventory index -> darab
+    let trBuyKey = null;     // a kijelölt bolti tárgy
     window.openTrader = function (b) {
         if (!b) return;
+        trSel = {}; trBuyKey = null; traderTab = 'sell';
         view = { kind: 'trader', data: { buildingId: b.id, name: b.name || 'Kereskedő', items: null, left: 0, daily: 0, cash: 0 } };
         renderTrader();
         socket.emit('trader_open', { buildingId: b.id });
     };
-    function renderTrader() {
-        const d = view.data;
-        const list = d.items === null ? '<div class="mk-empty">Betöltés…</div>'
-            : !d.items.length ? '<div class="mk-empty">Nincs nálad semmi, amit eladhatnál.</div>'
-            : d.items.map(it => `<div class="flex items-center gap-3 p-2 rounded-xl bg-black/30 border border-emerald-800/60${it.price ? '' : ' opacity-50'}">
-                <div class="inv-tile shrink-0" style="width:2.75rem">${tile(it.key, it.icon)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</div>
-                <div class="flex-1 min-w-0"><div class="text-xs font-bold text-white truncate">${E(it.name)}</div><div class="text-[10px] text-emerald-400/80 truncate">${it.price ? `${ft(it.price)} / db` : 'Ezt nem veszi meg'}${it.kg ? ` · ${kgTxt(it.kg)}` : ''}${it.treasure ? ' · kincs, nem számít a keretbe' : ''}</div></div>
-                ${it.price ? `<div class="flex flex-col gap-1 shrink-0"><button class="bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold" onclick="mkSell(${it.idx},'${J(it.key)}',1)">Eladom</button>${it.count > 1 ? `<button class="bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold" onclick="mkSell(${it.idx},'${J(it.key)}',${it.count})">Mind: ${ft(it.price * it.count)}</button>` : ''}</div>` : ''}
-            </div>`).join('');
-        const buy = traderTab === 'buy';
-        const shop = !d.shop ? '<div class="mk-empty">Betöltés…</div>' : d.shop.map(it => `<div class="flex items-center gap-3 p-2 rounded-xl bg-black/30 border border-emerald-800/60${it.left ? '' : ' opacity-50'}">
-                <div class="inv-tile shrink-0" style="width:2.75rem">${tile(it.key, it.icon)}</div>
-                <div class="flex-1 min-w-0"><div class="text-xs font-bold text-white truncate">${E(it.name)}</div><div class="text-[10px] text-emerald-400/80 truncate">${ft(it.price)} / db · ma még ${it.left} db${CK() && CK().CRATES[it.key] ? ` · <a href="#" onclick="event.preventDefault();crateOdds('${J(it.key)}')" style="color:#e9c45a">mi lehet benne?</a>` : ''}</div></div>
-                ${it.left ? `<div class="flex flex-col gap-1 shrink-0"><button class="bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold" onclick="mkBuy('${J(it.key)}',1)">Veszek</button>${it.left > 1 ? `<button class="bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold" onclick="mkBuy('${J(it.key)}',${Math.min(5, it.left)})">${Math.min(5, it.left)} db</button>` : ''}</div>` : ''}
-            </div>`).join('');
-        show(`${head('💰', 'KERESKEDŐ', '', d.name)}
-            <div class="grid grid-cols-2 gap-2 mb-2"><button class="flex-1 ${buy ? 'bg-gray-800 opacity-60' : 'bg-emerald-700'} text-white py-2 rounded-lg text-xs font-bold" onclick="mkTraderTab('sell')">Eladás</button><button class="flex-1 ${buy ? 'bg-emerald-700' : 'bg-gray-800 opacity-60'} text-white py-2 rounded-lg text-xs font-bold" onclick="mkTraderTab('buy')">Vásárlás</button></div>
-            <div class="text-[10px] text-emerald-400/80 font-mono mb-2">Készpénz: ${ft(d.cash)}${buy ? '' : ` · Mai keret: ${ft(d.left)} / ${ft(d.daily)}`}</div>
-            <div class="flex flex-col gap-2 overflow-y-auto pr-1 mk-list">${buy ? shop : list}</div>
-            <div class="text-[10px] text-amber-300/80 mt-2 text-center">${buy ? 'Csak alapdolgokat és ládákat árul, fejenként napi korláttal. A ládát a Készletben nyithatod ki.' : 'Amit eladsz, azt a kereskedő megtartja.'}</div>
-            <div class="flex gap-2 mt-3 mk-acts"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkClose()">Bezár</button></div>`);
+    const trShort = (u) => { const f = u * 100; return f >= 1e6 ? (Math.round(f / 1e5) / 10).toString().replace('.', ',') + ' M' : f >= 1e4 ? Math.round(f / 1000) + ' e' : M().fmt(f); };
+    function trSelTotal() {
+        const d = view.data; let total = 0, pcs = 0;
+        Object.entries(trSel).forEach(([i, n]) => { const it = (d.items || []).find(x => x.idx === Number(i)); if (it && it.price) { total += it.price * n; pcs += n; } });
+        return { total, pcs, lines: Object.keys(trSel).length };
     }
-    let traderTab = 'sell';
+    function renderTrader() {
+        const d = view.data, buy = traderTab === 'buy';
+        const usedPct = d.daily ? Math.max(0, Math.min(100, Math.round((d.daily - d.left) / d.daily * 100))) : 0;
+        const headHtml = `<div class="tr-head">
+                <div class="tr-portrait"><img src="/images/ui/trader.webp" onerror="this.onerror=null;this.src='/images/icons/shop.webp';this.classList.add('ic')" alt=""></div>
+                <div class="tr-id"><h2>KERESKEDŐ</h2><small>${E(d.name)} · biztonságos zóna</small></div>
+                <button class="sg-hub-x" onclick="mkClose()" aria-label="Bezár">✕</button></div>
+            <div class="tr-stats">
+                <div class="tr-stat"><img src="/images/icons/coins.webp" alt=""><div><small>NÁLAD</small><b>${ft(d.cash)}</b></div></div>
+                <div class="tr-stat grow"><div><small>MAI FELVÁSÁRLÁSI KERET</small><b>${ft(d.left)} <i>/ ${ft(d.daily)}</i></b><div class="sg-line"><i style="width:${100 - usedPct}%;--c:#c9a94a"></i></div></div></div></div>
+            <div class="sg-hub-tabs tr-tabs"><button class="${buy ? '' : 'on'}" onclick="mkTraderTab('sell')"><img src="/images/icons/price-tag.webp" alt=""><span>Eladás</span></button><button class="${buy ? 'on' : ''}" onclick="mkTraderTab('buy')"><img src="/images/icons/shopping-cart.webp" alt=""><span>Vásárlás</span></button></div>`;
+        let body = '', foot = '';
+        if (!buy) {
+            const items = d.items;
+            if (items === null) body = '<div class="mk-empty">Betöltés…</div>';
+            else if (!items.length) body = '<div class="mk-empty">Nincs nálad semmi, amit eladhatnál.</div>';
+            else {
+                const sellable = items.filter(it => it.price);
+                const cells = items.map(it => {
+                    const sel = trSel[it.idx];
+                    const durTxt = typeof it.dur === 'number' && itemOf(it.key) && itemOf(it.key).maxDur ? `<span class="tr-dur" style="width:${Math.max(4, Math.round(it.dur / itemOf(it.key).maxDur * 100))}%"></span>` : '';
+                    return `<button class="inv-tile tr-t${sel ? ' selected' : ''}${it.price ? '' : ' no'}" onclick="trPick(${it.idx})" title="${E(it.name)}">${tile(it.key, it.icon)}${it.count > 1 ? `<span class="tile-count">${sel && sel < it.count ? `${sel}/` : '×'}${it.count}</span>` : ''}${it.kg ? `<span class="sg-fish-kg">${kgTxt(it.kg)}</span>` : ''}${durTxt}<span class="tr-price${it.treasure ? ' gold' : ''}">${it.price ? trShort(it.price) : '–'}</span>${sel ? '<span class="tr-check"></span>' : ''}</button>`;
+                });
+                const minCells = Math.max(10, Math.ceil(cells.length / 5) * 5);
+                while (cells.length < minCells) cells.push('<div class="inv-tile empty"></div>');
+                const allSel = sellable.length && sellable.every(it => trSel[it.idx] === it.count);
+                body = `<div class="tr-sec"><span>HÁTIZSÁK <small>${items.length} tárgy · koppints, amit eladnál</small></span><button class="tr-mini" onclick="trPickAll(${allSel ? 0 : 1})">${allSel ? 'SEMMIT' : 'MINDET'}</button></div>
+                    <div class="tr-grid">${cells.join('')}</div>
+                    <div class="tr-legend"><span class="tr-price">1 200</span> ár / darab · <span class="tr-price gold">kincs</span> nem számít a keretbe · <span class="tr-price">–</span> nem veszi meg</div>`;
+                const sel = Object.entries(trSel).map(([i, n]) => ({ it: items.find(x => x.idx === Number(i)), n })).filter(x => x.it);
+                const t = trSelTotal();
+                foot = `<div class="tr-foot">${sel.length ? `<div class="tr-chips">${sel.map(({ it, n }) => `<div class="tr-chip"><span class="tr-chip-ic">${tile(it.key, it.icon)}</span><b>${E(it.name)}</b>${it.count > 1 ? `<span class="tr-step"><button onclick="trQty(${it.idx},-1)">−</button><i>${n}</i><button onclick="trQty(${it.idx},1)">+</button></span>` : ''}<em>${ft(it.price * n)}</em><button class="tr-rm" onclick="trPick(${it.idx})">✕</button></div>`).join('')}</div>` : '<div class="tr-hint">Jelöld ki a rácsban, amit eladnál. Amit eladsz, azt a kereskedő megtartja.</div>'}
+                    <button class="tr-go bg-amber-600" ${t.pcs ? '' : 'disabled'} onclick="trSellNow()">ELADOM${t.pcs ? ` · ${ft(t.total)}` : ''}</button></div>`;
+            }
+        } else {
+            const shop = d.shop;
+            if (!shop) body = '<div class="mk-empty">Betöltés…</div>';
+            else {
+                const cells = shop.map(it => `<button class="inv-tile tr-t${trBuyKey === it.key ? ' selected' : ''}${it.left ? '' : ' no'}" onclick="trBuyPick('${J(it.key)}')" title="${E(it.name)}">${tile(it.key, it.icon)}<span class="tile-count">${it.left}/${it.limit}</span><span class="tr-price">${trShort(it.price)}</span></button>`);
+                while (cells.length % 5) cells.push('<div class="inv-tile empty"></div>');
+                body = `<div class="tr-sec"><span>KÍNÁLAT <small>alapdolgok és ládák · napi korláttal</small></span></div><div class="tr-grid">${cells.join('')}</div>`;
+                const it = trBuyKey && shop.find(x => x.key === trBuyKey);
+                const info = it && itemOf(it.key);
+                foot = `<div class="tr-foot">${it ? `<div class="tr-buyinfo"><span class="tr-chip-ic big">${tile(it.key, it.icon)}</span><div><b>${E(it.name)}</b><small>${ft(it.price)} / db · ma még ${it.left} db${CK() && CK().CRATES[it.key] ? ` · <a href="#" onclick="event.preventDefault();crateOdds('${J(it.key)}')">mi lehet benne?</a>` : ''}</small>${info && info.desc ? `<p>${E(info.desc)}</p>` : ''}</div></div>
+                    <div class="tr-btns"><button class="tr-go bg-amber-600" ${it.left ? '' : 'disabled'} onclick="mkBuy('${J(it.key)}',1)">VESZEK 1 DB · ${ft(it.price)}</button>${it.left > 1 ? `<button class="tr-go bg-emerald-800" onclick="mkBuy('${J(it.key)}',${Math.min(5, it.left)})">${Math.min(5, it.left)} DB · ${ft(it.price * Math.min(5, it.left))}</button>` : ''}</div>`
+                    : '<div class="tr-hint">Koppints egy tárgyra a rácsban. A ládát a Készletben nyithatod ki.</div>'}</div>`;
+            }
+        }
+        const m = modal(); m.classList.add('tr-mode');
+        show(`<div class="tr-win">${headHtml}<div class="tr-body">${body}</div>${foot}</div>`);
+    }
     window.mkTraderTab = function (t) { traderTab = t === 'buy' ? 'buy' : 'sell'; if (view && view.kind === 'trader') renderTrader(); };
+    window.trPick = function (idx) {
+        if (!view || view.kind !== 'trader') return;
+        const it = (view.data.items || []).find(x => x.idx === idx); if (!it) return;
+        if (!it.price) return toast('Ezt a kereskedő nem veszi meg.');
+        if (trSel[idx]) delete trSel[idx]; else trSel[idx] = it.count;
+        renderTrader();
+    };
+    window.trPickAll = function (on) {
+        if (!view || view.kind !== 'trader') return;
+        trSel = {};
+        if (on) (view.data.items || []).forEach(it => { if (it.price) trSel[it.idx] = it.count; });
+        renderTrader();
+    };
+    window.trQty = function (idx, dir) {
+        const it = (view.data.items || []).find(x => x.idx === idx); if (!it || !trSel[idx]) return;
+        trSel[idx] = Math.max(1, Math.min(it.count, trSel[idx] + dir));
+        renderTrader();
+    };
+    window.trBuyPick = function (key) { trBuyKey = trBuyKey === key ? null : key; renderTrader(); };
+    window.trSellNow = function () {
+        if (!view || view.kind !== 'trader') return;
+        const list = Object.entries(trSel).map(([i, n]) => { const it = view.data.items.find(x => x.idx === Number(i)); return it ? { idx: it.idx, key: it.key, count: n } : null; }).filter(Boolean);
+        if (!list.length) return;
+        socket.emit('trader_sell_many', { buildingId: view.data.buildingId, list });
+    };
     window.mkBuy = function (key, count) {
         if (!view || view.kind !== 'trader') return;
         socket.emit('trader_buy', { buildingId: view.data.buildingId, key, count });
@@ -176,6 +243,10 @@
     socket.on('trader_view', (d) => {
         if (!view || view.kind !== 'trader') { if (d && d.error) toast(d.error); return; }
         if (d.error) { toast(d.error); return; }
+        if (d.sold) trSel = {}; // eladás után új helyek: a kijelölés törlődik
+        else { // a meglévő kijelölés maradjon, ha a tárgy még ott van
+            const keep = {}; Object.entries(trSel).forEach(([i, n]) => { const it = (d.items || []).find(x => x.idx === Number(i)); const old = (view.data.items || []).find(x => x.idx === Number(i)); if (it && old && it.key === old.key) keep[i] = Math.min(n, it.count); }); trSel = keep;
+        }
         view.data = d; renderTrader(); toast(d.message);
     });
 
