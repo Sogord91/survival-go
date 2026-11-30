@@ -2,6 +2,15 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.81', date: '2026-11-30', title: 'Megújult ranglista', items: [
+            'A ranglista élén egy festett dobogón állnak a hónap legjobbjai: avatar a kerettel, név, cím és pont, a győztes fején koronával.',
+            'A többieknél is látszik az avatar a keretével, a címe és a szintje; bárkire koppintva megnyílik a profilja.'
+        ] },
+        { v: '0.1.80', date: '2026-11-30', title: 'Új taglista a csapatban', items: [
+            'A Tagok fülön mindenki saját kártyát kapott: avatar a keretével, a címe, a rangja (vezető, helyettes), a szintje, és hogy online van-e. Koppintásra nyílik a profilja a részletekkel.',
+            'Felül egy pillantással látod, hányan vagytok, hányan vannak most online, és hányan segítettek a héten.',
+            'Vékonyabb keret, nagyobb tárgyképek és szorosabb rács a készletben, a raktárakban és mindenhol, ahol tárgyhelyek vannak.'
+        ] },
         { v: '0.1.79', date: '2026-11-30', title: 'Megújult csapatbázis és menedék', items: [
             'A Bázis fül most egy tábor: középen a tábortűz, körülötte az épületek. Koppints bármelyikre, és alulról felcsúszik a saját lapja a szinttel, az anyagokkal és az építés gombbal.',
             'A csapat-képességfa igazi fa lett: a csapatpontokból ágaznak ki a képességek, kerek jelvényekkel.',

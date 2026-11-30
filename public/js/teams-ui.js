@@ -380,22 +380,29 @@ function teamReroll(kind) {
     } else if (!confirm(`Másik küldetést kértek a(z) „${q.title}” helyett? Az új nulláról indul.\nÁra: ${free ? 'első alkalommal ingyenes' : `${ftx(p.money)} a csapatkasszából`}.`)) return;
     socket.emit('team_reroll', { kind, pay });
 }
+// TAGOK (v0.1.80): kártyák avatarral, kerettel, címmel és ranggal; a statisztika a profilon van
 function teamMembersHtml(st) {
     const t = st.team, me = player && player.username;
     const lead = t.role === 'owner' || t.role === 'officer';
-    let h = `<div class="sg-so-h">TAGOK · E HÉTEN</div>`;
-    h += t.members.map(m => {
+    const Sh = window.SurvivalShop && SurvivalShop.BY_KEY;
+    const online = t.members.filter(m => m.online).length, active = t.members.filter(m => m.week && m.week.active).length;
+    let h = `<div class="tmm-sum"><div><b>${t.members.length}<small>/${t.max || ''}</small></b><span>tag</span></div><div class="on"><b>${online}</b><span>online most</span></div><div class="act"><b>${active}</b><span>segített a héten</span></div></div>`;
+    h += t.members.map((m, i) => {
         const w = m.week || {};
-        const parts = [w.km ? `${String(w.km).replace('.', ',')} km` : '', w.loot ? `${w.loot} épület` : '', w.win ? `${w.win} győzelem` : '', w.cells ? `${w.cells} terület` : '', w.craft ? `${w.craft} barkács` : '', w.quests ? `${w.quests} küldetés` : ''].filter(Boolean);
         const idle = !m.online && m.lastSeen && Date.now() - m.lastSeen > 7 * 86400000;
-        const canKick = m.name !== me && (t.role === 'owner' || (t.role === 'officer' && m.role === 'member'));
-        return `<div class="sg-tm-mem${idle ? ' idle' : ''}"><span class="sg-so-dot ${m.online ? 'on' : ''}"></span><div class="sg-so-who" onclick="openProfile('${tJ(m.name)}')" style="cursor:pointer">
-            <b>${m.role === 'owner' ? '👑 ' : m.role === 'officer' ? '⭐ ' : ''}${tE(m.name)}${m.name === me ? ' (te)' : ''}</b>
-            <small>${m.level}. szint · ${m.points} pont a hónapban · ${m.online ? 'online' : teamAgo(m.lastSeen)}${idle ? ' ⚠️' : ''}</small>
-            <small class="${w.active ? 'act' : 'no'}">${parts.length ? '🟢 ' + parts.join(' · ') : '⚪ ezen a héten még nem segített'}</small></div>
-            ${lead && m.name !== me ? `<button onclick="teamMemberMenu('${tJ(m.name)}','${m.role}')">⋯</button>` : ''}${!lead && canKick ? '' : ''}</div>`;
+        const ti = Sh && m.title && Sh[m.title];
+        const av = typeof profAvatarHtml === 'function' ? profAvatarHtml({ avatar: m.avatar || 'avatar1.png', frame: m.frame, level: m.level, profile: {} }, 56) : '';
+        const role = m.role === 'owner' ? '<span class="tmm-role owner"><img src="/images/icons/crown.webp" alt="">VEZETŐ</span>' : m.role === 'officer' ? '<span class="tmm-role off"><img src="/images/icons/round-star.webp" alt="">HELYETTES</span>' : '';
+        return `<div class="tmm-card${m.online ? ' online' : ''}${idle ? ' idle' : ''}${m.name === me ? ' me' : ''}">
+            <div class="tmm-head" onclick="openProfile('${tJ(m.name)}')">
+                <div class="tmm-av">${av}<i class="tmm-dot"></i></div>
+                <div class="tmm-main"><div class="tmm-top"><b>${tE(m.name)}</b>${m.name === me ? '<em>TE</em>' : ''}${role}</div>
+                    ${ti ? `<div class="tmm-title" style="color:${ti.color}">„${tE(ti.name)}”</div>` : ''}
+                    <div class="tmm-sub">${m.level}. szint · ${m.online ? '<span class="g">online</span>' : `${idle ? '<img class="tmm-warn" src="/images/icons/hazard-sign.webp" alt="" onerror="this.remove()">' : ''}${teamAgo(m.lastSeen)}`}${m.dead ? ' · <span class="r">halott</span>' : ''}${w.active ? ' · <span class="g">segített a héten</span>' : ''}</div></div>
+                ${lead && m.name !== me ? `<button class="tmm-more" onclick="event.stopPropagation();teamMemberMenu('${tJ(m.name)}','${m.role}')">⋯</button>` : ''}</div>
+</div>`;
     }).join('');
-    h += `<p class="sg-so-muted" style="margin-top:6px">A ⚠️ jelölt tag több mint egy hete nem játszott.</p>`;
+    h += `<p class="sg-so-muted" style="margin-top:6px">Koppints egy tagra a profiljáért. Akit sárgán látsz, több mint egy hete nem játszott.</p>`;
     h += t.role === 'owner'
         ? `<button class="sg-so-leave" onclick="teamLeaveOwner()">KILÉPÉS A CSAPATBÓL</button>`
         : `<button class="sg-so-leave" onclick="if(confirm('Biztosan kilépsz a csapatból?'))socket.emit('team_leave')">KILÉPÉS A CSAPATBÓL</button>`;

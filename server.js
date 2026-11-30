@@ -806,7 +806,7 @@ async function leaderboardRows(month) {
     boardCache = { t: now, month, rows };
     return rows;
 }
-const LB_FIELDS = { username: 1, premium: 1, earlySurvivor: 1, bannedUntil: 1, 'playerData.season': 1, 'playerData.level': 1, 'playerData.xp': 1, 'playerData.dead': 1, 'playerData.stats': 1, 'playerData.quests.cells': 1 };
+const LB_FIELDS = { username: 1, avatar: 1, premium: 1, earlySurvivor: 1, bannedUntil: 1, 'playerData.season': 1, 'playerData.level': 1, 'playerData.xp': 1, 'playerData.dead': 1, 'playerData.stats': 1, 'playerData.quests.cells': 1 };
 // a stábtag nem versenyez, de a saját helyét látja: hányadik lenne (v0.1.26.9)
 async function lbStaffRow(username, month) {
     const u = await PlayerModel.findOne({ username }, LB_FIELDS).lean();
@@ -817,7 +817,7 @@ function lbRowOf(u, month) {
         const se = pd.season && pd.season.month === month ? pd.season : {};
         const pr = u.premium || {}, st = pd.stats || {};
         return { name: u.username, xp: se.xp || 0, meters: se.meters || 0, cells: se.cells || 0, quests: se.quests || 0, pvp: se.pvp || 0, fishG: se.fishG || 0, level: pd.level || 1,
-            frame: pr.frame || '', title: pr.title || '', early: !!u.earlySurvivor,
+            frame: pr.frame || '', title: pr.title || '', early: !!u.earlySurvivor, avatar: u.avatar || 'avatar1.png',
             // összesített (v0.1.24): a játék kezdete óta, a halál sem nullázza
             all: { xp: Math.max(st.xpTotal || 0, SurvivalSeason.xpForLevel(pd.level) + (pd.xp || 0)), meters: st.walkedMeters || 0,
                 cells: (pd.quests && Array.isArray(pd.quests.cells) ? pd.quests.cells.length : 0), loot: st.buildingsLooted || 0, wins: st.combatsWon || 0, pvp: st.pvpWins || 0, fishG: st.fishBestG || 0, level: pd.level || 1 } };
@@ -3463,7 +3463,7 @@ io.on('connection', (socket) => {
                 const rows = await leaderboardRows(month);
                 const get = (r) => r.all[board] || 0;
                 const ranked = rankAll(rows, get), meIdx = ranked.findIndex(r => r.name === username);
-                const pick = (r, i) => ({ rank: i + 1, name: r.name, value: board === 'meters' || board === 'fishG' ? Math.round(get(r) / 100) / 10 : get(r), level: r.level, frame: r.frame, title: r.title, early: r.early });
+                const pick = (r, i) => ({ rank: i + 1, name: r.name, value: board === 'meters' || board === 'fishG' ? Math.round(get(r) / 100) / 10 : get(r), level: r.level, frame: r.frame, title: r.title, early: r.early, avatar: r.avatar });
                 let me = meIdx >= 0 ? pick(ranked[meIdx], meIdx) : null;
                 if (!me && Admin.isStaffName(username)) { const sr = await lbStaffRow(username, month); if (sr) me = { ...pick(sr, lbShadowRank(ranked, sr, get)), shadow: true }; }
                 return io.to(socket.id).emit('leaderboard', { period: 'all', board, total: ranked.length, top: ranked.slice(0, 1000).map(pick),
@@ -3480,7 +3480,7 @@ io.on('connection', (socket) => {
             const getM = (r) => (board === 'level' ? r.level : r[board] || 0);
             const ranked = rankAll(await leaderboardRows(month), getM);
             const meIdx = ranked.findIndex(r => r.name === username);
-            const pick = (r, i) => ({ rank: i + 1, name: r.name, value: SurvivalSeason.valueOf(r, board), level: r.level, frame: r.frame, title: r.title, early: r.early });
+            const pick = (r, i) => ({ rank: i + 1, name: r.name, value: SurvivalSeason.valueOf(r, board), level: r.level, frame: r.frame, title: r.title, early: r.early, avatar: r.avatar });
             let me = meIdx >= 0 ? pick(ranked[meIdx], meIdx) : null;
             if (!me && Admin.isStaffName(username)) { const sr = await lbStaffRow(username, month); if (sr) me = { ...pick(sr, lbShadowRank(ranked, sr, getM)), shadow: true }; }
             io.to(socket.id).emit('leaderboard', {

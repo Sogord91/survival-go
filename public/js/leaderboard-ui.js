@@ -9,7 +9,7 @@ function lbSetPeriod(p) {
     if (!lbBoards().some(b => b.key === lbBoard)) lbBoard = 'xp';
     lbData = null; lbLoad(lbBoard);
 }
-function lbJumpMe() { const el = document.querySelector('#lb-body .sg-lb-row.me'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function lbJumpMe() { const el = document.querySelector('#lb-body .lb-row.me:not(.pinned), #lb-body .lb-pod.me'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 
 function openLeaderboard() {
     document.getElementById('lb-modal').classList.remove('hidden');
@@ -30,18 +30,39 @@ function lbValue(v, board) {
     const n = board === 'meters' || board === 'fishG' ? String(v).replace('.', ',') : Number(v).toLocaleString('hu-HU');
     return `${n} <small>${b ? b.unit : ''}</small>`;
 }
+// v0.1.81: avatar a kerettel, rangjelvény, dobogó az első háromnak
+function lbAv(r, size) {
+    if (r.team && typeof teamEmblemHtml === 'function') return `<span class="lb-emb">${teamEmblemHtml(r.emblem, size)}</span>`;
+    return typeof profAvatarHtml === 'function' ? profAvatarHtml({ avatar: r.avatar || 'avatar1.png', frame: r.frame, level: r.level, profile: {} }, size) : '';
+}
+function lbClick(r, mine) { return !r.team && !mine && typeof openProfile === 'function' ? ` onclick="openProfile('${String(r.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')"` : ''; }
 function lbRowHtml(r, board, mine) {
     const Sh = window.SurvivalShop && SurvivalShop.BY_KEY;
-    const fr = Sh && r.frame && Sh[r.frame], ti = Sh && r.title && Sh[r.title];
-    const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank;
+    const ti = Sh && r.title && Sh[r.title];
     const rw = lbData && lbData.rewarded && board === 'xp' ? SurvivalSeason.rewardFor(r.rank) : null;
-    const click = !r.team && !mine && typeof openProfile === 'function' ? ` onclick="openProfile('${String(r.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" style="cursor:pointer"` : '';
-    return `<div class="sg-lb-row${mine ? ' me' : ''}${r.rank <= 3 ? ' top' : ''}${rw ? ' rw' : ''}"${click}>
-        <span class="sg-lb-rank">${medal}</span>
-        ${r.team && typeof teamEmblemHtml === 'function' ? `<span class="sg-lb-av emb">${teamEmblemHtml(r.emblem, 38)}</span>` : `<span class="sg-lb-av" style="${fr ? `border-color:${fr.color};box-shadow:0 0 6px ${fr.color}` : ''}">${escapeAttr(r.name.slice(0, 1).toUpperCase())}</span>`}
-        <span class="sg-lb-nm"><b>${escapeAttr(r.name)}${r.early ? ' <i title="Korai túlélő">✦</i>' : ''}</b>
+    const rank = r.rank <= 3 ? `<img src="/images/icons/${['podium-winner', 'podium-second', 'podium-third'][r.rank - 1]}.webp" alt="">` : `<b>${r.rank}</b>`;
+    return `<div class="lb-row${mine ? ' me' : ''}${r.rank <= 3 ? ` p${r.rank}` : ''}${rw ? ' rw' : ''}"${lbClick(r, mine)}>
+        <span class="lb-rank">${rank}</span>
+        <span class="lb-av">${lbAv(r, 42)}</span>
+        <span class="lb-nm"><b>${escapeAttr(r.name)}${r.early ? ' <i title="Korai túlélő">✦</i>' : ''}</b>
             <small>${r.team ? `${r.level} tag` : `${ti ? `<em style="color:${ti.color}">${escapeAttr(ti.name)}</em> · ` : ''}${r.level}. szint`}</small></span>
-        <span class="sg-lb-v">${lbValue(r.value, board)}</span></div>`;
+        <span class="lb-v">${lbValue(r.value, board)}</span></div>`;
+}
+// v0.1.81: a festett dobogón állnak (a kép: /images/ui/lb-podium.webp; a fokok teteje %-ban)
+const LB_POD = { 1: [50, 45, 56], 2: [20, 64, 46], 3: [80, 66, 46] };
+function lbPodiumHtml(top, board, d) {
+    const Sh = window.SurvivalShop && SurvivalShop.BY_KEY;
+    const col = (r, place) => {
+        const [x, y, size] = LB_POD[place];
+        if (!r) return '';
+        const ti = Sh && r.title && Sh[r.title], mine = d.me && !d.me.shadow && d.me.name === r.name;
+        return `<div class="lb-pod p${place}${mine ? ' me' : ''}" style="left:${x}%;top:${y}%"${lbClick(r, mine)}>
+            ${place === 1 ? '<img class="lb-crown" src="/images/icons/crown.webp" alt="">' : ''}
+            <div class="lb-pod-av">${lbAv(r, size)}</div>
+            <div class="lb-pod-plate"><i>${place}.</i><div class="lb-pod-nm">${escapeAttr(r.name)}</div>${ti ? `<div class="lb-pod-ti" style="color:${ti.color}">${escapeAttr(ti.name)}</div>` : ''}
+            <div class="lb-pod-v">${lbValue(r.value, board)}</div></div></div>`;
+    };
+    return `<div class="lb-podium">${col(top[1], 2)}${col(top[2], 3)}${col(top[0], 1)}</div>`;
 }
 function lbRender(loading) {
     const body = document.getElementById('lb-body');
@@ -65,9 +86,10 @@ function lbRender(loading) {
     else {
         // a saját helyezés mindig látszik: a lista fölé ragad, görgetés közben is (v0.1.24)
         // stábtag: nem versenyez, de látja, hányadik lenne (a listában nem szerepel)
-        if (d.me && d.me.shadow) html += `<div class="sg-lb-mine"><div class="sg-lb-mh">📍 A TE HELYED · ${d.me.rank}. lennél (stáb, nem versenyzel)</div>${lbRowHtml(d.me, lbBoard, true)}</div>`;
-        else if (d.me) html += `<div class="sg-lb-mine" onclick="lbJumpMe()"><div class="sg-lb-mh">📍 ${lbBoard === 'teams' ? 'A CSAPATOD' : 'A TE HELYED'} · ${d.me.rank}. / ${d.total}</div>${lbRowHtml(d.me, lbBoard, true)}</div>`;
-        html += d.top.map(r => lbRowHtml(r, lbBoard, d.me && !d.me.shadow && r.name === d.me.name)).join('');
+        if (d.me && d.me.shadow) html += `<div class="sg-lb-mine"><div class="sg-lb-mh">📍 A TE HELYED · ${d.me.rank}. lennél (stáb, nem versenyzel)</div>${lbRowHtml(d.me, lbBoard, true).replace('lb-row', 'lb-row pinned')}</div>`;
+        else if (d.me) html += `<div class="sg-lb-mine" onclick="lbJumpMe()"><div class="sg-lb-mh">📍 ${lbBoard === 'teams' ? 'A CSAPATOD' : 'A TE HELYED'} · ${d.me.rank}. / ${d.total}</div>${lbRowHtml(d.me, lbBoard, true).replace('lb-row', 'lb-row pinned')}</div>`;
+        html += lbPodiumHtml(d.top, lbBoard, d);
+        html += d.top.slice(3).map(r => lbRowHtml(r, lbBoard, d.me && !d.me.shadow && r.name === d.me.name)).join('');
         if (d.me && !d.me.shadow && d.me.rank > d.top.length) html += `<div class="sg-lb-gap">⋯</div>` + lbRowHtml(d.me, lbBoard, true);
     }
     if (d && lbBoard === 'teams') {

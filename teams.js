@@ -288,7 +288,7 @@ function setup(ctx) {
         return { id: t._id, name: t.name, tag: t.tag, emblem: t.emblem, members: t.members.length, max: T.MAX, mode: t.mode, minLevel: t.minLevel, desc: t.desc, owner: t.owner, ...(extra || {}) };
     }
     async function memberRows(t) {
-        const users = await PlayerModel.find({ username: { $in: t.members } }, { username: 1, 'playerData.level': 1, 'playerData.season': 1, 'playerData.lastSeen': 1, 'playerData.dead': 1 }).lean();
+        const users = await PlayerModel.find({ username: { $in: t.members } }, { username: 1, avatar: 1, 'premium.frame': 1, 'premium.title': 1, 'playerData.level': 1, 'playerData.season': 1, 'playerData.lastSeen': 1, 'playerData.dead': 1 }).lean();
         const month = seasonMonth();
         return t.members.map(n => {
             const x = users.find(v => v.username === n) || {}, pd = x.playerData || {};
@@ -296,6 +296,7 @@ function setup(ctx) {
             const c = t.contrib[n] || {};
             return { name: n, role: roleOf(t, n), level: pd.level || 1, online: !!activePlayers[n], lastSeen: activePlayers[n] ? Date.now() : (pd.lastSeen || null),
                 points: se.xp || 0, joined: t.joined[n] || null, staff: isStaff(n),
+                avatar: x.avatar || 'avatar1.png', frame: (x.premium && x.premium.frame) || '', title: (x.premium && x.premium.title) || '', dead: !!pd.dead, // v0.1.80: a tagkártyához
                 week: { km: Math.round((c.walk || 0) / 100) / 10, loot: c.loot || 0, win: c.win || 0, cells: c.cells || 0, craft: c.craft || 0, quests: c.quests || 0, last: c.last || null, active: !!t.contrib[n] } };
         }).sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : 0) || (b.role === 'officer') - (a.role === 'officer') || b.points - a.points);
     }
