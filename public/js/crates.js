@@ -82,5 +82,9 @@
     }
     // esélyek a kliensnek (százalékban)
     function odds(crateKey) { const c = CRATES[crateKey]; if (!c) return []; const total = c.tiers.reduce((a, t) => a + t.w, 0); return c.tiers.map(t => ({ tier: t.tier, name: TIER_NAMES[t.tier], pct: Math.round(t.w / total * 1000) / 10, items: t.items.map(i => i[0]) })); }
-    return { CRATES, KEYS, TIER_NAMES, roll, strip, odds, onSale };
+    // a kereskedő alapkínálata (a ládák mellett), fejenként napi korláttal – a szerver (market.js) és a tárgyinfó ablak is ezt használja (v0.1.74)
+    const BASIC_SHOP = [['water_bottle', 5], ['canned_food', 5], ['dry_galette', 5], ['rag_bandage', 5], ['bandage', 3], ['painkillers', 2],
+        ['matchbox', 3], ['candle', 2], ['aa_batteries', 3], ['rag', 10], ['nails', 10], ['duct_tape', 3], ['cotton_cord', 5],
+        ['machine_oil', 2], ['worms', 10], ['ammo_9mm', 20], ['ammo_buckshot', 10], ['arrow', 10]];
+    return { CRATES, KEYS, TIER_NAMES, roll, strip, odds, onSale, BASIC_SHOP };
 });

@@ -125,7 +125,7 @@ function dailyStripHtml() {
     return SurvivalDaily.REWARDS.map(r => {
         const claimed = r.day < cur || (st.claimedToday && r.day === cur);
         const today = r.day === cur && st.available;
-        const items = r.items.map(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }).join('');
+        const items = r.items.map(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span data-ik="${escapeAttr(it.key)}" title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }).join('');
         return `<div class="sg-d-day${claimed ? ' got' : ''}${today ? ' today' : ''}${r.day === 7 ? ' big' : ''}">
             <div class="sg-d-n">${r.day}. NAP</div><div class="sg-d-items">${items}</div>
             <div class="sg-d-xp">+${r.xp} XP${r.money ? ` · ${ftx(r.money)}` : ''}</div>${claimed ? '<i class="sg-d-ok">✓</i>' : ''}</div>`;
@@ -187,7 +187,8 @@ function closeDailyModal() { document.getElementById('daily-modal').classList.ad
 function renderDailyModal() {
     const box = document.getElementById('daily-body');
     if (!box) return;
-    box.innerHTML = `<p class="sg-d-p">Gyere vissza minden nap! Ha egy nap kimarad, a sor elölről kezdődik. A 7. napon nagyobb csomag jár.</p>
+    box.innerHTML = `<div class="sg-d-week">${escapeAttr(SurvivalDaily.setName(Date.now()).toUpperCase())}<small>a jutalmak minden hétfőn változnak</small></div>
+        <p class="sg-d-p">Gyere vissza minden nap! Ha egy nap kimarad, a sor elölről kezdődik. A 7. napon nagyobb csomag jár.</p>
         <div class="sg-d-grid">${dailyStripHtml()}</div>${dailyButtonHtml()}`;
 }
 

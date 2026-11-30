@@ -27,7 +27,7 @@ function openAdventModal() {
 function closeAdventModal() { if (adventPending) return; document.getElementById('advent-modal').classList.add('hidden'); adventReveal = null; }
 
 function adventItemsHtml(items) {
-    return items.map(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }).join('');
+    return items.map(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span data-ik="${escapeAttr(it.key)}" title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }).join('');
 }
 function adventCosmeticHtml(key) {
     const c = window.SurvivalShop && SurvivalShop.BY_KEY[key];
@@ -78,7 +78,7 @@ function renderAdventModal() {
             <div class="sg-adv-rn">${adventReveal.day}. ABLAK</div></div></div>`;
     } else if (adventReveal && adventReveal.phase === 'open') {
         const r = adventReveal;
-        const pieces = [...r.items.map(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }),
+        const pieces = [...r.items.map(it => { const item = itemDatabase[it.key] || { name: it.key, icon: '📦' }; return `<span data-ik="${escapeAttr(it.key)}" title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }),
             ...(r.cosmetic ? [adventCosmeticHtml(r.cosmetic)] : [])];
         const names = r.items.map(it => `${it.count > 1 ? it.count + ' ' : ''}${escapeAttr((itemDatabase[it.key] || { name: it.key }).name)}`).join(', ');
         reveal = `<div class="sg-adv-reveal" onclick="adventReveal=null;renderAdventModal()"><div class="sg-adv-stage">

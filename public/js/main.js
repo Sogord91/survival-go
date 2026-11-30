@@ -1251,7 +1251,7 @@ function renderCraftList() {
     const onlyBtn = document.getElementById('cr-only'); if (onlyBtn) onlyBtn.classList.toggle('on', onlyReady);
     const ready = (r) => hasMaterials(r) && hasTools(r) && hasWater(r) && atStation(r);
     const match = (r) => !q || [r.name, r.desc, name(r.result || r.key), ...Object.keys(r.req).map(name)].some(t => String(t || '').toLowerCase().includes(q));
-    const tile = (key, needTxt, ok, cls) => `<div class="cr-i${ok ? ' ok' : ''}${cls ? ' ' + cls : ''}" title="${escapeAttr(name(key))}">${itemIconHtml(itemDatabase[key] || {}, '')}${needTxt ? `<b>${needTxt}</b>` : ''}</div>`;
+    const tile = (key, needTxt, ok, cls) => `<div class="cr-i${ok ? ' ok' : ''}${cls ? ' ' + cls : ''}" data-ik="${escapeAttr(key)}" title="${escapeAttr(name(key))}">${itemIconHtml(itemDatabase[key] || {}, '')}${needTxt ? `<b>${needTxt}</b>` : ''}</div>`;
     const recipeHtml = (recipe) => {
         const result = itemDatabase[recipe.result || recipe.key] || {};
         const ok = ready(recipe);
@@ -1266,7 +1266,7 @@ function renderCraftList() {
         const extras = tools + fireT + waterT;
         const toolNames = (recipe.tools || []).map(entry => toolOptions(entry).map(name).join(' / ')).join(', ');
         return `<div class="cr-r${ok ? ' ok' : ''}">
-            <div class="cr-res">${itemIconHtml(result, '')}${recipe.count > 1 ? `<em>×${recipe.count}</em>` : ''}</div>
+            <div class="cr-res" data-ik="${escapeAttr(recipe.result || recipe.key)}">${itemIconHtml(result, '')}${recipe.count > 1 ? `<em>×${recipe.count}</em>` : ''}</div>
             <div class="min-w-0">
                 <div class="cr-name">${escapeAttr(recipe.name)}</div>
                 <div class="cr-desc">${escapeAttr(recipe.desc || '')}${recipe.extra ? ` · Mellé: ${Object.entries(recipe.extra).map(([k, n]) => `${n} ${escapeAttr(name(k))}`).join(', ')}` : ''}</div>

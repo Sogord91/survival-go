@@ -2,6 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.74', date: '2026-11-30', title: 'Karácsonyfák a városházánál, jobban látható biztonságos zóna', items: [
+            'December 6-tól minden település karácsonyfája a városháza vagy a polgármesteri hivatal előtt áll. Ahol ilyen nincs a térképen, ott a főtéren, és ha az sincs jelölve, a település közepén.',
+            'A bank és a kereskedő körüli biztonságos zóna köre most a térképjelek fölött látszik, halványzöld belsővel.',
+            'Javítva: a csapatkasszába beírt összeg már nem tűnik el, mielőtt befizetnéd. Új gyorsgombok: +10 e, +50 e, +100 e, Mind.',
+            'A kereskedőnél és a lottónál már tetszőleges darabszámot vehetsz (− / + / Max).',
+            'Új tárgyinfó: a barkácsablakban, az építéseknél, a csapatbázisnál és a ládák listájában koppints egy tárgy képére, és megmutatja, mi az, mire jó, és hol szerezheted meg (épületek, barkácsolás, láda, kereskedő, vadászat).',
+            'A napi bónusz jutalmai mostantól minden héten változnak: Túlélő, Konyha, Műhely és Vadász hét, a Fagyos Csend alatt pedig téli jutalmak. A 7. napon gyakran láda jár.'
+        ] },
         { v: '0.1.73', date: '2026-11-30', title: 'Meleg szettek, téli láda, új kereskedő ablak', items: [
             'Három meleg téli szett érkezett: Falusi, Vadász és Sarki expedíciós. Ha 3 darabot viselsz egy szettből, szettbónusz jár (több élet, lassabb fáradás), mind az 5-nél még nagyobb. Néhány darab varrható is.',
             'Téli Láda a kereskedőnél, csak a Fagyos Csend alatt: meleg ruhák, téli étel, díszek és a ritka téli szettek.',

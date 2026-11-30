@@ -606,6 +606,24 @@
         .tb-note { margin: 6px 2px; font: 600 11px/1.4 var(--sg-font); color: #9c9786; }
         .tb-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 7px 9px; background: rgba(0,0,0,.25); font: 700 12px var(--sg-font); color: var(--sg-thread); }
         .tb-row span { flex: 1; } .tb-row small { display: block; font: 600 10.5px var(--sg-font); color: #9c9786; }
+        .sg-d-week { margin: 0 0 6px; text-align: center; font: 800 13px var(--sg-font); letter-spacing: .16em; color: #f0d77a; text-shadow: 0 1px 2px #000; }
+        .sg-d-week small { display: block; font: 600 10.5px var(--sg-font); letter-spacing: .04em; color: var(--sg-muted); }
+        /* ===== TÁRGYINFÓ ABLAK (v0.1.74) ===== */
+        #ii-modal { z-index: 5200; }
+        [data-ik] { cursor: help; }
+        .ii-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .ii-ic { width: 64px; height: 64px; flex: none; padding: 0; } .ii-ic img { width: 80% !important; height: 80% !important; }
+        .ii-id { flex: 1; min-width: 0; } .ii-id h2 { display: inline-block; margin: 0 0 3px; font: 800 14px var(--sg-font) !important; letter-spacing: .06em !important; }
+        .ii-id small { display: block; font: 700 11px var(--sg-font); color: var(--sg-muted); }
+        .ii-desc { font: 600 12px/1.45 var(--sg-font); color: #c9c3ad; margin-bottom: 6px; }
+        .ii-stats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } .ii-stats span { padding: 2px 7px; font: 700 10.5px var(--sg-font); color: #b5d77a; background: rgba(0,0,0,.3); border: 1px solid rgba(143,168,74,.4); }
+        .ii-h { margin: 8px 0 5px; font: 800 11.5px var(--sg-font); letter-spacing: .16em; color: #f0d77a; }
+        .ii-row { display: flex; gap: 9px; align-items: flex-start; padding: 6px 7px; margin-bottom: 4px; background: rgba(0,0,0,.28); border-left: 3px solid rgba(217,197,138,.5); font: 600 11.5px/1.4 var(--sg-font); color: #c9c3ad; }
+        .ii-row img { width: 26px; height: 26px; flex: none; object-fit: contain; filter: drop-shadow(0 1px 2px #000); }
+        .ii-row b { display: block; font-size: 12px; color: var(--sg-thread); letter-spacing: .03em; } .ii-row small { color: #8f8a76; }
+        .ii-mats { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+        .ii-chip { display: inline-block; padding: 1px 6px; margin: 1px 0; font: 700 10.5px var(--sg-font); color: #e9e3cf; background: rgba(0,0,0,.35); border: 1px solid rgba(217,197,138,.3); cursor: help; }
+        .ii-uses { margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(233,227,207,.2); }
         /* ===== KERESKEDŐ ABLAK (v0.1.73) ===== */
         #mk-modal.tr-mode { padding: 8px !important; }
         #mk-modal.tr-mode .mk-card { max-width: 440px !important; height: 94vh; max-height: 94vh !important; padding: 10px 8px !important; }
@@ -659,6 +677,8 @@
         .tr-rm { width: 22px; height: 22px; padding: 0; color: var(--sg-muted); background: none; border: 0; font: 800 12px var(--sg-font); }
         .tr-go { display: block; width: 100%; padding: 12px 8px !important; font: 800 13px var(--sg-font) !important; letter-spacing: .12em !important; }
         .tr-go:disabled { opacity: .55; }
+        .sv-lq { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; font: 800 11px var(--sg-font); letter-spacing: .1em; color: #a9a48f; } .sv-lq .tr-mini { margin-left: auto; }
+        .tr-qty { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font: 800 11px var(--sg-font); letter-spacing: .1em; color: var(--sg-muted); } .tr-qty .tr-mini { margin-left: auto; }
         .tr-btns { display: flex; gap: 6px; } .tr-btns .tr-go { flex: 1; font-size: 11.5px !important; letter-spacing: .06em !important; }
         .tr-buyinfo { display: flex; gap: 9px; align-items: flex-start; margin-bottom: 8px; font: 600 12px/1.35 var(--sg-font); }
         .tr-buyinfo b { display: block; font-size: 14px; color: var(--sg-thread); } .tr-buyinfo small { display: block; color: #f0d77a; } .tr-buyinfo small a { color: #e9c45a; text-decoration: underline; }
@@ -716,6 +736,7 @@
         .sg-tm-q > small { display: block; font: 500 12px/1.3 var(--sg-font); margin-top: 3px; }
         .sg-tm-note { margin: 6px 0; font: 500 12px/1.4 var(--sg-font); color: #bdb8a8; }
         .sg-tm-note button { margin-left: 4px; padding: 3px 7px; font: 800 10px var(--sg-font); letter-spacing: .05em; color: var(--sg-thread); background: #5a6b2c; border: 1px solid #8fa84a; }
+        .sg-tm-quick { display: flex; gap: 4px; margin: -2px 0 6px; } .sg-tm-quick button { flex: 1; padding: 6px 2px; font: 800 10.5px var(--sg-font); letter-spacing: .04em; color: var(--sg-thread); background: rgba(0,0,0,.35); border: 1px solid rgba(217,197,138,.3); }
         .sg-tm-boost { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; padding: 7px 8px; background: rgba(0,0,0,.25); border: 1px solid rgba(217,197,138,.25); font: 500 12px/1.35 var(--sg-font); color: #bdb8a8; }
         .sg-tm-boost.on { border-color: #8fa84a; background: rgba(90,107,44,.25); }
         .sg-tm-boost b { color: var(--sg-thread); } .sg-tm-boost small { display: block; color: #9c9786; }
@@ -2418,6 +2439,7 @@
     <script src="js/profile-ui.js"></script>
     <script src="js/pvp-ui.js"></script>
     <script src="js/crates.js"></script>
+    <script src="js/iteminfo.js"></script>
     <script src="js/market-ui.js"></script>
     <script src="js/services-ui.js"></script>
     <script src="js/changelog.js"></script>

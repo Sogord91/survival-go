@@ -1,0 +1,105 @@
+// iteminfo.js – TÁRGYINFÓ ABLAK (v0.1.74)
+// Bármelyik tárgyképre koppintva, amin data-ik="kulcs" van (barkács hozzávalók, bázis és menedék anyagai, ládák listája…),
+// felugrik egy ablak: mi ez, mire jó, és HOL SZEREZHETŐ (épületek, barkácsolás, láda, kereskedő, vadászat, horgászat).
+(function () {
+    const E = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const DB = () => (typeof itemDatabase !== 'undefined' ? itemDatabase : {});
+    const nm = (k) => (DB()[k] ? DB()[k].name : k);
+    const icon = (it) => (typeof tileIconHtml === 'function' ? tileIconHtml(it) : '');
+    const short = (t) => String(t).split(' / ')[0];
+
+    // épülettípusok, ahol a tárgy előfordulhat (a loot-csoportjai szerint), a legjobb helyek elöl
+    function lootPlaces(it) {
+        const B = window.SurvivalBuildings; if (!B || !it || !it.loot) return [];
+        const groups = it.loot, out = [];
+        Object.entries(B.BUILDING_TYPES || {}).forEach(([type, def]) => {
+            const w = (def.groups || []).reduce((a, g) => a + (Number(groups[g]) || 0), 0);
+            if (w > 0) out.push({ type, w });
+        });
+        return out.sort((a, b) => b.w - a.w);
+    }
+    const freq = (w) => (w >= 3 ? 'gyakori' : w >= 1 ? 'előfordul' : w >= 0.3 ? 'ritka' : 'nagyon ritka');
+    function sources(key) {
+        const it = DB()[key] || {};
+        const rows = [];
+        // 1) épületek
+        const places = lootPlaces(it);
+        if (places.length) {
+            const top = places.slice(0, 8);
+            rows.push({ ic: 'house', t: 'Átkutatással', d: top.map(p => `${E(short(p.type))} <small>(${freq(p.w)})</small>`).join(', ') + (places.length > top.length ? ` és még ${places.length - top.length} helyen` : '') });
+        }
+        // 2) barkácsolás (szétszedés is)
+        const recs = (window.craftingRecipes || []).filter(r => (r.result || r.key) === key);
+        recs.slice(0, 4).forEach(r => {
+            const st = r.station ? ` · ${E((window.SurvivalBuildings && SurvivalBuildings.STATION_LABELS && SurvivalBuildings.STATION_LABELS[r.station]) || 'műhelyben')}` : '';
+            const mats = Object.entries(r.req || {}).map(([k, n]) => `<span class="ii-chip" data-ik="${E(k)}">${n}× ${E(nm(k))}</span>`).join(' ');
+            rows.push({ ic: r.cat === 'Szétszerelés' ? 'recycle' : 'claw-hammer', t: r.cat === 'Szétszerelés' ? 'Szétszedéssel' : 'Barkácsolással', d: `${E(r.name)}${st}${r.bp ? ' · tervrajz kell' : ''}<div class="ii-mats">${mats}</div>` });
+        });
+        // 3) vadászat, háziállatok, horgászat
+        const H = window.SurvivalHunting;
+        if (H) {
+            Object.values(H.ANIMALS || {}).forEach(a => {
+                if (a.carcass === key) rows.push({ ic: 'bow-arrow', t: a.domestic ? 'Háziállat' : 'Vadászat', d: `${E(a.name)} elejtésével` });
+                if (a.gather && a.gather.item === key) rows.push({ ic: 'chicken', t: 'Háziállattól', d: `${E(a.name)}: ${E(a.gather.verb)}` });
+            });
+            Object.entries(H.SKIN || {}).forEach(([c, s]) => {
+                const hit = (s.meat && s.meat[0] === key) || s.pelt === key || (s.trophy && s.trophy[0] === key) || (s.extra && s.extra[key]) || (key === 'bones' && s.bones);
+                if (hit) rows.push({ ic: 'kitchen-knives', t: 'Feldolgozással', d: `${E(nm(c))} feldolgozásakor (kés kell)` });
+            });
+            if (H.FISH && H.FISH[key]) rows.push({ ic: 'fish-cooked', t: 'Horgászattal', d: 'Víz mellett, horgászbottal és csalival' });
+        }
+        // 4) ládák
+        const C = window.SurvivalCrates;
+        if (C) {
+            const inCr = [];
+            Object.entries(C.CRATES).forEach(([ck, c]) => c.tiers.forEach(t => { if (t.items.some(i => i[0] === key)) inCr.push(`${E(nm(ck))} <small>(${E((C.TIER_NAMES[t.tier] || '').toLowerCase())})</small>`); }));
+            if (inCr.length) rows.push({ ic: 'cardboard-box', t: 'Ládából', d: inCr.join(', ') });
+            const sold = C.CRATES[key] || (C.BASIC_SHOP || []).some(([k]) => k === key);
+            if (sold) rows.push({ ic: 'shop', t: 'Kereskedőnél', d: C.CRATES[key] && C.CRATES[key].season ? 'Csak az esemény idején kapható' : 'Megveheted (napi korláttal)' });
+        }
+        if (it.crateOnly) rows.push({ ic: 'cardboard-box', t: 'Csak ládából', d: 'Máshogy nem szerezhető meg, csak cserével attól, aki kihúzta.' });
+        if (it.ornament) rows.push({ ic: 'xmas-tree', t: 'Fagyos Csend', d: 'Átkutatáskor az esemény alatt, adventi naptárból, szerencsekerékről, barkácsolva' });
+        return rows;
+    }
+
+    function modal() {
+        let m = document.getElementById('ii-modal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'ii-modal';
+            m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4';
+            m.innerHTML = '<div class="hud-panel w-full max-w-sm rounded-2xl p-5 flex flex-col max-h-[86vh] shadow-2xl clipped-panel"><div id="ii-body" class="flex flex-col min-h-0 overflow-y-auto"></div></div>';
+            m.addEventListener('click', (e) => { if (e.target === m) closeItemInfo(); });
+            document.body.appendChild(m);
+        }
+        return m;
+    }
+    window.closeItemInfo = function () { const m = document.getElementById('ii-modal'); if (m) m.classList.add('hidden'); };
+    window.openItemInfo = function (key) {
+        const it = DB()[key]; if (!it) return;
+        const have = typeof player !== 'undefined' && player && player.inventory ? player.inventory.filter(s => s.key === key).reduce((a, s) => a + s.count, 0) : 0;
+        const stats = typeof itemStatLines === 'function' ? itemStatLines(it) : [];
+        const uses = typeof itemUsesHtml === 'function' ? itemUsesHtml(key) : '';
+        const src = sources(key);
+        const setHtml = typeof itemSetHtml === 'function' ? itemSetHtml(it) : '';
+        document.getElementById('ii-body') || modal();
+        modal();
+        document.getElementById('ii-body').innerHTML = `
+            <div class="ii-head"><div class="inv-tile ii-ic">${icon(it)}</div><div class="ii-id"><h2>${E(it.name)}</h2><small>${have ? `Nálad: ${have} db` : 'Nincs nálad'}${it.weight ? ` · ${String(it.weight).replace('.', ',')} kg` : ''}</small></div>
+                <button class="sg-hub-x" onclick="closeItemInfo()" aria-label="Bezár">✕</button></div>
+            ${it.desc ? `<div class="ii-desc">${E(typeof itemFlavorText === 'function' ? itemFlavorText(it.desc) : it.desc)}</div>` : ''}
+            ${stats.length ? `<div class="ii-stats">${stats.map(s => `<span>${E(s)}</span>`).join('')}</div>` : ''}
+            ${setHtml}
+            <div class="ii-h">HOL SZEREZHETŐ?</div>
+            ${src.length ? src.map(r => `<div class="ii-row"><img src="/images/icons/${r.ic}.webp" alt=""><div><b>${E(r.t)}</b><div>${r.d}</div></div></div>`).join('') : '<div class="ii-desc">Különleges tárgy: eseményeken, jutalomként vagy cserével szerezhető.</div>'}
+            ${uses ? `<div class="ii-uses">${uses}</div>` : ''}`;
+        modal().classList.remove('hidden');
+    };
+    // koppintás bármelyik data-ik tárgyképre (a lenyíló csoportok és gombok kattintása előtt kapjuk el)
+    document.addEventListener('click', (e) => {
+        const el = e.target && e.target.closest ? e.target.closest('[data-ik]') : null;
+        if (!el) return;
+        e.preventDefault(); e.stopPropagation();
+        openItemInfo(el.getAttribute('data-ik'));
+    }, true);
+})();

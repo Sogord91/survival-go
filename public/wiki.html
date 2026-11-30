@@ -479,6 +479,7 @@ const GUIDES = [
     <h3>A jutalom a végén</h3><p>${SurvivalTutorial.FINAL_REWARD.map(r => itemLink(r.key, r.count)).join('')} és +${SurvivalTutorial.FINAL_XP} XP</p>` },
   { slug: 'napi-bonusz', title: 'Napi bónusz', group: 'Útmutatók', render: () => `
     <h1>Napi bónusz</h1><p class="lead">Lépj be minden nap: a sorozat napról napra jobb jutalmat ad. Ha egy nap kimarad, elölről kezdődik; a 7. nap után újraindul.</p>
+    <p><b>A jutalmak hetente változnak</b> (hétfőnként): Túlélő, Konyha, Műhely és Vadász hét váltja egymást, a Fagyos Csend alatt téli jutalmak járnak. A 7. napon pénz, sok XP és gyakran egy láda vár. <b>Ezen a héten: ${SurvivalDaily.setName(Date.now())}</b></p>
     <div class="tbl"><table><tr><th>Nap</th><th>Jutalom</th></tr>${SurvivalDaily.REWARDS.map(r => `<tr><td><b>${r.day}. nap</b></td><td>${r.items.map(i => itemLink(i.key, i.count)).join('')} <span class="pill y">+${r.xp} XP</span>${r.money ? `<span class="pill y">+${ftx(r.money)}</span>` : ''}</td></tr>`).join('')}</table></div>
     <p class="muted">A nap éjfélkor (magyar idő szerint) vált. Ha nem fér el a hátizsákodban, előbb csinálj helyet.</p>` },
   { slug: 'korai-tulelo', title: 'Korai túlélő jelvény', group: 'Útmutatók', render: () => `
@@ -640,7 +641,7 @@ const GUIDES = [
     <h2>🗓 Adventi naptár (dec. 1–24.)</h2>
     <p>Minden nap egy ablak nyílik (a Küldetés gomb alatt). A kihagyott ablakot pótolhatod: <b>naponta egyet, ${A.CATCHUP_UNTIL.slice(5).replace('-', '. ')}.-ig</b>. A 6. (Mikulás) és a 24. (Szenteste) ablakban csak itt megszerezhető kinézet is van. Ha nincs nálad hely, a menedéked raktárába kerül; ha az sincs, az ablak megvár.</p>
     <h2>🎄 Karácsonyfák (dec. 6. – jan. 6.)</h2>
-    <p>Minden településen (városban, faluban, városrészben) áll egy közös karácsonyfa a térképen. A díszeidet a fa <b>${Wi.RANGE_METERS} méteres körzetében</b> akaszthatod fel. Minden dísz pontot ad a településed fájának – a fa a pontoktól függően <b>üres → félig díszített → teljesen feldíszített</b> lesz –, és neked <b>+1 pörgetést</b> a szerencsekeréken. A fa ablakában látod, kik díszítették a legtöbbet, és az ország legszebb fáit is.</p>
+    <p>Minden településen (városban, faluban, városrészben) áll egy közös karácsonyfa a térképen, a <b>városháza vagy a polgármesteri hivatal előtt</b>. Ahol ilyen nincs a térképen, a <b>főtéren</b>, és ha az sincs jelölve, a település közepén. A díszeidet a fa <b>${Wi.RANGE_METERS} méteres körzetében</b> akaszthatod fel. Minden dísz pontot ad a településed fájának – a fa a pontoktól függően <b>üres → félig díszített → teljesen feldíszített</b> lesz –, és neked <b>+1 pörgetést</b> a szerencsekeréken. A fa ablakában látod, kik díszítették a legtöbbet, és az ország legszebb fáit is.</p>
     <div class="tbl"><table><tr><th>Dísz</th><th>Ritkaság</th><th>Pont</th></tr>${orn.map(([k, it]) => `<tr><td>${itemLink(k)}</td><td>${rar[it.ornament.rarity]}</td><td class="n">${it.ornament.points}</td></tr>`).join('')}</table></div>
     <p><b>Honnan szerzel díszt?</b> Az esemény alatt átkutatáskor kb. ${Math.round(Wi.LOOT_CHANCE * 100)}% eséllyel akad egy; barkácsolhatod (Barkács → Karácsony, fogóval); az adventi naptárban és a szerencsekeréken is jár.</p>
     <h2>🎡 Szerencsekerék</h2>
@@ -831,7 +832,7 @@ function itemsPage(type) {
 function itemPage(key) {
   const it = ITEMS[key]; if (!it) return notFound();
   const found = whereFound(key), by = craftedBy(key), uses = usedIn(key), drops = droppedBy(key);
-  const daily = SurvivalDaily.REWARDS.filter(r => r.items.some(i => i.key === key)).map(r => r.day + '. nap');
+  const daily = [...new Set(Object.values(SurvivalDaily.SETS).flatMap(st => st.days.map((r, i) => ({ ...r, day: i + 1 })).filter(r => r.items.some(i => i.key === key)).map(r => `${st.name}, ${r.day}. nap`)))];
   return `<div class="head">${icon(it, true)}<div><h1>${esc(it.name)}</h1><div class="muted">${esc(TYPE_HU[it.type] || it.type)}${it.tier ? ' · tier ' + it.tier : ''}</div></div></div>
     <div class="paper">${esc(it.desc || '')}</div>
     <div class="tbl"><table>${itemFacts(it).map(([a, b]) => `<tr><th style="width:190px">${a}</th><td>${b}</td></tr>`).join('')}</table></div>

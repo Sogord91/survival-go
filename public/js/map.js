@@ -402,6 +402,11 @@ function buildingMarkerIcon(bData, state) {
 
 // A jelölők FOKOZATOS frissítése: új épületnél új jelölő, zárállapot-változásnál csak az ikon cserélődik,
 // az elfelejtett épületek jelölője eltűnik. (Eddig minden frissítés az összes jelölőt újraépítette.)
+// biztonságos zóna köre (v0.1.74): külön réteg a jelölők FÖLÖTT, hogy ne takarják; a koppintás átmegy rajta
+function safeZonePane() {
+    if (!map.getPane('sgSafe')) { const p = map.createPane('sgSafe'); p.style.zIndex = 640; p.style.pointerEvents = 'none'; }
+    return 'sgSafe';
+}
 const markerById = new Map(); // épület-azonosító -> { id, lat, lng, name, type, looted, lockedUntil, marker }
 function refreshMapMarkers() {
     if (!map) return;
@@ -423,7 +428,7 @@ function refreshMapMarkers() {
             marker.on('click', () => { if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return; interactWithBuilding(obj); });
             // bank és kereskedő körül biztonságos zóna: zöld szaggatott kör (v0.1.67)
             if (SurvivalBuildings.isBank(bData.type) || SurvivalBuildings.traderAt(bData)) {
-                obj.zone = L.circle([bData.lat, bData.lng], { radius: SurvivalBuildings.SERVICE_ZONE_METERS || 75, color: '#b8f08a', opacity: 0.95, weight: 3, dashArray: '10 7', fillColor: '#8fe06a', fillOpacity: 0.13, interactive: false, className: 'sg-safe-ring' }).addTo(map); // v0.1.73: jobban látható
+                obj.zone = L.circle([bData.lat, bData.lng], { pane: safeZonePane(), radius: SurvivalBuildings.SERVICE_ZONE_METERS || 75, color: '#b8f08a', opacity: 0.95, weight: 3, dashArray: '10 7', fillColor: '#7fd65a', fillOpacity: 0.16, interactive: false, className: 'sg-safe-ring' }).addTo(map); // v0.1.74: a jelölők fölött, halványzöld belsővel
             }
             markerById.set(bData.id, obj);
         } else if (obj.state !== state) {

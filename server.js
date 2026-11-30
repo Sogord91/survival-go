@@ -1557,7 +1557,7 @@ const BuildingModel = mongoose.model('SurvivalBuilding', buildingSchema);
 // ===== KARÁCSONYFÁK (v0.1.19): minden településen egy közös fa (OSM place pont) =====
 const treeSchema = new mongoose.Schema({
     _id: { type: String },          // 'place_n123'
-    name: String, place: String, lat: Number, lng: Number, cell: { type: String, index: true },
+    name: String, place: String, lat: Number, lng: Number, cell: { type: String, index: true }, hall: String, square: Boolean, // hall: a városháza (vagy square = true esetén a főtér) neve, ahol a fa áll (v0.1.74)
     points: { type: Number, default: 0 }, hung: { type: Number, default: 0 },
     ornaments: { type: mongoose.Schema.Types.Mixed, default: {} },   // díszkulcs -> darab
     contributors: { type: mongoose.Schema.Types.Mixed, default: {} }, // név -> pont
@@ -1575,13 +1575,45 @@ async function treeCellLoad(cell) {
     const run = (async () => {
         try {
             const bbox = [S, W, N, E].map(v => v.toFixed(5)).join(',');
-            const json = await overpassQuery(`[out:json][timeout:20][bbox:${bbox}];node[place~"^(${SurvivalWinter.PLACE_TYPES.join('|')})$"][name];out body;`, config.AREA_OVERPASS_TIMEOUT_MS);
+            // v0.1.74: a fa a település városházájánál / polgármesteri hivatalánál áll (ha van ilyen a térképen), különben a település pontján
+            const M = 0.03, bbox2 = [S - M, W - M, N + M, E + M].map(v => v.toFixed(5)).join(',');
+            const json = await overpassQuery(`[out:json][timeout:25];(node[place~"^(${SurvivalWinter.PLACE_TYPES.join('|')})$"][name](${bbox});nwr[amenity=townhall](${bbox2});nwr[place=square][name](${bbox2});way[highway=pedestrian][area=yes][name~"tér|Tér"](${bbox2}););out center;`, config.AREA_OVERPASS_TIMEOUT_MS);
             const places = json.elements.filter(el => el.type === 'node' && el.tags && SurvivalWinter.PLACE_TYPES.includes(el.tags.place) && el.tags.name
                 && el.lat >= S && el.lat < N && el.lon >= W && el.lon < E);
-            if (places.length) await TreeModel.bulkWrite(places.map(el => ({ updateOne: {
+            const halls = json.elements.filter(el => el.tags && el.tags.amenity === 'townhall').map(el => ({ lat: el.lat !== undefined ? el.lat : el.center && el.center.lat, lng: el.lon !== undefined ? el.lon : el.center && el.center.lon, name: el.tags.name || '' }))
+                .filter(h => isFinite(h.lat) && isFinite(h.lng) && !/rendőr|bíróság|kormányablak|okmány/i.test(h.name));
+            // főterek (ha nincs városháza): OSM place=square, vagy „tér” nevű sétálóövezet; a „Fő tér” / „Főtér” nevű az első
+            const squares = json.elements.filter(el => el.tags && (el.tags.place === 'square' || el.tags.highway === 'pedestrian')).map(el => ({ lat: el.lat !== undefined ? el.lat : el.center && el.center.lat, lng: el.lon !== undefined ? el.lon : el.center && el.center.lon, name: el.tags.name || '', main: /^f[őo]\s?t[ée]r\b|^f[őo]t[ée]r/i.test(el.tags.name || '') }))
+                .filter(q => isFinite(q.lat) && isFinite(q.lng));
+            const HALL_R = { city: 3000, town: 1800, village: 1200, suburb: 1000, quarter: 800, neighbourhood: 600, hamlet: 600 };
+            // a legközelebbi hely a listából, ami ehhez a településhez tartozik (nem egy másikhoz közelebb, pl. városrész és város)
+            const nearestOf = (el, list, r, rank) => {
+                let best = null, bd = Infinity;
+                for (const h of list) {
+                    const d = SurvivalBuildings.haversine(el.lat, el.lon, h.lat, h.lng); if (d > r) continue;
+                    const closer = places.some(o => o !== el && SurvivalBuildings.haversine(o.lat, o.lon, h.lat, h.lng) < d);
+                    const score = d - (rank ? rank(h) : 0);
+                    if (!closer && score < bd) { best = h; bd = score; }
+                }
+                return best;
+            };
+            const spot = (el) => {
+                const r = HALL_R[el.tags.place] || 1000;
+                const hall = nearestOf(el, halls, r);
+                if (hall) {
+                    // a fa a hivatal előtt áll: 15 méterrel a település pontja felé, hogy a két jelölő ne takarja egymást
+                    const d = SurvivalBuildings.haversine(el.lat, el.lon, hall.lat, hall.lng), k = d > 1 ? Math.min(1, 15 / d) : 0;
+                    return { lat: hall.lat + (el.lat - hall.lat) * k, lng: hall.lng + (el.lon - hall.lng) * k, hall: hall.name || 'Városháza' };
+                }
+                // nincs városháza: a főtér (a „Fő tér” nevű előnyben, mintha 2 km-rel közelebb lenne)
+                const sq = nearestOf(el, squares, r, (q) => (q.main ? 2000 : 0));
+                if (sq) return { lat: sq.lat, lng: sq.lng, hall: sq.name || 'Főtér', square: true };
+                return { lat: el.lat, lng: el.lon, hall: null };
+            };
+            if (places.length) await TreeModel.bulkWrite(places.map(el => { const sp = spot(el); return { updateOne: {
                 filter: { _id: 'place_n' + el.id },
-                update: { $set: { name: String(el.tags.name).slice(0, 60), place: el.tags.place, lat: el.lat, lng: el.lon, cell }, $setOnInsert: { points: 0, hung: 0, ornaments: {}, contributors: {}, updatedAt: Date.now() } },
-                upsert: true } })));
+                update: { $set: { name: String(el.tags.name).slice(0, 60), place: el.tags.place, lat: sp.lat, lng: sp.lng, hall: sp.hall ? String(sp.hall).slice(0, 80) : null, square: !!sp.square, cell }, $setOnInsert: { points: 0, hung: 0, ornaments: {}, contributors: {}, updatedAt: Date.now() } },
+                upsert: true } }; }));
             treeCells.set(cell, { at: Date.now() });
         } catch (e) { treeCells.set(cell, { at: Date.now() - 23 * 3600000 }); } // hiba: egy óra múlva újra próbáljuk
     })();
@@ -1611,7 +1643,7 @@ async function pvpSquareAt(pos, r) {
 function treePublic(t, username) {
     // a stáb (tesztelés) nem kerül a nyilvános toplistába
     const contrib = Object.entries(t.contributors || {}).filter(([name]) => !Admin.isStaffName(name)).sort((a, b) => b[1] - a[1]);
-    return { id: t._id, name: t.name, place: t.place, lat: t.lat, lng: t.lng, points: t.points || 0, hung: t.hung || 0,
+    return { id: t._id, name: t.name, place: t.place, lat: t.lat, lng: t.lng, hall: t.hall || null, square: !!t.square, points: t.points || 0, hung: t.hung || 0,
         stage: SurvivalWinter.stageOf(t.points || 0, t.place), goal: SurvivalWinter.nextGoal(t.points || 0, t.place),
         top: contrib.slice(0, 5).map(([name, pts]) => ({ name, pts })), mine: username ? ((t.contributors || {})[username] || 0) : 0, ornaments: t.ornaments || {} };
 }

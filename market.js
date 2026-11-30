@@ -103,9 +103,7 @@ const isTreasure = (itemDb, key) => !!(itemDb[key] && TREASURE.includes(itemDb[k
 // ---------- a kereskedő alapárui (v0.1.57): csak alapdolgok, fejenként napi korláttal; a vételár a felvásárlási ár háromszorosa ----------
 const SHOP = [
     ...Object.keys(Crates.CRATES).map(k => [k, Crates.CRATES[k].daily]), // Zóna ládák (v0.1.59)
-    ['water_bottle', 5], ['canned_food', 5], ['dry_galette', 5], ['rag_bandage', 5], ['bandage', 3], ['painkillers', 2],
-    ['matchbox', 3], ['candle', 2], ['aa_batteries', 3], ['rag', 10], ['nails', 10], ['duct_tape', 3], ['cotton_cord', 5],
-    ['machine_oil', 2], ['worms', 10], ['ammo_9mm', 20], ['ammo_buckshot', 10], ['arrow', 10]
+    ...Crates.BASIC_SHOP // alapdolgok (v0.1.74: a crates.js-ben, hogy a kliens is lássa)
 ];
 const shopPrice = (itemDb, key) => Crates.CRATES[key] ? Crates.CRATES[key].price : Math.max(3, 3 * valueOf(itemDb, { key }));
 

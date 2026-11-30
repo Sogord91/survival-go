@@ -73,7 +73,7 @@ function renderTree() {
     const spin = SurvivalWinter.spinStatus(player.winter, Date.now(), SurvivalWheel.DAILY_MAX);
     body.innerHTML = `
         <div class="sg-tr-hero st${t.stage}">${treeImg(t.stage, 'sg-tr-big')}<div class="sg-tr-snow"></div></div>
-        <div class="sg-tr-name">${escapeAttr(t.name)}<small>${TREE_PLACE[t.place] || ''} karácsonyfája</small></div>
+        <div class="sg-tr-name">${escapeAttr(t.name)}<small>${TREE_PLACE[t.place] || ''} karácsonyfája${t.hall ? (t.square ? ` · ${escapeAttr(t.hall)}` : ` · a(z) ${escapeAttr(t.hall)} előtt`) : ''}</small></div>
         <div class="sg-tr-stage">${TREE_STAGE[t.stage]} · <b>${t.points}</b> pont${goal ? ` / ${goal}` : ''}</div>
         <div class="sg-tr-bar"><i style="width:${Math.max(3, Math.min(100, pct))}%"></i></div>
         <div class="sg-tr-dist ${near ? 'ok' : ''}">${dist === null ? 'Várd meg a GPS-t…' : near ? `✔ Itt vagy a fánál (${dist} m)` : `📍 ${dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : dist + ' m'}-re vagy – a díszeket a fánál (${SurvivalWinter.RANGE_METERS} m-en belül) akaszthatod fel`}</div>

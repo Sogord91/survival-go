@@ -142,6 +142,7 @@
     let traderTab = 'sell';
     let trSel = {};          // inventory index -> darab
     let trBuyKey = null;     // a kijelölt bolti tárgy
+    let trBuyN = 1;          // ennyit venne belőle (v0.1.74)
     window.openTrader = function (b) {
         if (!b) return;
         trSel = {}; trBuyKey = null; traderTab = 'sell';
@@ -199,7 +200,8 @@
                 const it = trBuyKey && shop.find(x => x.key === trBuyKey);
                 const info = it && itemOf(it.key);
                 foot = `<div class="tr-foot">${it ? `<div class="tr-buyinfo"><span class="tr-chip-ic big">${tile(it.key, it.icon)}</span><div><b>${E(it.name)}</b><small>${ft(it.price)} / db · ma még ${it.left} db${CK() && CK().CRATES[it.key] ? ` · <a href="#" onclick="event.preventDefault();crateOdds('${J(it.key)}')">mi lehet benne?</a>` : ''}</small>${info && info.desc ? `<p>${E(info.desc)}</p>` : ''}</div></div>
-                    <div class="tr-btns"><button class="tr-go bg-amber-600" ${it.left ? '' : 'disabled'} onclick="mkBuy('${J(it.key)}',1)">VESZEK 1 DB · ${ft(it.price)}</button>${it.left > 1 ? `<button class="tr-go bg-emerald-800" onclick="mkBuy('${J(it.key)}',${Math.min(5, it.left)})">${Math.min(5, it.left)} DB · ${ft(it.price * Math.min(5, it.left))}</button>` : ''}</div>`
+                    ${it.left > 1 ? `<div class="tr-qty"><span>Darab</span><span class="tr-step"><button onclick="trBuyStep(-1)">−</button><i>${Math.min(trBuyN, it.left)}</i><button onclick="trBuyStep(1)">+</button></span><button class="tr-mini" onclick="trBuyStep(99)">MAX</button></div>` : ''}
+                    <button class="tr-go bg-amber-600" ${it.left ? '' : 'disabled'} onclick="mkBuy('${J(it.key)}',${Math.max(1, Math.min(trBuyN, it.left))})">${it.left ? `VESZEK ${Math.max(1, Math.min(trBuyN, it.left))} DB · ${ft(it.price * Math.max(1, Math.min(trBuyN, it.left)))}` : 'MÁRA ELFOGYOTT'}</button>`
                     : '<div class="tr-hint">Koppints egy tárgyra a rácsban. A ládát a Készletben nyithatod ki.</div>'}</div>`;
             }
         }
@@ -225,7 +227,11 @@
         trSel[idx] = Math.max(1, Math.min(it.count, trSel[idx] + dir));
         renderTrader();
     };
-    window.trBuyPick = function (key) { trBuyKey = trBuyKey === key ? null : key; renderTrader(); };
+    window.trBuyPick = function (key) { trBuyKey = trBuyKey === key ? null : key; trBuyN = 1; renderTrader(); };
+    window.trBuyStep = function (d) {
+        const it = view && view.data && (view.data.shop || []).find(x => x.key === trBuyKey); if (!it) return;
+        trBuyN = d === 99 ? it.left : Math.max(1, Math.min(it.left, trBuyN + d)); renderTrader();
+    };
     window.trSellNow = function () {
         if (!view || view.kind !== 'trader') return;
         const list = Object.entries(trSel).map(([i, n]) => { const it = view.data.items.find(x => x.idx === Number(i)); return it ? { idx: it.idx, key: it.key, count: n } : null; }).filter(Boolean);
@@ -268,7 +274,7 @@
     };
     window.crateOdds = function (key) {
         const it = itemOf(key) || { name: key };
-        const rows = CK().odds(key).map(o => `<div class="ck-odds"><b>${E(o.name)} – ${String(o.pct).replace('.', ',')}%</b><br>${o.items.map(k => E((itemOf(k) || {}).name || k)).join(', ')}</div>`).join('<div style="height:6px"></div>');
+        const rows = CK().odds(key).map(o => `<div class="ck-odds"><b>${E(o.name)} – ${String(o.pct).replace('.', ',')}%</b><br>${o.items.map(k => `<span class="ii-chip" data-ik="${E(k)}">${E((itemOf(k) || {}).name || k)}</span>`).join(' ')}</div>`).join('<div style="height:6px"></div>');
         view = { kind: 'odds' };
         show(`${head('📦', 'MI LEHET BENNE?', '', it.name)}${rows}
             <div class="flex gap-2 mt-3 mk-acts"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkClose()">Bezár</button></div>`);

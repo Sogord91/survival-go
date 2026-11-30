@@ -46,10 +46,14 @@ function renderSocial() {
     // gépelés közben érkező frissítés ne vigye el a fókuszt és a beírt szöveget
     const ae = document.activeElement, keepId = ae && ae.id && body.contains(ae) && /^(INPUT|TEXTAREA)$/.test(ae.tagName) ? ae.id : null;
     const keepVal = keepId ? ae.value : null;
+    // v0.1.74: a beírt (de még el nem küldött) értékek akkor is maradjanak, ha a mező épp nincs fókuszban – a számmezőké is
+    const typed = {};
+    body.querySelectorAll('input[id]:not([type=radio]):not([type=checkbox]), textarea[id]').forEach(i => { if (i.value !== '' && i.value !== i.defaultValue) typed[i.id] = i.value; });
     const scroll = body.scrollTop;
     body.innerHTML = html;
     body.scrollTop = scroll;
-    if (keepId) { const i = document.getElementById(keepId); if (i) { if (i.type !== 'number' && i.type !== 'radio') i.value = keepVal; i.focus(); const L = i.value.length; try { i.setSelectionRange(L, L); } catch (e) { /* */ } } }
+    Object.entries(typed).forEach(([id, v]) => { const i = document.getElementById(id); if (i && body.contains(i)) i.value = v; });
+    if (keepId) { const i = document.getElementById(keepId); if (i) { if (i.type !== 'radio') i.value = keepVal; i.focus(); if (i.type !== 'number') { const L = i.value.length; try { i.setSelectionRange(L, L); } catch (e) { /* */ } } } }
 }
 
 // ---------- Barátok ----------

@@ -113,6 +113,13 @@
 
     // ---------- BANK: biztosítás, lottó ----------
     let lotto = null;
+    window.lottoN = 1; // ennyi szelvényt venne (v0.1.74)
+    window.svLotto = function (d) {
+        const max = lotto ? Math.max(1, lotto.max - lotto.mine) : 50;
+        lottoN = Math.max(1, Math.min(max, lottoN + d));
+        const n = document.getElementById('sv-lq-n'), g = document.getElementById('sv-lq-go');
+        if (n) n.textContent = lottoN; if (g) g.textContent = `${lottoN} szelvény · ${ft(P.LOTTO * lottoN)}`;
+    };
     socket.on('lotto_state', (d) => { lotto = d; const el = document.getElementById('sv-lotto'); if (el) el.innerHTML = lottoHtml(); });
     function lottoHtml() {
         if (!lotto) return '<div class="text-[11px] text-emerald-300/80">Betöltés…</div>';
@@ -126,7 +133,8 @@
             ${offer('🛡', ins ? `Érvényes még ${left(player.insuredUntil)}` : 'Heti biztosítás', `Ha meghalsz, a legértékesebb felvett tárgyad megmarad · ${ft(P.INS)} / hét`, ins ? 'Hosszabbít' : 'Megkötöm', `socket.emit('insurance_buy',{buildingId:'${J(b)}'})`)}
             <div class="mk-sub" style="margin-top:10px">HETI LOTTÓ <small>a befizetések 80%-a a nyeremény</small></div>
             <div id="sv-lotto">${lottoHtml()}</div>
-            <div class="grid grid-cols-2 gap-2"><button class="bg-amber-700 text-white py-2 rounded-lg text-xs font-bold" onclick="socket.emit('lotto_buy',{buildingId:'${J(b)}',count:1})">1 szelvény (${ft(P.LOTTO)})</button><button class="bg-amber-700 text-white py-2 rounded-lg text-xs font-bold" onclick="socket.emit('lotto_buy',{buildingId:'${J(b)}',count:5})">5 szelvény (${ft(P.LOTTO * 5)})</button></div>`;
+            <div class="sv-lq"><span>Szelvény</span><span class="tr-step"><button onclick="svLotto(-1)">−</button><i id="sv-lq-n">${lottoN}</i><button onclick="svLotto(1)">+</button></span><button class="tr-mini" onclick="svLotto(10)">+10</button></div>
+            <button id="sv-lq-go" class="w-full bg-amber-700 text-white py-2 rounded-lg text-xs font-bold" onclick="socket.emit('lotto_buy',{buildingId:'${J(b)}',count:lottoN})">${lottoN} szelvény · ${ft(P.LOTTO * lottoN)}</button>`;
     };
 
     // ---------- TÁROLÓ BEÉPÍTÉSE, REJTEKHELY ELÁSÁSA (a tárgy lapjáról) ----------

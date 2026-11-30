@@ -180,7 +180,8 @@ function teamBankHtml(st) {
     const t = st.team, r = st.teamRules || {};
     const log = (t.bankLog || []).slice(0, 8).map(l => `<div><small>${teamAgo(l.t)}</small> <b class="${l.amount >= 0 ? 'in' : 'out'}">${l.amount >= 0 ? '+' : ''}${ftx(l.amount)}</b> ${tE(l.what)}${l.who ? ` · ${tE(l.who)}` : ''}</div>`).join('');
     return `<div class="sg-so-h">🏦 CSAPATKASSZA</div><div class="sg-tm-bank"><div class="sg-tm-bal"><b>${ftx(t.bank || 0)}</b><small>a csapat közös pénze</small></div>
-        <div class="sg-so-add"><input id="tm-dep" type="number" min="${(r.depositMin || 10) * 100}" step="1000" placeholder="Összeg (Ft)"><button class="ok" onclick="teamDeposit()">BEFIZETEK</button></div>
+        <div class="sg-so-add"><input id="tm-dep" type="number" inputmode="numeric" min="${(r.depositMin || 10) * 100}" step="1000" placeholder="Összeg (Ft)"><button class="ok" onclick="teamDeposit()">BEFIZETEK</button></div>
+        <div class="sg-tm-quick">${[10000, 50000, 100000].map(v => `<button onclick="teamDepAdd(${v})">+${(v / 1000)} e</button>`).join('')}<button onclick="teamDepAdd(-1)">MIND</button><button onclick="teamDepAdd(0)">TÖRÖL</button></div>
         <small class="sg-so-muted">Bárki befizethet, kivenni nem lehet: a vezetők a csapatra költik (új címer, átnevezés, másik küldetés). Minden kész csapatküldetésért +${ftx(r.bankQuest || 50)}, mind a háromért még +${ftx(r.bankAll || 100)} kerül a kasszába.</small>
         ${log ? `<div class="sg-tm-blog">${log}</div>` : ''}</div><div class="sg-tm-note">A kasszából bázist építhettek, fejleszthettek és csapatakciót indíthattok: <button class="ok" onclick="teamSubSet('base')">🏰 BÁZIS ÉS FEJLESZTÉSEK</button></div>`;
 }
@@ -205,7 +206,7 @@ const tbPips = (lvl, max) => max > 1 ? `<span class="tb-pips">${Array.from({ len
 const tbH = (ic, title, extra) => `<div class="tb-h"><span class="tb-h-ic">${tbIc(ic)}</span><b>${title}</b>${extra ? `<em>${extra}</em>` : ''}</div>`;
 function tbMat(k, n, have) {
     const it = typeof itemDatabase !== 'undefined' && itemDatabase[k];
-    return `<div class="tb-mat ${have >= n ? 'ok' : 'miss'}" title="${tE(it ? it.name : k)}"><div class="inv-tile">${it && typeof tileIconHtml === 'function' ? tileIconHtml(it) : ''}</div><span>${have}/${n}</span></div>`;
+    return `<div class="tb-mat ${have >= n ? 'ok' : 'miss'}" data-ik="${tE(k)}" title="${tE(it ? it.name : k)}"><div class="inv-tile">${it && typeof tileIconHtml === 'function' ? tileIconHtml(it) : ''}</div><span>${have}/${n}</span></div>`;
 }
 function teamBaseHtml(st) {
     const t = st.team, TB = window.SurvivalTeamBase; if (!TB) return '';
@@ -278,6 +279,12 @@ function teamUpgradesHtml(t) {
     return `${tbH('round-star', 'FEJLESZTÉSEK', `kassza: ${ftx(t.bank || 0)}`)}<div class="tb-grid">${cells}</div>
         ${boosts ? `${tbH('flame', 'CSAPATAKCIÓK', '24 órára')}${boosts}` : ''}
         ${lead ? '' : '<div class="tb-note">A fejlesztést és az akciót a vezető vagy a helyettes veheti meg a kasszából. Neked is jár, amit a csapat megvett.</div>'}`;
+}
+// gyorsgombok a befizetéshez (v0.1.74): +10 e / +50 e / +100 e Ft, MIND = az összes készpénzed, TÖRÖL
+function teamDepAdd(v) {
+    const i = document.getElementById('tm-dep'); if (!i) return;
+    const cash = Math.floor(((player && player.money) || 0)) * 100;
+    if (v === 0) i.value = ''; else if (v < 0) i.value = cash; else i.value = Math.min(cash, (Number(i.value) || 0) + v);
 }
 function teamDeposit() {
     const i = document.getElementById('tm-dep'); const v = SurvivalMoney.toUnits(Number(i && i.value) || 0); // Ft-ban írja be (v0.1.53)

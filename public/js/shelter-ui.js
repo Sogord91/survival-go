@@ -258,7 +258,7 @@ function shelterCostHtml(req, sh) {
     return Object.entries(req || {}).map(([key, need]) => {
         const item = itemDatabase[key] || { name: key };
         const have = invCountClient(key) + stashCountClient(sh, key);
-        return `<span class="sg-sh-cost${have < need ? ' miss' : ''}" title="${escapeAttr(item.name)}">${tileIconHtml(item)}<b>${Math.min(have, need)}/${need}</b></span>`;
+        return `<span class="sg-sh-cost${have < need ? ' miss' : ''}" data-ik="${escapeAttr(key)}" title="${escapeAttr(item.name)}">${tileIconHtml(item)}<b>${Math.min(have, need)}/${need}</b></span>`;
     }).join('');
 }
 
