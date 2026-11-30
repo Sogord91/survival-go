@@ -41,6 +41,9 @@
         { key: 'frame_blizzard26', kind: 'frame', name: 'Hóvihar keret',      rarity: 'rare',      price: null, event: true, color: '#7fc4f0', glow: true, desc: 'Csak a 2026-os téli szerencsekerékről.' },
         { key: 'title_elf26',      kind: 'title', name: 'Télapó segédje',     rarity: 'epic',      price: null, event: true, color: '#e8645a', desc: 'Csak a 2026-os téli szerencsekerékről.' },
         { key: 'frame_iceheart26', kind: 'frame', name: 'Jégszív keret',      rarity: 'legendary', price: null, event: true, color: '#dff4ff', glow: true, pulse: true, desc: 'Csak a 2026-os téli szerencsekerékről.' },
+        { key: 'title_globe26',  kind: 'title', name: 'Hógömbgyűjtő',        rarity: 'epic',      price: null, event: true, color: '#9fd6ff', desc: 'Fagyos Csend 2026: 8 különböző hógömb a gyűjtőlapon.' },
+        { key: 'title_postcard26', kind: 'title', name: 'Levélhordó',        rarity: 'epic',      price: null, event: true, color: '#e2c48a', desc: 'Fagyos Csend 2026: mind a 8 régi karácsonyi képeslap a gyűjtőlapon.' },
+        { key: 'frame_ice26',    kind: 'frame', name: 'Jégkristály',         rarity: 'legendary', price: null, event: true, color: '#d6f2ff', glow: true, pulse: true, desc: 'Fagyos Csend 2026: mind a 12 hógömb a gyűjtőlapon. Soha többé nem szerezhető meg.' },
         { key: 'frame_frost26',  kind: 'frame', name: 'Fagyos Csend 2026',   rarity: 'legendary', price: null, event: true, color: '#bfe8ff', glow: true, pulse: true, desc: 'Csak a 2026-os adventi naptár 24. ablakából. Soha többé nem szerezhető meg.' },
         // Rozsdás szett (v0.1.20): a havi ranglista-szezon jutalma, 2027 januárjától. Nem kerül ládába.
         { key: 'frame_rust_s1',  kind: 'frame', name: 'Rozsdás Bajnok keret', rarity: 'legendary', price: null, event: true, season: true, color: '#c0622a', glow: true, desc: 'Szezonjutalom: a havi ranglista első 10 helyezettje kapja.' },

@@ -17,6 +17,7 @@ const Combat = require('./combat-engine'); // körös harc szabályai
 const SurvivalSun = require('./public/js/sun'); // napkelte / napnyugta (éjszaka)
 const SurvivalTutorial = require('./public/js/tutorial'); // Első lépések (v0.1.11)
 const SurvivalDaily = require('./public/js/daily'); // napi bónusz (v0.1.11)
+const SurvivalCollect = require('./public/js/collect'); // téli gyűjtemények: hógömbök, képeslapok (v0.1.75)
 const SurvivalQuests = require('./public/js/quests'); // napi és heti küldetések (v0.1.20)
 const SurvivalSkills = require('./public/js/skills'); // képességfa (v0.1.20)
 const SurvivalSeason = require('./public/js/season'); // ranglista, havi szezon (v0.1.20)
@@ -154,6 +155,7 @@ const userSchema = new mongoose.Schema({
         strength: { type: mongoose.Schema.Types.Mixed, default: null },   // Erőnlét: { kg, m } (v0.1.45)
         bank: { type: Number, default: 0 },                               // bankszámla egyenlege, belső egységben (1 = 100 Ft); halál után megmarad (v0.1.53)
         walletGift: { type: Number, default: 0 },                         // az egyszeri ajándék pénztárca megvolt (v0.1.53)
+        collections: { type: mongoose.Schema.Types.Mixed, default: null }, // gyűjtőlapok: { globes: [kulcsok], postcards: [...], got: { globes: [4, 8] } } (v0.1.75)
         walletMoney: { type: Number, default: 0 },
         safe: { type: mongoose.Schema.Types.Mixed, default: null },
         gymPass: { type: Number, default: 0 },                            // edzőtermi bérlet eddig (v0.1.60)
@@ -493,6 +495,16 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const REST_PER_MS = 100 / (config.FATIGUE_FULL_REST_MINUTES * 60 * 1000); // fáradtság-csökkenés ezredmásodpercenként
 
 // A mentett adatok egységes formára hozása (hiányzó vagy régi mezők kitöltése)
+function normalizeCollections(c) { // v0.1.75
+    if (!c || typeof c !== 'object') return null;
+    const out = { got: {} };
+    Object.keys(SurvivalCollect.COLLECTIONS).forEach(k => {
+        const valid = new Set(SurvivalCollect.COLLECTIONS[k].list.map(e => e.key));
+        out[k] = Array.isArray(c[k]) ? [...new Set(c[k].filter(x => valid.has(x)))] : [];
+        out.got[k] = Array.isArray(c.got && c.got[k]) ? c.got[k].filter(n => Number.isFinite(n)) : [];
+    });
+    return out;
+}
 function normalizePlayer(raw) {
     const p = raw || {};
     migrateWear(p); // régi (gyorsabb) kopási táblázat szerinti tartósságok arányos átszámítása
@@ -573,6 +585,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         strength: normalizeStrength(p.strength),
         bank: Math.max(0, Math.floor(num(p.bank, 0))),
         walletGift: num(p.walletGift, 0),
+        collections: normalizeCollections(p.collections),
         walletMoney: Math.max(0, Math.floor(num(p.walletMoney, 0))),
         gymPass: num(p.gymPass, 0), pubUntil: num(p.pubUntil, 0), motelAt: num(p.motelAt, 0), insuredUntil: num(p.insuredUntil, 0),
         refine: p.refine && typeof p.refine === 'object' ? p.refine : null,
@@ -2173,6 +2186,11 @@ function rollBuildingLoot(building, emptyFactor, fx) {
     }
     // Fagyos Csend: az esemény alatt dísz is akadhat
     if (SurvivalWinter.active(Date.now()) && Math.random() < SurvivalWinter.LOOT_CHANCE) found.push({ key: SurvivalWinter.rollLootOrnament(Math.random), count: 1 });
+    // téli gyűjtemények (v0.1.75): hógömb, régi képeslap – dec. 1. és jan. 6. között
+    if (SurvivalCollect.active(Date.now(), fx.nyTest)) {
+        const groups = SurvivalBuildings.typeInfo ? (SurvivalBuildings.typeInfo(building.type).groups || []) : [];
+        SurvivalCollect.rollLoot(groups, Math.random).forEach(key => { if (itemDatabase[key]) found.push({ key, count: 1 }); });
+    }
     return found;
 }
 
@@ -3534,6 +3552,45 @@ io.on('connection', (socket) => {
     // ADVENT_TEST=on: a stáb előre kipróbálhatja (minden ablak nyitható); ezek a nyitások az igazi kezdéskor törlődnek.
     const adventTest = () => process.env.ADVENT_TEST === 'on' && !!socket.data.role;
     socket.emit('advent_config', { test: adventTest() });
+    // ===== TÉLI GYŰJTEMÉNYEK (v0.1.75): a tárgy a gyűjtőlapra kerül, mérföldköveknél jutalom =====
+    socket.on('collect_add', (data) => {
+        const key = data && typeof data.key === 'string' ? data.key : '';
+        const coll = SurvivalCollect.COLLECTION_OF[key];
+        if (!coll) return;
+        let cos = [], announce = null;
+        withPlayer(username, aliveOnly((p) => {
+            if (countItem(p, key) < 1) return { save: false, error: 'Nincs nálad ilyen.' };
+            const c = normalizeCollections(p.collections) || normalizeCollections({});
+            if (c[coll].includes(key)) return { save: false, error: 'Ez már rajta van a gyűjtőlapodon. Az ismétlődőt eladhatod vagy elcserélheted.' };
+            removeItem(p, key, 1);
+            c[coll].push(key);
+            const def = SurvivalCollect.COLLECTIONS[coll], n = c[coll].length, got = [];
+            def.milestones.forEach(m => {
+                if (n < m.n || c.got[coll].includes(m.n)) return;
+                c.got[coll].push(m.n);
+                if (m.money) p.money = Math.floor(num(p.money, 0)) + m.money;
+                if (m.xp) grantXp(p, m.xp);
+                (m.items || []).forEach(it => {
+                    if (addItem(p, it.key, it.count).ok) return;
+                    if (p.shelter && p.shelter.stash && p.shelter.stash.length < SurvivalShelter.stashSlots(p.shelter)) pushItem({ inventory: p.shelter.stash }, it.key, it.count);
+                    else p.money = Math.floor(num(p.money, 0)) + 250; // nincs hely: a láda ára jár helyette
+                });
+                if (m.cosmetic) cos.push(m.cosmetic);
+                if (m.announce) announce = `${username} összegyűjtötte mind a ${def.list.length} hógömböt! Gratulálunk, túlélő!`;
+                got.push(`${m.n} ${def.item}: ${m.text}`);
+            });
+            p.collections = c;
+            Admin.logEvent('collect', username, { coll, key, n, milestone: got.length ? got.join('; ') : null });
+            return { message: `${itemDatabase[key].name} a gyűjtőlapon (${n}/${def.list.length}).${got.length ? ` Jutalom – ${got.join(' · ')}!` : ''}`, payload: { coll, key, n, total: def.list.length, milestone: got, diary: got.length && def.milestones.some(m => m.diary && c.got[coll].includes(m.n)) } };
+        })).then(async (r) => {
+            if (r && !r.result.error && premiumHooks && premiumHooks.grantCosmetic) {
+                for (const k of cos) await premiumHooks.grantCosmetic(username, k).catch(logError('Hiba a gyűjtemény kinézeténél:'));
+            }
+            if (announce) io.emit('server_notice', { text: announce, big: true });
+            reply('collect_result')(r);
+        }).catch(logError('Hiba a gyűjtőlapnál:'));
+    });
+
     socket.on('advent_open', (data) => {
         const day = Math.floor(num(data && data.day, 0));
         const test = adventTest();
@@ -4405,9 +4462,10 @@ io.on('connection', (socket) => {
             if (!cash.pos) cash.money = 0;
             const keepTraderDay = p.traderDay || null;
             const keepSafe = p.safe || null; // a bankszéf tartalma megmarad (v0.1.57)
+            const keepCollections = p.collections || null; // a gyűjtőlapok megmaradnak (v0.1.75)
             const keepIns = { gymPass: num(p.gymPass, 0), insuredUntil: num(p.insuredUntil, 0), keep: p.insuredKeep || null }; // bérlet, biztosítás (v0.1.60)
             const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
-            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, shelter: keepShelter, blueprints: keepBlueprints || [], newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, safe: keepSafe, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
+            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, shelter: keepShelter, blueprints: keepBlueprints || [], newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
             if (keepIns.keep && itemDatabase[keepIns.keep.key]) pushItem(p, keepIns.keep.key, 1, keepIns.keep.dur); // a biztosított tárgy visszajár
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }

@@ -49,7 +49,8 @@ function baseValue(itemDb, key, seen) {
     if (seen.has(key)) return TYPE_BASE[it.type] || 2;
     seen.add(key);
     let v;
-    if (FIXED[key] !== undefined) v = FIXED[key];
+    if (it.sellValue !== undefined) v = it.sellValue; // a tárgy saját felvásárlási értéke (pl. hógömbök, v0.1.75)
+    else if (FIXED[key] !== undefined) v = FIXED[key];
     else if (it.type === 'crate') v = Crates.CRATES[key] ? 0.4 * Crates.CRATES[key].price : 10; // a láda bontatlanul az ára 40%-át éri
     else if (it.type === 'carcass' && skinTable()[key]) {
         const sk = skinTable()[key];

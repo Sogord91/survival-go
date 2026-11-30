@@ -2,6 +2,12 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.75', date: '2026-11-30', title: 'Téli gyűjtemény: hógömbök és régi képeslapok', items: [
+            'A Fagyos Csend alatt átkutatáskor hógömböket (12 féle) és régi karácsonyi képeslapokat (8 darab) találhatsz, mindegyiken egy magyar nevezetesség: Országház, Lánchíd, Egri vár, Hollókő, Tihany, Szent Korona és még sok más. Nyisd meg őket, és nagyban is láthatod a téli képüket!',
+            'Tedd őket a gyűjtőlapodra: a Küldetés ablakban a Gyűjtemény kártya alatt látod a polcot.',
+            'Jutalmak: 4, 8 és 12 hógömb után pénz, Téli Láda, „Hógömbgyűjtő” cím és a csak így megszerezhető „Jégkristály” profilkeret. A 8 képeslap után „Levélhordó” cím és egy rejtett napló.',
+            'A képeslapokat egy apa írta haza a családjának, aki mindent megtesz, hogy a legszebb karácsonyuk legyen. Gyűjtsd össze mindet, és olvasd el a történetüket!'
+        ] },
         { v: '0.1.74', date: '2026-11-30', title: 'Karácsonyfák a városházánál, jobban látható biztonságos zóna', items: [
             'December 6-tól minden település karácsonyfája a városháza vagy a polgármesteri hivatal előtt áll. Ahol ilyen nincs a térképen, ott a főtéren, és ha az sincs jelölve, a település közepén.',
             'A bank és a kereskedő körüli biztonságos zóna köre most a térképjelek fölött látszik, halványzöld belsővel.',
