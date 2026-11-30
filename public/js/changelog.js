@@ -2,6 +2,15 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.77', date: '2026-11-30', title: 'Megújult adventi naptár', items: [
+            'Az adventi naptárból december 18-ig összegyűjtheted a teljes Falusi téli szettet: kesztyű, sapka, nadrág, csizma és pulóver.',
+            'Az advent szombatjain (december 5., 12. és 19.) Téli Láda vár az ablak mögött.',
+            'Szenteste a meglepetés mellé egy Bundás Vadászkabát, a ritka Sarki Prémes Csuklya és egy Téli Láda is jár.',
+            'A legendás „Fagyos Csend 2026” profilkeretet csak az kapja meg, aki mind a 24 ablakot kinyitja. A kihagyott napokat december 26-ig pótolhatod, naponta egyet.',
+            'A kereteidet és a címeidet mostantól a profilodban is beállíthatod: Profil → Profil szerkesztése, egy koppintással felkerülnek.',
+            'Nagyobb lett a biztonságos zóna a bankok és a kereskedők körül: 75 helyett 120 méteren belül nem lehet támadni.',
+            'Új felszerelés-nézet: a Készletben egy alakon látod, mit viselsz. Minden tárgy a helyén van: sapka a fején, kabát a mellkasán, kesztyű a kezén, csizma a lábán, a fegyverek a vállán, a kezében és a combján.'
+        ] },
         { v: '0.1.76', date: '2026-11-30', title: 'Hozd a barátaidat a Fagyos Csendbe!', items: [
             'Január 6-ig minden sikeres meghívásért (a barátod a linkeddel regisztrál és eléri az 5. szintet) mindkettőtöknek egy Téli Láda is jár a pénz és az XP mellé.',
             'Új címek a meghívásokért: 3 barát után „Hírnök”, 10 után a legendás „A Zóna Hangja”.',

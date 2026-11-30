@@ -329,6 +329,13 @@
         html.sg-drag-on, html.sg-drag-on * { cursor: grabbing !important; }
         .inv-tile:before, .eq-tile:before { content: ''; position: absolute; inset: 3px; border: 1px dashed rgba(233,227,207,.16); pointer-events: none; }
         .inv-tile.empty, .eq-tile.empty { background: rgba(42,46,32,.55); border-style: solid; border-color: rgba(21,23,15,.7); }
+        /* FELSZERELÉS-ALAK (v0.1.77): festett alak, a tárgyhelyek a testrészein */
+        .eq-doll { position: relative; width: 100%; max-width: 420px; margin: 0 auto; aspect-ratio: 900 / 1003; }
+        .eq-doll-fig { position: absolute; inset: 0; background: url(/images/ui/eq-figure.webp) center / 100% 100% no-repeat; pointer-events: none;
+            -webkit-mask-image: radial-gradient(ellipse 62% 56% at 50% 50%, #000 70%, transparent 100%); mask-image: radial-gradient(ellipse 62% 56% at 50% 50%, #000 70%, transparent 100%); }
+        .eq-doll .eq-tile { aspect-ratio: 1 / 1; z-index: 1; box-shadow: 0 3px 10px rgba(0,0,0,.6); }
+        .eq-doll .eq-tile:not(.empty) { box-shadow: 0 0 12px rgba(232,195,90,.28), 0 3px 10px rgba(0,0,0,.55); }
+        .eq-doll + .eq-summary { flex-direction: row !important; flex-wrap: wrap; justify-content: center !important; gap: 8px 22px !important; font-size: 13px; }
         .eq-summary { color: var(--sg-thread); font-family: var(--sg-font); font-weight: 700; letter-spacing: .06em; }
         .tile-count { font-family: var(--sg-font); font-size: 11px; color: var(--sg-thread); }
         .inv-tool-btn { font: 700 10px var(--sg-font); letter-spacing: .1em; text-transform: uppercase; color: var(--sg-thread); background: var(--sg-pocket); border: 1.5px solid var(--sg-dark); border-radius: 2px; padding: 4px 8px; }
@@ -608,6 +615,7 @@
         .tb-row span { flex: 1; } .tb-row small { display: block; font: 600 10.5px var(--sg-font); color: #9c9786; }
         .sg-d-week { margin: 0 0 6px; text-align: center; font: 800 13px var(--sg-font); letter-spacing: .16em; color: #f0d77a; text-shadow: 0 1px 2px #000; }
         .sg-d-week small { display: block; font: 600 10.5px var(--sg-font); letter-spacing: .04em; color: var(--sg-muted); }
+        .sg-adv-full { display: flex; align-items: center; gap: 10px; border-color: #bfe8ff; } .sg-adv-full .sg-adv-cos { flex: 0 0 auto; }
         .sg-so-camp-note { margin: 6px 0; padding: 6px 8px; font: 700 11.5px/1.4 var(--sg-font); color: #cfe9ff; background: rgba(60,100,140,.25); border-left: 3px solid #9fd6ff; }
         /* ===== TÉLI GYŰJTEMÉNYEK (v0.1.75) ===== */
         .gy-p { margin: 6px 2px 8px; font: 600 12px/1.45 var(--sg-font); color: #c9d6dc; }
@@ -1548,6 +1556,10 @@
         .inv-tile.selected { border-image-source: url(/images/hud/slot-sel.webp) !important; box-shadow: none !important; }
         .inv-tile:before, .eq-tile:before { display: none !important; }
         .inv-tile.empty, .eq-tile.empty { opacity: .8; }
+        /* felszerelés-alak (v0.1.77): szolid, vékony keret a testen */
+        .eq-doll .eq-tile { border: 1.5px solid rgba(217,197,138,.6) !important; border-image: none !important; border-radius: 10px !important; background: rgba(14,17,11,.62) !important; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+        .eq-doll .eq-tile.empty { border: 1.5px dashed rgba(217,197,138,.28) !important; background: rgba(14,17,11,.32) !important; opacity: 1; box-shadow: none; }
+        .eq-doll .eq-tile img { width: 84%; height: 84%; }
         /* állapotcsíkok: fém vájat */
         .sg-line { height: 9px !important; border: 3px solid transparent; border-image: url(/images/hud/bar.webp) 22 40 / 4px 7px stretch; background: #15170f !important; background-clip: padding-box !important; }
         .sg-pv-hp .sg-line { height: 11px !important; }
@@ -1754,6 +1766,26 @@
         .sg-marker-title.t-title_rust_s { background-image: url(/images/premium/rust_title3.webp) !important; }
         .sg-ava.cos-frame_frost26::before { background-image: url(/images/premium/frost_frame.webp) !important; inset: -8px !important; }
         .sg-marker.cos-frame_frost26 { border-color: transparent !important; background: url(/images/premium/frost_frame.webp) center / 118% 118% no-repeat, #3a3f2c !important; }
+        /* profil: keret és cím választó (v0.1.78), képes keretek a profil avatarján */
+        .sg-pf-av.cos-frame_rust_s1::before, .sg-pf-av.cos-frame_frost26::before { content: ''; position: absolute; inset: -14%; z-index: 2; pointer-events: none; background: center / contain no-repeat; }
+        .sg-pf-av.cos-frame_rust_s1::before { background-image: url(/images/premium/rust_frame.webp); }
+        .sg-pf-av.cos-frame_frost26::before { background-image: url(/images/premium/frost_frame.webp); }
+        .sg-pf-av.cos-frame_rust_s1, .sg-pf-av.cos-frame_frost26 { box-shadow: 0 0 18px var(--ring); }
+        .sg-pf-cosgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; margin: 4px 0 10px; }
+        .sg-pf-cos { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px 6px; background: rgba(0,0,0,.28); border: 1.5px solid #3a3f2c; color: var(--sg-thread, #d8d0b8); font: 700 10.5px/1.15 var(--sg-font); text-align: center; cursor: pointer; }
+        .sg-pf-cos.on { border-color: #e8c35a; background: rgba(232,195,90,.12); box-shadow: 0 0 10px rgba(232,195,90,.35); }
+        .sg-pf-cos.r-legendary span { color: #f0c24a; } .sg-pf-cos.r-epic span { color: #c99be8; } .sg-pf-cos.r-rare span { color: #8fc0f0; }
+        .sg-pf-cos-ring { position: relative; display: block; width: 42px; height: 42px; border-radius: 50%; background: #15170f url(/images/avatars/avatar1.png) center / cover; box-shadow: 0 0 0 3px var(--cc); }
+        .sg-pf-cos-ring.glow { box-shadow: 0 0 0 3px var(--cc), 0 0 10px var(--cc); }
+        .sg-pf-cos-ring.cos-frame_camo { box-shadow: none; outline: 3px dashed var(--cc); }
+        .sg-pf-cos-ring.cos-frame_rust_s1, .sg-pf-cos-ring.cos-frame_frost26 { box-shadow: none; }
+        .sg-pf-cos-ring.cos-frame_rust_s1::after, .sg-pf-cos-ring.cos-frame_frost26::after { content: ''; position: absolute; inset: -9px; background: center / contain no-repeat; }
+        .sg-pf-cos-ring.cos-frame_rust_s1::after { background-image: url(/images/premium/rust_frame.webp); }
+        .sg-pf-cos-ring.cos-frame_frost26::after { background-image: url(/images/premium/frost_frame.webp); }
+        .sg-pf-cos.none .sg-pf-cos-ring { background: #15170f; opacity: .6; }
+        .sg-pf-titles { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 10px; }
+        .sg-pf-titles button { padding: 6px 10px; background: rgba(0,0,0,.28); border: 1.5px solid #3a3f2c; color: var(--cc, #b8b09a); font: 800 12px var(--sg-font); letter-spacing: .03em; cursor: pointer; }
+        .sg-pf-titles button.on { border-color: #e8c35a; background: rgba(232,195,90,.12); box-shadow: 0 0 10px rgba(232,195,90,.35); }
         .sg-rust-emb { width: 1.5em; height: 1.5em; vertical-align: -0.4em; object-fit: contain; }
     </style>
 </head>
@@ -2134,17 +2166,18 @@
 
         <!-- FELSZERELÉS: ikonos mezők (koppintásra alul felcsúszik a tárgy lapja, ott van a "Levesz" gomb) -->
         <div class="bg-emerald-950/30 border border-emerald-600/40 rounded-xl p-3 mb-4">
-            <div class="grid grid-cols-5 gap-2">
-                <button id="eq-helmet" data-slot="helmet" data-empty="🪖" onclick="openItemSheet('eq', 'helmet')" class="eq-tile" title="Sisak"></button>
-                <button id="eq-torso" data-slot="torso" data-empty="👕" onclick="openItemSheet('eq', 'torso')" class="eq-tile" title="Felső"></button>
-                <button id="eq-armor" data-slot="armor" data-empty="🦺" onclick="openItemSheet('eq', 'armor')" class="eq-tile" title="Mellény"></button>
-                <button id="eq-legs" data-slot="legs" data-empty="👖" onclick="openItemSheet('eq', 'legs')" class="eq-tile" title="Nadrág"></button>
-                <button id="eq-shoes" data-slot="shoes" data-empty="👞" onclick="openItemSheet('eq', 'shoes')" class="eq-tile" title="Cipő"></button>
-                <button id="eq-weapon" data-slot="weapon" data-empty="🔫" onclick="openItemSheet('eq', 'weapon')" class="eq-tile" title="Elsődleges fegyver"></button>
-                <button id="eq-secondary" data-slot="secondary" data-empty="🔫" onclick="openItemSheet('eq', 'secondary')" class="eq-tile" title="Másodlagos fegyver"></button>
-                <button id="eq-melee" data-slot="melee" data-empty="🔪" onclick="openItemSheet('eq', 'melee')" class="eq-tile" title="Közelharci fegyver"></button>
-                <button id="eq-backpack" data-slot="backpack" data-empty="🎒" onclick="openItemSheet('eq', 'backpack')" class="eq-tile" title="Hátizsák"></button>
-                <button id="eq-gloves" data-slot="gloves" data-empty="🧤" onclick="openItemSheet('eq', 'gloves')" class="eq-tile" title="Kesztyű"></button>
+            <div class="eq-doll" id="eq-doll">
+                <div class="eq-doll-fig" aria-hidden="true"></div>
+                <button id="eq-helmet" data-slot="helmet" data-empty="🪖" onclick="openItemSheet('eq', 'helmet')" class="eq-tile" style="position:absolute;left:43.3%;top:6.02%;width:14%" title="Sisak"></button>
+                <button id="eq-torso" data-slot="torso" data-empty="👕" onclick="openItemSheet('eq', 'torso')" class="eq-tile" style="position:absolute;left:43.3%;top:22.32%;width:14%" title="Felső"></button>
+                <button id="eq-armor" data-slot="armor" data-empty="🦺" onclick="openItemSheet('eq', 'armor')" class="eq-tile" style="position:absolute;left:43.3%;top:36.72%;width:14%" title="Mellény"></button>
+                <button id="eq-legs" data-slot="legs" data-empty="👖" onclick="openItemSheet('eq', 'legs')" class="eq-tile" style="position:absolute;left:43.3%;top:57.72%;width:14%" title="Nadrág"></button>
+                <button id="eq-shoes" data-slot="shoes" data-empty="👞" onclick="openItemSheet('eq', 'shoes')" class="eq-tile" style="position:absolute;left:43.3%;top:86.32%;width:14%" title="Cipő"></button>
+                <button id="eq-weapon" data-slot="weapon" data-empty="🔫" onclick="openItemSheet('eq', 'weapon')" class="eq-tile" style="position:absolute;left:23.5%;top:20.72%;width:14%" title="Elsődleges fegyver"></button>
+                <button id="eq-secondary" data-slot="secondary" data-empty="🔫" onclick="openItemSheet('eq', 'secondary')" class="eq-tile" style="position:absolute;left:33.0%;top:72.22%;width:14%" title="Másodlagos fegyver"></button>
+                <button id="eq-melee" data-slot="melee" data-empty="🔪" onclick="openItemSheet('eq', 'melee')" class="eq-tile" style="position:absolute;left:61.5%;top:48.02%;width:14%" title="Közelharci fegyver"></button>
+                <button id="eq-backpack" data-slot="backpack" data-empty="🎒" onclick="openItemSheet('eq', 'backpack')" class="eq-tile" style="position:absolute;left:62.5%;top:20.72%;width:14%" title="Hátizsák"></button>
+                <button id="eq-gloves" data-slot="gloves" data-empty="🧤" onclick="openItemSheet('eq', 'gloves')" class="eq-tile" style="position:absolute;left:25.2%;top:48.02%;width:14%" title="Kesztyű"></button>
             </div>
             <div id="eq-summary" class="eq-summary" style="display:flex;justify-content:center;gap:18px;margin-top:8px">
             </div>

@@ -47,6 +47,9 @@ function renderAdventModal() {
     else if (st.notStarted) head = `<div class="sg-adv-note">A naptár <b>december 1-jén</b> nyílik. Minden nap egy ablak, Mikuláskor és Szentestén különleges meglepetéssel.</div>`;
     else if (st.ended) head = '<div class="sg-adv-note">Az idei adventi naptár véget ért. Jövőre újra jön!</div>';
     else head = `<div class="sg-adv-note">Minden nap egy ablak. A kihagyottakat pótolhatod: <b>naponta egyet</b>, december 26-ig.${st.missed.length ? ` Pótolható: <b>${st.missed.length}</b>${st.catchupUsed ? ' (ma már pótoltál)' : ''}.` : ''}</div>`;
+    // a teljes naptár jutalma (v0.1.77)
+    const fullCos = window.SurvivalShop && SurvivalAdvent.COMPLETE_COSMETIC && SurvivalShop.BY_KEY[SurvivalAdvent.COMPLETE_COSMETIC];
+    if (fullCos && !st.ended) head += `<div class="sg-adv-note sg-adv-full">${adventCosmeticHtml(SurvivalAdvent.COMPLETE_COSMETIC)}<span>Nyisd ki mind a <b>24 ablakot</b>, és tiéd a legendás <b>„${escapeAttr(fullCos.name)}”</b> profilkeret! <b>${st.opened.length}/24</b></span></div>`;
 
     const tiles = SurvivalAdvent.DAYS.map(d => {
         const isOpened = opened.has(d.day);

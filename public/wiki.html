@@ -312,7 +312,7 @@ const GUIDES = [
     <h2>🎯 Vérdíj</h2>
     <p>Egy <b>bandita</b> profilján a <b>VÉRDÍJ</b> gombbal pénzt tűzhetsz ki a fejére (1 000 – 1 000 000 Ft). Többen is rakhatnak rá, összeadódik. <b>Aki legyőzi, megkapja az egészet.</b> A vérdíj akkor is rajta marad, ha már nem bandita, amíg valaki le nem győzi.</p>
     <h2>🛡 Biztonságos zóna</h2>
-    <p>A bankok és a kereskedők körül 75 méteren belül <b>nem lehet támadni</b>. A térképen zöld szaggatott kör mutatja.</p>
+    <p>A bankok és a kereskedők körül 120 méteren belül <b>nem lehet támadni</b>. A térképen zöld szaggatott kör mutatja.</p>
     <h2>🤝 Csere játékosok között</h2>
     <p>Ha egy másik túlélő 50 méteren belül van, nyomd hosszan a jelére, és válaszd a <b>Csere</b> gombot. Ha elfogadja, mindketten kiválasztjátok, mit adtok (tárgyat és készpénzt), és látjátok a másik ajánlatát. A csere csak akkor történik meg, ha <b>mindketten a KÉSZ gombot nyomjátok</b>. Ha bárki módosít, mindkettőtöknek újra jóvá kell hagynia.</p>` },
   { slug: 'mozgas', title: 'Mozgás, GPS és XP', group: 'Útmutatók', render: () => `
@@ -611,7 +611,7 @@ const GUIDES = [
     <h2>🤝 Hozd a barátod</h2>
     <ul><li>A Meghívás fülön megtalálod a saját linkedet. Küldd el Messengeren, WhatsAppon, Viberen vagy bárhol.</li>
       <li>Aki a linkeddel regisztrál, automatikusan a barátod lesz. Ha eléri az <b>5. szintet</b>: te <b>+300 XP-t és 30 000 Ft-ot</b>, ő <b>+150 XP-t és 20 000 Ft-ot</b> kap.</li>
-      <li>Címek (Menü → Gyűjteményem): 1 sikeres meghívás <b>„Toborzó”</b>, 3 <b>„Hírnök”</b>, 5 <b>„Csapatvezér”</b>, 10 <b>„A Zóna Hangja”</b>.</li>
+      <li>Címek (Profil → Profil szerkesztése, vagy Menü → Gyűjteményem): 1 sikeres meghívás <b>„Toborzó”</b>, 3 <b>„Hírnök”</b>, 5 <b>„Csapatvezér”</b>, 10 <b>„A Zóna Hangja”</b>.</li>
       <li>A Fagyos Csend alatt (január 6-ig) minden sikeres meghívásért mindkettőtöknek egy <b>Téli Láda</b> is jár.</li></ul>
     <h2>📸 Megosztás és közösségi oldalak</h2>
     <ul><li>A Megosztás fülön a játék elkészíti a <b>túlélőkártyádat</b> (szint, megtett km, felfedezett területek, legyőzött ellenségek, szezonpont), rajta a meghívó linkeddel. A telefonod megosztás menüjével Facebookra, Instagramra, TikTokra, Discordra vagy bárhová elküldheted.</li>
@@ -640,7 +640,7 @@ const GUIDES = [
     <p>December 1-jétől a Zónában is beköszönt a tél. Az esemény részei: <b>adventi naptár</b>, <b>karácsonyfák minden településen</b> díszgyűjtéssel, <b>szerencsekerék</b>, <b>hétvégi ajándékláda-keresés</b> és a <b>Fagyos szett</b>.</p>
     <div class="box tip"><b>Vigyázz magadra!</b> Decemberben korán sötétedik, és csúszósak az utak. A fák és az ajándékok mindig közterületen vannak – magánterületre soha ne menj be értük.</div>
     <h2>🗓 Adventi naptár (dec. 1–24.)</h2>
-    <p>Minden nap egy ablak nyílik (a Küldetés gomb alatt). A kihagyott ablakot pótolhatod: <b>naponta egyet, ${A.CATCHUP_UNTIL.slice(5).replace('-', '. ')}.-ig</b>. A 6. (Mikulás) és a 24. (Szenteste) ablakban csak itt megszerezhető kinézet is van. Ha nincs nálad hely, a menedéked raktárába kerül; ha az sincs, az ablak megvár.</p>
+    <p>Minden nap egy ablak nyílik (a Küldetés gomb alatt). A kihagyott ablakot pótolhatod: <b>naponta egyet, ${A.CATCHUP_UNTIL.slice(5).replace('-', '. ')}.-ig</b>. A 6. (Mikulás) ablakban csak itt megszerezhető cím van, Szenteste ritka tárgyak várnak. Aki mind a 24 ablakot kinyitja, a legendás „Fagyos Csend 2026” profilkeretet kapja. Ha nincs nálad hely, a menedéked raktárába kerül; ha az sincs, az ablak megvár.</p>
     <h2>🎄 Karácsonyfák (dec. 6. – jan. 6.)</h2>
     <p>Minden településen (városban, faluban, városrészben) áll egy közös karácsonyfa a térképen, a <b>városháza vagy a polgármesteri hivatal előtt</b>. Ahol ilyen nincs a térképen, a <b>főtéren</b>, és ha az sincs jelölve, a település közepén. A díszeidet a fa <b>${Wi.RANGE_METERS} méteres körzetében</b> akaszthatod fel. Minden dísz pontot ad a településed fájának – a fa a pontoktól függően <b>üres → félig díszített → teljesen feldíszített</b> lesz –, és neked <b>+1 pörgetést</b> a szerencsekeréken. A fa ablakában látod, kik díszítették a legtöbbet, és az ország legszebb fáit is.</p>
     <div class="tbl"><table><tr><th>Dísz</th><th>Ritkaság</th><th>Pont</th></tr>${orn.map(([k, it]) => `<tr><td>${itemLink(k)}</td><td>${rar[it.ornament.rarity]}</td><td class="n">${it.ornament.points}</td></tr>`).join('')}</table></div>

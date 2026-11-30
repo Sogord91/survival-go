@@ -858,6 +858,30 @@ function setup(c) {
             recentLearns: learns.slice(0, 40).map(e => ({ t: e.t, user: e.user, ...(e.data || {}) }))
         });
     }, 'events');
+    // MEGHÍVÁSOK (v0.1.77): ki kit hívott meg, ki érte el az 5. szintet, gyanús sorozatok
+    route('get', '/api/admin/referrals', async (req, res) => {
+        const now = Date.now(), REF_LEVEL = 5;
+        const invited = await PlayerModel.find({ refBy: { $ne: null } }, { username: 1, refBy: 1, refRewarded: 1, 'playerData.level': 1, 'playerData.lastSeen': 1 }).lean();
+        const byInv = {};
+        const rows = invited.map(u => {
+            const reg = regTime(u), lvl = (u.playerData && u.playerData.level) || 1, seen = (u.playerData && u.playerData.lastSeen) || 0;
+            const r = { name: u.username, by: u.refBy, reg, level: lvl, seen, done: !!u.refRewarded || lvl >= REF_LEVEL };
+            r.stuck = !r.done && now - Math.max(reg, seen) > 3 * 86400000; // 3 napja nem játszik és nincs meg az 5. szint
+            (byInv[r.by] = byInv[r.by] || []).push(r);
+            return r;
+        });
+        // gyors sorozat: ugyanattól a meghívótól 10 percen belül több regisztráció (lehet több saját fiók)
+        Object.values(byInv).forEach(list => { list.sort((a, b) => a.reg - b.reg); for (let i = 1; i < list.length; i++) if (list[i].reg && list[i].reg - list[i - 1].reg < 10 * 60000) { list[i].burst = true; list[i - 1].burst = true; } });
+        const inviters = Object.entries(byInv).map(([name, list]) => ({ name, staff: isStaffName(name), joined: list.length, done: list.filter(r => r.done).length,
+            stuck: list.filter(r => r.stuck).length, burst: list.filter(r => r.burst).length, last: Math.max(...list.map(r => r.reg)) }))
+            .sort((a, b) => b.done - a.done || b.joined - a.joined);
+        const dayKey = (t) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+        const days = []; for (let i = 13; i >= 0; i--) days.push(dayKey(now - i * 86400000));
+        const perDay = days.map(k => ({ day: k, n: rows.filter(r => r.reg && dayKey(r.reg) === k).length }));
+        const total = await PlayerModel.countDocuments({});
+        res.json({ success: true, level: REF_LEVEL, total, joined: rows.length, done: rows.filter(r => r.done).length, inviters, perDay,
+            recent: rows.sort((a, b) => b.reg - a.reg).slice(0, 200) });
+    }, 'events');
     // Szezon: a mostani állás (első 10) és a lezárt hónapok nyertesei; kézi lezárás (ha az automatikus valamiért elmaradt)
     route('get', '/api/admin/season', async (req, res) => {
         res.json({ success: true, ...(await ctx.season.status()) });

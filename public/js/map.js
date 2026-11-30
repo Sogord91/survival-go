@@ -428,7 +428,7 @@ function refreshMapMarkers() {
             marker.on('click', () => { if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return; interactWithBuilding(obj); });
             // bank és kereskedő körül biztonságos zóna: zöld szaggatott kör (v0.1.67)
             if (SurvivalBuildings.isBank(bData.type) || SurvivalBuildings.traderAt(bData)) {
-                obj.zone = L.circle([bData.lat, bData.lng], { pane: safeZonePane(), radius: SurvivalBuildings.SERVICE_ZONE_METERS || 75, color: '#b8f08a', opacity: 0.95, weight: 3, dashArray: '10 7', fillColor: '#7fd65a', fillOpacity: 0.16, interactive: false, className: 'sg-safe-ring' }).addTo(map); // v0.1.74: a jelölők fölött, halványzöld belsővel
+                obj.zone = L.circle([bData.lat, bData.lng], { pane: safeZonePane(), radius: SurvivalBuildings.SERVICE_ZONE_METERS || 120, color: '#b8f08a', opacity: 0.95, weight: 3, dashArray: '10 7', fillColor: '#7fd65a', fillOpacity: 0.16, interactive: false, className: 'sg-safe-ring' }).addTo(map); // v0.1.74: a jelölők fölött, halványzöld belsővel
             }
             markerById.set(bData.id, obj);
         } else if (obj.state !== state) {

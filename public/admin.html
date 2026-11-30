@@ -117,6 +117,7 @@ body.embed header h1 { font-size: 15px; }
   <button data-t="evt" data-perm="events">EVENTEK</button>
   <button data-t="win" data-perm="events">❄ FAGYOS CSEND</button>
   <button data-t="prog" data-perm="events">⭐ FEJLŐDÉS</button>
+  <button data-t="ref" data-perm="events">🤝 MEGHÍVÁSOK</button>
   <button data-t="teams">🏕 CSAPATOK</button>
   <button data-t="qr" data-perm="events">📮 QR</button>
   <button data-t="part" data-perm="partners">PARTNEREK</button>
@@ -293,6 +294,20 @@ body.embed header h1 { font-size: 15px; }
         <p class="muted">Automatikusan is lezárul (óránként ellenőrzi). Csak az első 2027. januári szezontól jár jutalom.</p></div>
       <div class="card"><h3>Legutóbbi újraosztások</h3><div id="prog-respec"></div></div>
       <div class="card"><h3>Legutóbbi képességválasztások</h3><div id="prog-learn"></div></div>
+    </div>
+  </section>
+
+  <!-- MEGHÍVÁSOK (v0.1.77): ki kit hívott meg -->
+  <section class="tab" id="t-ref">
+    <div class="row" style="margin-bottom:8px"><button class="btn ghost" onclick="loadRefs()">↻ FRISSÍTÉS</button><span class="muted" id="ref-asof"></span></div>
+    <div class="grid cards" id="ref-kpis"></div>
+    <div class="grid two" style="margin-top:10px">
+      <div class="card"><h3>Meghívók (ki hány embert hozott)</h3><div class="tblwrap" id="ref-inv"></div>
+        <p class="muted">Sikeres: a meghívott elérte az 5. szintet, ezért járt a jutalom. Elakadt: 3 napja nem játszik, és nincs meg az 5. szint. Sárga: 10 percen belül több regisztráció ugyanattól a meghívótól, ez lehet több saját fiók. A gyanú nem bizonyíték, nézd meg a játékost.</p></div>
+      <div class="card"><h3>Új meghívottak naponta (14 nap)</h3><div id="ref-days"></div></div>
+      <div class="card" style="grid-column:1/-1"><h3>Ki kit hívott meg (legújabb elöl)</h3>
+        <div class="row" style="margin-bottom:6px"><input id="ref-q" placeholder="Keresés névre (meghívó vagy meghívott)" oninput="renderRefs()" style="flex:1"></div>
+        <div class="tblwrap" id="ref-list"></div></div>
     </div>
   </section>
 
@@ -488,6 +503,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'win') loadWinter();
   if (curTab === 'prog') { loadProgress(); loadSeasonAdmin(); loadGamePrices(); }
   if (curTab === 'teams') loadTeams();
+  if (curTab === 'ref') loadRefs();
   if (curTab === 'qr') loadQr();
   if (curTab === 'part') loadPartners();
   if (curTab === 'pvp') loadPvp();
@@ -950,6 +966,34 @@ const hbar = (label, n, max, extra, color) => `<div style="display:grid;grid-tem
   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span>
   <span style="background:rgba(255,255,255,.06);height:12px;overflow:hidden"><i style="display:block;height:100%;width:${max ? Math.min(100, Math.max(0, Math.round(n / max * 100))) : 0}%;background:${color || 'var(--green)'}"></i></span>
   <span style="text-align:right;white-space:nowrap">${extra}</span></div>`;
+// ===== MEGHÍVÁSOK (v0.1.77) =====
+let REFS = null;
+async function loadRefs() {
+  const d = await api('/api/admin/referrals', { quiet: true });
+  if (!d || !d.success) return;
+  REFS = d; $('ref-asof').textContent = ' Frissítve: ' + new Date().toLocaleTimeString('hu-HU');
+  const k = (label, v, sub) => `<div class="card kpi"><h3>${label}</h3><div class="v">${v}</div><div class="s">${sub || ''}</div></div>`;
+  const week = d.perDay.slice(-7).reduce((s, x) => s + x.n, 0);
+  $('ref-kpis').innerHTML = k('Meghívással jött', fmt(d.joined), `az összes ${fmt(d.total)} fiókból (${d.total ? Math.round(d.joined / d.total * 100) : 0}%)`)
+    + k('Sikeres meghívás', fmt(d.done), `elérte az ${d.level}. szintet (${d.joined ? Math.round(d.done / d.joined * 100) : 0}%)`)
+    + k('Meghívók', fmt(d.inviters.length), 'legalább egy embert hoztak') + k('Elmúlt 7 nap', fmt(week), 'új meghívott');
+  const pill = (n, cls, t) => n ? `<span class="pill ${cls}" title="${t}">${n}</span>` : '<span class="muted">–</span>';
+  $('ref-inv').innerHTML = !d.inviters.length ? '<p class="muted">Még senki nem jött meghívóval.</p>' :
+    '<table><tr><th></th><th>Meghívó</th><th class="n">Hozott</th><th class="n">Sikeres</th><th class="n">Elakadt</th><th class="n">Gyanús</th><th class="n">Utolsó</th></tr>' +
+    d.inviters.map((r, i) => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td class="n">${i + 1}.</td><td>${esc(r.name)}${r.staff ? ' <span class="muted">(stáb)</span>' : ''}</td><td class="n">${r.joined}</td><td class="n"><b style="color:var(--gold)">${r.done}</b></td><td class="n">${pill(r.stuck, '', 'elakadt')}</td><td class="n">${pill(r.burst, 'warn', 'gyors sorozat')}</td><td class="n">${ago(r.last)}</td></tr>`).join('') + '</table>';
+  const max = Math.max(1, ...d.perDay.map(x => x.n));
+  $('ref-days').innerHTML = d.perDay.map(x => `<div class="row" style="gap:6px;font-size:12px"><span style="width:44px" class="muted">${x.day.slice(5).replace('-', '.')}.</span><span style="flex:1;background:rgba(255,255,255,.05)"><span style="display:block;height:12px;width:${x.n / max * 100}%;background:var(--gold)"></span></span><span style="width:24px;text-align:right">${x.n}</span></div>`).join('');
+  renderRefs();
+}
+function renderRefs() {
+  if (!REFS) return;
+  const q = ($('ref-q').value || '').toLowerCase().trim();
+  const rows = REFS.recent.filter(r => !q || r.name.toLowerCase().includes(q) || r.by.toLowerCase().includes(q));
+  $('ref-list').innerHTML = !rows.length ? '<p class="muted">Nincs találat.</p>' :
+    '<table><tr><th>Meghívó</th><th></th><th>Meghívott</th><th class="n">Szint</th><th>Állapot</th><th class="n">Regisztrált</th><th class="n">Utoljára</th></tr>' +
+    rows.map(r => `<tr${r.burst ? ' style="background:rgba(220,180,40,.12)"' : ''}><td class="click" onclick="openPlayer('${esc(r.by)}')"><b>${esc(r.by)}</b></td><td class="muted">→</td><td class="click" onclick="openPlayer('${esc(r.name)}')">${esc(r.name)}</td><td class="n">${r.level}</td>
+      <td>${r.done ? '<span class="pill on">sikeres</span>' : r.stuck ? '<span class="pill red">elakadt</span>' : '<span class="pill">úton</span>'}${r.burst ? ' <span class="pill gold">gyors sorozat</span>' : ''}</td><td class="n">${r.reg ? dt(r.reg).slice(0, 16) : '–'}</td><td class="n">${ago(r.seen)}</td></tr>`).join('') + '</table>';
+}
 async function loadProgress() {
   const d = await api('/api/admin/progress', { quiet: true });
   if (!d || !d.success) return;

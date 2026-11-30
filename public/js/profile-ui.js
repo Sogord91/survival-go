@@ -34,7 +34,7 @@ function profNum(v, unit) {
 function profAvatarHtml(d, size) {
     const Sh = window.SurvivalShop && SurvivalShop.BY_KEY, fr = Sh && d.frame && Sh[d.frame];
     const ring = fr ? fr.color : 'rgba(232,195,90,.85)';
-    return `<div class="sg-pf-av" style="width:${size}px;height:${size}px;--ring:${ring}"><img src="/images/avatars/${pE(d.avatar)}" alt="" onerror="this.src='/images/avatars/avatar1.png'">
+    return `<div class="sg-pf-av${fr ? ` cos-${fr.key}` : ''}" style="width:${size}px;height:${size}px;--ring:${ring}"><img src="/images/avatars/${pE(d.avatar)}" alt="" onerror="this.src='/images/avatars/avatar1.png'">
         ${typeof rankPatchSvg === 'function' ? `<span class="sg-pf-rank">${rankPatchSvg(rankIndexForLevel(d.level))}</span>` : ''}
         ${(profEdit ? profEdit.badge : d.profile.badge) ? `<span class="sg-pf-badge">${profEdit ? profEdit.badge : d.profile.badge}</span>` : ''}</div>`;
 }
@@ -107,7 +107,29 @@ function profReport() {
 }
 
 // ---------- szerkesztés (saját profil) ----------
-function profStartEdit() { profEdit = JSON.parse(JSON.stringify(profData.profile)); profRender(); }
+function profStartEdit() { profEdit = JSON.parse(JSON.stringify(profData.profile)); if (typeof socket !== 'undefined') socket.emit('premium_state'); profRender(); }
+// keret és cím felvétele a profilból (v0.1.78): azonnal felkerül, a Gyűjteményem ablakkal közös
+function profEquip(kind, key) {
+    const bio = document.getElementById('pf-bio'); if (bio && profEdit) profEdit.bio = bio.value;
+    socket.emit('premium_equip', { kind, key });
+    if (profData) profData[kind] = key;
+    const b = document.getElementById('profile-body'), y = b ? b.scrollTop : 0; profRender(); if (b) b.scrollTop = y;
+}
+function profCosmeticsHtml() {
+    const Sh = window.SurvivalShop; if (!Sh || typeof premium === 'undefined') return '';
+    const owned = (premium.owned || []).map(k => Sh.BY_KEY[k]).filter(Boolean);
+    const frames = owned.filter(c => c.kind === 'frame'), titles = owned.filter(c => c.kind === 'title');
+    const curF = premium.frame || '', curT = premium.title || '';
+    const none = (kind, on) => `<button class="sg-pf-cos none${on ? ' on' : ''}" onclick="profEquip('${kind}','')"><i class="sg-pf-cos-ring" style="--cc:#555"></i><span>Nincs</span></button>`;
+    const fHtml = frames.length
+        ? `<div class="sg-pf-cosgrid">${none('frame', !curF)}${frames.map(c => `<button class="sg-pf-cos r-${c.rarity}${curF === c.key ? ' on' : ''}" onclick="profEquip('frame','${c.key}')"><i class="sg-pf-cos-ring cos-${c.key}${c.glow ? ' glow' : ''}" style="--cc:${c.color}"></i><span>${pE(c.name)}</span></button>`).join('')}</div>`
+        : '<p class="sg-so-muted">Még nincs kereted. Az adventi naptárban, a szerencsekeréken, ládákból és a szezonjutalmakból szerezhetsz.</p>';
+    const tHtml = titles.length
+        ? `<div class="sg-pf-titles"><button class="${!curT ? 'on' : ''}" onclick="profEquip('title','')">Nincs</button>${titles.map(c => `<button class="${curT === c.key ? 'on' : ''}" style="--cc:${c.color}" onclick="profEquip('title','${c.key}')">„${pE(c.name)}”</button>`).join('')}</div>`
+        : '<p class="sg-so-muted">Még nincs címed. Eseményekből, gyűjteményekből és meghívásokért kaphatsz.</p>';
+    return `<label>KERET AZ AVATARON <small>(koppintásra azonnal felkerül)</small></label>${fHtml}
+        <label>CÍM A NEVED ALATT</label>${tHtml}`;
+}
 function profPick(k, v) {
     const bio = document.getElementById('pf-bio'); if (bio) profEdit.bio = bio.value;
     if (k === 'show') {
@@ -119,6 +141,7 @@ function profPick(k, v) {
 function profEditHtml() {
     const S = PR(), e = profEdit;
     return `<div class="sg-pf-edit">
+        ${profCosmeticsHtml()}
         <label>BEMUTATKOZÁS <small>(${S.BIO_MAX} karakter)</small></label>
         <textarea id="pf-bio" maxlength="${S.BIO_MAX}" rows="3" placeholder="Pl. Esti sétáló Érdről. Keress a csapatkeresőben: [MAFŐ]!">${pE(e.bio)}</textarea>
         <label>SZALAG SZÍNE</label><div class="sg-tm-pick"><div>${S.COLORS.map(c => `<button class="col${e.color === c ? ' on' : ''}" style="background:${c}" onclick="profPick('color','${c}')"></button>`).join('')}</div></div>
@@ -206,6 +229,14 @@ socket.on('profile_data', (d) => {
     if (profLoading && d.name.toLowerCase() !== profLoading.toLowerCase() && (!profData || profData.name !== d.name)) return;
     profData = d; profLoading = d.name;
     if (!profEdit) profRender();
+});
+socket.on('premium_state', (d) => { // a keret/cím változása a profilban is látsszon (v0.1.78)
+    if (!d || !profData || !profData.me) return;
+    profData.frame = d.frame || ''; profData.title = d.title || '';
+    if (profEdit && !document.getElementById('profile-modal').classList.contains('hidden')) {
+        const bio = document.getElementById('pf-bio'); if (bio) profEdit.bio = bio.value;
+        const b = document.getElementById('profile-body'), y = b.scrollTop; profRender(); b.scrollTop = y;
+    }
 });
 socket.on('profile_saved', (d) => {
     if (!d) return;

@@ -299,7 +299,7 @@
     function traderAt(b) { return !!(b && b.id && TRADER_CHANCE[b.type] && idHash(b.id + ':trader') % 100 < TRADER_CHANCE[b.type]); }
     function isBank(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].bank); }
     function isHospital(type) { return type === 'Kórház'; } // orvos (v0.1.57)
-    const SERVICE_ZONE_METERS = 75; // a bank és a kereskedő körül biztonságos zóna (nincs PvP)
+    const SERVICE_ZONE_METERS = 120; // a bank és a kereskedő körül biztonságos zóna (nincs PvP)
     function stationsAt(b) {
         if (!b || !b.id) return [];
         return stationsOf(b.type).filter(s => idHash(b.id + ':' + s) % 100 < (STATION_CHANCE[s] || 0));

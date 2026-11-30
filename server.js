@@ -3621,12 +3621,15 @@ io.on('connection', (socket) => {
             if (reward.money) p.money += reward.money;
             const levels = grantXp(p, reward.xp);
             p.advent = { opened: [...adv.opened, day].sort((x, y) => x - y), catchupDay: chk.catchup ? SurvivalAdvent.dayKey(now) : adv.catchupDay, test: test || adv.test };
+            // teljes naptár: mind a 24 ablak nyitva → a legendás keret (v0.1.77)
+            const complete = new Set(p.advent.opened).size >= SurvivalAdvent.DAYS_TOTAL;
+            const cosKey = reward.cosmetic || (complete ? SurvivalAdvent.COMPLETE_COSMETIC : null);
             if (!chk.catchup) questEvent(p, username, 'advent', null, qFlags()); // napi küldetés: a mai ablak
             const names = reward.items.map(r => `${r.count > 1 ? r.count + ' ' : ''}${itemDatabase[r.key].name}`).join(', ');
             const stashNote = placed.toStash.length ? ` (Nem fért el nálad, a menedéked raktárába került: ${placed.toStash.map(r => itemDatabase[r.key].name).join(', ')}.)` : '';
-            const cos = reward.cosmetic && SurvivalShop.BY_KEY[reward.cosmetic];
-            return { leveledUp: levels > 0, message: `Adventi naptár, ${day}. ablak${chk.catchup ? ' (pótlás)' : ''}: ${names}${reward.money ? `, +${ftx(reward.money)}` : ''}, +${reward.xp} XP${cos ? `, és a(z) „${cos.name}” ${cos.kind === 'frame' ? 'keret' : 'cím'}` : ''}!${stashNote}`,
-                payload: { day, items: reward.items, xp: reward.xp, money: reward.money || 0, cosmetic: reward.cosmetic || null, toStash: placed.toStash.map(r => r.key) } };
+            const cos = cosKey && SurvivalShop.BY_KEY[cosKey];
+            return { leveledUp: levels > 0, message: `Adventi naptár, ${day}. ablak${chk.catchup ? ' (pótlás)' : ''}: ${names}${reward.money ? `, +${ftx(reward.money)}` : ''}, +${reward.xp} XP${cos ? `, és a(z) „${cos.name}” ${cos.kind === 'frame' ? 'keret' : 'cím'}` : ''}!${complete && !reward.cosmetic ? ' Mind a 24 ablakot kinyitottad, gratulálunk!' : ''}${stashNote}`,
+                payload: { day, items: reward.items, xp: reward.xp, money: reward.money || 0, cosmetic: cosKey, complete, toStash: placed.toStash.map(r => r.key) } };
         })).then(async (r) => {
             if (r && !r.result.error && r.result.payload && r.result.payload.cosmetic && premiumHooks && premiumHooks.grantCosmetic) {
                 await premiumHooks.grantCosmetic(username, r.result.payload.cosmetic).catch(logError('Hiba az adventi kinézetnél:'));
