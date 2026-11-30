@@ -2,6 +2,12 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.76', date: '2026-11-30', title: 'Hozd a barátaidat a Fagyos Csendbe!', items: [
+            'Január 6-ig minden sikeres meghívásért (a barátod a linkeddel regisztrál és eléri az 5. szintet) mindkettőtöknek egy Téli Láda is jár a pénz és az XP mellé.',
+            'Új címek a meghívásokért: 3 barát után „Hírnök”, 10 után a legendás „A Zóna Hangja”.',
+            'Új plakát a Megosztás fülön: oszd meg a Fagyos Csendet a meghívó linkeddel, egyszer +300 XP és 30 000 Ft jár érte.',
+            'A Küldetés ablakban új kártya visz egyenesen a meghívó linkedhez.'
+        ] },
         { v: '0.1.75', date: '2026-11-30', title: 'Téli gyűjtemény: hógömbök és régi képeslapok', items: [
             'A Fagyos Csend alatt átkutatáskor hógömböket (12 féle) és régi karácsonyi képeslapokat (8 darab) találhatsz, mindegyiken egy magyar nevezetesség: Országház, Lánchíd, Egri vár, Hollókő, Tihany, Szent Korona és még sok más. Nyisd meg őket, és nagyban is láthatod a téli képüket!',
             'Tedd őket a gyűjtőlapodra: a Küldetés ablakban a Gyűjtemény kártya alatt látod a polcot.',

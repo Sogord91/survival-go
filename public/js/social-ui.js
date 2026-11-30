@@ -103,10 +103,18 @@ function inviteHtml(st) {
     const r = st.ref || {};
     return `<div class="sg-so-card"><b>🤝 Hozd a barátod!</b>
         <p>Küldd el a saját linkedet. Aki ezzel regisztrál, automatikusan a barátod lesz, és ha eléri a <b>${r.level}. szintet</b>:</p>
-        <ul><li>te kapsz <b>+${r.rewardInviter.xp} XP-t és ${ftx(r.rewardInviter.money)}-ot</b>,</li><li>ő kap <b>+${r.rewardNew.xp} XP-t és ${ftx(r.rewardNew.money)}-ot</b>,</li><li>az első sikeres meghívásért a <b>„Toborzó”</b>, az ötödikért a <b>„Csapatvezér”</b> címet.</li></ul>
+        <ul><li>te kapsz <b>+${r.rewardInviter.xp} XP-t és ${ftx(r.rewardInviter.money)}-ot</b>${st.refWinter ? ' <b>és egy Téli Ládát</b>' : ''},</li><li>ő kap <b>+${r.rewardNew.xp} XP-t és ${ftx(r.rewardNew.money)}-ot</b>${st.refWinter ? ' <b>és egy Téli Ládát</b>' : ''},</li><li>címeket: 1 meghívás <b>„Toborzó”</b>, 3 <b>„Hírnök”</b>, 5 <b>„Csapatvezér”</b>, 10 <b>„A Zóna Hangja”</b>.</li></ul>
+        ${st.refWinter ? '<p class="sg-so-camp-note">❄ Fagyos Csend bónusz január 6-ig: minden sikeres meghívásért mindkettőtöknek Téli Láda jár!</p>' : ''}
         <div class="sg-so-link"><input readonly value="${sEsc(r.link || '')}" onclick="this.select()"><button onclick="socialCopyLink()">MÁSOL</button></div>
         <button class="ok wide" onclick="socialShareLink()">📤 LINK KÜLDÉSE (Messenger, WhatsApp, Viber…)</button>
         <p class="sg-so-muted">Eddig ${r.joined} túlélő regisztrált a linkeddel, ebből ${r.done} érte el az ${r.level}. szintet.</p></div>`;
+}
+// kártya a Küldetés ablakban (v0.1.76): hívd meg a barátaidat
+function inviteCardHtml() {
+    const st = socialState; if (!st || !st.ref) return '';
+    const r = st.ref;
+    return `<button class="sg-adv-card${st.refWinter ? ' hot' : ''}" onclick="document.getElementById('quest-modal').classList.add('hidden');openSocial('invite')"><span class="sg-adv-card-ic">🤝</span>
+        <span><b>HÍVD MEG A BARÁTAIDAT</b><small>${st.refWinter ? 'Fagyos Csend bónusz: mindkettőtöknek Téli Láda jár!' : `Mindketten jutalmat kaptok · eddig ${r.done || 0} sikeres meghívás`}</small></span><span class="sg-adv-card-go">›</span></button>`;
 }
 function socialCopyLink() {
     const l = socialState && socialState.ref && socialState.ref.link; if (!l) return;
@@ -114,7 +122,9 @@ function socialCopyLink() {
 }
 function socialShareLink() {
     const l = socialState && socialState.ref && socialState.ref.link; if (!l) return;
-    const text = 'Gyere te is a Zónába! A Survival GO ingyenes GPS-túlélőjáték, a pálya a te utcád. Ezzel a linkkel mindketten jutalmat kapunk:';
+    const text = socialState.refWinter
+        ? 'Gyere te is a Zónába! A Survival GO ingyenes GPS-túlélőjáték, a pálya a te utcád, és most tart a Fagyos Csend: adventi naptár, hógömbök, karácsonyfák. Ezzel a linkkel mindketten jutalmat kapunk, még egy Téli Ládát is:'
+        : 'Gyere te is a Zónába! A Survival GO ingyenes GPS-túlélőjáték, a pálya a te utcád. Ezzel a linkkel mindketten jutalmat kapunk:';
     if (navigator.share) navigator.share({ title: 'Survival GO', text, url: l }).catch(() => { }); else socialCopyLink();
 }
 
@@ -122,8 +132,8 @@ function socialShareLink() {
 function shareHtml(st) {
     const sr = st.share || {}, rw = st.socialReward || {};
     const cp = st.campaign;
-    let h = cp ? `<div class="sg-so-card sg-so-camp"><b>📣 Oszd meg a nagy frissítést!</b><img src="${cp.img}" alt="Survival GO – nagy frissítés" class="sg-so-camp-img">
-        <p>${cp.done ? '✓ A kampányjutalmat már megkaptad – de oszd meg bátran újra!' : `Oszd meg a frissítés plakátját a meghívó linkeddel, és egyszer <b>+${cp.reward.xp} XP és ${ftx(cp.reward.money)}</b> jár. Aki a linkeddel regisztrál, az is jutalmat kap, és te is.`} <small>A Fagyos Csendig (${cp.until.slice(5).replace('-', '.')}.-ig).</small></p>
+    let h = cp ? `<div class="sg-so-card sg-so-camp"><b>📣 ${sEsc(cp.title || 'Oszd meg!')}</b><img src="${cp.img}" alt="Survival GO" class="sg-so-camp-img">
+        <p>${cp.done ? '✓ A kampányjutalmat már megkaptad – de oszd meg bátran újra!' : `Oszd meg a plakátot a meghívó linkeddel, és egyszer <b>+${cp.reward.xp} XP és ${ftx(cp.reward.money)}</b> jár. Aki a linkeddel regisztrál, az is jutalmat kap, és te is.`} <small>${cp.until === '2027-01-06' ? 'Január 6-ig.' : `${cp.until.slice(5).replace('-', '.')}.-ig.`}</small></p>
         <button class="ok wide" onclick="socialShareCampaign()">📤 PLAKÁT MEGOSZTÁSA</button></div>` : '';
     h += `<div class="sg-so-card"><b>📸 Ossz meg egy képet!</b><p>A játék elkészíti a túlélőkártyádat (szint, megtett km, felfedezett területek, szezonpont), rajta a meghívó linkeddel. ${sr.done ? '✓ A mai megosztási jutalmat már megkaptad.' : `Naponta az első megosztásért <b>+${sr.reward.xp} XP és ${ftx(sr.reward.money)}</b> jár.`}</p>
         <div id="so-card-prev" class="sg-so-prev"></div>
@@ -131,7 +141,7 @@ function shareHtml(st) {
         <small class="sg-so-muted">Facebook, Instagram, TikTok, Discord, Messenger – a telefonod megosztás menüjében választhatsz.</small></div>`;
     const pl = st.platforms || [];
     if (pl.length) {
-        h += `<div class="sg-so-h">KÖVESS MINKET</div><p class="sg-so-muted">Nézz be hozzánk, és platformonként egyszer <b>+${rw.xp} XP és ${ftx(rw.money)}</b> jár. (Nyisd meg, nézz körül, aztán gyere vissza a JUTALOM gombért.)</p>`;
+        h += `<div class="sg-so-h">KÖVESS MINKET</div><p class="sg-so-muted">Nézz be hozzánk, és platformonként egyszer <b>+${rw.xp} XP és ${ftx(rw.money)}</b> jár. (Nyisd meg, nézz körül, aztán gyere vissza a JUTALOM gombért.) Ha tetszik, kövesd az oldalt, és oszd meg a posztjainkat a barátaiddal: így értesülsz elsőként az eseményekről és a nyereményjátékokról.</p>`;
         h += pl.map(p => `<div class="sg-so-row"><span class="sg-so-pl">${p.icon}</span><b>${sEsc(p.name)}</b><span class="sg-so-sp"></span>
             ${p.claimed ? '<small class="sg-so-muted">✓ megkaptad</small>' : `<button onclick="socialVisit('${p.key}','${sJs(p.url)}')">MEGNYITOM</button><button class="ok" onclick="socket.emit('social_claim',{key:'${p.key}'})">JUTALOM</button>`}</div>`).join('');
     }
@@ -211,13 +221,13 @@ async function socialShareCampaign() {
     const link = (socialState.ref && socialState.ref.link) || 'https://survivalgo.hu';
     const text = `${cp.text} ${link}`;
     let blob = null; try { blob = await (await fetch(cp.img)).blob(); } catch (e) { /* */ }
-    const file = blob ? new File([blob], 'survivalgo-frissites.jpg', { type: 'image/jpeg' }) : null;
+    const file = blob ? new File([blob], cp.file || 'survivalgo.jpg', { type: 'image/jpeg' }) : null;
     try {
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, title: 'Survival GO' }); socket.emit('share_done', { kind: 'campaign' }); return; }
         if (navigator.share) { await navigator.share({ title: 'Survival GO', text, url: link }); socket.emit('share_done', { kind: 'campaign' }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
     // számítógépen: a kép letöltődik, a szöveg a vágólapra kerül
-    if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'survivalgo-frissites.jpg'; document.body.appendChild(a); a.click(); a.remove(); }
+    if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = cp.file || 'survivalgo.jpg'; document.body.appendChild(a); a.click(); a.remove(); }
     try { await navigator.clipboard.writeText(text); } catch (e) { /* */ }
     logMessage('📣 A plakát letöltve, a szöveg a linkeddel a vágólapon – oszd meg bárhol!');
     socket.emit('share_done', { kind: 'campaign' });

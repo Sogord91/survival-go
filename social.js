@@ -8,15 +8,18 @@ const crypto = require('crypto');
 const REF_LEVEL = 5;                                   // ennyi szintet kell elérnie a meghívottnak a jutalomhoz
 const REF_REWARD_NEW = { money: 200, xp: 150 };
 const REF_REWARD_INVITER = { money: 300, xp: 300 };
-const REF_TITLES = [{ at: 1, key: 'title_recruiter' }, { at: 5, key: 'title_squad' }];
+const REF_TITLES = [{ at: 1, key: 'title_recruiter' }, { at: 3, key: 'title_herald' }, { at: 5, key: 'title_squad' }, { at: 10, key: 'title_zonevoice' }]; // v0.1.76: 3 és 10
+// TÉLI MEGHÍVÁSI BÓNUSZ (v0.1.76): a Fagyos Csend alatt minden sikeres meghívásért mindkettőtöknek egy Téli Láda is jár
+const REF_WINTER = { from: '2026-12-01', until: '2027-01-06', item: 'crate_winter' };
+const refWinterOn = (now) => DAY(now) >= REF_WINTER.from && DAY(now) <= REF_WINTER.until;
 const FRIENDS_MAX = 50;
 const GIFTS_PER_DAY = 5;                               // naponta ennyi barátnak küldhetsz ajándékot (mindegyiknek 1-et)
 const GIFT_ITEMS = [{ key: 'bandage', count: 1 }, { key: 'canned_food', count: 1 }, { key: 'water_bottle', count: 1 }, { key: 'aa_batteries', count: 1 }, { key: 'rag', count: 2 }];
 const SOCIAL_REWARD = { money: 100, xp: 100 };        // közösségi oldal meglátogatása (egyszer platformonként)
 const SHARE_REWARD = { money: 30, xp: 50 };            // megosztás (naponta egyszer)
-// MEGOSZTÁSI KAMPÁNY (v0.1.26.6): a nagy frissítés plakátja – aki a játékból megosztja, egyszer külön jutalmat kap (a Fagyos Csendig)
-const CAMPAIGN = { key: 'upd2611', until: '2026-11-30', reward: { money: 250, xp: 250 }, img: '/images/promo/frissites-2611.jpg',
-    text: 'Nagy frissítés a Survival GO-ban: támadás (PvP), profilok, privát üzenetek, csapatkassza és teljes ranglista! Gyere te is a Zónába – ezzel a linkkel mindketten jutalmat kapunk:' };
+// MEGOSZTÁSI KAMPÁNY (v0.1.26.6): egy plakát – aki a játékból megosztja, egyszer külön jutalmat kap. v0.1.76: Fagyos Csend
+const CAMPAIGN = { key: 'fagyos26', until: '2027-01-06', reward: { money: 300, xp: 300 }, img: '/images/promo/fagyos-csend.jpg', title: 'Oszd meg a Fagyos Csendet!', file: 'survivalgo-fagyos-csend.jpg',
+    text: 'Beköszöntött a Fagyos Csend a Survival GO-ban! Adventi naptár, hógömbök magyar nevezetességekkel, karácsonyfák minden településen és ajándékvadászat az utcákon. Gyere te is a Zónába – ezzel a linkkel mindketten jutalmat kapunk, most egy Téli Ládát is:' };
 const campaignOn = (now) => DAY(now) <= CAMPAIGN.until;
 const PLATFORMS = [
     { key: 'discord', name: 'Discord', env: 'SOCIAL_DISCORD', icon: '💬', url: 'https://discord.gg/PN4w2VACfh' },
@@ -99,11 +102,13 @@ function setup(ctx) {
         if (!u || !u.refBy || u.refRewarded) return;
         await PlayerModel.updateOne({ username }, { refRewarded: true });
         const inviter = u.refBy;
-        await reward(username, REF_REWARD_NEW, `🤝 Elérted az ${REF_LEVEL}. szintet, ${inviter} meghívója jutalma:`);
+        const winter = refWinterOn(Date.now()); // téli bónusz: Téli Láda mindkettőnek (v0.1.76)
+        const giveCrate = (p) => { if (!itemDatabase[REF_WINTER.item]) return; if (!addItem(p, REF_WINTER.item, 1).ok) p.money += 250; };
+        await reward(username, REF_REWARD_NEW, `🤝 Elérted az ${REF_LEVEL}. szintet, ${inviter} meghívója jutalma${winter ? ' (és egy Téli Láda)' : ''}:`, winter ? giveCrate : null);
         const iv = await PlayerModel.findOne({ username: inviter }, { refDone: 1 }).lean();
         const done = ((iv && iv.refDone) || 0) + 1;
         await PlayerModel.updateOne({ username: inviter }, { refDone: done });
-        await reward(inviter, REF_REWARD_INVITER, `🤝 ${username} elérte az ${REF_LEVEL}. szintet, a meghívásod jutalma:`);
+        await reward(inviter, REF_REWARD_INVITER, `🤝 ${username} elérte az ${REF_LEVEL}. szintet, a meghívásod jutalma${winter ? ' (és egy Téli Láda)' : ''}:`, winter ? giveCrate : null);
         const title = REF_TITLES.find(t => t.at === done);
         if (title && prem()) { try { await prem().grantCosmetic(inviter, title.key); emitTo(inviter, 'player_notice', { message: '🏅 Új cím a Gyűjteményedben a toborzásért!' }); } catch (e) { /* */ } }
         notify(inviter, '🤝 Megjött a meghívásod jutalma!', `${username} elérte az ${REF_LEVEL}. szintet: +${REF_REWARD_INVITER.xp} XP, +${ftx(REF_REWARD_INVITER.money)}.`);
@@ -186,7 +191,8 @@ function setup(ctx) {
                 ref: { code, link: `https://${host}/?ref=${code}`, joined, done: (u && u.refDone) || 0, level: REF_LEVEL, rewardNew: REF_REWARD_NEW, rewardInviter: REF_REWARD_INVITER },
                 platforms: platformLinks().map(p => ({ ...p, claimed: ((u && u.socialClaimed) || []).includes(p.key) })), socialReward: SOCIAL_REWARD,
                 share: { reward: SHARE_REWARD, done: !!(u && u.shareDay === DAY(Date.now())) },
-                campaign: campaignOn(Date.now()) ? { key: CAMPAIGN.key, until: CAMPAIGN.until, reward: CAMPAIGN.reward, img: CAMPAIGN.img, text: CAMPAIGN.text, done: campDone } : null,
+                campaign: campaignOn(Date.now()) ? { key: CAMPAIGN.key, until: CAMPAIGN.until, reward: CAMPAIGN.reward, img: CAMPAIGN.img, text: CAMPAIGN.text, title: CAMPAIGN.title, file: CAMPAIGN.file, done: campDone } : null,
+                refWinter: refWinterOn(Date.now()),
                 teamRules: { ...team.rules, crystals: !!(ctx.premium && ctx.premium() && ctx.premium().enabledFor && ctx.premium().enabledFor(socket.data.role)) }
             });
         };
@@ -294,7 +300,7 @@ function setup(ctx) {
                 const ck = 'camp:' + CAMPAIGN.key;
                 const cu = await PlayerModel.findOne({ username }, { socialClaimed: 1 }).lean();
                 if (!((cu && cu.socialClaimed) || []).includes(ck)) {
-                    const got = await reward(username, CAMPAIGN.reward, '📣 Köszönjük, hogy megosztottad a nagy frissítést!');
+                    const got = await reward(username, CAMPAIGN.reward, '📣 Köszönjük, hogy megosztottad a Fagyos Csendet!');
                     if (got) { await PlayerModel.updateOne({ username }, { $addToSet: { socialClaimed: ck } }); Admin.logEvent('campaign_share', username, { key: CAMPAIGN.key }); }
                 }
             }
