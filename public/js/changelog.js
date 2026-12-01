@@ -2,6 +2,15 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.87', date: '2026-12-01', title: 'Nagyobb csapatok', items: [
+            'Új fejlesztés a Parancsnoki sátorban: Tábori létszám. A csapatkasszából 20, 25, majd 30 főre bővíthetitek a csapatot (500 000 / 1 200 000 / 2 400 000 Ft).'
+        ] },
+        { v: '0.1.86', date: '2026-12-01', title: 'Kevesebb kereskedő, átláthatóbb zónák', items: [
+            'Az egymást fedő zöld körök már nem sötétednek össze: a kitöltés halványabb, az épületek alatta jól látszanak, a szél vékonyabb.',
+            'A zöld köröket ki is kapcsolhatod: Menü → Biztonságos zónák mutatása. A védelem ettől még ugyanúgy működik.',
+            'Kevesebb, ritkábban elhelyezett kereskedő: egymástól legalább 2 km-re vannak, így egy faluban 1, egy kisvárosban 2-3, nagyvárosban kerületenként néhány. Elsőként a piacok és a városházák kapnak kereskedőt.',
+            'Kutatás közben nem kell megállnod: ha elkezdted az épület átkutatását, utána még 40 méterrel tovább sétálhatsz, a kutatás nem szakad meg.'
+        ] },
         { v: '0.1.85', date: '2026-12-01', title: 'Rendezés a közös raktárban, csapatlap a ranglistán', items: [
             'A csapat közös raktárában új RENDEZÉS gomb van: típus és név szerint sorba rakja a tárgyakat, és összevonja az egyforma halmokat.',
             'A közös raktár ablakában a saját hátizsákodat is rendezheted.',

@@ -78,10 +78,11 @@ function setup(ctx) {
         // v0.1.69: tartós tagbónuszok (minden tagra, mindenhol érvényes)
         xp: [{ price: 2000, pct: 3 }, { price: 5000, pct: 6 }, { price: 10000, pct: 10 }],      // több XP mindenből
         loot: [{ price: 2500, pct: 5 }, { price: 6000, pct: 10 }],                             // kevesebb üres épület
-        discount: [{ price: 1500, pct: 10 }, { price: 4000, pct: 20 }]                         // olcsóbb szolgáltatások
+        discount: [{ price: 1500, pct: 10 }, { price: 4000, pct: 20 }],                        // olcsóbb szolgáltatások
+        members: [{ price: 5000, max: 20 }, { price: 12000, max: 25 }, { price: 24000, max: 30 }] // v0.1.87: nagyobb létszám (500 000 / 1 200 000 / 2 400 000 Ft)
     };
     const UPG_KINDS = Object.keys(UPG);
-    const UPG_NAME = { stash: 'Közös raktár', bonus: 'Csapatbónusz', xp: 'Közös tapasztalat', loot: 'Felderítő hálózat', discount: 'Törzsvendég kártya' };
+    const UPG_NAME = { stash: 'Közös raktár', bonus: 'Csapatbónusz', xp: 'Közös tapasztalat', loot: 'Felderítő hálózat', discount: 'Törzsvendég kártya', members: 'Tábori létszám' };
     // v0.1.69: 24 órás csapatakciók a kasszából (újra megvéve meghosszabbodik, legfeljebb 3 napra előre)
     const BOOSTS = {
         feast: { name: 'Lakoma', price: 300, hours: 24, needs: 25, desc: 'az éhség és a szomjúság 25%-kal lassabban fogy' },
@@ -102,6 +103,7 @@ function setup(ctx) {
             discount: Math.min(40, raw.discount), fatigue: Math.min(40, raw.fatigue || 0), base: raw.base };
     }
     const stashSlots = (t) => (t.upgrades.stash ? UPG.stash[t.upgrades.stash - 1].slots : 0) + TB.storageSlots(t.base); // + a bázis csapattárolója (v0.1.71)
+    const maxOf = (t) => (t && t.upgrades && t.upgrades.members ? UPG.members[t.upgrades.members - 1].max : T.MAX); // v0.1.87
     const bonusMult = (t) => 1 + (t.upgrades.bonus ? UPG.bonus[t.upgrades.bonus - 1].pct : 0) / 100;
     const boosted = (r, t) => { const m = bonusMult(t); return m === 1 ? r : { ...r, xp: Math.round((r.xp || 0) * m), money: Math.round((r.money || 0) * m) }; };
     function withTeam(id, fn) {
@@ -285,7 +287,7 @@ function setup(ctx) {
             helpers: t.members.filter(m => t.contrib[m] && t.contrib[m][k] > 0).length, need }; });
     }
     function brief(t, extra) {
-        return { id: t._id, name: t.name, tag: t.tag, emblem: t.emblem, members: t.members.length, max: T.MAX, mode: t.mode, minLevel: t.minLevel, desc: t.desc, owner: t.owner, ...(extra || {}) };
+        return { id: t._id, name: t.name, tag: t.tag, emblem: t.emblem, members: t.members.length, max: maxOf(t), mode: t.mode, minLevel: t.minLevel, desc: t.desc, owner: t.owner, ...(extra || {}) };
     }
     async function memberRows(t) {
         const users = await PlayerModel.find({ username: { $in: t.members } }, { username: 1, avatar: 1, 'premium.frame': 1, 'premium.title': 1, 'playerData.level': 1, 'playerData.season': 1, 'playerData.lastSeen': 1, 'playerData.dead': 1 }).lean();
@@ -341,7 +343,7 @@ function setup(ctx) {
             if (!t) return nosave({ error: 'Ez a csapat már nem létezik.' });
             if (staffTeam(t) && !isStaff(username)) return nosave({ error: STAFF_ONLY });
             if (t.members.includes(username)) return nosave({ error: 'Már tagja vagy.' });
-            if (t.members.length >= T.MAX) return nosave({ error: `A csapat megtelt (${T.MAX} fő).` });
+            if (t.members.length >= maxOf(t)) return nosave({ error: `A csapat megtelt (${maxOf(t)} fő).` });
             t.members.push(username); t.joined[username] = Date.now();
             t.invites = t.invites.filter(x => x !== username); t.requests = t.requests.filter(x => x.name !== username);
             addLog(t, `➕ ${username} csatlakozott (${how}, ${lv}. szint)`);
@@ -428,9 +430,9 @@ function setup(ctx) {
             const teams = (await TeamModel.find({}).lean()).map(normalize)
                 .filter(t => !staffTeam(t) || isStaff(username))
                 .filter(t => !q || fold(t.name).includes(q) || fold(t.tag).includes(q))
-                .sort((a, b) => (a.mode === 'invite') - (b.mode === 'invite') || (a.members.length >= T.MAX) - (b.members.length >= T.MAX) || b.members.length - a.members.length)
+                .sort((a, b) => (a.mode === 'invite') - (b.mode === 'invite') || (a.members.length >= maxOf(a)) - (b.members.length >= maxOf(b)) || b.members.length - a.members.length)
                 .slice(0, 20);
-            socket.emit('team_search_result', { q: String(d.q || ''), teams: teams.map(t => brief(t, { applied: apps.includes(t._id), full: t.members.length >= T.MAX, km: Math.round(t.stats.km || 0), quests: t.stats.quests || 0 })) });
+            socket.emit('team_search_result', { q: String(d.q || ''), teams: teams.map(t => brief(t, { applied: apps.includes(t._id), full: t.members.length >= maxOf(t), km: Math.round(t.stats.km || 0), quests: t.stats.quests || 0 })) });
         }));
         // NYILVÁNOS CSAPATLAP (v0.1.85): a ranglistáról bárki megnézheti, kik vannak egy csapatban
         socket.on('team_public', guard(async (d) => {
@@ -442,7 +444,7 @@ function setup(ctx) {
             const u = await PlayerModel.findOne({ username }, { teamApps: 1 }).lean();
             const members = t.members.map(n => { const x = by[n] || {}, pd = x.playerData || {}; return { name: n, role: roleOf(t, n), level: pd.level || 1, avatar: x.avatar || 'avatar1.png', frame: (x.premium && x.premium.frame) || '', title: (x.premium && x.premium.title) || '', online: !!activePlayers[n], staff: isStaff(n) }; })
                 .sort((a, b) => ({ owner: 0, officer: 1 }[a.role] ?? 2) - ({ owner: 0, officer: 1 }[b.role] ?? 2) || b.level - a.level);
-            socket.emit('team_public', { team: brief(t, { km: Math.round(t.stats.km || 0), quests: t.stats.quests || 0, full: t.members.length >= T.MAX, applied: ((u && u.teamApps) || []).includes(t._id), mine: t.members.includes(username) }), members });
+            socket.emit('team_public', { team: brief(t, { km: Math.round(t.stats.km || 0), quests: t.stats.quests || 0, full: t.members.length >= maxOf(t), applied: ((u && u.teamApps) || []).includes(t._id), mine: t.members.includes(username) }), members });
         }));
         // jelentkezés: nyitott csapatba azonnal belép, jelentkezősbe kérelem megy, zártba nem lehet
         socket.on('team_apply', guard(async (d) => {
@@ -453,7 +455,7 @@ function setup(ctx) {
             if (staffTeam(t0) && !isStaff(username)) return bad(R, 'Ez a csapat már nem létezik.');
             if (t0.mode === 'invite' && !t0.invites.includes(username)) return bad(R, 'Ez zárt csapat: csak meghívóval lehet belépni.');
             if (lv < t0.minLevel) return bad(R, `Ehhez a csapathoz legalább ${t0.minLevel}. szint kell.`);
-            if (t0.members.length >= T.MAX) return bad(R, 'A csapat megtelt.');
+            if (t0.members.length >= maxOf(t0)) return bad(R, 'A csapat megtelt.');
             if (t0.mode === 'open' || t0.invites.includes(username)) {
                 const r = await join(username, id, t0.mode === 'open' ? 'nyitott csapat' : 'meghívó');
                 if (r.error) return bad(R, r.error);
@@ -513,7 +515,7 @@ function setup(ctx) {
             const pre = await asLeader((t) => {
                 const req = t.requests.find(x => x.name === other);
                 if (!req) return nosave({ error: 'Nincs ilyen jelentkező.' });
-                if (t.members.length >= T.MAX) return nosave({ error: 'A csapat megtelt.' });
+                if (t.members.length >= maxOf(t)) return nosave({ error: 'A csapat megtelt.' });
                 t.requests = t.requests.filter(x => x.name !== other);
                 return { ok: true };
             });
@@ -545,7 +547,7 @@ function setup(ctx) {
                 if (!t) return nosave({ error: 'Nem vagy csapatban.' });
                 if (staffTeam(t) && !isStaff(u.username)) return nosave({ error: STAFF_ONLY });
                 if (t.mode === 'invite' && !isLeader(t, username)) return nosave({ error: 'Zárt csapatban csak a vezető és a helyettes hívhat meg.' });
-                if (t.members.length >= T.MAX) return nosave({ error: `A csapat megtelt (${T.MAX} fő).` });
+                if (t.members.length >= maxOf(t)) return nosave({ error: `A csapat megtelt (${maxOf(t)} fő).` });
                 t.invites = [...new Set(t.invites.concat([other]))].slice(-30);
                 return { ok: true };
             });

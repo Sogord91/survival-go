@@ -81,6 +81,7 @@ app.set('trust proxy', 1);
 // MongoDB Kapcsolat
 mongoose.connect(config.MONGO_URI, {}).then(() => {
     console.log("🔥 MongoDB sikeresen csatlakoztatva!");
+    loadTraderSpots(); // v0.1.86
 }).catch(err => {
     console.error("❌ MongoDB csatlakozási hiba:", err);
     process.exit(1); // adatbázis nélkül nincs értelme futni; a tárhely újraindítja a szervert
@@ -1905,7 +1906,32 @@ function cellIsFresh(fetchedAt, now, v) {
     return typeof fetchedAt === 'number' && now - fetchedAt < config.AREA_CELL_TTL_DAYS * 24 * 60 * 60 * 1000;
 }
 
+// ===== KERESKEDŐK KIJELÖLÉSE (v0.1.86) =====
+// Egy épület akkor kereskedő, ha jelölt (piac, városháza, pláza, bolt…), és TRADER_SPACING_M-en belül még nincs másik kereskedő.
+// A kijelölés megmarad (adatbázis), így a kereskedő nem vándorol. A fontosabb típus (piac) kerül előre egy betöltésen belül.
+const traderSpotSchema = new mongoose.Schema({ _id: String, lat: Number, lng: Number, at: Number });
+const TraderSpotModel = mongoose.model('SurvivalTraderSpot', traderSpotSchema);
+const traderSpots = []; // { id, lat, lng }
+let traderSpotsLoaded = false;
+async function loadTraderSpots() {
+    try { (await TraderSpotModel.find({}).lean()).forEach(d => { if (!SurvivalBuildings.TRADER_IDS.has(d._id)) { SurvivalBuildings.TRADER_IDS.add(d._id); traderSpots.push({ id: d._id, lat: d.lat, lng: d.lng }); } }); }
+    catch (e) { console.error('Kereskedők betöltése:', e.message); }
+    traderSpotsLoaded = true;
+}
+function assignTraders(buildings) {
+    if (!traderSpotsLoaded) return;
+    const rank = (b) => SurvivalBuildings.TRADER_RANK.indexOf(b.type);
+    const cands = buildings.filter(b => SurvivalBuildings.isTraderCandidate(b) && !SurvivalBuildings.isBank(b.type) && !SurvivalBuildings.TRADER_IDS.has(b.id))
+        .sort((a, b) => rank(a) - rank(b) || SurvivalBuildings.idHash(a.id) - SurvivalBuildings.idHash(b.id));
+    const fresh = [];
+    for (const b of cands) {
+        if (traderSpots.some(t => Math.abs(t.lat - b.lat) < 0.02 && SurvivalBuildings.haversine(t.lat, t.lng, b.lat, b.lng) < SurvivalBuildings.TRADER_SPACING_M)) continue;
+        const t = { id: b.id, lat: b.lat, lng: b.lng }; traderSpots.push(t); SurvivalBuildings.TRADER_IDS.add(b.id); fresh.push(t);
+    }
+    if (fresh.length) TraderSpotModel.insertMany(fresh.map(t => ({ _id: t.id, lat: t.lat, lng: t.lng, at: Date.now() })), { ordered: false }).catch(() => { });
+}
 function rememberCell(cellId, buildings, fetchedAt) {
+    assignTraders(buildings);
     if (cellCache.size >= CELL_CACHE_LIMIT) cellCache.delete(cellCache.keys().next().value);
     cellCache.set(cellId, { buildings, fetchedAt });
     buildings.forEach(rememberBuilding);
@@ -2845,6 +2871,7 @@ io.on('connection', (socket) => {
     //  3. atomi művelettel lezárja az épületet mindenki számára (ha már zárva van, elutasít),
     //  4. sorsol: találkozás (az épülettípus veszélyessége szerint), majd a loot-tábla alapján 1-3 tárgy.
     let lastLootRequestAt = 0;
+    const SEARCH_WALK_SLACK_M = 40; // v0.1.86
     let activeSearch = null; // folyamatban lévő átkutatás ezen a kapcsolaton: { buildingId, readyAt }
 
     // Közös ellenőrzés a kutatás kezdetéhez és befejezéséhez. Hibánál { error }, különben { entry, building, now }.
@@ -2877,7 +2904,9 @@ io.on('connection', (socket) => {
         const distance = SurvivalBuildings.distanceToBuilding(entry, building); // nagy létesítménynél a szélétől
         const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) // Hosszú kar (Felderítő)
             + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0);  // pl. pláza: messzebbről is
-        if (distance > range + config.LOOT_RANGE_TOLERANCE_METERS) {
+        // v0.1.86: ha a kutatást itt elkezdte, a befejezéshez +SEARCH_WALK_SLACK_M mozgástér jár (nem kell megállni a csík alatt)
+        const slack = activeSearch && activeSearch.buildingId === buildingId ? SEARCH_WALK_SLACK_M : 0;
+        if (distance > range + config.LOOT_RANGE_TOLERANCE_METERS + slack) {
             return { error: `Túl messze vagy az épülettől! (${Math.round(distance)} m - menj ${range} méteren belülre)` };
         }
         return { entry, building, now };
@@ -3229,7 +3258,8 @@ io.on('connection', (socket) => {
             cells.forEach((list, id) => {
                 // partnerhelyek (v0.1.51): a partner jelölője bekerül, az ugyanott lévő OSM épület / pont elrejtődik
                 if (partnerHooks) list = partnerHooks.filterCell(id, list, SurvivalBuildings.cellOf);
-                out[id] = list.map(b => ({ id: b.id, type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds }));
+                assignTraders(list); // v0.1.86: ha a cella még a kereskedők betöltése előtt került a gyorsítótárba
+                out[id] = list.map(b => ({ id: b.id, type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds, trader: SurvivalBuildings.TRADER_IDS.has(b.id) || undefined }));
                 list.forEach(b => ids.push(b.id));
             });
             const caches = {};

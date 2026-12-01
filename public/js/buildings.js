@@ -296,7 +296,13 @@
     // v0.1.67: kisebb településeken is legyen kereskedő (városháza, boltok)
     const TRADER_CHANCE = { 'Piac / Vásárcsarnok': 100, 'Városháza / Polgármesteri Hivatal': 60, 'Bevásárlóközpont / Pláza': 40, 'Vasútállomás / Rendezőpályaudvar': 35, 'Diszkont / Áruház': 30,
         'Motel / Kamionos pihenő': 25, 'Barkácsáruház': 20, 'Benzinkút / Kút': 15, 'Élelmiszerbolt': 12, 'Kisbolt / Trafik': 10, 'Üzlet / Bolt': 10, 'Ruházati bolt': 10 };
-    function traderAt(b) { return !!(b && b.id && TRADER_CHANCE[b.type] && idHash(b.id + ':trader') % 100 < TRADER_CHANCE[b.type]); }
+    // v0.1.86: a kereskedőket a szerver jelöli ki, egymástól legalább TRADER_SPACING_M távolságra (egy faluban 1, kisvárosban 2-3,
+    // nagyvárosban kerületenként 1-2). A kliens az épülettel együtt kapja (b.trader), a szerver a saját listájából tudja.
+    const TRADER_SPACING_M = 2000;
+    const TRADER_RANK = Object.keys(TRADER_CHANCE); // a sorrend a fontosság: piac, városháza, pláza, pályaudvar…
+    const TRADER_IDS = new Set();
+    function isTraderCandidate(b) { return !!(b && b.id && TRADER_CHANCE[b.type]); }
+    function traderAt(b) { if (!b || !b.id) return false; if (b.trader !== undefined) return !!b.trader; return TRADER_IDS.has(b.id); }
     function isBank(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].bank); }
     function isHospital(type) { return type === 'Kórház'; } // orvos (v0.1.57)
     const SERVICE_ZONE_METERS = 120; // a bank és a kereskedő körül biztonságos zóna (nincs PvP)
@@ -407,7 +413,7 @@
     const api = {
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
-        buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, isBank, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
+        buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,
         CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance
     };

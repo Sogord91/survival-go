@@ -323,7 +323,7 @@ if (typeof socket !== 'undefined' && socket) {
                 known.add(b.id);
                 savedBuildings.push({
                     id: b.id, cell: cellId, lat: b.lat, lng: b.lng, bounds: SurvivalBuildings.cleanBounds(b.bounds),
-                    type: b.type, name: b.name, lockedUntil: buildingLocks[b.id] || null
+                    type: b.type, name: b.name, lockedUntil: buildingLocks[b.id] || null, trader: !!b.trader // v0.1.86: a szerver jelöli ki
                 });
                 added++;
             });
@@ -403,10 +403,21 @@ function buildingMarkerIcon(bData, state) {
 // A jelölők FOKOZATOS frissítése: új épületnél új jelölő, zárállapot-változásnál csak az ikon cserélődik,
 // az elfelejtett épületek jelölője eltűnik. (Eddig minden frissítés az összes jelölőt újraépítette.)
 // biztonságos zóna köre (v0.1.74): külön réteg a jelölők FÖLÖTT, hogy ne takarják; a koppintás átmegy rajta
+// v0.1.86: a kitöltés külön rétegen, a réteg egészére adott áttetszőséggel: az egymást fedő körök így nem sötétednek össze,
+// és a jelölők alatt van (az épületek látszanak). A szaggatott szél a jelölők fölött marad. Kikapcsolható a Menüben.
 function safeZonePane() {
     if (!map.getPane('sgSafe')) { const p = map.createPane('sgSafe'); p.style.zIndex = 640; p.style.pointerEvents = 'none'; }
+    if (!map.getPane('sgSafeFill')) { const p = map.createPane('sgSafeFill'); p.style.zIndex = 390; p.style.pointerEvents = 'none'; p.style.opacity = '0.14'; }
+    safeZoneApply();
     return 'sgSafe';
 }
+function safeZoneOn() { try { return localStorage.getItem('sg_safe_zone') !== 'off'; } catch (e) { return true; } }
+function safeZoneApply() {
+    if (!map) return; const on = safeZoneOn();
+    ['sgSafe', 'sgSafeFill'].forEach(k => { const p = map.getPane(k); if (p) p.style.display = on ? '' : 'none'; });
+    const cb = document.getElementById('safe-zone-toggle'); if (cb) cb.checked = on;
+}
+function toggleSafeZone(on) { try { localStorage.setItem('sg_safe_zone', on ? 'on' : 'off'); } catch (e) { } safeZoneApply(); }
 const markerById = new Map(); // épület-azonosító -> { id, lat, lng, name, type, looted, lockedUntil, marker }
 function refreshMapMarkers() {
     if (!map) return;
@@ -428,7 +439,9 @@ function refreshMapMarkers() {
             marker.on('click', () => { if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return; interactWithBuilding(obj); });
             // bank és kereskedő körül biztonságos zóna: zöld szaggatott kör (v0.1.67)
             if (SurvivalBuildings.isBank(bData.type) || SurvivalBuildings.traderAt(bData)) {
-                obj.zone = L.circle([bData.lat, bData.lng], { pane: safeZonePane(), radius: SurvivalBuildings.SERVICE_ZONE_METERS || 120, color: '#b8f08a', opacity: 0.95, weight: 3, dashArray: '10 7', fillColor: '#7fd65a', fillOpacity: 0.16, interactive: false, className: 'sg-safe-ring' }).addTo(map); // v0.1.74: a jelölők fölött, halványzöld belsővel
+                const zr = SurvivalBuildings.SERVICE_ZONE_METERS || 120;
+                obj.zone = L.circle([bData.lat, bData.lng], { pane: safeZonePane(), radius: zr, color: '#b8f08a', opacity: 0.8, weight: 2, dashArray: '8 7', fill: false, interactive: false, className: 'sg-safe-ring' }).addTo(map);
+                obj.zoneFill = L.circle([bData.lat, bData.lng], { pane: 'sgSafeFill', radius: zr, stroke: false, fillColor: '#7fd65a', fillOpacity: 1, interactive: false }).addTo(map); // v0.1.74: a jelölők fölött, halványzöld belsővel
             }
             markerById.set(bData.id, obj);
         } else if (obj.state !== state) {
@@ -452,6 +465,7 @@ function refreshMapMarkers() {
         if (alive.has(id)) return;
         if (obj.visible !== false) map.removeLayer(obj.marker);
         if (obj.zone) map.removeLayer(obj.zone);
+        if (obj.zoneFill) map.removeLayer(obj.zoneFill);
         markerById.delete(id);
     });
     buildings = Array.from(markerById.values());
@@ -649,7 +663,7 @@ function tickSearch() {
     if (searchState.building && playerMarker) {
         const ll = playerMarker.getLatLng();
         const d = SurvivalBuildings.distanceToBuilding({ lat: ll.lat, lng: ll.lng }, searchState.building);
-        if (d > lootReachMeters(searchState.building) + 15) { cancelSearch('Eltávolodtál az épülettől, a kutatás megszakadt.'); return; }
+        if (d > lootReachMeters(searchState.building) + 15 + 40) { cancelSearch('Eltávolodtál az épülettől, a kutatás megszakadt.'); return; } // v0.1.86: +40 m mozgástér, nem kell megállni
     }
     if (pct >= 1) finishSearch(searchState);
 }

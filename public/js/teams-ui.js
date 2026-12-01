@@ -201,7 +201,7 @@ function teamBaseShow() {
 // v0.1.73: kártyás, festett ikonos kinézet (a többi HUD-ablakhoz igazítva)
 const TB_IC = { storage: 'cardboard-box', workbench: 'claw-hammer', smelter: 'flame', infirmary: 'hospital-cross', traps: 'hook',
     scout: 'magnifying-glass', learn: 'medal', survive: 'cauldron', tough: 'biceps', bargain: 'price-tag',
-    stash: 'toolbox', bonus: 'round-star', xp: 'medal', loot: 'telescope', discount: 'price-tag', feast: 'meal', camp: 'weight-lifting-up', luck: 'clover' };
+    stash: 'toolbox', bonus: 'round-star', xp: 'medal', loot: 'telescope', discount: 'price-tag', members: 'two-shadows', feast: 'meal', camp: 'weight-lifting-up', luck: 'clover' };
 const tbIc = (k) => `<img src="/images/icons/${TB_IC[k] || k}.webp" alt="">`;
 const tbPips = (lvl, max) => max > 1 ? `<span class="tb-pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span>` : '';
 const tbH = (ic, title, extra) => `<div class="tb-h"><span class="tb-h-ic">${tbIc(ic)}</span><b>${title}</b>${extra ? `<em>${extra}</em>` : ''}</div>`;
@@ -333,7 +333,8 @@ function teamUpgradesHtml(t) {
         ['bonus', 'Csapatbónusz', (l) => `+${U.bonus[l - 1].pct}% jutalom a csapatküldetésekből`],
         ['xp', 'Közös tapasztalat', (l) => `+${U.xp[l - 1].pct}% XP minden tagnak`],
         ['loot', 'Felderítő hálózat', (l) => `${U.loot[l - 1].pct}%-kal kevesebb üres épület`],
-        ['discount', 'Törzsvendég kártya', (l) => `${U.discount[l - 1].pct}% kedvezmény a szolgáltatásokból`]
+        ['discount', 'Törzsvendég kártya', (l) => `${U.discount[l - 1].pct}% kedvezmény a szolgáltatásokból`],
+        ['members', 'Tábori létszám', (l) => `legfeljebb ${U.members[l - 1].max} tag (alapból ${t.baseMax || 15})`]
     ].filter(([k]) => U[k]);
     const cards = DEF.map(([k, name, fx]) => {
         const lvl = u[k] || 0, next = U[k][lvl];
