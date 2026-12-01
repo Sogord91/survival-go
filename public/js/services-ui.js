@@ -148,20 +148,21 @@
     // ---------- DARABSZÁM VÁLASZTÓ (v0.1.83): halomnál megkérdezi, mennyit ----------
     window.tsPick = function (mode, idx, key, max) {
         const ev = mode === 'put' ? 'team_stash_put' : 'team_stash_take';
-        if (max <= 1) { socket.emit(ev, { idx, key }); return; }
-        let n = max;
+        let n = max; // v0.1.88: egy darabnál is felugrik a lap (név, leírás), és csak a gombra veszi ki / teszi be
         const old = document.getElementById('ts-pick'); if (old) old.remove();
         const d = document.createElement('div'); d.id = 'ts-pick'; d.className = 'ts-pick-veil';
         const draw = () => {
-            d.innerHTML = `<div class="ts-pick"><div class="ts-pick-h"><span class="ts-pick-ic">${tile(key)}</span><div><b>${E((item(key) || {}).name || key)}</b><small>${mode === 'put' ? 'Mennyit teszel be a közös raktárba?' : 'Mennyit veszel ki?'} (van: ${max})</small></div></div>
-                <div class="ts-pick-row"><button data-d="-10">−10</button><button data-d="-1">−</button><input type="number" min="1" max="${max}" value="${n}" inputmode="numeric"><button data-d="1">+</button><button data-d="10">+10</button></div>
-                <div class="ts-pick-q"><button data-s="1">1</button><button data-s="${Math.max(1, Math.floor(max / 2))}">FELE</button><button data-s="${max}">MIND</button></div>
+            d.innerHTML = `<div class="ts-pick"><div class="ts-pick-h"><span class="ts-pick-ic">${tile(key)}</span><div><b>${E((item(key) || {}).name || key)}</b><small>${max > 1 ? `${mode === 'put' ? 'Mennyit teszel be a közös raktárba?' : 'Mennyit veszel ki?'} (van: ${max})` : (mode === 'put' ? 'Beteszed a közös raktárba?' : 'Kiveszed a közös raktárból?')}</small></div></div>
+                ${max > 1 ? `<div class="ts-pick-row"><button data-d="-10">−10</button><button data-d="-1">−</button><input type="number" min="1" max="${max}" value="${n}" inputmode="numeric"><button data-d="1">+</button><button data-d="10">+10</button></div>
+                <div class="ts-pick-q"><button data-s="1">1</button><button data-s="${Math.max(1, Math.floor(max / 2))}">FELE</button><button data-s="${max}">MIND</button></div>` : ''}
+                <button class="ts-pick-info">ⓘ MI EZ? (leírás, hol szerezhető)</button>
                 <div class="ts-pick-go"><button class="x">MÉGSE</button><button class="ok">${mode === 'put' ? 'BETESZEM' : 'KIVESZEM'} (${n})</button></div></div>`;
         };
         const set = (v) => { n = Math.max(1, Math.min(max, Math.floor(Number(v)) || 1)); draw(); };
         d.addEventListener('click', (e) => {
             const b = e.target.closest('button');
             if (e.target === d || (b && b.classList.contains('x'))) { d.remove(); return; }
+            if (b && b.classList.contains('ts-pick-info')) { if (typeof openItemInfo === 'function') openItemInfo(key); return; }
             if (!b) return;
             if (b.dataset.d) set(n + Number(b.dataset.d));
             else if (b.dataset.s) set(b.dataset.s);
@@ -179,8 +180,8 @@
         for (let i = v.items.length; i < v.slots; i++) cells.push('<div class="inv-tile empty"></div>');
         const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="tsPick('put',${i},'${J(s.key)}',${s.kg ? 1 : (s.count || 1)})" title="${E((item(s.key) || {}).name || s.key)} – betesz">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
         show('tstash', `${head('📦', 'KÖZÖS RAKTÁR', v.name)}
-            ${v.slots ? `<div class="mk-sub ts-sub">A CSAPATÉ <b>${v.items.length} / ${v.slots}</b> <small>koppints, és válaszd ki, mennyit veszel ki</small>${v.items.length > 1 ? `<button class="ts-sort" onclick="socket.emit('team_stash_sort')">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${cells.join('')}</div>
-            <div class="mk-sub ts-sub">A HÁTIZSÁKOD <small>koppints, és válaszd ki, mennyit teszel be</small>${(player.inventory || []).length > 1 ? `<button class="ts-sort" onclick="socket.emit('sort_inventory');setTimeout(()=>socket.emit('team_stash_open'),400)">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
+            ${v.slots ? `<div class="mk-sub ts-sub">A CSAPATÉ <b>${v.items.length} / ${v.slots}</b> <small>koppints egy tárgyra: megnézheted, mi az, és kiveheted</small>${v.items.length > 1 ? `<button class="ts-sort" onclick="socket.emit('team_stash_sort')">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${cells.join('')}</div>
+            <div class="mk-sub ts-sub">A HÁTIZSÁKOD <small>koppints egy tárgyra: megnézheted, és betehető</small>${(player.inventory || []).length > 1 ? `<button class="ts-sort" onclick="socket.emit('sort_inventory');setTimeout(()=>socket.emit('team_stash_open'),400)">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
             : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs közös raktára. A vezető vagy a helyettes a Csapat oldalon, a Fejlesztéseknél veheti meg a kasszából.</div>'}${close}`);
     });
 

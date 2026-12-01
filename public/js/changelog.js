@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.88', date: '2026-12-01', title: 'Tárgyinfó a közös raktárban, külön halom a romlandóknak', items: [
+            'A közös raktárban egy tárgyra koppintva először egy lap ugrik fel a nevével, és a „MI EZ?” gombbal elolvashatod, mire jó és hol szerezhető. Csak a gombra kattintva veszed ki vagy teszed be.',
+            'Romlandó tárgyak: ha egy friss darabot kapsz valamiből, ami már nálad van, az nem teszi lejáróssá az egész halmot. A különböző lejáratú darabok külön halomba kerülnek, így látod, melyik romlik meg hamarabb.'
+        ] },
         { v: '0.1.87', date: '2026-12-01', title: 'Nagyobb csapatok', items: [
             'Új fejlesztés a Parancsnoki sátorban: Tábori létszám. A csapatkasszából 20, 25, majd 30 főre bővíthetitek a csapatot (500 000 / 1 200 000 / 2 400 000 Ft).'
         ] },

@@ -535,8 +535,8 @@ function normalizeItemList(list) {
                 // nem stackelhető: darabonként; a kopó tárgyak (szerszámok) megtartják a tartósságukat
                 for (let i = 0; i < count; i++) { const ns = newSlot(s.key, s.dur); if (item.kg && num(s.kg, 0) > 0) ns.kg = Math.round(num(s.kg, 0) * 100) / 100; if (item.shelfH && Number(s.exp) > 0) ns.exp = Number(s.exp); inventory.push(ns); }
             } else {
-                const existing = inventory.find(x => x.key === s.key);
                 const exp = item && item.shelfH && Number(s.exp) > 0 ? Number(s.exp) : 0; // romlandó étel lejárata (v0.1.52)
+                const existing = inventory.find(x => x.key === s.key && sameBatch(x, exp));
                 if (existing) { mergeExp(existing, existing.count, count, exp); existing.count += count; }
                 else inventory.push(exp ? { key: s.key, count, exp } : { key: s.key, count });
                 // stackelhető, de fogyó fény (gyertya, jelzőfény): a legfelső darab égési ideje megmarad
@@ -1121,8 +1121,18 @@ function isStackable(key) {
     return !!(item && item.stackable);
 }
 
-function findSlot(p, key) {
-    return p.inventory.find(s => s.key === key);
+function findSlot(p, key, exp) {
+    if (exp === undefined) return p.inventory.find(s => s.key === key);
+    return p.inventory.find(s => s.key === key && sameBatch(s, exp));
+}
+// v0.1.89: romlandó tárgyaknál csak a közel azonos lejáratúak kerülnek egy halomba (12 órán belül),
+// a nem romló régi halom nem kap lejáratot attól, hogy egy friss darab hozzákerül
+const BATCH_MS = 12 * 3600000;
+function sameBatch(slot, exp) {
+    const a = Number(slot && slot.exp) > 0 ? Number(slot.exp) : 0, b = Number(exp) > 0 ? Number(exp) : 0;
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    return Math.abs(a - b) < BATCH_MS;
 }
 
 // Az adott tárgy összes darabja (a nem stackelhetők több slotban is lehetnek)
@@ -1236,7 +1246,7 @@ function pushItem(p, key, count, dur, opts) {
     const ms = shelfMs(key);
     const exp = ms ? (opts && opts.exp) || Date.now() + Math.round(ms * ((opts && opts.fresh) || 1)) : 0;
     if (isStackable(key)) {
-        const slot = findSlot(p, key);
+        const slot = findSlot(p, key, exp);
         if (slot) { mergeExp(slot, slot.count, count, exp); slot.count += count; }
         else p.inventory.push(exp ? { key, count, exp } : { key, count });
         return;
@@ -4309,7 +4319,7 @@ io.on('connection', (socket) => {
             const stash = p.shelter.stash;
             const name = itemDatabase[slot.key] ? itemDatabase[slot.key].name : slot.key;
             if (isStackable(slot.key)) {
-                const existing = stash.find(s => s.key === slot.key);
+                const existing = stash.find(s => s.key === slot.key && sameBatch(s, slot.exp));
                 if (!existing && stash.length >= SurvivalShelter.stashSlots(p.shelter)) return { save: false, error: 'Megtelt a raktár!' };
                 if (existing) { mergeExp(existing, existing.count, count, slot.exp); existing.count += count; }
                 else { const ns = slot.dur !== undefined ? { key: slot.key, count, dur: slot.dur } : { key: slot.key, count }; if (slot.exp) ns.exp = slot.exp; stash.push(ns); }
