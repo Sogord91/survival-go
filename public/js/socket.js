@@ -69,12 +69,24 @@ let serverVersion = null;
 socket.on('server_version', (d) => {
     const v = d && d.v;
     if (!v) return;
-    if (serverVersion && serverVersion !== v) {
+    // v0.1.84: ha az oldal régebbi verzióval töltődött be, mint ami most fut (pl. a telefon aludt éjfélkor), újratölt
+    let stale = !!(d.a && window.SG_ASSET && d.a !== window.SG_ASSET);
+    if (stale) { try { const t = Number(sessionStorage.getItem('sg_reload_at') || 0); if (Date.now() - t < 60000) stale = false; else sessionStorage.setItem('sg_reload_at', String(Date.now())); } catch (e) { } }
+    if (stale || (serverVersion && serverVersion !== v)) {
         if (typeof showToast === 'function') showToast('Frissült a játék! Újratöltés…');
         setTimeout(() => location.reload(), 1500);
         return;
     }
     serverVersion = v;
+});
+// v0.1.84: ha a szerver olyan tárgyat küld, amit ez az oldal még nem ismer, az oldal régi: egyszer újratöltjük
+socket.on('player_state', (data) => {
+    const p = data && (data.player || data), inv = p && p.inventory;
+    if (!Array.isArray(inv) || typeof itemDatabase === 'undefined') return;
+    if (!inv.some(s => s && s.key && !itemDatabase[s.key])) return;
+    try { const t = Number(sessionStorage.getItem('sg_reload_at') || 0); if (Date.now() - t < 60000) return; sessionStorage.setItem('sg_reload_at', String(Date.now())); } catch (e) { return; }
+    if (typeof showToast === 'function') showToast('Frissült a játék! Újratöltés…');
+    setTimeout(() => location.reload(), 1200);
 });
 socket.on('update_notice', (d) => {
     const m = (d && d.minutes) || 10;

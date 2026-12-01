@@ -432,6 +432,18 @@ function setup(ctx) {
                 .slice(0, 20);
             socket.emit('team_search_result', { q: String(d.q || ''), teams: teams.map(t => brief(t, { applied: apps.includes(t._id), full: t.members.length >= T.MAX, km: Math.round(t.stats.km || 0), quests: t.stats.quests || 0 })) });
         }));
+        // NYILVÁNOS CSAPATLAP (v0.1.85): a ranglistáról bárki megnézheti, kik vannak egy csapatban
+        socket.on('team_public', guard(async (d) => {
+            const doc = d && d.id ? await TeamModel.findById(String(d.id)).lean().catch(() => null) : null;
+            if (!doc) return socket.emit('team_public', { error: 'Ez a csapat már nem létezik.' });
+            const t = normalize(doc);
+            const users = await PlayerModel.find({ username: { $in: t.members } }, { username: 1, avatar: 1, 'premium.frame': 1, 'premium.title': 1, 'playerData.level': 1, 'playerData.lastSeen': 1 }).lean();
+            const by = {}; users.forEach(u => { by[u.username] = u; });
+            const u = await PlayerModel.findOne({ username }, { teamApps: 1 }).lean();
+            const members = t.members.map(n => { const x = by[n] || {}, pd = x.playerData || {}; return { name: n, role: roleOf(t, n), level: pd.level || 1, avatar: x.avatar || 'avatar1.png', frame: (x.premium && x.premium.frame) || '', title: (x.premium && x.premium.title) || '', online: !!activePlayers[n], staff: isStaff(n) }; })
+                .sort((a, b) => ({ owner: 0, officer: 1 }[a.role] ?? 2) - ({ owner: 0, officer: 1 }[b.role] ?? 2) || b.level - a.level);
+            socket.emit('team_public', { team: brief(t, { km: Math.round(t.stats.km || 0), quests: t.stats.quests || 0, full: t.members.length >= T.MAX, applied: ((u && u.teamApps) || []).includes(t._id), mine: t.members.includes(username) }), members });
+        }));
         // jelentkezés: nyitott csapatba azonnal belép, jelentkezősbe kérelem megy, zártba nem lehet
         socket.on('team_apply', guard(async (d) => {
             if (await mine()) return bad(R, 'Már tagja vagy egy csapatnak. Előbb lépj ki belőle.');
@@ -878,6 +890,13 @@ function setup(ctx) {
     // v0.1.83: egyforma, egyszerű halmok összeolvadnak (lőszer, étel…); a kopó, súlyos vagy romló tárgyak külön maradnak
     const plain = (s) => s && !s.kg && s.dur == null && !s.exp && !s.mods && Object.keys(s).every(k => k === 'key' || k === 'count');
     function mergeInto(list, slot) { if (!plain(slot)) return false; const e = list.find(x => x.key === slot.key && plain(x)); if (!e) return false; e.count += slot.count; return true; }
+    // v0.1.85: rendezés – az egyforma halmok összeolvadnak, utána a megadott sorrend (a szerver rendezője)
+    async function stashSort(id, sorter) {
+        const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' });
+            const out = []; t.stash.forEach(s => { if (!mergeInto(out, s)) out.push(s); });
+            t.stash = sorter(out); return { ok: true }; });
+        return r.out || { error: 'Hiba.' };
+    }
     async function stashTake(id, idx, key, n) {
         const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); const s = t.stash[idx]; if (!s || s.key !== key) return nosave({ error: 'Ez már nincs a közös raktárban.' }); const want = Math.floor(Number(n)); if (want >= 1 && want < (s.count || 1) && !s.kg) { s.count -= want; return { ok: true, slot: { ...s, count: want } }; } t.stash.splice(idx, 1); return { ok: true, slot: s }; });
         return r.out || { error: 'Hiba.' };
@@ -952,7 +971,7 @@ function setup(ctx) {
         }
         return perksNow(raw); // null = épp töltődik → perksNow(null) = nincs bónusz
     }
-    return { perks, baseStation, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
+    return { perks, baseStation, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, stashSort, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
 }
 
 module.exports = { setup, makeModel, makeChatModel, NAME_RE, TAG_RE };

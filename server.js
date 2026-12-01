@@ -66,7 +66,8 @@ let indexHtmlCache = null;
 function sendIndex(req, res) {
     if (!indexHtmlCache) {
         const raw = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-        indexHtmlCache = raw.replace(/(<script src="\/?js\/[^"?]+\.js)(")/g, `$1?v=${ASSET_VERSION}$2`);
+        indexHtmlCache = raw.replace(/(<script src="\/?js\/[^"?]+\.js)(")/g, `$1?v=${ASSET_VERSION}$2`)
+            .replace('<head>', `<head><script>window.SG_ASSET='${ASSET_VERSION}';</script>`); // v0.1.84: az oldal tudja, melyik verzióval töltődött be
     }
     res.set('Cache-Control', 'no-cache');
     res.type('html').send(indexHtmlCache);
@@ -2231,7 +2232,7 @@ io.use(async (socket, next) => {
 
 io.on('connection', (socket) => {
     const username = socket.data.username;
-    socket.emit('server_version', { v: BOOT_VERSION }); // a kliens ebből látja, ha éjjel frissült a játék (v0.1.36)
+    socket.emit('server_version', { v: BOOT_VERSION, a: ASSET_VERSION }); // a kliens ebből látja, ha éjjel frissült a játék (v0.1.36)
     console.log(`🔌 Új kliens csatlakozott: ${socket.id} (${username})`);
     if (pushHooks) pushHooks.attach(socket); // telefonos értesítés fel/leiratkozás (v0.1.19)
     if (socialHooks) socialHooks.attach(socket); // barátok, csapat, meghívás (v0.1.21)
@@ -3476,7 +3477,7 @@ io.on('connection', (socket) => {
             if (board === 'teams') { // csapatok: a tagok szezonpontjainak összege
                 const teams = socialHooks ? await socialHooks.teamBoard(await leaderboardRows(month)) : [];
                 const mi = teams.findIndex(t => t.memberNames.includes(username));
-                const pick = (t, i) => ({ rank: i + 1, name: t.name, value: t.xp, level: t.members, team: true, emblem: t.emblem });
+                const pick = (t, i) => ({ rank: i + 1, name: t.name, value: t.xp, level: t.members, team: true, emblem: t.emblem, id: String(t.id) });
                 return io.to(socket.id).emit('leaderboard', { board, month, monthName: SurvivalSeason.monthName(month), rewarded: SurvivalSeason.rewarded(month), msLeft: SurvivalSeason.msLeft(now),
                     period: 'month', total: teams.length, top: teams.slice(0, 1000).map(pick), me: mi >= 0 ? pick(teams[mi], mi) : null, staff: false, hasTeam: !!(socialHooks && await socialHooks.teams.myTeamId(username)) });
             }
@@ -4342,6 +4343,11 @@ io.on('connection', (socket) => {
         io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0 })) } : { error: 'Nem vagy csapatban.' });
     };
     socket.on('team_stash_open', () => { teamStashSend().catch(logError('Közös raktár hiba:')); });
+    socket.on('team_stash_sort', () => { (async () => { // v0.1.85: a közös raktár rendezése
+        const id = socialHooks && await socialHooks.teams.myTeamId(username); if (!id) return;
+        const r = await socialHooks.teams.stashSort(id, sortInventory);
+        if (r && r.error) io.to(socket.id).emit('team_stash', { error: r.error }); else await teamStashSend();
+    })().catch(logError('Közös raktár rendezés hiba:')); });
     socket.on('team_stash_put', (data) => {
         (async () => {
             const id = socialHooks && await socialHooks.teams.myTeamId(username);

@@ -179,8 +179,8 @@
         for (let i = v.items.length; i < v.slots; i++) cells.push('<div class="inv-tile empty"></div>');
         const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="tsPick('put',${i},'${J(s.key)}',${s.kg ? 1 : (s.count || 1)})" title="${E((item(s.key) || {}).name || s.key)} – betesz">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
         show('tstash', `${head('📦', 'KÖZÖS RAKTÁR', v.name)}
-            ${v.slots ? `<div class="mk-sub">A CSAPATÉ <b>${v.items.length} / ${v.slots}</b> <small>koppints, és válaszd ki, mennyit veszel ki</small></div><div class="mk-grid">${cells.join('')}</div>
-            <div class="mk-sub">A HÁTIZSÁKOD <small>koppints, és válaszd ki, mennyit teszel be</small></div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
+            ${v.slots ? `<div class="mk-sub ts-sub">A CSAPATÉ <b>${v.items.length} / ${v.slots}</b> <small>koppints, és válaszd ki, mennyit veszel ki</small>${v.items.length > 1 ? `<button class="ts-sort" onclick="socket.emit('team_stash_sort')">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${cells.join('')}</div>
+            <div class="mk-sub ts-sub">A HÁTIZSÁKOD <small>koppints, és válaszd ki, mennyit teszel be</small>${(player.inventory || []).length > 1 ? `<button class="ts-sort" onclick="socket.emit('sort_inventory');setTimeout(()=>socket.emit('team_stash_open'),400)">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
             : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs közös raktára. A vezető vagy a helyettes a Csapat oldalon, a Fejlesztéseknél veheti meg a kasszából.</div>'}${close}`);
     });
 

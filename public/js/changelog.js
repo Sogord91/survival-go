@@ -2,6 +2,16 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.85', date: '2026-12-01', title: 'Rendezés a közös raktárban, csapatlap a ranglistán', items: [
+            'A csapat közös raktárában új RENDEZÉS gomb van: típus és név szerint sorba rakja a tárgyakat, és összevonja az egyforma halmokat.',
+            'A közös raktár ablakában a saját hátizsákodat is rendezheted.',
+            'A ranglista Csapatok fülén bármelyik csapatra koppintva megnézheted a bemutatkozását, a tagjait és hogy hogyan lehet bekerülni. A dobogón is látszik, hány tagja van a csapatnak.'
+        ] },
+        { v: '0.1.84', date: '2026-12-01', title: 'Javítás', items: [
+            'Ha a telefonod aludt, amíg a játék frissült, az oldal most már magától újratölt, így az új tárgyak (hógömbök, képeslapok) rendesen, névvel és képpel jelennek meg.',
+            'iPhone / Safari: a játék már nem nagyít bele magától, amikor beírsz valamit (például belépéskor), és a teljes képernyőt kitölti.',
+            'Könnyebbek lettek a szögek: egy marék Acél Szög 0,1 kg (eddig 0,4), az Edzett Acélszögek 0,15 kg (eddig 0,5).'
+        ] },
         { v: '0.1.83', date: '2026-12-01', title: 'Darabszám a közös raktárnál', items: [
             'A csapat közös raktárában kiválaszthatod, mennyit teszel be vagy veszel ki egy halomból (például 50 lőszerből 20-at): −/+, FELE vagy MIND.',
             'Az egyforma tárgyak a közös raktárban egy halomba kerülnek, így kevesebb helyet foglalnak.',

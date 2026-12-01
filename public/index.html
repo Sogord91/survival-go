@@ -2,7 +2,7 @@
 <html lang="hu">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
     <title>Survival GO</title>
     <!-- Ikonok és telepíthető alkalmazás (PWA): "Hozzáadás a kezdőképernyőhöz" -->
     <link rel="icon" href="/favicon.ico" sizes="any">
@@ -26,6 +26,10 @@
         /* Google Fonts betöltése egy vagány, katonai/technikai betűtípushoz */
         @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Share+Tech+Mono&family=Special+Elite&display=swap');
 
+        /* SAFARI / iPhone (v0.1.84): ne nagyítsa fel magától a szöveget, ne zoomoljon be beíráskor, régebbi iOS-en is teljes képernyő */
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        html, body { height: 100%; overscroll-behavior: none; }
+        @supports (-webkit-touch-callout: none) { input, select, textarea { font-size: max(16px, 1em) !important; } }
         body { margin: 0; padding: 0; background: #050b05; color: #a3e635; font-family: 'Share Tech Mono', monospace; }
         
         /* A térkép */
@@ -33,6 +37,7 @@
            alkalmazásban is, ahol a 100vh nem mindig egyezik a valódi magassággal */
         #map {
             position: fixed;
+            top: 0; right: 0; bottom: 0; left: 0; /* régebbi Safari: az „inset” helyett */
             inset: 0;
             width: 100%;
             height: 100%;
@@ -575,7 +580,7 @@
         .lb-pod.p1 { z-index: 3; } .lb-pod.p2 { z-index: 2; } .lb-pod.p3 { z-index: 4; }
         .lb-crown { width: 28px; height: 28px; object-fit: contain; margin-bottom: -6px; z-index: 4; filter: drop-shadow(0 0 6px rgba(232,195,90,.9)); animation: tbsPulse 2.2s ease-in-out infinite; }
         .lb-pod-av { position: relative; z-index: 2; filter: drop-shadow(0 6px 6px rgba(0,0,0,.6)); }
-        .lb-pod-plate { position: absolute; top: 100%; left: 50%; transform: translate(-50%, 4px); z-index: 3; min-width: 100%; padding: 2px 6px 3px; text-align: center; background: rgba(12,14,9,.82); border: 1px solid rgba(217,197,138,.45); border-radius: 8px; box-shadow: 0 3px 8px rgba(0,0,0,.6); }
+        .lb-pod-plate { position: absolute; top: 100%; left: 50%; transform: translate(-50%, 4px); z-index: 3; width: 104%; box-sizing: border-box; padding: 2px 6px 3px; text-align: center; background: rgba(12,14,9,.82); border: 1px solid rgba(217,197,138,.45); border-radius: 8px; box-shadow: 0 3px 8px rgba(0,0,0,.6); }
         .lb-pod.p1 .lb-pod-plate { border-color: #e8c35a; } .lb-pod.p2 .lb-pod-plate { border-color: #c9ced6; } .lb-pod.p3 .lb-pod-plate { border-color: #d49a62; }
         .lb-pod-plate i { position: absolute; right: -8px; top: -9px; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font: 900 10.5px var(--sg-font); font-style: normal; color: #1a1408; border-radius: 50%; }
         .lb-pod.p1 .lb-pod-plate i { background: #e8c35a; } .lb-pod.p2 .lb-pod-plate i { background: #c9ced6; } .lb-pod.p3 .lb-pod-plate i { background: #d49a62; }
@@ -599,6 +604,8 @@
         .lb-nm { min-width: 0; } .lb-nm b { display: block; font: 900 14.5px/1.15 var(--sg-font); color: #f2ead2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .lb-nm i { color: #e8c35a; font-style: normal; } .lb-nm small { display: block; font: 600 11.5px var(--sg-font); color: #a9a28a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lb-nm em { font-style: normal; font-weight: 800; }
         .lb-v { font: 900 14px var(--sg-font); color: #ffe39a; white-space: nowrap; text-align: right; } .lb-v small { font-size: 10.5px; color: #b9b29a; font-weight: 700; }
+        .ts-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+        .ts-sort { margin-left: auto; padding: 4px 10px; font: 800 11px var(--sg-font); letter-spacing: .08em; color: #f0e6c4; background: rgba(0,0,0,.35); border: 1px solid rgba(217,197,138,.45); border-radius: 8px; }
         /* darabszám-választó (v0.1.83) */
         .ts-pick-veil { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); }
         .ts-pick { width: 100%; max-width: 440px; padding: 14px 14px 18px; background: linear-gradient(180deg, #2c3322, #191d12); border: 1.5px solid rgba(217,197,138,.5); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.6); animation: tbsUp .2s ease-out; }

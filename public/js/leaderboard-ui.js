@@ -35,7 +35,31 @@ function lbAv(r, size) {
     if (r.team && typeof teamEmblemHtml === 'function') return `<span class="lb-emb">${teamEmblemHtml(r.emblem, size)}</span>`;
     return typeof profAvatarHtml === 'function' ? profAvatarHtml({ avatar: r.avatar || 'avatar1.png', frame: r.frame, level: r.level, profile: {} }, size) : '';
 }
-function lbClick(r, mine) { return !r.team && !mine && typeof openProfile === 'function' ? ` onclick="openProfile('${String(r.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')"` : ''; }
+function lbClick(r, mine) {
+    if (r.team) return r.id ? ` onclick="lbTeamOpen('${String(r.id).replace(/[^a-f0-9]/gi, '')}')"` : '';
+    return !mine && typeof openProfile === 'function' ? ` onclick="openProfile('${String(r.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')"` : '';
+}
+// NYILVÁNOS CSAPATLAP (v0.1.85): koppintásra alulról felcsúszik
+function lbTeamOpen(id) { socket.emit('team_public', { id }); }
+function lbTeamClose() { const e = document.getElementById('lb-team'); if (e) e.remove(); }
+socket.on('team_public', (d) => {
+    lbTeamClose(); if (!d) return;
+    if (d.error) { if (typeof showToast === 'function') showToast(d.error); return; }
+    const t = d.team, Sh = window.SurvivalShop && SurvivalShop.BY_KEY, E = escapeAttr;
+    const mode = { open: 'Nyitott: bárki beléphet', apply: 'Jelentkezős: a vezető dönt', invite: 'Zárt: csak meghívással' }[t.mode] || '';
+    const rows = d.members.map(m => { const ti = Sh && m.title && Sh[m.title];
+        return `<div class="tmm-card${m.online ? ' online' : ''}" onclick="lbTeamClose();openProfile('${E(m.name).replace(/'/g, "\\'")}')"><div class="tmm-head"><div class="tmm-av">${typeof profAvatarHtml === 'function' ? profAvatarHtml({ avatar: m.avatar, frame: m.frame, level: m.level, profile: {} }, 46) : ''}<i class="tmm-dot"></i></div>
+            <div class="tmm-main"><div class="tmm-top"><b>${E(m.name)}</b>${m.role === 'owner' ? '<span class="tmm-role owner"><img src="/images/icons/crown.webp" alt="">VEZETŐ</span>' : m.role === 'officer' ? '<span class="tmm-role off"><img src="/images/icons/round-star.webp" alt="">HELYETTES</span>' : ''}</div>
+            ${ti ? `<div class="tmm-title" style="color:${ti.color}">„${E(ti.name)}”</div>` : ''}<div class="tmm-sub">${m.level}. szint${m.online ? ' · <span class="g">online</span>' : ''}</div></div></div></div>`; }).join('');
+    const join = t.mine ? '<div class="tb-note">Ez a te csapatod.</div>' : t.applied ? '<div class="tb-note">Már jelentkeztél ide.</div>' : t.full ? '<div class="tb-note">A csapat tele van.</div>'
+        : t.mode === 'invite' ? '<div class="tb-note">Ide csak meghívással lehet bekerülni.</div>'
+        : `<button class="bg-amber-600 tb-wide" onclick="lbTeamClose();document.getElementById('lb-modal').classList.add('hidden');openSocial('team')">${t.mode === 'open' ? 'BELÉPÉS' : 'JELENTKEZÉS'} A CSAPAT FÜLÖN</button>`;
+    const el = document.createElement('div'); el.id = 'lb-team';
+    el.innerHTML = `<div class="tbs-sheet-veil" onclick="lbTeamClose()"></div><div class="tbs-sheet"><div class="tbs-sheet-head"><span class="tbs-sheet-art">${typeof teamEmblemHtml === 'function' ? teamEmblemHtml(t.emblem, 56) : ''}</span><div><b>[${E(t.tag)}] ${E(t.name)}</b><small>${t.members} / ${t.max} tag · ${t.km} km közösen</small></div><button class="tbs-x" onclick="lbTeamClose()">✕</button></div>
+        <div class="tbs-sheet-body">${t.desc ? `<div class="tbs-now"><small>BEMUTATKOZÁS</small>${E(t.desc)}</div>` : ''}<div class="tbs-nextb"><small>FELVÉTEL</small>${mode}${t.minLevel > 1 ? ` · ${t.minLevel}. szinttől` : ''}</div>
+        <div class="tbs-sub">TAGOK</div>${rows}${join}</div></div>`;
+    document.body.appendChild(el);
+});
 function lbRowHtml(r, board, mine) {
     const Sh = window.SurvivalShop && SurvivalShop.BY_KEY;
     const ti = Sh && r.title && Sh[r.title];
@@ -60,7 +84,7 @@ function lbPodiumHtml(top, board, d) {
             ${place === 1 ? '<img class="lb-crown" src="/images/icons/crown.webp" alt="">' : ''}
             <div class="lb-pod-av">${lbAv(r, size)}</div>
             <div class="lb-pod-plate"><i>${place}.</i><div class="lb-pod-nm">${escapeAttr(r.name)}</div>${ti ? `<div class="lb-pod-ti" style="color:${ti.color}">${escapeAttr(ti.name)}</div>` : ''}
-            <div class="lb-pod-v">${lbValue(r.value, board)}</div></div></div>`;
+            ${r.team ? `<div class="lb-pod-ti" style="color:#c9c2a8">${r.level} tag</div>` : ''}<div class="lb-pod-v">${lbValue(r.value, board)}</div></div></div>`;
     };
     return `<div class="lb-podium">${col(top[1], 2)}${col(top[2], 3)}${col(top[0], 1)}</div>`;
 }
