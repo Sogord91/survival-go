@@ -74,6 +74,15 @@
         socket.emit('doctor_heal', { buildingId: b.id });
     };
 
+    // ---------- MÉREGTELENÍTÉS (v0.1.96) ----------
+    window.doctorDetox = function (b) {
+        const pts = window.SurvivalStats ? SurvivalStats.addictionPts(player) : 0;
+        if (pts < 10) { toast('Az orvos szerint nincs szükséged méregtelenítésre.'); return; }
+        const cost = 20 + Math.round(pts * 1.5);
+        if (!confirm(`Az orvos kitisztít, és megszűnik a függőséged. Ára kb. ${ft(cost)}. Kéred?`)) return;
+        socket.emit('doctor_detox', { buildingId: b.id });
+    };
+
     // ---------- BANK ----------
     window.openBank = function (b) {
         if (!b) return;

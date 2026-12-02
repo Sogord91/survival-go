@@ -7,7 +7,9 @@ const Crates = require('./public/js/crates.js'); // Zóna ládák (v0.1.59)
 
 const M = {
     SAFE_MAX: 20,               // bankszéf: legfeljebb ennyi rekesz
-    DOCTOR_MIN: 5,              // orvos: legalább 500 Ft (életpontonként 100 Ft, v0.1.58)
+    DOCTOR_MIN: 5,
+    DETOX_MIN: 20,              // méregtelenítés: 2000 Ft + függőségi pontonként 150 Ft (v0.1.96)
+    DETOX_PER_PT: 1.5,              // orvos: legalább 500 Ft (életpontonként 100 Ft, v0.1.58)
     WITHDRAW_FEE: 0.01,         // banki pénzfelvétel díja: 1%, legalább 100 Ft (v0.1.58)
     TRANSFER_FEE: 0.02,         // banki átutalás díja: 2%, legalább 100 Ft (v0.1.66)
     TRANSFER_MAX: 100000,       // egy átutalás legfeljebb 10 000 000 Ft
@@ -23,13 +25,14 @@ const M = {
 // a megmunkált anyag az alapanyagai árának 1,2-szerese, a vadtetem a belőle nyert részek 80%-a.
 const TYPE_BASE = {
     food: 3, drink: 2, medicine: 6, material: 2, tool: 10, valuable: 30, collectible: 15, curio: 15, artifact: 400,
-    trophy: 40, carcass: 6, ammo: 1, mod: 30, attachment: 30, blueprint: 40, throwable: 6
+    trophy: 40, carcass: 6, ammo: 1, mod: 30, attachment: 30, blueprint: 40, throwable: 6, book: 25
 };
 // egyedi árak (egységben): ezeknek nincs más hasznuk, csak eladni lehet őket
 const FIXED = {
     copper_coins: 15, silver_coin: 40, gold_tooth: 50, war_medal: 50, silver_necklace: 60, fox_fur: 60, stethoscope: 30,
     gold_ring: 80, porcelain_vase: 90, church_cross: 100, jade_pendant: 100, pocket_watch: 120, ancient_coin: 120,
     pearl_strand: 150, rolex_watch: 250, diamond_gem: 300, gold_bar: 500,
+    book_notes: 200, mag_hiking: 3, mag_guns: 3, mag_diy: 3, mag_outdoor: 3, mag_treasure: 3, mag_quiet: 3, // könyvek (v0.1.97)
     rabbit_foot: 20, fox_trophy: 60, hound_trophy: 80, boar_trophy: 120, deer_trophy: 150
 };
 const TREASURE = ['valuable', 'trophy', 'artifact']; // ezek nem számítanak a kereskedő napi keretébe
@@ -109,7 +112,7 @@ const SHOP = [
 const shopPrice = (itemDb, key) => Crates.CRATES[key] ? Crates.CRATES[key].price : Math.max(3, 3 * valueOf(itemDb, { key }));
 
 function setup(ctx) {
-    const { io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, cellBuildings, isStaff } = ctx;
+    const { io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, giveItem, cellBuildings, isStaff } = ctx;
     const haversine = SurvivalBuildings.haversine;
     const now = () => Date.now();
     const flow = (who, kind, amount) => { if (ctx.log && amount) ctx.log('money', who, { kind, amount }); }; // pénzmozgás a gazdasági monitorhoz (v0.1.63)
@@ -349,8 +352,9 @@ function setup(ctx) {
                 const won = Crates.roll(crate, Math.random);
                 if (!itemDatabase[won.key]) return { save: false, error: 'Hiba a láda tartalmában.' };
                 let note = '';
-                if (canAddItem(p, won.key, won.count).ok) pushItem(p, won.key, won.count);
-                else { drop = { key: won.key, count: won.count }; note = ' Nem fért el, a lábad elé tetted (30 percig felveheted).'; }
+                const where = giveItem ? giveItem(p, won.key, won.count, itemDatabase[crate].name, username) : (canAddItem(p, won.key, won.count).ok && (pushItem(p, won.key, won.count), 'bag'));
+                if (where === 'rescue') note = ' Nem fért el, a vésztárolóba került (Készlet, 12 óráig).';
+                else if (!where) { drop = { key: won.key, count: won.count }; note = ' Nem fért el, a lábad elé tetted (30 percig felveheted).'; }
                 const name = itemDatabase[won.key].name, label = Crates.TIER_NAMES[won.tier];
                 if (ctx.log) ctx.log('crate', username, { crate, item: won.key, tier: won.tier });
                 return { message: `${label === 'Alap' ? '' : label.toUpperCase() + '! '}${name}${won.count > 1 ? ` ×${won.count}` : ''}.${note}`,
@@ -448,6 +452,27 @@ function setup(ctx) {
                 if (Math.floor(p.money || 0) < cost) return { save: false, error: `A kezelés ${ftx(cost)}, nincs nálad ennyi pénz.` };
                 p.money = Math.floor(p.money || 0) - cost; p.hp = max; flow(username, 'doctor', -cost);
                 return { message: `Az orvos rendbe tett: teljes életerő. Fizettél: ${ftx(cost)}.` };
+            });
+            if (!r) return;
+            if (r.result.error) return res('wallet_result', { error: r.result.error });
+            sendPlayerState(username, r.p);
+            res('wallet_result', { message: r.result.message });
+        }));
+
+        // --- MÉREGTELENÍTÉS a kórházban (v0.1.96): pénzért megszünteti a függőséget ---
+        socket.on('doctor_detox', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'doctor');
+            if (n.error) return res('wallet_result', { error: n.error });
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Rajtad már az orvos sem segít.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                const pts = SurvivalStats.addictionPts(p);
+                if (pts < 10) return { save: false, error: 'Az orvos szerint nincs szükséged méregtelenítésre.' };
+                const base = M.DETOX_MIN + Math.round(pts * M.DETOX_PER_PT);
+                const cost = ctx.teamPrice ? ctx.teamPrice(username, base) : base;
+                if (Math.floor(p.money || 0) < cost) return { save: false, error: `A méregtelenítés ${ftx(cost)}, nincs nálad ennyi pénz.` };
+                p.money = Math.floor(p.money || 0) - cost; p.addiction = null; flow(username, 'doctor', -cost);
+                return { message: `Az orvos kitisztított: a függőséged megszűnt. Fizettél: ${ftx(cost)}.` };
             });
             if (!r) return;
             if (r.result.error) return res('wallet_result', { error: r.result.error });

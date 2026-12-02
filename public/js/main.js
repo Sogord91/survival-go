@@ -684,8 +684,8 @@ function itemUses(key) {
     if (item.passive) add('🎒', 'Passzív', 'elég, ha a leltáradban van');
     if (key === 'repair_kit') add('🔧', 'Javítás', 'bármilyen kopott felszerelést nagyot javít, terepen is (a tárgy lapján: Javítás)');
 
+    if (['valuable', 'collectible', 'artifact'].includes(item.type)) add('💰', 'Értéktárgy', 'a kereskedőnél jó pénzt kapsz érte');
     // Később jövő funkciók
-    if (['valuable', 'collectible', 'artifact'].includes(item.type)) add('💰', 'Értéktárgy', 'a kereskedők jó pénzt adnak érte (hamarosan)');
     if (key === 'antirad_pills') add('☢️', 'Sugárzás ellen', 'a vörös (sugárzó) zónákkal érkezik (hamarosan)');
 
     if (uses.length === 0) {
@@ -820,6 +820,7 @@ function renderItemSheet() {
         }
         if (item.type === 'crate') actions += btn('📦 Kinyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openCrate('${ref.key}',${ref.index})`); // Zóna láda (v0.1.59)
         if (item.wallet) actions += btn('💰 Megnyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openWallet()`); // v0.1.53
+        if (item.type === 'book' && typeof bookSheetAction === 'function') actions += bookSheetAction(ref.key, btn); // könyv (v0.1.97)
         if (item.type === 'blueprint') actions += btn('Elolvasom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('learn_blueprint',{key:'${ref.key}'});closeItemSheet()`);
         if (item.attach) { const guns = ['weapon', 'secondary'].filter(sl => { const w = player.equipment && itemDatabase[player.equipment[sl]]; return w && w.reqAmmo; });
             if (!guns.length) actions += btn('Nincs felvett lőfegyver', 'bg-slate-700 opacity-50', '');
@@ -889,7 +890,7 @@ function scrapStatus(r) {
     const options = (entry) => (window.RecipeTools ? RecipeTools.toolOptions(entry) : (Array.isArray(entry) ? entry : [entry]));
     const missing = [];
     Object.entries(r.req).forEach(([k, q]) => { if (have(k) < q) missing.push(`${q} db ${name(k)}`); });
-    (r.tools || []).forEach(entry => { const o = options(entry); if (!o.some(k => have(k) > 0)) missing.push(o.map(name).join(' / ')); });
+    (r.tools || []).forEach(entry => { const o = options(entry); if (!o.some(k => have(k) > 0 || Object.values(player.equipment || {}).includes(k))) missing.push(o.map(name).join(' / ')); });
     const result = itemDatabase[r.result || r.key] || {};
     return { ok: missing.length === 0, missing, gives: `${r.count || 1} db ${result.name || ''}` };
 }
@@ -1053,6 +1054,7 @@ function updateUI() {
     const cashTiles = window.SurvivalStats ? SurvivalStats.cashParts(player, itemDatabase) : []; // a tárcában lévő pénz nem foglal helyet
     const used = player.inventory.length + cashTiles.length;
     document.getElementById('inv-count').textContent = used;
+    if (typeof renderRescueBar === 'function') renderRescueBar(); // vésztároló (v0.1.91)
     document.getElementById('inv-max').textContent = player.maxInv || 10;
 
     // Készlet: ikonrács (soronként 5), az üres helyek is látszanak. Koppintásra alul felcsúszik a tárgy lapja.
@@ -1158,7 +1160,7 @@ function openStation(b, station) {
 }
 // a menedék saját barkácsasztala / olvasztókemencéje (v0.1.48)
 function openHomeStation(station) {
-    craftStation = { home: true, list: ['workshop', 'smelter'].filter(s => SurvivalShelter.level(player.shelter, SurvivalShelter.STATIONS[s]) >= 1) };
+    craftStation = { home: true, list: ['workshop', 'smelter', 'dryer', 'compost', 'distiller', 'lab'].filter(s => SurvivalShelter.level(player.shelter, SurvivalShelter.STATIONS[s]) >= 1) };
     const modal = document.getElementById('crafting-modal');
     if (modal) modal.classList.remove('hidden');
     renderCraftList();
@@ -1228,7 +1230,8 @@ function renderCraftList() {
     const hasFire = (recipe) => !recipe.fire || fire.some(k => have(k) > 0) || have('camping_stove') > 0;
     const waters = (window.RecipeTools && RecipeTools.WATER_SOURCES) || ['dirty_water'];
     const hasWater = (recipe) => !recipe.water || waters.some(k => have(k) >= recipe.water + (recipe.req[k] || 0));
-    const hasTools = (recipe) => hasFire(recipe) && (recipe.tools || []).every(entry => toolOptions(entry).some(k => have(k) > 0));
+    const haveTool = (k) => have(k) > 0 || Object.values(player.equipment || {}).includes(k); // v0.1.95: a kézben lévő is jó
+    const hasTools = (recipe) => hasFire(recipe) && (recipe.tools || []).every(entry => toolOptions(entry).some(haveTool));
     const hasMaterials = (recipe) => Object.entries(recipe.req).every(([mat, qty]) => have(mat) >= qty);
 
     // v0.1.35: a menedék barkácsasztalánál / olvasztókemencéjénél készülő receptek is látszanak
@@ -1264,7 +1267,7 @@ function renderCraftList() {
         const mats = Object.entries(recipe.req).map(([mat, qty]) => tile(mat, `${Math.min(have(mat), 999)}/${qty}`, have(mat) >= qty)).join('');
         const tools = (recipe.tools || []).map(entry => {
             const options = toolOptions(entry);
-            const owned = options.find(k => have(k) > 0);
+            const owned = options.find(haveTool);
             return tile(owned || options[0], options.length > 1 ? `+${options.length - 1}` : '', !!owned, 'tool');
         }).join('');
         const fireT = recipe.fire ? tile(fire.find(k => have(k) > 0) || (have('camping_stove') > 0 ? 'camping_stove' : fire[0]), 'tűz', hasFire(recipe), 'fire') : '';

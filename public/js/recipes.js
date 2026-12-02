@@ -23,7 +23,7 @@ function toolOptions(entry) {
     if (options.some(k => TOOLBOX_REPLACES.includes(k)) && !options.includes('toolbox')) options.push('toolbox');
     return options;
 }
-const CRAFT_CATEGORIES = ['Elsősegély', 'Víz és étel', 'Fegyverek', 'Lőszer', 'Harci eszközök', 'Eszközök és fény', 'Ruha és táska', 'Menedék', 'Vadászat', 'Alapanyag', 'Szilveszter', 'Szétszerelés'];
+const CRAFT_CATEGORIES = ['Elsősegély', 'Víz és étel', 'Konyha', 'Füvek és szerek', 'Fegyverek', 'Lőszer', 'Harci eszközök', 'Eszközök és fény', 'Ruha és táska', 'Menedék', 'Vadászat', 'Alapanyag', 'Szilveszter', 'Szétszerelés'];
 
 const craftingRecipes = [
     // --- ELSŐSEGÉLY ---
@@ -148,7 +148,7 @@ const craftingRecipes = [
     { key: 'firework_battery', cat: 'Szilveszter', event: 'newyear', station: 'workshop', name: 'Tűzijáték Telep', desc: 'Öt rakéta egy dobozba kötve', req: { firework_rocket: 5, wall_planks: 1, cotton_cord: 1 } },
     // --- v0.1.35: szétszedés ---
     { key: 'scrap_car_battery', cat: 'Szétszerelés', result: 'wire', count: 3, name: 'Akkumulátor Szétszedése', desc: 'Drót és fémhulladék', req: { car_battery: 1 }, tools: [['pliers', 'socket_wrench']] },
-    { key: 'scrap_solar', cat: 'Szétszerelés', result: 'copper_wire', count: 2, name: 'Napelem Szétszedése', desc: 'Rézdrót és üveg', req: { solar_panel: 1 }, tools: ['screwdriver'] },
+    { key: 'scrap_solar', cat: 'Szétszerelés', result: 'copper_wire', count: 2, extra: { radio_parts: 1, glass_shards: 1 }, name: 'Napelem Szétszedése', desc: 'Rézdrót, elektronika és üveg', req: { solar_panel: 1 }, tools: ['screwdriver'] },
     // --- HARCI ESZKÖZÖK (v0.1.34) – a "bp" receptekhez előbb el kell olvasni a tervrajzot ---
     { key: 'molotov', cat: 'Harci eszközök', name: 'Molotov-koktél', desc: 'Szesz egy palackban, rongykanóccal', req: { alcohol: 1, plastic_bottle: 1, rag: 1 } },
     { key: 'frag_grenade', cat: 'Harci eszközök', station: 'workshop', bp: 'frag_grenade', name: 'Repeszgránát', desc: 'Konzervdoboz, lőpor és csavarok', req: { empty_can: 1, gunpowder: 2, rusty_bolts: 3, duct_tape: 1 }, tools: [['pliers', 'multitool']] },
@@ -257,6 +257,28 @@ const craftingRecipes = [
     { key: 'strip_firefighter_suit', cat: 'Szétszerelés', result: 'rag', count: 3, extra: { canvas_roll: 1 }, name: 'Tűzoltó Védőruha Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { firefighter_suit: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
     { key: 'strip_rapid_polo', cat: 'Szétszerelés', result: 'rag', count: 2, name: 'Nyúlcipő Sportpóló Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { rapid_polo: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
     { key: 'strip_kodar_top', cat: 'Szétszerelés', result: 'rag', count: 2, name: 'Kodar Futófelső Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { kodar_top: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    // --- v0.1.95: a melegítők, a munkaruhák és a téli szettek is szétszedhetők ---
+    { key: 'strip_tracksuit_top', cat: 'Szétszerelés', result: 'rag', count: 3, name: 'Melegítő Felső Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { tracksuit_top: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_tracksuit_pants', cat: 'Szétszerelés', result: 'rag', count: 3, name: 'Melegítő Nadrág Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { tracksuit_pants: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_work_overalls', cat: 'Szétszerelés', result: 'canvas_roll', extra: { rag: 2 }, name: 'Munkásoverál Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { work_overalls: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_balaclava', cat: 'Szétszerelés', result: 'rag', count: 2, name: 'Símaszk Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { balaclava: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_moto_jacket', cat: 'Szétszerelés', result: 'tanned_leather', count: 2, extra: { rusty_bolts: 1 }, name: 'Motoros Bőrdzseki Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { moto_jacket: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
+    { key: 'strip_hunting_jacket', cat: 'Szétszerelés', result: 'canvas_roll', extra: { rag: 2 }, name: 'Vadászkabát Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { hunting_jacket: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_knit_wool_hat', cat: 'Szétszerelés', result: 'rag', count: 2, extra: { cotton_cord: 1 }, name: 'Kötött Gyapjúsapka Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { knit_wool_hat: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_knit_sweater', cat: 'Szétszerelés', result: 'rag', count: 4, extra: { cotton_cord: 1 }, name: 'Vastag Kötött Pulóver Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { knit_sweater: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_lined_work_pants', cat: 'Szétszerelés', result: 'rag', count: 4, extra: { cotton_cord: 1 }, name: 'Bélelt Munkanadrág Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { lined_work_pants: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_felt_boots', cat: 'Szétszerelés', result: 'rag', count: 3, extra: { leather: 1 }, name: 'Nemezcsizma Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { felt_boots: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
+    { key: 'strip_knit_mittens', cat: 'Szétszerelés', result: 'rag', count: 2, extra: { cotton_cord: 1 }, name: 'Kötött Egyujjas Kesztyű Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { knit_mittens: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_fur_hunter_hat', cat: 'Szétszerelés', result: 'rabbit_fur', extra: { rag: 1 }, name: 'Prémes Vadászsapka Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { fur_hunter_hat: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
+    { key: 'strip_hunter_winter_coat', cat: 'Szétszerelés', result: 'rabbit_fur', count: 2, extra: { canvas_roll: 1, cotton_cord: 1 }, name: 'Bundás Vadászkabát Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { hunter_winter_coat: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
+    { key: 'strip_insulated_hunter_pants', cat: 'Szétszerelés', result: 'canvas_roll', extra: { rag: 2 }, name: 'Bélelt Vadásznadrág Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { insulated_hunter_pants: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_hunter_snow_boots', cat: 'Szétszerelés', result: 'tanned_leather', extra: { rabbit_fur: 1 }, name: 'Vadász Hócsizma Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { hunter_snow_boots: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
+    { key: 'strip_hunter_shooting_mitts', cat: 'Szétszerelés', result: 'tanned_leather', name: 'Lövészkesztyű Ujjvédővel Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { hunter_shooting_mitts: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
+    { key: 'strip_arctic_hood', cat: 'Szétszerelés', result: 'rabbit_fur', count: 2, extra: { rag: 1 }, name: 'Sarki Prémes Csuklya Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { arctic_hood: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
+    { key: 'strip_arctic_down_parka', cat: 'Szétszerelés', result: 'canvas_roll', count: 2, extra: { rag: 3, cotton_cord: 1 }, name: 'Expedíciós Pehelyparka Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { arctic_down_parka: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_arctic_bib_pants', cat: 'Szétszerelés', result: 'canvas_roll', count: 2, extra: { rag: 2 }, name: 'Sarki Kantáros Nadrág Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { arctic_bib_pants: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
+    { key: 'strip_arctic_expedition_boots', cat: 'Szétszerelés', result: 'tanned_leather', count: 2, extra: { cotton_cord: 1, rusty_bolts: 1 }, name: 'Expedíciós Bakancs Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { arctic_expedition_boots: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
+    { key: 'strip_arctic_gauntlets', cat: 'Szétszerelés', result: 'tanned_leather', extra: { rabbit_fur: 1 }, name: 'Sarki Bélelt Kesztyű Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { arctic_gauntlets: 1 }, tools: [['hunting_knife', 'forged_knife', 'knife', 'multitool', 'tin_snips']] },
     { key: 'strip_szurkefarkas_hoodie', cat: 'Szétszerelés', result: 'rag', count: 3, extra: { cotton_cord: 1 }, name: 'Szürkefarkas Kapucnis Pulóver Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { szurkefarkas_hoodie: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
     { key: 'strip_borostyan_sweater', cat: 'Szétszerelés', result: 'rag', count: 3, extra: { cotton_cord: 1 }, name: 'Borostyán Kötött Pulóver Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { borostyan_sweater: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
     { key: 'strip_vadkan_softshell', cat: 'Szétszerelés', result: 'rag', count: 3, extra: { canvas_roll: 1 }, name: 'Vadkan Outdoor Softshell Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { vadkan_softshell: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },
@@ -382,17 +404,99 @@ const craftingRecipes = [
     { key: 'moonshine', name: 'Pálinkafőzés', desc: 'Krumpliból főzött szesz', req: { potato: 4, dirty_water: 1, empty_jar: 1 }, station: 'workshop' }
 ];
 
+// --- KONYHA (v0.1.92) ---
+// Bográcsos étel (servings): bogrács + állvány + tűzrakás. Az adagok száma: 1 + a nálad lévő tányérok / tálak,
+// merőkanállal legfeljebb servings, nélküle legfeljebb 2. A "bp: cook:<kulcs>" receptet egy szakácskönyv-lapból tanulod meg.
+(function () {
+    const POT = 'cast_iron_pot', BOG = ['cast_iron_pot', 'tripod'];
+    const C = (key, name, desc, req, opt) => craftingRecipes.push(Object.assign({ key, cat: 'Konyha', name, desc, req, fire: true }, opt || {}));
+    // alapreceptek (mindenki ismeri)
+    C('lebbencs_soup', 'Lebbencsleves', 'Tészta, krumpli, paprika, víz', { soup_pasta: 1, potato: 2, ground_paprika: 1 }, { water: 1, count: 2, tools: [POT] });
+    C('bab_gulyas', 'Babgulyás', 'Bab kolbásszal, hagymával (2 adag)', { dry_beans: 2, sausages: 1, onion: 1, ground_paprika: 1 }, { water: 1, count: 2, tools: [POT] });
+    C('lencsefozelek', 'Lencsefőzelék', 'Lencse hagymával, zsíros rántással (2 adag)', { dry_lentils: 2, onion: 1, flour: 1, lard: 1 }, { water: 1, count: 2, tools: [POT] });
+    C('kordon_babgulyas', 'Kordon-babgulyás', 'Zóna-recept: babgulyás konzervből (2 adag)', { dry_beans: 2, canned_food: 1, onion: 1 }, { water: 1, count: 2, tools: [POT] });
+    C('lecso', 'Lecsó', 'Paprika, paradicsom, hagyma, tojás zsíron (2 adag)', { bell_pepper: 2, tomato: 2, onion: 1, eggs: 1, lard: 1 }, { count: 2, tools: [POT] });
+    C('paprikas_krumpli', 'Paprikás Krumpli', 'Krumpli kolbásszal, paprikával (2 adag)', { potato: 3, onion: 1, ground_paprika: 1, sausages: 1 }, { water: 1, count: 2, tools: [POT] });
+    C('gombapaprikas', 'Gombapaprikás', 'Erdei gomba tejföllel (2 adag)', { forest_mushrooms: 3, onion: 1, sour_cream: 1, ground_paprika: 1 }, { count: 2, tools: [POT] });
+    C('pogacsa_bake', 'Tepertős Pogácsa', 'Liszt, zsír, só, élesztő, tepsiben sütve (6 db)', { flour: 1, lard: 1, salt: 1, yeast: 1 }, { result: 'pogacsa', count: 6, tools: ['baking_tray'] });
+    C('palacsinta', 'Palacsinta', 'Liszt, tojás, tej, cukor (4 db)', { flour: 1, eggs: 2, fresh_milk: 1, sugar: 1 }, { count: 4, tools: [POT] });
+    C('szilvalekvar', 'Szilvalekvár', 'Szilva cukorral befőttesüvegbe főzve', { plums: 4, sugar: 1, empty_jar: 1 }, { count: 1, tools: [POT] });
+    // szakácskönyv-lapos receptek
+    C('bogracs_gulyas', 'Bográcsgulyás', 'Bográcsban, tűz fölött. Adagonként egy tányér kell', { raw_beef: 2, potato: 2, onion: 1, carrot: 1, ground_paprika: 1, campfire_kit: 1 }, { water: 1, servings: 4, tools: BOG, bp: 'cook:bogracs_gulyas' });
+    C('mutans_gulyas', 'Mutánsgulyás', 'Zóna-recept bográcsban: mutánshúsból, ha nincs más', { raw_mutant_meat: 3, potato: 2, onion: 1, ground_paprika: 1, campfire_kit: 1 }, { water: 1, servings: 4, tools: BOG, bp: 'cook:mutans_gulyas' });
+    C('halaszle', 'Halászlé', 'Bográcsban, sok paprikával. Adagonként egy tányér kell', { fish_carp: 1, fish_crucian: 1, onion: 1, ground_paprika: 1, campfire_kit: 1 }, { water: 1, servings: 4, tools: BOG, bp: 'cook:halaszle' });
+    C('vadporkolt', 'Vadpörkölt', 'Vadhúsból bográcsban. Adagonként egy tányér kell', { raw_game_meat: 3, onion: 1, ground_paprika: 1, lard: 1, campfire_kit: 1 }, { servings: 4, tools: BOG, bp: 'cook:vadporkolt' });
+    C('rakott_krumpli', 'Rakott Krumpli', 'Tepsiben: krumpli, tojás, kolbász, tejföl (3 adag)', { potato: 3, eggs: 2, sausages: 1, sour_cream: 1 }, { count: 3, tools: ['baking_tray'], bp: 'cook:rakott_krumpli' });
+    C('toltott_kaposzta', 'Töltött Káposzta', 'Darált hús rizzsel káposztalevélben (3 adag)', { cabbage: 1, raw_pork: 2, rice: 1, onion: 1, sour_cream: 1 }, { water: 1, count: 3, tools: [POT, 'meat_grinder'], bp: 'cook:toltott_kaposzta' });
+    C('langos', 'Lángos', 'Kelt tészta zsírban sütve, fokhagymával, tejföllel (2 db)', { flour: 1, yeast: 1, lard: 1, sour_cream: 1, garlic: 1 }, { count: 2, tools: [POT], bp: 'cook:langos' });
+    C('almas_retes', 'Almás Rétes', 'Tepsiben sütve (4 szelet)', { flour: 1, apple: 2, sugar: 1, butter: 1 }, { count: 4, tools: ['baking_tray'], bp: 'cook:almas_retes' });
+    C('fustolt_kolbasz', 'Füstölt Kolbász', 'Darált disznóhús fűszerekkel, füstölve (3 db)', { raw_pork: 2, salt: 1, ground_paprika: 1, garlic: 1 }, { count: 3, tools: ['smoker_box', 'meat_grinder'], bp: 'cook:fustolt_kolbasz' });
+    // kellékek
+    craftingRecipes.push({ key: 'campfire_kit', cat: 'Konyha', name: 'Tűzrakás', desc: 'Kövekből és ágakból, a bográcsos főzéshez', req: { stone: 3, stick: 4 } });
+    craftingRecipes.push({ key: 'tripod', cat: 'Konyha', name: 'Bográcsállvány', desc: 'Három betonvas és egy lánc', req: { rebar: 3, iron_chain: 1 }, tools: ['claw_hammer'] });
+    craftingRecipes.push({ key: 'wooden_board', cat: 'Konyha', name: 'Fatál', desc: 'Deszkából faragva', req: { wall_planks: 1 }, tools: [['hunting_knife', 'knife', 'forged_knife']] });
+})();
+// --- FÜVEK ÉS SZEREK (v0.1.93) ---
+// dry: szárítás (szárítóhálóval bárhol, a menedék szárítóján jobb aránnyal); brew: tea, főzet, füstölő
+(function () {
+    const F = (r) => craftingRecipes.push(Object.assign({ cat: 'Füvek és szerek' }, r));
+    const CUP = [['tin_mug', 'cast_iron_pot', 'empty_can']];
+    F({ key: 'dry_chamomile', result: 'dried_chamomile', name: 'Kamilla szárítása', desc: 'Szárítóhálón: 3 friss csokorból 1 szárított', req: { chamomile: 3 }, tools: ['drying_net'], dry: true });
+    F({ key: 'dry_silent', result: 'dried_silent_grass', name: 'Csendfű szárítása', desc: 'Szárítóhálón: 3 friss csokorból 1 szárított', req: { silent_grass: 3 }, tools: ['drying_net'], dry: true });
+    F({ key: 'rack_chamomile', result: 'dried_chamomile', name: 'Kamilla a szárítón', desc: 'A menedék szárítóján: 2 friss csokorból 1 szárított', req: { chamomile: 2 }, station: 'dryer', dry: true });
+    F({ key: 'rack_silent', result: 'dried_silent_grass', name: 'Csendfű a szárítón', desc: 'A menedék szárítóján: 2 friss csokorból 1 szárított', req: { silent_grass: 2 }, station: 'dryer', dry: true });
+    F({ key: 'chamomile_tea', name: 'Kamillatea', desc: 'Szárított kamillából, forró vízzel', req: { dried_chamomile: 1 }, water: 1, fire: true, tools: CUP, brew: true });
+    F({ key: 'chamomile_tea_fresh', result: 'chamomile_tea', name: 'Kamillatea friss virágból', desc: 'Frissen szedett kamillából (több kell)', req: { chamomile: 3 }, water: 1, fire: true, tools: CUP, brew: true });
+    F({ key: 'nettle_brew', count: 2, name: 'Csalánfőzet', desc: 'Csalán mentával, bográcsban főzve (2 adag)', req: { nettle: 3, mint: 1 }, water: 1, fire: true, tools: ['cast_iron_pot'], brew: true });
+    F({ key: 'silent_tea', name: 'Csendfű-tea', desc: 'Szárított csendfűből, mentával', req: { dried_silent_grass: 1, mint: 1 }, water: 1, fire: true, tools: CUP, brew: true });
+    F({ key: 'silent_incense', count: 2, name: 'Csendfű-füstölő', desc: 'Szárított csendfű és kamilla zsinórral összekötve (2 db)', req: { dried_silent_grass: 1, dried_chamomile: 1, cotton_cord: 1 }, brew: true });
+    F({ key: 'drying_net', name: 'Szárítóháló', desc: 'Zsinórból és ágakból', req: { cotton_cord: 3, stick: 2 } });
+})();
+
+// --- KERT ÉS ÚJ SZEREK (v0.1.94) ---
+(function () {
+    const F = (r) => craftingRecipes.push(Object.assign({ cat: 'Füvek és szerek' }, r));
+    F({ key: 'dry_rust', result: 'dried_rust_moss', name: 'Rozsdamoha szárítása', desc: 'Szárítóhálón: 3 friss csomóból 1 szárított', req: { rust_moss: 3 }, tools: ['drying_net'], dry: true });
+    F({ key: 'dry_wave', result: 'dried_wave_mushroom', name: 'Hullámgomba szárítása', desc: 'Szárítóhálón: 3 friss gombából 1 szárított', req: { wave_mushroom: 3 }, tools: ['drying_net'], dry: true });
+    F({ key: 'rack_rust', result: 'dried_rust_moss', name: 'Rozsdamoha a szárítón', desc: 'A menedék szárítóján: 2 friss csomóból 1 szárított', req: { rust_moss: 2 }, station: 'dryer', dry: true });
+    F({ key: 'rack_wave', result: 'dried_wave_mushroom', name: 'Hullámgomba a szárítón', desc: 'A menedék szárítóján: 2 friss gombából 1 szárított', req: { wave_mushroom: 2 }, station: 'dryer', dry: true });
+    F({ key: 'rust_powder', count: 2, name: 'Rozsdapor', desc: 'Szárított rozsdamoha mozsárban porrá törve (2 adag)', req: { dried_rust_moss: 2 }, tools: ['mortar_pestle'], brew: true });
+    F({ key: 'poppy_syrup', name: 'Vérpipacs-szirup', desc: 'Vérpipacs cukorral besűrítve, fiolába', req: { blood_poppy: 3, sugar: 1, glass_vial: 1 }, water: 1, fire: true, tools: ['cast_iron_pot'], brew: true });
+    F({ key: 'bone_tonic', count: 2, name: 'Csonttonik', desc: 'Csontlé keserűgyökérrel (2 adag)', req: { bones: 2, bitter_root: 1 }, water: 1, fire: true, tools: ['cast_iron_pot'], brew: true });
+    F({ key: 'mortar_pestle', name: 'Mozsár és Törő', desc: 'Kőből kifaragva', req: { stone: 3 }, tools: ['claw_hammer'] });
+    F({ key: 'compost_scraps', result: 'compost', count: 2, name: 'Komposztálás (ételmaradék)', desc: 'A menedék komposztálójában: romlott ételből trágya', req: { spoiled_food: 3 }, station: 'compost' });
+    F({ key: 'compost_bones', result: 'compost', name: 'Komposztálás (csont)', desc: 'A menedék komposztálójában: csontlisztből trágya', req: { bones: 3 }, station: 'compost' });
+    craftingRecipes.push({ key: 'glass_vial', count: 3, name: 'Üvegfiola', desc: 'Üvegcserépből olvasztva (3 db)', req: { glass_shards: 2 }, station: 'smelter' });
+    craftingRecipes.push({ key: 'watering_can', name: 'Locsolókanna', desc: 'Vaslemezből, csővel', req: { iron_sheet: 1, pipe: 1 }, station: 'workshop', tools: ['claw_hammer'] });
+})();
+
+// --- LABOR ÉS FÜGGŐSÉG (v0.1.96): lepárló (distiller) és laborasztal (lab) – a menedékben vagy a térképen ---
+(function () {
+    const F = (r) => craftingRecipes.push(Object.assign({ cat: 'Füvek és szerek', brew: true }, r));
+    F({ key: 'wave_extract', name: 'Hullámkivonat', desc: 'Szárított hullámgomba vodkában lepárolva, fiolába', req: { dried_wave_mushroom: 3, vodka: 1, glass_vial: 1 }, station: 'distiller' });
+    F({ key: 'wave_extract_alc', result: 'wave_extract', count: 2, name: 'Hullámkivonat tiszta szesszel', desc: 'Tiszta alkohollal erősebb a főzet (2 adag)', req: { dried_wave_mushroom: 4, alcohol: 1, glass_vial: 2 }, station: 'distiller' });
+    F({ key: 'wave_extract_moon', result: 'wave_extract', name: 'Hullámkivonat pálinkával', desc: 'Szárított hullámgomba házi pálinkában lepárolva', req: { dried_wave_mushroom: 3, moonshine: 1, glass_vial: 1 }, station: 'distiller' });
+    F({ key: 'bitter_elixir', count: 2, name: 'Keserű Elixír', desc: 'Keserűgyökér, kamilla és menta lepárolva (2 adag)', req: { bitter_root: 2, dried_chamomile: 1, mint: 1, glass_vial: 2 }, water: 1, station: 'distiller' });
+    F({ key: 'fog_drop', count: 2, name: 'Ködcsepp', desc: 'Ködvirágból szűrt szemcsepp (2 adag)', req: { mist_flower: 1, glass_vial: 2 }, water: 1, station: 'lab' });
+    F({ key: 'iron_will', count: 2, name: 'Vasakarat Tabletta', desc: 'Rozsdapor és vérpipacs-szirup tablettává préselve (2 db)', req: { rust_powder: 1, poppy_syrup: 1 }, station: 'lab', bp: 'iron_will' });
+    F({ key: 'k7_injection', name: 'K-7 Stimulánsinjekció', desc: 'Hullámkivonat és ködvirág, fecskendőbe', req: { wave_extract: 1, mist_flower: 1, syringe: 1 }, station: 'lab', bp: 'k7_injection' });
+    F({ key: 'lily_balm', count: 2, name: 'Liliombalzsam', desc: 'Hullámliliom mentával, fiolába (2 adag)', req: { wave_lily: 1, mint: 1, glass_vial: 2 }, water: 1, station: 'lab' });
+})();
+
+// a szakácskönyv-lapból tanulható receptek (a sorrend nem számít)
+const COOK_BOOK = craftingRecipes.filter(r => r.bp && r.bp.startsWith('cook:')).map(r => r.bp);
+
 // Böngésző támogatás (ha még nem létezett, rátesszük a window-ra)
 if (typeof window !== 'undefined') {
     if (!window.craftingRecipes) {
         window.craftingRecipes = craftingRecipes;
         window.CRAFT_CATEGORIES = CRAFT_CATEGORIES;
-        window.RecipeTools = { TOOLBOX_REPLACES, FIRE_STARTERS, WATER_SOURCES, toolOptions };
+        window.RecipeTools = { TOOLBOX_REPLACES, FIRE_STARTERS, WATER_SOURCES, toolOptions, COOK_BOOK };
     }
 }
 
 // Szerver (Node.js) támogatás
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = craftingRecipes;
-    module.exports.RecipeTools = { TOOLBOX_REPLACES, FIRE_STARTERS, WATER_SOURCES, toolOptions };
+    module.exports.RecipeTools = { TOOLBOX_REPLACES, FIRE_STARTERS, WATER_SOURCES, toolOptions, COOK_BOOK };
 }

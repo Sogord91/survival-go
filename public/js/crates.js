@@ -57,6 +57,14 @@
             [...one('arctic_hood', 'arctic_down_parka', 'arctic_bib_pants', 'arctic_expedition_boots', 'arctic_gauntlets', 'shearling_coat', 'mountain_boots', 'orn_gasmask_santa')],
             one('zx_parka', 'zx_kesztyu', 'zx_bakancs')) }
     };
+    // v0.1.97: könyvek a ládákban – a képességpont-könyv nagyon ritka nyeremény
+    CRATES.crate_survival.tiers[2].items.push(['book_notes', 1, 1]);
+    CRATES.crate_tools.tiers[2].items.push(['book_notes', 1, 1]);
+    CRATES.crate_tools.tiers[1].items.push(...one('book_handyman', 'book_mechanic', 'book_locksmith', 'book_chemistry'));
+    CRATES.crate_survival.tiers[1].items.push(...one('book_firstaid', 'book_survival', 'book_mushroom', 'book_sleep'));
+    CRATES.crate_weapon.tiers[1].items.push(...one('book_firearms', 'book_selfdef', 'book_scout'));
+    CRATES.crate_survival.tiers[0].items.push(...one('mag_hiking', 'mag_quiet'));
+    CRATES.crate_tools.tiers[0].items.push(...one('mag_diy'));
     // a szezonális ládát csak az időszakában árulják (magyar dátum szerint)
     const dayKey = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms || Date.now()));
     function onSale(key, now) { const c = CRATES[key]; if (!c) return false; if (!c.season) return true; const k = dayKey(now); return k >= c.season[0] && k <= c.season[1]; }

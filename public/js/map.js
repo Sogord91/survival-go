@@ -115,7 +115,7 @@ function updateNightState() {
     const indicator = document.getElementById('night-indicator');
     if (indicator) {
         indicator.classList.toggle('hidden', !night);
-        indicator.textContent = night ? (light ? '🌙🔦' : `🌙 ${NIGHT_VISIBILITY_METERS} m`) : '';
+        indicator.textContent = night ? (light ? '🌙🔦' : `🌙 ${nightMeters()} m`) : '';
     }
     if (typeof updateWatch === 'function') updateWatch(); // a karórán NAP / ÉJ
 }
@@ -124,14 +124,17 @@ function updateNightState() {
 function isBuildingVisible(bData) {
     if (!nightState.night || nightState.light || !playerMarker) return true;
     const pos = playerMarker.getLatLng();
-    return SurvivalBuildings.distanceToBuilding({ lat: pos.lat, lng: pos.lng }, bData) <= NIGHT_VISIBILITY_METERS;
+    return SurvivalBuildings.distanceToBuilding({ lat: pos.lat, lng: pos.lng }, bData) <= nightMeters();
 }
+// éjjeli látótáv fény nélkül: alap + ételhatás (v0.1.92, pl. gombapaprikás)
+function nightMeters() { return Math.max(10, NIGHT_VISIBILITY_METERS + (SurvivalStats.buffSum ? SurvivalStats.buffSum(player, 'night') : 0)); }
 
 applyMapStyle(loadMapStyle());
 
 function initMap(lat, lng, realPosition) {
     if (map) return;
     map = L.map('map').setView([lat, lng], 17);
+    map.on('zoomend moveend', () => { if (typeof scheduleCluster === 'function') scheduleCluster(); }); // v0.1.95: jelölőcsoportok
     L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', {
     maxZoom: 20,
     className: 'zone-tiles', // a térképstílus szűrője csak erre a rétegre hat (a jelölőkre nem)
@@ -385,7 +388,7 @@ function buildingMarkerIcon(bData, state) {
     // v0.1.47: a műhely / olvasztó / edzőterem kis jelvényt kap (kifosztva is használható)
     const ti = SurvivalBuildings.typeInfo(bData.type), st = SurvivalBuildings.stationsAt(bData); // csak néhány épület műhely / olvasztó
     const svc = !SurvivalBuildings.isBank(bData.type) && SurvivalBuildings.traderAt(bData) ? '💰' : ''; // kereskedő (v0.1.53; a bank saját ikont kap)
-    const badgeEmoji = svc || (ti.gym ? '💪' : st.includes('smelter') && !st.includes('workshop') ? '🔥' : st.length ? '🔨' : '');
+    const badgeEmoji = svc || (ti.gym ? '💪' : st.includes('workshop') ? '🔨' : st.includes('smelter') ? '🔥' : st.includes('lab') ? '🧪' : st.includes('distiller') ? '🥃' : ''); // v0.1.96: labor, lepárló
     const badge = badgeEmoji && typeof sgEmojiIcon === 'function' ? `<span class="sg-poi-badge">${sgEmojiIcon(badgeEmoji, 'sg-poi-badge-img')}</span>` : '';
     const mk = (ring, emoji, extra) => {
         ring = poiRing(ring);
@@ -396,7 +399,7 @@ function buildingMarkerIcon(bData, state) {
     if (state === 'cache') iconHtml = mk('#fbbf24', '📦', 'sg-poi-glow');        // otthagyott holmi: bárki elviheti 30 percig
     else if (state === 'danger') iconHtml = mk('#fb923c', '⚠️', 'sg-poi-dash');   // elmenekültél onnan
     else if (state === 'locked') iconHtml = mk('#ef4444', '🔒', 'sg-poi-dim');    // kifosztva
-    else { const c = SurvivalBuildings.typeInfo(bData.type); iconHtml = mk(c.color, c.icon); }
+    else { const c = SurvivalBuildings.typeInfo(bData.type); iconHtml = mk(SurvivalBuildings.familyOf ? SurvivalBuildings.familyOf(bData.type).color : c.color, c.icon); } // v0.1.95: színcsalád
     return L.divIcon({ className: 'custom-icon', html: iconHtml, iconSize: [33, 33], iconAnchor: [16, 16] });
 }
 
@@ -469,6 +472,78 @@ function refreshMapMarkers() {
         markerById.delete(id);
     });
     buildings = Array.from(markerById.values());
+    clusterMarkers();
+}
+
+// ---------- CSOPORTOSÍTÁS (v0.1.95): az egymásra lógó épületjelölők egy körbe olvadnak, rajta a darabszám ----------
+// A kör szeletei a bent lévő helyek színcsaládjai. Koppintásra lista nyílik, onnan választod ki az épületet.
+let clusterLayer = null, clusterTimer = null;
+function clusterable(o) { return o.visible !== false && o.type !== 'Partnerhely' && (o.state === 'free' || o.state === 'locked'); }
+function showBuildingMarker(o, on) {
+    if (o.visible === false) return;
+    const has = map.hasLayer(o.marker);
+    if (on && !has) o.marker.addTo(map); else if (!on && has) map.removeLayer(o.marker);
+}
+function clusterMarkers() {
+    if (!map) return;
+    if (!clusterLayer) clusterLayer = L.layerGroup().addTo(map);
+    clusterLayer.clearLayers();
+    const z = map.getZoom(), R = z >= 19 ? 12 : z >= 17 ? 26 : 30;
+    const view = map.getBounds().pad(0.25);
+    const groups = [], grid = new Map(), key = (x, y) => Math.floor(x / R) + ':' + Math.floor(y / R);
+    markerById.forEach(o => {
+        if (!clusterable(o) || !view.contains([o.lat, o.lng])) { showBuildingMarker(o, true); return; }
+        const p = map.latLngToLayerPoint([o.lat, o.lng]);
+        const gx = Math.floor(p.x / R), gy = Math.floor(p.y / R);
+        let g = null;
+        for (let dx = -1; dx <= 1 && !g; dx++) for (let dy = -1; dy <= 1 && !g; dy++) {
+            (grid.get((gx + dx) + ':' + (gy + dy)) || []).some(c => { if (Math.hypot(c.x - p.x, c.y - p.y) < R) { g = c; return true; } return false; });
+        }
+        if (!g) { g = { x: p.x, y: p.y, items: [] }; groups.push(g); const k = key(p.x, p.y); (grid.get(k) || grid.set(k, []).get(k)).push(g); }
+        g.items.push(o);
+    });
+    groups.forEach(g => {
+        if (g.items.length === 1) { showBuildingMarker(g.items[0], true); return; }
+        g.items.forEach(o => showBuildingMarker(o, false));
+        const lat = g.items.reduce((a, o) => a + o.lat, 0) / g.items.length, lng = g.items.reduce((a, o) => a + o.lng, 0) / g.items.length;
+        const cols = g.items.map(o => o.state === 'locked' ? '#7a2a2a' : SurvivalBuildings.familyOf(o.type).color);
+        const step = 360 / cols.length;
+        const conic = cols.map((c, i) => `${c} ${Math.round(i * step)}deg ${Math.round((i + 1) * step)}deg`).join(',');
+        const free = g.items.filter(o => o.state === 'free').length;
+        const html = `<div class="sg-cluster${free ? '' : ' all-locked'}" style="background:conic-gradient(${conic})"><b>${g.items.length}</b></div>`;
+        const m = L.marker([lat, lng], { icon: L.divIcon({ className: 'custom-icon', html, iconSize: [36, 36], iconAnchor: [18, 18] }), zIndexOffset: 100 });
+        m.on('click', () => { if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return; openClusterList(g.items); });
+        clusterLayer.addLayer(m);
+    });
+}
+function scheduleCluster() { clearTimeout(clusterTimer); clusterTimer = setTimeout(clusterMarkers, 120); }
+function closeClusterList() { const el = document.getElementById('sg-clist'); if (el) el.remove(); }
+function openClusterList(items) {
+    closeClusterList();
+    const here = playerMarker ? playerMarker.getLatLng() : null;
+    const rows = items.map(o => {
+        const ti = SurvivalBuildings.typeInfo(o.type), fam = SurvivalBuildings.familyOf(o.type);
+        const d = here ? Math.round(SurvivalBuildings.distanceToBuilding({ lat: here.lat, lng: here.lng }, o)) : null;
+        const ic = typeof sgEmojiIcon === 'function' ? sgEmojiIcon(o.state === 'locked' ? '🔒' : ti.icon, 'sg-poi-img') : '';
+        const st = o.state === 'locked' ? `kifosztva${o.lockedUntil ? ' · ' + Math.max(1, Math.ceil((o.lockedUntil - Date.now()) / 60000)) + ' p' : ''}` : '';
+        return { o, d, html: `<span class="sg-poi" style="--ring:${o.state === 'locked' ? '#ef4444' : fam.color}">${ic}</span><span class="cl-txt"><b>${escapeAttr(o.name)}</b><small>${escapeAttr(o.type || '')}${st ? ' · ' + st : ''}</small></span>${d !== null ? `<i>${d} m</i>` : ''}` };
+    }).sort((a, b) => (a.d ?? 0) - (b.d ?? 0));
+    const el = document.createElement('div'); el.id = 'sg-clist';
+    el.innerHTML = `<div class="cl-veil"></div><div class="cl-box"><div class="cl-head"><span>${items.length} HELY ITT</span><button class="cl-x">✕</button></div><div class="cl-list"></div><div class="cl-hint">Koppints egy helyre. Hosszan nyomva menedéknek választhatod.</div></div>`;
+    const list = el.querySelector('.cl-list');
+    rows.forEach(r => {
+        const b = document.createElement('button'); b.className = 'cl-row'; b.innerHTML = r.html;
+        let t = null, long = false;
+        const start = () => { long = false; clearTimeout(t); t = setTimeout(() => { long = true; closeClusterList(); if (typeof openShelterClaimFor === 'function') openShelterClaimFor(r.o); }, 550); };
+        const stop = () => clearTimeout(t);
+        b.addEventListener('touchstart', start, { passive: true }); b.addEventListener('touchend', stop); b.addEventListener('touchmove', stop, { passive: true });
+        b.addEventListener('mousedown', start); b.addEventListener('mouseup', stop); b.addEventListener('mouseleave', stop);
+        b.addEventListener('contextmenu', (e) => e.preventDefault());
+        b.addEventListener('click', () => { if (long) return; closeClusterList(); interactWithBuilding(r.o); });
+        list.appendChild(b);
+    });
+    el.querySelector('.cl-veil').onclick = closeClusterList; el.querySelector('.cl-x').onclick = closeClusterList;
+    document.body.appendChild(el);
 }
 
 function closeWorkshopModal() {
@@ -575,7 +650,7 @@ function buildingActions(b, info) {
     const x = rc ? rc.left + rc.width / 2 : innerWidth / 2, y = rc ? rc.top + rc.height / 2 : innerHeight / 2;
     const locked = b.lockedUntil && Date.now() < b.lockedUntil;
     const items = [{ ic: '🔍', t: locked ? 'Kifosztva' : 'Átkutatás', js: 'window.__actB.__direct=true;interactWithBuilding(window.__actB)' }];
-    SurvivalBuildings.stationsAt(b).forEach(s => items.push({ ic: s === 'smelter' ? '🔥' : '🔨', t: SurvivalBuildings.STATION_LABELS[s], js: `openStation(window.__actB,'${s}')` }));
+    SurvivalBuildings.stationsAt(b).forEach(s => items.push({ ic: ({ smelter: '🔥', lab: '🧪', distiller: '🥃' })[s] || '🔨', t: SurvivalBuildings.STATION_LABELS[s], js: `openStation(window.__actB,'${s}')` }));
     if (info.gym) items.push({ ic: '💪', t: 'Edzés', js: 'trainStart(window.__actB)' });
     if (info.gym) items.push({ ic: '🎫', t: 'Bérlet', js: 'openGym(window.__actB)' });
     if (SurvivalBuildings.stationsAt(b).includes('workshop')) items.push({ ic: '🛠', t: 'Műhelyes', js: 'openWorkshopServices(window.__actB)' });
@@ -584,6 +659,7 @@ function buildingActions(b, info) {
     if (SurvivalBuildings.isBank(b.type)) items.push({ ic: '🏦', t: 'Bank', js: 'openBank(window.__actB)' });
     if (SurvivalBuildings.traderAt(b)) items.push({ ic: '💰', t: 'Kereskedő', js: 'openTrader(window.__actB)' });
     if (SurvivalBuildings.isHospital(b.type)) items.push({ ic: '🏥', t: 'Orvos', js: 'doctorVisit(window.__actB)' });
+    if (SurvivalBuildings.isHospital(b.type) && window.SurvivalStats && SurvivalStats.addictionPts(player) >= 10) items.push({ ic: '💉', t: 'Méregtelenítés', js: 'doctorDetox(window.__actB)' }); // v0.1.96
     items.push({ ic: '❌', t: 'Mégse', js: '' });
     const iconName = (window.SG_EMOJI && SG_EMOJI[String(info.icon).replace(/\ufe0f/g, '')]) || 'house';
     radialMenu({ img: `/images/icons/${iconName}.webp`, title: b.name || b.type, sub: b.type.split(' / ')[0] }, items, x, y);

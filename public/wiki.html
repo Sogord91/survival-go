@@ -87,6 +87,7 @@ ol li, ul li { margin: 4px 0; }
 
 <script src="/js/money.js"></script>
 <script src="/js/changelog.js"></script>
+<script src="/js/books.js"></script>
 <script src="/js/items.js"></script>
 <script src="/js/recipes.js"></script>
 <script src="/js/stats.js"></script>
@@ -101,6 +102,8 @@ ol li, ul li { margin: 4px 0; }
 <script src="/js/winter.js"></script>
 <script src="/js/newyear.js"></script>
 <script src="/js/hunting.js"></script>
+<script src="/js/herbs.js"></script>
+<script src="/js/garden.js"></script>
 <script src="/js/gifts.js"></script>
 <script src="/js/quests.js"></script>
 <script src="/js/skills.js"></script>
@@ -127,7 +130,7 @@ function hideNewYear() {
 const pct = (x) => Math.round(x * 100) + '%';
 const num = (x) => (Math.round(x * 100) / 100).toLocaleString('hu-HU');
 
-const TYPE_HU = { food: 'Étel', drink: 'Ital', medicine: 'Gyógyszer', weapon: 'Fegyver', helmet: 'Sisak', torso: 'Felső', armor: 'Mellény / páncél', legs: 'Nadrág', shoes: 'Cipő', backpack: 'Hátizsák', gloves: 'Kesztyű', throwable: 'Dobható fegyver', attachment: 'Fegyverkiegészítő', blueprint: 'Tervrajz', curio: 'Érdekesség', event: 'Szilveszter', carcass: 'Tetem', trophy: 'Trófea',
+const TYPE_HU = { food: 'Étel', drink: 'Ital', medicine: 'Gyógyszer', weapon: 'Fegyver', helmet: 'Sisak', torso: 'Felső', armor: 'Mellény / páncél', legs: 'Nadrág', shoes: 'Cipő', backpack: 'Hátizsák', gloves: 'Kesztyű', throwable: 'Dobható fegyver', attachment: 'Fegyverkiegészítő', blueprint: 'Tervrajz', book: 'Könyv', curio: 'Érdekesség', event: 'Szilveszter', carcass: 'Tetem', trophy: 'Trófea',
   material: 'Alapanyag', tool: 'Eszköz', mod: 'Fegyvermódosító', ammo: 'Lőszer', valuable: 'Értéktárgy', collectible: 'Gyűjthető', artifact: 'Műtárgy' };
 const SLOT_HU = { weapon: 'elsődleges fegyver', secondary: 'másodlagos fegyver (pisztoly)', melee: 'közelharci fegyver', helmet: 'sisak', torso: 'felső', armor: 'mellény', legs: 'nadrág', shoes: 'cipő', backpack: 'hátizsák', gloves: 'kesztyű' };
 const GROUP_HU = { grocery: 'élelmiszer', drinks: 'italok', smallgoods: 'apróáru', hardware: 'barkácsáru', tools: 'szerszámok', kitchen: 'konyha', auto: 'autós holmi', medical: 'orvosi', hospital: 'kórházi', police: 'rendőrségi',
@@ -331,6 +334,10 @@ const GUIDES = [
       <li>Koppints az épületre → <b>Átkutatás</b>. A keresés ideje az épület méretétől függ: kis házak 8, közepesek 15, nagy létesítmények 30 másodperc.</li>
       <li>A végén megjelenik, mit találtál. Amit nem teszel el, még ${R().lootCacheMinutes} percig ott marad – de bárki elviheti!</li>
     </ol>
+    <h2>A jelölők színei</h2>
+    <p>A jelölő körének színe megmutatja, milyen hely az, így messziről is látod. A kifosztott helyen piros lakat van.</p>
+    <ul class="fam-legend">${Object.values(B.FAMILIES || {}).map(f => `<li><span style="display:inline-block;width:12px;height:12px;border-radius:50%;border:3px solid ${f.color};margin-right:8px;vertical-align:-2px"></span>${f.name}</li>`).join('')}</ul>
+    <p>Ahol több jelölő egymásra lógna, ott egy kör jelenik meg a számukkal, a szeletei a bent lévő helyek színei. Koppints rá, és listából választhatod ki az épületet. Hosszan nyomva a listában menedéknek is választhatod.</p>
     <h2>Zárolás</h2>
     <p>Egy kifosztott épület <b>${R().lootLockHours} óráig mindenkinek zárva</b> van, utána újra átkutatható. Ha egy épületből elmenekülsz, az ${R().fleeLockMinutes} percig <i>neked</i> zárva marad (másoknak nem).</p>
     <h2>Üres épületek és veszély</h2>
@@ -405,7 +412,7 @@ const GUIDES = [
       <li><b>Adó-vevő</b>: ha neked és egy csapattársadnak is van, nagy távolságból is látjátok egymást a térképen.</li></ul>
     ${list((it, k) => it.camo || ['field_radio', 'walkie_talkie'].includes(k))}
     <h2>Tervrajzok</h2>
-    <p>Ritka zsákmány. Koppints rá, és nyomd meg az <b>Elolvasom</b> gombot: a tervrajz elfogy, a tudás a tiéd marad, a halál után is. Utána a recept megjelenik a Barkácsban (Harci eszközök), a menedék-tervrajzoknál pedig az építmény a menedékben. Amit már ismersz, azt a tervrajzot odaadhatod másnak.</p>
+    <p>Ritka zsákmány. Koppints rá, és nyomd meg az <b>Elolvasom</b> gombot: a tervrajz elfogy, a tudás a tiéd marad, amíg élsz. Halálkor a tervrajzokból tanult tudás is elvész. Utána a recept megjelenik a Barkácsban (Harci eszközök), a menedék-tervrajzoknál pedig az építmény a menedékben. Amit már ismersz, azt a tervrajzot odaadhatod másnak.</p>
     ${list(it => it.type === 'blueprint')}`; } },
   { slug: 'szilveszter', title: 'Szilveszter', group: 'Útmutatók', render: () => {
     const N = window.SurvivalNewYear, list = (f) => `<div class="grid">${Object.entries(ITEMS).filter(([k, it]) => f(it, k)).map(([k, it]) => card(k, it, '')).join('')}</div>`;
@@ -466,6 +473,7 @@ const GUIDES = [
     <ul><li>Új túlélőként kezdesz: 1. szint, a kezdőcsomaggal (${R().starterKit.map(s => itemLink(s.key, s.count)).join('')}).</li>
       <li>A tárgyaid, a felszerelésed és a pénzed <b>elveszik</b>.</li>
       <li>A <b>képességeid is elvesznek</b>: az új túlélő elölről kezdi, és az ingyenes újraosztás is újra jár.</li>
+      <li>A <b>tudásod is elvész</b>: a tervrajzokból, szakácskönyv-lapokból és könyvekből tanultak (új életben újra meg kell találnod és el kell olvasnod őket).</li>
       <li><b>Megmarad:</b> az életre szóló statisztikád, az Első lépések, a napi bónusz sorozatod, a napi és heti küldetéseid, a havi szezonpontod és a Korai túlélő jelvény.</li></ul>
     <div class="box tip">💡 Mindig legyen nálad víz, étel és kötszer, és ne menj sérülten veszélyes épületbe!</div>` },
   { slug: 'szintek-es-rangok', title: 'Szintek és rangok', group: 'Útmutatók', render: () => `
@@ -493,7 +501,7 @@ const GUIDES = [
     return `<h1>📜 Napi és heti küldetések</h1>
     <p class="lead">A Küldetés gomb alatt minden nap <b>3 napi</b> és minden héten <b>4 heti</b> küldetést találsz. A legtöbb arra ösztönöz, hogy <b>mozogj, fedezz fel új helyeket</b>, ne csak a lakásod körül kutass.</p>
     <ul><li>Naponta 2 mozgásos + 1 otthon is teljesíthető, hetente 3 mozgásos + 1 otthoni küldetés jár.</li>
-      <li>A jutalom (XP és pénz) azonnal jár, amint teljesíted. Ha mind a 3 napi kész: <b>+${Q.DAILY_BONUS.xp} XP, +${ftx(Q.DAILY_BONUS.money)}</b> (decemberben +1 pörgetés is). Ha mind a 4 heti: <b>+${Q.WEEKLY_BONUS.xp} XP, +${ftx(Q.WEEKLY_BONUS.money)}</b>.</li>
+      <li>A kész küldetés jutalmát (XP és pénz) a Küldetés ablakban az <b>ÁTVESZEM</b> gombbal veheted fel. Ha elfelejted, nem vész el: nap- vagy hétváltáskor magától jóváíródik. Ha mind a 3 napi kész: <b>+${Q.DAILY_BONUS.xp} XP, +${ftx(Q.DAILY_BONUS.money)}</b> (decemberben +1 pörgetés is). Ha mind a 4 heti: <b>+${Q.WEEKLY_BONUS.xp} XP, +${ftx(Q.WEEKLY_BONUS.money)}</b>.</li>
       <li>Az új napi küldetések éjfélkor, a hetiek hétfőn jönnek (magyar idő szerint).</li>
       <li><b>Csere:</b> naponta egy napi küldetést lecserélhetsz (pl. ha nincs vasútállomás a környékeden).</li>
       <li>A nehézség a szinteddel nő: 1–9. / 10–24. / 25+. szint.</li>
@@ -732,6 +740,70 @@ const GUIDES = [
     ${S.CRATES.map(c => { const rc = S.rarityChances(c.key); return `<h3><img src="/images/premium/${c.img}.webp" alt="" style="width:46px;height:46px;vertical-align:middle"> ${esc(c.name)} <span class="muted" style="font-size:.7em">(${esc(c.cat || "")})</span> – ◆ ${c.price} (${S.fmtHuf(S.huf(c.price))})</h3><p>${esc(c.desc)}${c.lootChance ? ` Épület átkutatásakor kb. ${(c.lootChance * 100).toLocaleString('hu-HU')}% eséllyel találsz egyet; a talált láda kulccsal nyílik (◆ ${S.BY_KEY[c.keyItem].price}).` : ''}</p>
       <p>${Object.keys(S.RARITY).map(r => rc[r] ? `<span class="pill" style="color:${S.RARITY[r].color}">${S.RARITY[r].name}: ${(rc[r] * 100).toFixed(0)}%</span>` : '').join('')}</p>
       <div class="tbl"><table><tr><th>Tárgy</th><th>Ritkaság</th><th>Esély</th></tr>${S.crateOdds(c.key).map(o => `<tr><td>${esc(S.BY_KEY[o.key].name)}</td><td style="color:${S.RARITY[o.rarity].color}">${S.RARITY[o.rarity].name}</td><td class="n">${(o.chance * 100).toFixed(2).replace('.', ',')}%</td></tr>`).join('')}</table></div>`; }).join('')}`; } },
+  { slug: 'gyujtes', title: 'Gyűjtés és szerek', group: 'Útmutatók', render: () => {
+    const I = (k) => itemLink(k), H = window.SurvivalHerbs;
+    const rec = window.craftingRecipes.filter(r => r.cat === 'Füvek és szerek' && r.brew && !r.bp && !['wave_extract_alc', 'wave_extract_moon'].includes(r.key)); // a tervrajzos receptek titkosak
+    const row = (r) => `<tr><td>${I(r.result || r.key)}</td><td>${Object.entries(r.req).map(([k, n]) => `${n > 1 ? n + '× ' : ''}${I(k)}`).join(', ')}${r.water ? ', víz' : ''}</td><td>${esc((ITEMS[r.result || r.key] || {}).desc || '')}</td></tr>`;
+    return `<h1>Gyűjtés és szerek</h1>
+    <p class="lead">A Zónában furcsa növények nőnek. A 2. szinttől <b>növényfoltok</b> jelennek meg körülötted a térképen (parkokban, réteken, kertek és tanyák közelében), csak neked. Ezekből teákat, főzeteket és füstölőt készíthetsz.</p>
+    <ul><li>Menj ${H.RANGE} méteren belülre, és koppints a foltra. Egyszerre legfeljebb ${H.PER_PLAYER} folt van a közeledben, leszedés után kb. ${H.RESPAWN_MIN} percenként nő egy új. ${I('pruning_shears')} birtokában minden foltból +1 növényt kapsz.</li>
+      <li>Kamilla, csalán, menta, és ritkábban, főleg éjjel, a Zóna saját növénye, a <b>csendfű</b>.</li>
+      <li>A friss növény 2 nap alatt elszárad. <b>Szárítva</b> nem romlik meg: ${I('drying_net')} segítségével bárhol (3 friss csokorból 1), vagy a menedék <b>Szárítóján</b> jobb aránnyal (2-ből 1).</li>
+      <li>A szerhatás külön él az ételhatástól, de egyszerre csak egy szer hat. Néhány szernek <b>utóhatása</b> is van. Az óra alatt látod, mennyi van hátra.</li>
+      <li>Az <b>Első gyűjtés</b> küldetéssor a 2. szinttől végigvezet az egészen (Küldetés gomb).</li></ul>
+    <h2>Szerek</h2>
+    <div class="tbl"><table><tr><th>Szer</th><th>Hozzávalók</th><th>Hatás</th></tr>${rec.map(row).join('')}</table></div>
+    <h2>Kert a menedékben</h2>
+    <p>A menedékbe <b>Veteményest</b> építhetsz (2, 4, majd 6 ágyás), tervrajzzal <b>Üvegházat</b> (+2 ágyás, 25%-kal gyorsabb érés), és <b>Komposztálót</b> (romlott ételből és csontból ${I('compost')}). Ültetéshez mag és ásó kell, a menedéknél állva. A növény valós időben érik, akkor is, ha nem játszol.</p>
+    <ul><li>Öntözd meg ${I('watering_can')} és víz segítségével (2 ágyásonként 1 adag). Öntözés nélkül a növekedés félidőben megáll.</li>
+      <li>Trágyával ültetve +1 termés. Betakarításkor (metszőollóval vagy ásóval) eséllyel mag is jár. Ha 2 napig nem takarítod be, elszárad.</li>
+      <li>Magot növényszedéskor, tanyákon, barkácsboltokban és betakarításkor találsz.</li></ul>
+    <div class="tbl"><table><tr><th>Növény</th><th>Mag</th><th>Érés</th></tr>${Object.values(window.SurvivalGarden.CROPS).map(c => `<tr><td>${I(c.item)}</td><td>${I(c.seed)}</td><td>${c.hours} óra${c.gh ? ' (csak üvegházban)' : ''}</td></tr>`).join('')}</table></div>
+    <h2>Lepárló és labor</h2>
+    <p>Az erősebb szerek a <b>lepárlón</b> (kivonatok, Keserű elixír) és a <b>laborasztalon</b> (cseppek, tabletták, injekciók) készülnek. Mindkettő akad a térképen is: lepárló egyes kocsmákban, géptelepeken és gyárakban, labor egyes kórházakban, gyógyszertárakban és vegyvédelmi központokban (kis jel mutatja a jelölőn). Tervrajzzal a menedékedbe is megépítheted őket. A ritka ${I('mist_flower')} és ${I('wave_lily')} a laborban válik szerré, a ${I('wave_mushroom')} a lepárlóban.</p>
+    <p>A két legerősebb szer receptjét tervrajzból tanulod meg, ezek ritkán esnek kórházakban, vegyvédelmi és katonai helyeken.</p>
+    <h2>Harci szerek és függőség</h2>
+    <ul><li><b>Harci szerből naponta legfeljebb ${window.SurvivalStats.ADDICT.COMBAT_PER_DAY}</b> használható (Hullámkivonat, Rozsdapor, Vasakarat, K-7). Éjfélkor újraindul.</li>
+      <li>A szerek <b>függőséget</b> okozhatnak, de csak a túlzás: aki ritkán használ szert, sosem érzi. A függőség magától múlik, naponta elég sokat.</li>
+      <li><b>Sóvárgás:</b> amíg nem hat szer, 10%-kal gyengébben ütsz és gyorsabban fáradsz.</li>
+      <li><b>Elvonás:</b> 20%-kal gyengébben ütsz, lassabban gyógyulsz, és a szerek is gyengébben hatnak.</li>
+      <li><b>Kiút:</b> ${I('bitter_elixir')}, méregtelenítés a kórházban (pénzért), vagy 1–2 nap szerek nélkül. Halálkor a függőség is megszűnik.</li>
+      <li>A HUD-on, az óra alatt egy címke jelzi, ha sóvárogsz vagy elvonási tüneteid vannak.</li></ul>
+    <h2>Füvesember képességek</h2>
+    <p>A Képességek között új ág: <b>Füvesember</b>. Gyorsabb érés, több termés és mag, dupla adag szer, tartósabb hatás, rövidebb mellékhatás, kevesebb függőség, és eggyel több harci szer naponta.</p>`; } },
+  { slug: 'konyvek', title: 'Könyvek és olvasás', group: 'Útmutatók', render: () => {
+    const BK = window.SurvivalBooks, I = (k) => itemLink(k);
+    const rows = (kind) => Object.entries(BK.BOOKS).filter(([, b]) => b.kind === kind).map(([k, b]) => `<tr><td>${I(k)}</td><td>${esc(b.text)}</td><td class="n">${b.min} p</td></tr>`).join('');
+    return `<h1>Könyvek és olvasás</h1>
+    <p class="lead">Könyvtárakban, iskolákban, házakban, boltokban és irodákban könyveket és magazinokat találsz. Elolvasva tudást adnak: kis, de végleges bónuszokat.</p>
+    <ul><li>Koppints a könyvre a Készletben → <b>Elolvasom</b>. Az olvasás időbe telik, az óra alatt egy címke mutatja, mennyi van hátra.</li>
+      <li>Olvasás közben maradj egy helyben: ha ${BK.READ_RANGE} méternél messzebbre mész, elveszted a fonalat, és elölről kell kezdened. A <b>menedékedben</b> feleannyi ideig tart.</li>
+      <li>Az elolvasott könyv megmarad: odaadhatod, elcserélheted vagy eladhatod. Ugyanazt a könyvet kétszer nem érdemes elolvasni.</li>
+      <li><b>Halálkor a tudás elvész</b>, ahogy a képességek és a tervrajzok is. Az új túlélőnek újra el kell olvasnia őket.</li></ul>
+    <h2>Szakkönyvek</h2>
+    <div class="tbl"><table><tr><th>Könyv</th><th>Végleges bónusz</th><th>Olvasás</th></tr>${rows('perk')}</table></div>
+    <p>${Object.values(BK.SERIES).map(s => `<b>${esc(s.name)}</b> sorozat: ${esc(s.text)}.`).join(' ')}</p>
+    <h2>Ritka jegyzetek</h2>
+    <div class="tbl"><table><tr><th>Könyv</th><th>Mit ad</th><th>Olvasás</th></tr>${rows('sp')}</table></div>
+    <p class="muted">Nagyon ritka: főleg ládákból, és néha katonai vagy vegyvédelmi helyeken.</p>
+    <h2>Magazinok</h2>
+    <p>A magazin gyorsan elolvasható, elolvasva elfogy (újságpapír marad belőle), és ${BK.MAG_MIN} percig hat. Egyszerre egy magazin hatása él.</p>
+    <div class="tbl"><table><tr><th>Magazin</th><th>Hatás</th><th>Olvasás</th></tr>${rows('mag')}</table></div>`; } },
+  { slug: 'fozes', title: 'Főzés', group: 'Útmutatók', render: () => {
+    const I = (k) => itemLink(k);
+    const all = window.craftingRecipes.filter(r => r.cat === 'Konyha' && ITEMS[r.result || r.key] && ITEMS[r.result || r.key].type === 'food');
+    const basic = all.filter(r => !r.bp), book = all.filter(r => r.bp);
+    const row = (r) => `<tr><td>${I(r.result || r.key)}</td><td>${Object.entries(r.req).map(([k, n]) => `${n > 1 ? n + '× ' : ''}${I(k)}`).join(', ')}${r.water ? ', víz' : ''}</td><td>${(r.tools || []).map(t => Array.isArray(t) ? t.map(I).join(' / ') : I(t)).join(', ')}</td></tr>`;
+    return `<h1>Főzés</h1>
+    <p class="lead">A Barkács ablak <b>Konyha</b> fülén magyar ételeket főzhetsz. A jó étel nemcsak jóllakat: egy ideig <b>ételhatást</b> ad (például több max életet, lassabb fáradást, gyorsabb gyógyulást).</p>
+    <ul><li>Egyszerre egy ételhatás él, az újabb étel felülírja. A HUD-on az óra alatt látszik, mennyi van még hátra (koppints rá a részletekért).</li>
+      <li>Ha nálad van ${I('cutlery_set')} vagy ${I('tin_mug')}, a hatás 5-5%-kal tovább tart.</li>
+      <li><b>Bográcsos ételek:</b> ${I('cast_iron_pot')}, ${I('tripod')} és egy ${I('campfire_kit')} kell hozzá. Egy főzésből 1 adag lesz, és minden nálad lévő tányér vagy tál (${I('enamel_plate')}, ${I('enamel_bowl')}, ${I('wooden_board')}) +1 adag. Merőkanál nélkül legfeljebb 2, ${I('ladle_spoon')} birtokában 4 adagot szedhetsz. A tányérok nem fogynak el.</li>
+      <li><b>Új receptek:</b> ${I('recipe_page')} lapokból tanulod meg (konyhákban, házakban, boltokban akad). Minden lap egy még nem ismert receptet tanít meg.</li></ul>
+    <h2>Alapreceptek</h2>
+    <div class="tbl"><table><tr><th>Étel</th><th>Alapanyag</th><th>Eszköz</th></tr>${basic.map(row).join('')}</table></div>
+    <h2>Szakácskönyv-lapos receptek</h2>
+    <p>Még ${book.length} recept vár felfedezésre: gulyás, halászlé, pörkölt és a Zóna saját receptjei. Hogy mi kell hozzájuk, azt a lap elolvasása után a Konyha fülön látod.</p>`; } },
   { slug: 'menedek', title: 'Menedék', group: 'Útmutatók', render: () => {
     const S = window.SurvivalShelter, I = (k) => itemLink(k);
     const rows = S.STRUCTURE_KEYS.map(k => S.STRUCTURES[k].levels.slice(1).map((l, n) => `<tr><td>${S.STRUCTURES[k].icon} ${l.name}${l.bp ? ' <small class="muted">(tervrajz kell)</small>' : ''}<br><small class="muted">${l.desc || ''}</small></td><td>${Object.entries(l.req || {}).map(([a, b]) => itemLink(a, b)).join('')}</td><td>${l.minutes >= 60 ? (l.minutes / 60) + ' óra' : l.minutes + ' perc'}</td><td>${l.hp ? l.hp : '–'}</td></tr>`).join('')).join('');
@@ -739,6 +811,7 @@ const GUIDES = [
     <p>Egy valódi épületet a térképen a saját menedékeddé tehetsz. Mindenki látja a térképen, és a <b>raktára a halál után is megmarad</b>.</p>
     <h2>Elfoglalás</h2>
     <p>Kell hozzá egy <b>${I(S.CLAIM_ITEM)}</b> (barkácsolható: Menedék kategória), ami elfogy. Menj egy épülethez, nyisd meg a Menedék gombot, és foglald el. Egy játékosnak egy menedéke lehet; máshová költözni ${S.MOVE_COOLDOWN_DAYS} naponta lehet, ehhez újabb csomag kell. Az <b>első költözés ingyenes</b>, utána minden költözés <b>50 000 Ft</b>.</p>
+    <p><b>Saját menedék küldetés:</b> az 5. szinttől egy rövid küldetéssor végigvezet az első menedékeden (a Küldetés gomb alatt). Minden teljesített lépés jutalmát magad veszed át, ha elfér nálad. Az első lépésért egy kalapácsot kapsz, a deszkát, a szöget és a tolózárat magadnak kell megszerezned. Tolózár barkácsboltban, raktárban és szerszámos helyeken akad a legkönnyebben, nagy ritkán romos házban is.</p>
     <h2>Raktár</h2>
     <p>A menedéktől legfeljebb ${S.RANGE_METERS} méterre állva rakhatsz be és vehetsz ki: koppints a tárgyra, vagy húzd át (telefonon tartsd rajta egy pillanatig az ujjad). Mérete ${S.STASH_SLOTS.join(' → ')} hely, ládákkal bővíthető.</p>
     <h2>Építmények</h2>

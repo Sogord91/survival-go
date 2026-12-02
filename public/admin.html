@@ -33,7 +33,7 @@ main { padding: 16px; max-width: 1400px; margin: 0 auto; }
 .kpi .v { font: 800 30px var(--font); color: var(--text); }
 .kpi .s { font: 12px var(--mono); color: var(--muted); }
 .btn { background: #59652f; border: 1px solid #0b0c08; color: var(--text); font: 700 13px var(--font); letter-spacing: .1em; padding: 7px 12px; cursor: pointer; }
-.btn:hover { filter: brightness(1.15); } .btn.ghost { background: var(--panel2); } .btn.red { background: #7a2a1e; } .btn.gold { background: #6b5320; } .btn:disabled { opacity: .5; cursor: default; }
+.btn:hover { filter: brightness(1.15); } .btn.on { background: #8a7a3a; outline: 1px solid var(--gold); } .btn.ghost { background: var(--panel2); } .btn.red { background: #7a2a1e; } .btn.gold { background: #6b5320; } .btn:disabled { opacity: .5; cursor: default; }
 input, textarea, select { background: #0f110c; border: 1px solid var(--line); color: var(--text); font: 500 14px var(--font); padding: 7px 9px; }
 textarea { width: 100%; min-height: 150px; font: 14px/1.5 var(--font); }
 label { display: block; font-size: 12px; letter-spacing: .12em; color: var(--muted); margin: 8px 0 3px; text-transform: uppercase; }
@@ -122,6 +122,7 @@ body.embed header h1 { font-size: 15px; }
   <button data-t="qr" data-perm="events">📮 QR</button>
   <button data-t="part" data-perm="partners">PARTNEREK</button>
   <button data-t="pvp" data-perm="events">🔫 PvP</button>
+  <button data-t="ana">ELEMZÉS</button>
   <button data-t="eco">GAZDASÁG</button>
   <button data-t="log">NAPLÓ</button>
   <button data-t="srv" data-perm="server">SZERVER</button>
@@ -398,6 +399,35 @@ body.embed header h1 { font-size: 15px; }
   </section>
 
   <!-- GAZDASÁG -->
+  <section class="tab" id="t-ana">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <b style="letter-spacing:.12em">IDŐSZAK:</b>
+      <button class="btn ana-d" data-d="1">1 nap</button><button class="btn ana-d on" data-d="7">7 nap</button><button class="btn ana-d" data-d="30">30 nap</button>
+      <span class="muted" id="ana-gen"></span>
+    </div>
+    <div class="grid cards" id="ana-kpis" style="margin-bottom:12px"></div>
+    <div class="grid two">
+      <div class="card" style="grid-column:1/-1"><h3>Heti összesítő</h3><div id="ana-weekly"></div><p class="muted">A lezárt hetet hétfő reggel menti a rendszer, és értesítést is küld. Reggel 8-kor a tegnapi napról is jön egy rövid összefoglaló.</p></div>
+      <div class="card" style="grid-column:1/-1"><h3>Mit használnak a játékból? (az aktív játékosok hány százaléka)</h3><div id="ana-feat"></div></div>
+      <div class="card"><h3>Visszatérés regisztrációs naponként</h3><div id="ana-ret"></div><p class="muted">Hányan jöttek vissza 1, 3, 7, 14 nap múlva. A 7 és 14 napos érték pár napos ablakot néz.</p></div>
+      <div class="card"><h3>Munkamenetek</h3><div id="ana-ses"></div></div>
+      <div class="card"><h3>Akik abbahagyták (7 napja nem jártak itt)</h3><div id="ana-churn"></div></div>
+      <div class="card"><h3>Szintek</h3><div id="ana-lvl"></div></div>
+      <div class="card" style="grid-column:1/-1"><h3>Épületek: átkutatás, üres, támadás</h3><div id="ana-bld"></div></div>
+      <div class="card" style="grid-column:1/-1"><h3>Ellenfelek: győzelem, menekülés, vereség, elvesztett élet</h3><div id="ana-fight"></div></div>
+      <div class="card"><h3>Legtöbbet barkácsolt receptek</h3><div id="ana-craft"></div></div>
+      <div class="card"><h3>Legtöbbet használt tárgyak</h3><div id="ana-use"></div></div>
+      <div class="card"><h3>Soha nem használt / barkácsolt</h3><div id="ana-never"></div></div>
+      <div class="card"><h3>Küldetések: teljesítve és lecserélve</h3><div id="ana-quest"></div></div>
+      <div class="card"><h3>Pénz: honnan jön, hová megy</h3><div id="ana-money"></div></div>
+      <div class="card"><h3>Képességágak (tanult pontok)</h3><div id="ana-skill"></div></div>
+      <div class="card"><h3>Települések (játszott óra)</h3><div id="ana-towns"></div></div>
+      <div class="card"><h3>Hőtérkép (500 m-es négyzetek, név nélkül)</h3><div id="ana-heat" style="height:340px"></div></div>
+      <div class="card"><h3>Készülékek</h3><div id="ana-tech"></div></div>
+      <div class="card"><h3>Vélemények</h3><div id="ana-fb"></div></div>
+      <div class="card" style="grid-column:1/-1"><h3>Automatikus hibanapló (a játékosoknál történt hibák)</h3><div id="ana-err"></div></div>
+    </div>
+  </section>
   <section class="tab" id="t-eco">
     <div class="grid cards" id="eco-kpis" style="margin-bottom:12px"></div>
     <div class="grid two">
@@ -439,6 +469,7 @@ body.embed header h1 { font-size: 15px; }
 
 <script src="/js/money.js"></script>
 <script>/* pénz: a képernyőn Ft, a szervernek belső egység (1 = 100 Ft), v0.1.55 */ const F = (u) => Math.round((Number(u) || 0) * 100); const U = (ft) => Math.round((Number(ft) || 0) / 100);</script>
+<script src="/js/books.js"></script>
 <script src="/js/items.js"></script>
 <script src="/js/roles.js"></script>
 <script src="/js/shop.js"></script>
@@ -507,6 +538,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'qr') loadQr();
   if (curTab === 'part') loadPartners();
   if (curTab === 'pvp') loadPvp();
+  if (curTab === 'ana') loadAna();
 });
 function showTab(t) { const b = document.querySelector(`#tabs button[data-t="${t}"]`); if (b && !b.classList.contains('hidden')) b.click(); }
 
@@ -555,6 +587,67 @@ function barChart(labels, series, classes) {
     if (n <= 24 || i % 3 === 0) s += `<text x="${pad + i * bw + bw / 2}" y="${H + 14}" text-anchor="middle">${esc(l)}</text>`;
   });
   return s + '</svg>';
+}
+
+
+// ---------- ELEMZÉS (v0.1.98) ----------
+let anaDays = 7, anaMap = null, anaLayer = null;
+document.querySelectorAll('.ana-d').forEach(b => b.onclick = () => { anaDays = Number(b.dataset.d); document.querySelectorAll('.ana-d').forEach(x => x.classList.toggle('on', x === b)); loadAna(); });
+const pbar = (v, max, txt) => `<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:10px;background:#20241a"><div style="height:100%;width:${Math.min(100, max ? v / max * 100 : 0)}%;background:#8fb04a"></div></div><span class="mono" style="min-width:64px;text-align:right">${txt}</span></div>`;
+const tbl = (head, rows) => `<table><tr>${head.map(h => `<th${h.n ? ' class="n"' : ''}>${esc(h.t || h)}</th>`).join('')}</tr>${rows.join('')}</table>`;
+const pc = (v) => v === null || v === undefined ? '–' : (String(v).replace('.', ',') + '%');
+async function loadAna() {
+  const A = await api('/api/admin/analytics?days=' + anaDays);
+  $('ana-gen').textContent = `frissítve: ${dt(A.generatedAt)} · ${A.players} játékos (stáb nélkül)`;
+  const k = (label, v, s) => `<div class="card kpi"><h3>${label}</h3><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
+  $('ana-kpis').innerHTML = [
+    k('Aktív játékos', fmt(A.active), `az elmúlt ${A.days} napban`),
+    k('Átlagos játék', A.session.avgMin + ' p', `medián ${A.session.medianMin} p · ${fmt(A.session.count)} alkalom`),
+    k('Belépés / nap', String(A.session.perDay).replace('.', ','), 'egy játékos átlagosan'),
+    k('Játékidő / fő', fmt(A.session.playMinPerUser) + ' p', `az időszakban`),
+    k('Vélemények', A.feedback.n ? String(A.feedback.avg).replace('.', ',') + ' / 5' : '–', `${A.feedback.n} válasz`),
+    k('Kliens hibák', fmt(A.errors.reduce((a, e) => a + e.n, 0)), `${A.errors.length} különböző`)
+  ].join('');
+  const fmax = Math.max(1, ...A.features.map(f => f.pct));
+  $('ana-feat').innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 18px">${A.features.map(f => `<div style="display:grid;grid-template-columns:150px 1fr;gap:6px;align-items:center"><span>${esc(f.name)}</span>${pbar(f.pct, 100, `${pc(f.pct)} · ${f.users}`)}</div>`).join('')}</div>`;
+  $('ana-ret').innerHTML = A.retention.length ? tbl(['Regisztrált', { t: 'Fő', n: 1 }, { t: '1 nap', n: 1 }, { t: '3 nap', n: 1 }, { t: '7 nap', n: 1 }, { t: '14 nap', n: 1 }], A.retention.map(r => `<tr><td>${r.day}</td><td class="n">${r.n}</td><td class="n">${pc(r.d1)}</td><td class="n">${pc(r.d3)}</td><td class="n">${pc(r.d7)}</td><td class="n">${pc(r.d14)}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
+  const smax = Math.max(1, ...A.session.buckets.map(b => b.n));
+  $('ana-ses').innerHTML = A.session.buckets.map(b => `<div style="display:grid;grid-template-columns:80px 1fr;gap:6px;align-items:center"><span>${b.label}</span>${pbar(b.n, smax, fmt(b.n))}</div>`).join('') + `<h4 style="margin-top:10px">Napszak (kilépés ideje)</h4>${barChart(A.session.byHour.map((_, h) => String(h)), [A.session.byHour], ['bar'])}`;
+  const cmax = Math.max(1, ...A.churn.byLevel.map(b => b.n), ...A.churn.byDays.map(b => b.n));
+  $('ana-churn').innerHTML = `<p class="muted">${A.churn.n} játékos (az utolsó 60 nap regisztráltjai közül)</p><h4>Hányadik szinten</h4>${A.churn.byLevel.map(b => `<div style="display:grid;grid-template-columns:70px 1fr;gap:6px;align-items:center"><span>${b.label}</span>${pbar(b.n, cmax, fmt(b.n))}</div>`).join('')}<h4 style="margin-top:8px">Hány napot játszott</h4>${A.churn.byDays.map(b => `<div style="display:grid;grid-template-columns:70px 1fr;gap:6px;align-items:center"><span>${b.label}</span>${pbar(b.n, cmax, fmt(b.n))}</div>`).join('')}`;
+  const lmax = Math.max(1, ...A.levelDist.map(b => b.n));
+  $('ana-lvl').innerHTML = A.levelDist.map(b => `<div style="display:grid;grid-template-columns:70px 1fr;gap:6px;align-items:center"><span>${b.label}</span>${pbar(b.n, lmax, fmt(b.n))}</div>`).join('') + `<h4 style="margin-top:8px">Mennyi idő eljutni (a regisztrációtól, medián)</h4>${tbl(['Szint', { t: 'Elérte', n: 1 }, { t: 'Idő', n: 1 }], A.levelTime.map(x => `<tr><td>${x.level}.</td><td class="n">${x.n}</td><td class="n">${x.n ? (x.medianH >= 48 ? Math.round(x.medianH / 24 * 10) / 10 + ' nap' : x.medianH + ' óra') : '–'}</td></tr>`))}`;
+  $('ana-bld').innerHTML = A.buildings.length ? tbl(['Épülettípus', { t: 'Kutatás', n: 1 }, { t: 'Üres', n: 1 }, { t: 'Támadás', n: 1 }, { t: 'Tárgy / siker', n: 1 }], A.buildings.map(b => `<tr><td>${esc(b.type)}</td><td class="n">${fmt(b.n)}</td><td class="n">${pc(b.emptyPct)}</td><td class="n">${pc(b.encPct)}</td><td class="n">${String(b.avgItems).replace('.', ',')}</td></tr>`)) : '<p class="muted">Még nincs adat (az új naplózás most indult).</p>';
+  $('ana-fight').innerHTML = A.fights.length ? tbl(['Ellenfél', { t: 'Harc', n: 1 }, { t: 'Győzelem', n: 1 }, { t: 'Menekülés', n: 1 }, { t: 'Vereség', n: 1 }, { t: 'Elvesztett élet', n: 1 }, { t: 'Kör', n: 1 }, { t: 'Átl. szint', n: 1 }], A.fights.map(f => `<tr><td>${esc(f.name)}${f.hunt ? ' <span class="muted">(vadászat)</span>' : ''}</td><td class="n">${fmt(f.n)}</td><td class="n">${pc(f.wonPct)}</td><td class="n">${pc(f.fledPct)}</td><td class="n" style="${f.lostPct >= 20 ? 'color:#e07a6a' : ''}">${pc(f.lostPct)}</td><td class="n">${f.avgDmg}</td><td class="n">${String(f.avgRounds).replace('.', ',')}</td><td class="n">${String(f.avgLvl).replace('.', ',')}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
+  const list = (arr) => arr.length ? tbl(['Név', { t: 'Db', n: 1 }], arr.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmt(x.n)}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
+  $('ana-craft').innerHTML = list(A.crafted); $('ana-use').innerHTML = list(A.used);
+  $('ana-never').innerHTML = `<h4>Használható tárgyak, amiket senki nem használt (${A.neverUsedCount})</h4><p class="muted" style="line-height:1.5">${A.neverUsed.map(esc).join(', ') || '–'}</p><h4>Receptek, amiket senki nem készített (${A.neverCraftedCount})</h4><p class="muted" style="line-height:1.5">${A.neverCrafted.map(esc).join(', ') || '–'}</p>`;
+  $('ana-quest').innerHTML = A.quests.length ? tbl(['Küldetés', { t: 'Kész', n: 1 }, { t: 'Lecserélve', n: 1 }], A.quests.map(q => `<tr><td>${esc(q.kind)}</td><td class="n">${q.done}</td><td class="n" style="${q.rerolled > q.done ? 'color:#e07a6a' : ''}">${q.rerolled}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
+  $('ana-money').innerHTML = A.money.length ? tbl(['Fajta', { t: 'Be', n: 1 }, { t: 'Ki', n: 1 }, { t: 'Db', n: 1 }], A.money.map(m => `<tr><td>${esc(m.kind)}</td><td class="n">${ftx(m.in)}</td><td class="n">${ftx(m.out)}</td><td class="n">${m.n}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
+  const sk = Object.entries(A.skills).sort((a, b) => b[1] - a[1]); const skmax = Math.max(1, ...sk.map(x => x[1]));
+  $('ana-skill').innerHTML = sk.length ? sk.map(([b, n]) => `<div style="display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center"><span>${esc(window.SurvivalSkills ? SurvivalSkills.branchName(b) : b)}</span>${pbar(n, skmax, fmt(n))}</div>`).join('') : '<p class="muted">Még nincs adat.</p>';
+  $('ana-towns').innerHTML = A.towns.length ? tbl(['Település', { t: 'Óra', n: 1 }], A.towns.map(t => `<tr><td>${esc(t.name)}</td><td class="n">${String(t.hours).replace('.', ',')}</td></tr>`)) : '<p class="muted">Még nincs adat (10 percenként gyűlik).</p>';
+  if (typeof L !== 'undefined') {
+    if (!anaMap) { anaMap = L.map('ana-heat').setView([47.2, 19.4], 7); L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', { maxZoom: 18 }).addTo(anaMap); }
+    if (anaLayer) anaLayer.remove();
+    const hmax = Math.max(1, ...A.heat.map(h => h.h));
+    anaLayer = L.layerGroup(A.heat.map(h => L.circle([h.lat, h.lng], { radius: 250, stroke: false, fillColor: '#e0b13a', fillOpacity: 0.15 + 0.7 * h.h / hmax }).bindTooltip(`${String(h.h).replace('.', ',')} óra`))).addTo(anaMap);
+    if (A.heat.length) anaMap.fitBounds(L.latLngBounds(A.heat.map(h => [h.lat, h.lng])).pad(0.2));
+    setTimeout(() => anaMap.invalidateSize(), 50);
+  }
+  const tl = (arr) => arr.map(x => `<div style="display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center"><span>${esc(x.k)}</span>${pbar(x.pct, 100, `${pc(x.pct)} · ${x.n}`)}</div>`).join('');
+  $('ana-tech').innerHTML = A.tech.n ? `<h4>Rendszer</h4>${tl(A.tech.os)}<h4 style="margin-top:8px">Böngésző</h4>${tl(A.tech.browser)}<h4 style="margin-top:8px">Telepítve alkalmazásként</h4>${tl(A.tech.pwa)}<h4 style="margin-top:8px">Értesítések</h4>${tl(A.tech.push)}` : '<p class="muted">Még nincs adat (a következő belépésekkel gyűlik).</p>';
+  const fdmax = Math.max(1, ...A.feedback.dist);
+  $('ana-fb').innerHTML = `${A.feedback.dist.map((n, i) => `<div style="display:grid;grid-template-columns:40px 1fr;gap:6px;align-items:center"><span>${i + 1}</span>${pbar(n, fdmax, fmt(n))}</div>`).reverse().join('')}<div style="max-height:320px;overflow:auto;margin-top:8px">${A.feedback.texts.map(t => `<div style="border-top:1px solid var(--line);padding:6px 0"><b>${t.r}/5</b> <span class="muted">${esc(t.user)} · ${dt(t.t)}</span><div>${esc(t.text)}</div></div>`).join('') || '<p class="muted">Még nincs szöveges vélemény.</p>'}</div>`;
+  $('ana-err').innerHTML = A.errors.length ? tbl(['Hiba', { t: 'Db', n: 1 }, { t: 'Játékos', n: 1 }, 'Hol', 'Készülék', 'Utoljára', 'Verzió'], A.errors.map(e => `<tr><td title="${esc(e.stack || '')}">${esc(e.msg)}</td><td class="n">${e.n}</td><td class="n">${e.users}</td><td class="mono">${esc((e.src || '').split('/').pop())}:${e.line || ''}</td><td>${esc(e.os || '')}</td><td class="muted">${dt(e.last)}</td><td class="mono">${esc(e.v || '')}</td></tr>`)) : '<p class="muted">Nincs beérkezett hiba. Szuper!</p>';
+  loadWeekly();
+}
+async function loadWeekly() {
+  const W = await api('/api/admin/weekly', { quiet: true });
+  const rows = [{ ...W.current, cur: true }, ...W.weeks];
+  const cols = [['registered', 'Új'], ['active', 'Aktív'], ['sessions', 'Belépés'], ['avgSessionMin', 'Átl. perc'], ['playHours', 'Játékóra'], ['searches', 'Kutatás'], ['fights', 'Harc'], ['deaths', 'Halál'], ['levelUps', 'Szintlépés'], ['crafted', 'Barkács'], ['quests', 'Küldetés'], ['booksRead', 'Könyv'], ['errors', 'Hiba'], ['feedback', 'Vélemény'], ['rating', 'Értékelés']];
+  const diff = (a, b, k) => { if (!b || !b[k]) return ''; const d = Math.round((a[k] - b[k]) / b[k] * 100); return d ? ` <small style="color:${(d > 0) === !['deaths', 'errors'].includes(k) ? '#9fc45a' : '#e07a6a'}">${d > 0 ? '+' : ''}${d}%</small>` : ''; };
+  $('ana-weekly').innerHTML = `<div style="overflow:auto">${tbl(['Hét', ...cols.map(c => ({ t: c[1], n: 1 }))], rows.map((w, i) => `<tr><td>${esc(w.week)}${w.cur ? ' <span class="muted">(folyamatban)</span>' : ''}</td>${cols.map(([k]) => `<td class="n">${String(w[k] ?? '–').replace('.', ',')}${diff(w, rows[i + 1], k)}</td>`).join('')}</tr>`))}</div>`;
 }
 
 // ---------- térkép ----------

@@ -16,15 +16,15 @@
         'Bank / Pénzintézet':                            { icon: '🏦', color: '#3b6e8f', groups: ['office', 'valuables'], empty: 0.55, encounter: 0, bank: true },
         'Piac / Vásárcsarnok':                           { icon: '🛒', color: '#5d8a3a', groups: ['grocery', 'farm', 'smallgoods'], empty: 0.45, encounter: 0 },
         'Benzinkút / Kút':                               { icon: '⛽', color: '#dc2626', groups: ['drinks', 'smallgoods', 'auto'], empty: 0.40, encounter: 0.05 },
-        'Kocsma / Pub / Söröző':                         { icon: '🍺', color: '#f97316', groups: ['drinks', 'kitchen'], empty: 0.40, encounter: 0.05 },
-        'Gyógyszertár':                                  { icon: '💊', color: '#ef4444', groups: ['medical'], empty: 0.40, encounter: 0.05 },
-        'Kórház':                                        { icon: '🏥', color: '#dc2626', groups: ['medical', 'hospital'], empty: 0.50, encounter: 0.10 },
+        'Kocsma / Pub / Söröző':                         { icon: '🍺', color: '#f97316', groups: ['drinks', 'kitchen'], empty: 0.40, encounter: 0.05, stations: ['distiller'] },
+        'Gyógyszertár':                                  { icon: '💊', color: '#ef4444', groups: ['medical'], empty: 0.40, encounter: 0.05, stations: ['lab'] },
+        'Kórház':                                        { icon: '🏥', color: '#dc2626', groups: ['medical', 'hospital'], empty: 0.50, encounter: 0.10, stations: ['lab'] },
         'Rendőrség':                                     { icon: '🛡️', color: '#3b82f6', groups: ['police', 'office'], empty: 0.50, encounter: 0.10 },
         'Tűzoltóság':                                    { icon: '🚒', color: '#f97316', groups: ['fire', 'tools'], empty: 0.50, encounter: 0.05 },
         'Katonai bázis':                                 { icon: '⭐', color: '#b91c1c', groups: ['military'], empty: 0.50, encounter: 0.20 },
         'Kormányzati Bunker / Óvóhely':                  { icon: '☢️', color: '#7f1d1d', groups: ['military', 'hazmat', 'grocery'], empty: 0.50, encounter: 0.20 },
         'Elhagyatott Katonai Ellenőrzőpont / Blokád':    { icon: '🚧', color: '#b45309', groups: ['military'], empty: 0.55, encounter: 0.15 },
-        'Katasztrófavédelmi / Vegyvédelmi Központ':      { icon: '☣️', color: '#047857', groups: ['hazmat', 'medical'], empty: 0.50, encounter: 0.15 },
+        'Katasztrófavédelmi / Vegyvédelmi Központ':      { icon: '☣️', color: '#047857', groups: ['hazmat', 'medical'], empty: 0.50, encounter: 0.15, stations: ['lab'] },
         'Iskola / Óvoda':                                { icon: '🏫', color: '#0ea5e9', groups: ['office', 'household', 'school'], noGuns: true, empty: 0.50, encounter: 0.05 },
         'Könyvtár':                                      { icon: '📚', color: '#8b5cf6', groups: ['office', 'culture'], empty: 0.55, encounter: 0.05 },
         'Templom / Kápolna':                             { icon: '⛪', color: '#eab308', groups: ['culture', 'valuables', 'church'], empty: 0.55, encounter: 0.02 },
@@ -34,13 +34,13 @@
         'Bíróság / Ügyvédi Iroda':                       { icon: '⚖️', color: '#4f46e5', groups: ['office', 'valuables'], empty: 0.55, encounter: 0.05 },
         'Mozi / Színház / Művelődési Ház':               { icon: '🎭', color: '#db2777', groups: ['culture', 'smallgoods'], empty: 0.55, encounter: 0.05 },
         'Elhagyatott raktár':                            { icon: '🏭', color: '#f59e0b', groups: ['warehouse', 'hardware'], empty: 0.50, encounter: 0.05 },
-        'Ipari létesítmény / Gyár':                      { icon: '⚙️', color: '#7c2d12', groups: ['industrial', 'hardware'], empty: 0.50, encounter: 0.05, stations: ['workshop', 'smelter'] },
+        'Ipari létesítmény / Gyár':                      { icon: '⚙️', color: '#7c2d12', groups: ['industrial', 'hardware'], empty: 0.50, encounter: 0.05, stations: ['distiller', 'workshop', 'smelter'] },
         'Autószerviz / Gumis':                           { icon: '🔧', color: '#b45309', groups: ['auto', 'tools'], empty: 0.40, encounter: 0.05, stations: ['workshop'] },
         'Autóbontó / Roncstelep':                        { icon: '🚗', color: '#78716c', groups: ['auto', 'scrap'], empty: 0.50, encounter: 0.05, stations: ['smelter'] },
         'Garázs':                                        { icon: '🚗', color: '#78716c', groups: ['auto', 'household', 'tools'], empty: 0.55, encounter: 0.05 },
         'Vasútállomás / Rendezőpályaudvar':              { icon: '🚂', color: '#374151', groups: ['industrial', 'smallgoods'], empty: 0.55, encounter: 0.05 },
         'Posta / Csomagátvevő pont':                     { icon: '📦', color: '#d97706', groups: ['office', 'smallgoods', 'warehouse'], empty: 0.50, encounter: 0.05 },
-        'Mezőgazdasági Géptelep / Téesz':                { icon: '🚜', color: '#65a30d', groups: ['farm', 'tools', 'auto'], empty: 0.50, encounter: 0.05, stations: ['workshop'] },
+        'Mezőgazdasági Géptelep / Téesz':                { icon: '🚜', color: '#65a30d', groups: ['farm', 'tools', 'auto'], empty: 0.50, encounter: 0.05, stations: ['distiller', 'workshop'] },
         'Malom / Gabonasiló':                            { icon: '🌾', color: '#ca8a04', groups: ['farm'], empty: 0.55, encounter: 0.05 },
         'Állatfarm / Lovarda':                           { icon: '🐎', color: '#854d0e', groups: ['farm', 'kitchen'], empty: 0.55, encounter: 0.05 },
         'Víztorony / Vízmű':                             { icon: '💧', color: '#0284c7', groups: ['utility', 'drinks'], empty: 0.55, encounter: 0.05 },
@@ -285,12 +285,12 @@
         return BUILDING_TYPES[type] || BUILDING_TYPES[DEFAULT_TYPE];
     }
     // v0.1.47: a városi műhelyek és olvasztók (a jobb holmik itt készülnek), és az edzőtermek
-    const STATION_LABELS = { workshop: 'Műhely', smelter: 'Olvasztó' };
+    const STATION_LABELS = { workshop: 'Műhely', smelter: 'Olvasztó', dryer: 'Szárító', compost: 'Komposztáló', distiller: 'Lepárló', lab: 'Labor' };
     function stationsOf(type) { return (BUILDING_TYPES[type] && BUILDING_TYPES[type].stations) || []; }
     function isGym(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].gym); }
     function stationTypes(station) { return Object.keys(BUILDING_TYPES).filter(t => stationsOf(t).includes(station)); }
     // Nem minden szerviz / gyár műhely: csak minden ~5. műhely és minden ~8. olvasztó (az épület azonosítójából, így mindig ugyanaz)
-    const STATION_CHANCE = { workshop: 20, smelter: 12 }; // százalék
+    const STATION_CHANCE = { workshop: 20, smelter: 12, distiller: 25, lab: 35 }; // százalék
     function idHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
     // KERESKEDŐ (v0.1.53): a piacon mindig, néhány benzinkúton, pályaudvaron, plázában, motelben is (az azonosítóból)
     // v0.1.67: kisebb településeken is legyen kereskedő (városháza, boltok)
@@ -410,12 +410,42 @@
         return Math.max(Math.abs(ca.row - cb.row), Math.abs(ca.col - cb.col));
     }
 
+    // v0.1.95: SZÍNCSALÁDOK a térképen – a hasonló helyek közös színt kapnak, hogy messziről is látsszon, mi az
+    const FAMILIES = {
+        food:     { name: 'Élelem és ital',          color: '#3fd46b' },
+        shop:     { name: 'Boltok és áruházak',      color: '#2fd3c4' },
+        medical:  { name: 'Orvosi',                  color: '#ff5a5a' },
+        military: { name: 'Katonai és veszélyes',    color: '#ff8a1f' },
+        office:   { name: 'Hivatal, iskola, rend',   color: '#4c8dff' },
+        money:    { name: 'Bank',                    color: '#b58cff' },
+        culture:  { name: 'Templom, kultúra, temető', color: '#ffd54a' },
+        industry: { name: 'Ipar, autó, közmű',       color: '#c08a4a' },
+        farm:     { name: 'Mezőgazdaság',            color: '#b5e04a' },
+        living:   { name: 'Lakóház és szállás',      color: '#e8d2a6' },
+        sport:    { name: 'Sport és strand',         color: '#5fd0ff' }
+    };
+    const FAMILY_OF = {
+        'Élelmiszerbolt': 'food', 'Kisbolt / Trafik': 'food', 'Étterem / Kávézó / Fagyizó / Csárda': 'food', 'Piac / Vásárcsarnok': 'food', 'Kocsma / Pub / Söröző': 'food', 'Diszkont / Áruház': 'food',
+        'Ruházati bolt': 'shop', 'Drogéria / Szépségbolt': 'shop', 'Üzlet / Bolt': 'shop', 'Bevásárlóközpont / Pláza': 'shop', 'Posta / Csomagátvevő pont': 'shop', 'Barkácsáruház': 'shop',
+        'Gyógyszertár': 'medical', 'Kórház': 'medical',
+        'Katonai bázis': 'military', 'Kormányzati Bunker / Óvóhely': 'military', 'Elhagyatott Katonai Ellenőrzőpont / Blokád': 'military', 'Katasztrófavédelmi / Vegyvédelmi Központ': 'military',
+        'Rendőrség': 'office', 'Tűzoltóság': 'office', 'Iskola / Óvoda': 'office', 'Könyvtár': 'office', 'Városháza / Polgármesteri Hivatal': 'office', 'Bíróság / Ügyvédi Iroda': 'office',
+        'Bank / Pénzintézet': 'money',
+        'Templom / Kápolna': 'culture', 'Kolostor / Apátság': 'culture', 'Múzeum / Kiállítóterem': 'culture', 'Mozi / Színház / Művelődési Ház': 'culture', 'Temető': 'culture',
+        'Elhagyatott raktár': 'industry', 'Ipari létesítmény / Gyár': 'industry', 'Autószerviz / Gumis': 'industry', 'Autóbontó / Roncstelep': 'industry', 'Garázs': 'industry', 'Vasútállomás / Rendezőpályaudvar': 'industry',
+        'Benzinkút / Kút': 'industry', 'Víztorony / Vízmű': 'industry', 'Elektromos Alállomás / Trafóház': 'industry',
+        'Mezőgazdasági Géptelep / Téesz': 'farm', 'Malom / Gabonasiló': 'farm', 'Állatfarm / Lovarda': 'farm',
+        'Romos ház': 'living', 'Szálloda / Hotel / Panzió': 'living', 'Motel / Kamionos pihenő': 'living',
+        'Sportcsarnok / Edzőterem': 'sport', 'Stadion / Futballpálya': 'sport', 'Strand / Uszoda': 'sport'
+    };
+    function familyOf(type) { const k = FAMILY_OF[type] || 'living'; return { key: k, ...FAMILIES[k] }; }
+
     const api = {
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
         buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,
-        CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance
+        CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance, FAMILIES, FAMILY_OF, familyOf
     };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api; // szerver (Node.js)

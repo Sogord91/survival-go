@@ -47,7 +47,7 @@ function platformLinks() {
 }
 
 function setup(ctx) {
-    const { PlayerModel, withPlayer, grantXp, addItem, pushItem, itemDatabase, sendPlayerState, activePlayers, io, Admin, queueNotice, weekKey, seasonMonth } = ctx;
+    const { PlayerModel, withPlayer, grantXp, addItem, pushItem, giveItem, itemDatabase, sendPlayerState, activePlayers, io, Admin, queueNotice, weekKey, seasonMonth } = ctx;
     const { FriendModel, TeamModel } = makeModels();
     const prem = () => (ctx.premium ? ctx.premium() : null);
     const push = () => (ctx.push ? ctx.push() : null);
@@ -103,7 +103,7 @@ function setup(ctx) {
         await PlayerModel.updateOne({ username }, { refRewarded: true });
         const inviter = u.refBy;
         const winter = refWinterOn(Date.now()); // téli bónusz: Téli Láda mindkettőnek (v0.1.76)
-        const giveCrate = (p) => { if (!itemDatabase[REF_WINTER.item]) return; if (!addItem(p, REF_WINTER.item, 1).ok) p.money += 250; };
+        const giveCrate = (p) => { if (!itemDatabase[REF_WINTER.item]) return; if (!giveItem(p, REF_WINTER.item, 1, 'Meghívás')) p.money += 250; };
         await reward(username, REF_REWARD_NEW, `🤝 Elérted az ${REF_LEVEL}. szintet, ${inviter} meghívója jutalma${winter ? ' (és egy Téli Láda)' : ''}:`, winter ? giveCrate : null);
         const iv = await PlayerModel.findOne({ username: inviter }, { refDone: 1 }).lean();
         const done = ((iv && iv.refDone) || 0) + 1;
@@ -254,7 +254,7 @@ function setup(ctx) {
             const name = itemDatabase[g.key] ? itemDatabase[g.key].name : g.key;
             const r = await withPlayer(other, (p) => {
                 if (p.dead) return { save: false, error: 'dead' };
-                if (!addItem(p, g.key, g.count).ok) {
+                if (!giveItem(p, g.key, g.count, `${username} ajándéka`, other)) {
                     if (p.shelter && Array.isArray(p.shelter.stash)) pushItem({ inventory: p.shelter.stash }, g.key, g.count); else p.money += 20;
                 }
                 queueNotice(other, `🎁 ${username} ajándékot küldött: ${g.count > 1 ? g.count + ' ' : ''}${name}!`);

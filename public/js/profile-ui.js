@@ -149,6 +149,45 @@ function profCosmeticsHtml() {
     return `<label>KERET AZ AVATARON <small>(koppintásra azonnal felkerül)</small></label>${fHtml}
         <label>CÍM A NEVED ALATT</label>${tHtml}`;
 }
+// Avatarcsere (v0.1.91): a profilban csak egy kis sor, a választó külön ablakban nyílik
+function profAvatarHtml2() {
+    const A = window.SurvivalAvatars; if (!A || !player) return '';
+    const cur = player.avatar || 'avatar1.png', paid = (player.avatarChanges || 0) >= 1;
+    return `<label>AVATAR</label><div class="sg-pf-avarow"><img src="/images/avatars/${cur}" alt="">
+        <span>${paid ? `Csere: ${ftx(A.CHANGE_PRICE)}` : 'Az első csere ingyenes'}</span>
+        <button class="sg-claim" onclick="openAvatarPicker()">Csere</button></div>`;
+}
+function openAvatarPicker() {
+    const A = window.SurvivalAvatars; if (!A || !player) return;
+    let ov = document.getElementById('sg-ava-pick');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'sg-ava-pick'; ov.className = 'sg-ava-pick'; ov.onclick = (e) => { if (e.target === ov) closeAvatarPicker(); }; document.body.appendChild(ov); }
+    const cur = player.avatar || 'avatar1.png', paid = (player.avatarChanges || 0) >= 1;
+    const tile = (a) => `<button class="sg-pf-ava${a.file === cur ? ' on' : ''}" onclick="profAvatarPick('${a.file}')"><img src="/images/avatars/${a.file}" alt="" loading="lazy"></button>`;
+    const grp = (g, t) => { const l = A.LIST.filter(a => a.g === g); return l.length ? `${t ? `<div class="sg-pf-avag">${t}</div>` : ''}<div class="sg-pf-avas">${l.map(tile).join('')}</div>` : ''; };
+    ov.innerHTML = `<div class="sg-ava-box"><div class="sg-rsc-head" style="color:var(--sg-gold)"><span>AVATAR CSERE</span><button class="sg-claim" style="margin:0" onclick="closeAvatarPicker()">Bezár</button></div>
+        <div class="sg-rsc-note">${paid ? `Egy csere ${ftx(A.CHANGE_PRICE)}.` : 'Az első csere ingyenes.'}</div>
+        <div class="sg-ava-scroll">${grp('', '')}${grp('m', 'Férfi')}${grp('f', 'Nő')}</div></div>`;
+    ov.classList.remove('hidden');
+}
+function closeAvatarPicker() { const ov = document.getElementById('sg-ava-pick'); if (ov) ov.classList.add('hidden'); }
+function profAvatarPick(file) {
+    if (!player || file === player.avatar) return;
+    const A = window.SurvivalAvatars, paid = (player.avatarChanges || 0) >= 1;
+    if (paid && !confirm(`Avatarcsere: ${ftx(A.CHANGE_PRICE)}. Biztosan cseréled?`)) return;
+    socket.emit('avatar_change', { avatar: file });
+}
+socket.on('avatar_result', (d) => {
+    if (d && d.message) logMessage(d.message);
+    if (d && !d.success) { if (typeof showToast === 'function') showToast(d.message); return; }
+    if (d && d.avatar) {
+        player.avatar = d.avatar;
+        if (profData && profData.me) profData.avatar = d.avatar;
+        try { updateUI(); } catch (e) { }
+        if (typeof refreshMyMarker === 'function') refreshMyMarker();
+        closeAvatarPicker();
+        const b = document.getElementById('profile-body'), y = b ? b.scrollTop : 0; if (profData) profRender(); if (b) b.scrollTop = y;
+    }
+});
 function profPick(k, v) {
     const bio = document.getElementById('pf-bio'); if (bio) profEdit.bio = bio.value;
     if (k === 'show') {
@@ -160,6 +199,7 @@ function profPick(k, v) {
 function profEditHtml() {
     const S = PR(), e = profEdit;
     return `<div class="sg-pf-edit">
+        ${profAvatarHtml2()}
         ${profCosmeticsHtml()}
         <label>BEMUTATKOZÁS <small>(${S.BIO_MAX} karakter)</small></label>
         <textarea id="pf-bio" maxlength="${S.BIO_MAX}" rows="3" placeholder="Pl. Esti sétáló Érdről. Keress a csapatkeresőben: [MAFŐ]!">${pE(e.bio)}</textarea>

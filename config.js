@@ -112,7 +112,7 @@ module.exports = {
     PLAYER_VIEW_NIGHT_METERS: 30,       // éjszaka, működő fényforrás nélkül
     WALKIE_METERS: 5000,                // adó-vevővel a csapattársak ennyiről látják egymást (v0.1.34)
     PLAYER_VIEW_BINOCULARS_METERS: 300, // távcsővel a leltárban (ha nem korlátoz a sötét)
-    AVATARS: ['avatar1.png', 'avatar2.png', 'avatar3.png', 'avatar4.png'], // csak ezek választhatók (a public/images/avatars mappából)
+    AVATARS: require('./public/js/avatars').FILES, // csak ezek választhatók (a lista: public/js/avatars.js, v0.1.91)
 
     // --- MOZGÁS (GPS) ---
     MOVE_JITTER_METERS: 30,         // ennél kisebb elmozdulást GPS-szórásnak veszünk (nem mozgás)

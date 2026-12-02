@@ -13,7 +13,8 @@
         { key: 'tulelo', name: 'Túlélő', color: '#6f9a3c', icon: '❤️', desc: 'Bal ösvény: élet és gyógyulás. Jobb ösvény: éhség, szomj, fáradtság, teherbírás.' },
         { key: 'felderito', name: 'Felderítő', color: '#3f7fb5', icon: '🧭', desc: 'Bal ösvény: séta, felfedezés, küldetések. Jobb ösvény: kutatás és zsákmány.' },
         { key: 'mester', name: 'Mesterember', color: '#c98b2b', icon: '🔧', desc: 'Bal ösvény: barkácsolás. Jobb ösvény: kopás, javítás, karbantartás.' },
-        { key: 'vadasz', name: 'Vadász', color: '#8a6a3a', icon: '🏹', desc: 'Bal ösvény: vadászat és nyúzás. Jobb ösvény: horgászat.' }
+        { key: 'vadasz', name: 'Vadász', color: '#8a6a3a', icon: '🏹', desc: 'Bal ösvény: vadászat és nyúzás. Jobb ösvény: horgászat.' },
+        { key: 'fuves', name: 'Füvesember', color: '#4f9a5a', icon: '🌿', desc: 'Bal ösvény: kert és gyűjtés. Jobb ösvény: szerek és függőség.' }
     ];
     const R3 = (key) => [{ key, rank: 3 }];
     // col: a (bal) / b (jobb) / c (közép, csúcs); req: előfeltétel (mind kell); reqAny: elég az egyik (legalább 1. rang)
@@ -82,6 +83,19 @@
         { key: 'v_trophy', branch: 'vadasz', tier: 5, col: 'a', req: R3('v_instinct'), max: 5, per: 0.06, fx: 'trophyChance', icon: '🦌', name: 'Trófeagyűjtő', desc: (v) => `+${pct(v)} esély trófeára` },
         { key: 'v_double', branch: 'vadasz', tier: 5, col: 'b', req: R3('v_line'), max: 5, per: 0.04, fx: 'fishDouble', icon: '🪝', name: 'Halak ura', desc: (v) => `${pct(v)} eséllyel két halat fogsz egyszerre` },
         { key: 'v_wild', branch: 'vadasz', tier: 6, col: 'c', reqAny: ['v_trophy', 'v_double'], max: 1, per: 0.5, fx: 'wildXp', cap: true, icon: '🏞️', name: 'A vadon ura', desc: () => '+50% XP a vadászatért és a horgászatért' },
+        // --- FÜVESEMBER (v0.1.96) ---
+        { key: 'g_green', branch: 'fuves', tier: 0, col: 'a', max: 5, per: 0.04, fx: 'growFast', icon: '🌿', name: 'Zöld kéz', desc: (v) => `${pct(v)}-kal gyorsabban érnek a növényeid` },
+        { key: 'g_brew', branch: 'fuves', tier: 0, col: 'b', max: 5, per: 0.04, fx: 'brewDouble', icon: '🍵', name: 'Kotyvasztó', desc: (v) => `${pct(v)} eséllyel dupla adag készül teából, főzetből, szerből` },
+        { key: 'g_harvest', branch: 'fuves', tier: 1, col: 'a', req: R3('g_green'), max: 5, per: 0.1, fx: 'harvestExtra', icon: '🥔', name: 'Bő termés', desc: (v) => `${pct(v)} eséllyel +1 termés betakarításkor` },
+        { key: 'g_addict', branch: 'fuves', tier: 1, col: 'b', req: R3('g_brew'), max: 5, per: 0.05, fx: 'addictSave', icon: '🫀', name: 'Edzett szervezet', desc: (v) => `${pct(v)}-kal kevesebb függőség a szerektől` },
+        { key: 'g_seed', branch: 'fuves', tier: 2, col: 'a', req: R3('g_harvest'), max: 5, per: 0.06, fx: 'seedChance', icon: '🌾', name: 'Magőrző', desc: (v) => `+${pct(v)} esély magra betakarításkor és gyűjtéskor` },
+        { key: 'g_long', branch: 'fuves', tier: 2, col: 'b', req: R3('g_addict'), max: 5, per: 0.06, fx: 'drugLong', icon: '⏳', name: 'Tartós hatás', desc: (v) => `${pct(v)}-kal tovább tart a szerek hatása` },
+        { key: 'g_dose', branch: 'fuves', tier: 3, col: 'c', reqAny: ['g_seed', 'g_long'], max: 1, per: 1, fx: 'drugPerDay', cap: true, icon: '💉', name: 'Bevált adag', desc: () => 'Naponta eggyel több harci szert használhatsz (4)' },
+        { key: 'g_gather', branch: 'fuves', tier: 4, col: 'a', req: R3('g_seed'), max: 5, per: 0.1, fx: 'gatherExtra', icon: '🍀', name: 'Gyűjtögető', desc: (v) => `${pct(v)} eséllyel +1 növény vadon gyűjtéskor` },
+        { key: 'g_mild', branch: 'fuves', tier: 4, col: 'b', req: R3('g_long'), max: 5, per: 0.08, fx: 'sideShort', icon: '🩹', name: 'Enyhe mellékhatás', desc: (v) => `${pct(v)}-kal rövidebb a szerek mellékhatása` },
+        { key: 'g_water', branch: 'fuves', tier: 5, col: 'a', req: R3('g_gather'), max: 5, per: 0.1, fx: 'waterSave', icon: '💧', name: 'Jó gazda', desc: (v) => `${pct(v)} eséllyel nem fogy víz öntözéskor` },
+        { key: 'g_vial', branch: 'fuves', tier: 5, col: 'b', req: R3('g_mild'), max: 5, per: 0.1, fx: 'vialSave', icon: '🧴', name: 'Óvatos kéz', desc: (v) => `${pct(v)} eséllyel nem fogy a fiola és a fecskendő a laborban` },
+        { key: 'g_master', branch: 'fuves', tier: 6, col: 'c', reqAny: ['g_water', 'g_vial'], max: 1, per: 1, fx: 'herbMaster', cap: true, icon: '🧪', name: 'A Zóna patikusa', desc: () => '+10% gyorsabb érés, +10% esély dupla szerre, és a szerek függősége feleződik' },
         { key: 'm_inventor', branch: 'mester', tier: 6, col: 'c', reqAny: ['m_thrift', 'm_care'], max: 1, per: 0.15, fx: 'craftDouble', cap: true, icon: '💡', name: 'Feltaláló', desc: () => '+15% esély dupla adagra barkácsoláskor' }
     ];
     const BY_KEY = {};
@@ -101,7 +115,9 @@
         const r = ranksOf(skills);
         return Object.keys(r).reduce((a, k) => a + ((BY_KEY[k] && (!branch || BY_KEY[k].branch === branch)) ? r[k] : 0), 0);
     }
-    function available(skills, level) { return pointsForLevel(level) - spent(skills); }
+    // könyvből kapott pontok (v0.1.97): skills.bonusPts
+    function bonusOf(skills) { return Math.max(0, Math.min(10, Math.floor(Number(skills && skills.bonusPts) || 0))); }
+    function available(skills, level) { return pointsForLevel(level) + bonusOf(skills) - spent(skills); }
 
     // Felvehető-e a következő rang?
     function canLearn(skills, level, key) {
@@ -135,11 +151,21 @@
             if (!s || !(r[k] > 0)) return;
             const v = s.per * Math.min(s.max, r[k]);
             if (s.fx === 'survivor') { out.slots = (out.slots || 0) + 2; out.maxHp = (out.maxHp || 0) + 20; return; }
+            if (s.fx === 'herbMaster') { out.growFast = (out.growFast || 0) + 0.1; out.brewDouble = (out.brewDouble || 0) + 0.1; out.addictHalf = 1; return; }
             out[s.fx] = (out[s.fx] || 0) + v;
         });
         return out;
     }
-    function fxOf(player) { return effects(player && player.skills); }
+    // a képességek + az elolvasott könyvek és a ható magazin (v0.1.97)
+    function booksApi() {
+        if (typeof window !== 'undefined' && window.SurvivalBooks) return window.SurvivalBooks;
+        try { return require('./books'); } catch (e) { return null; }
+    }
+    function fxOf(player) {
+        const out = effects(player && player.skills), B = player && player.books ? booksApi() : null;
+        if (B) Object.entries(B.fx(player)).forEach(([k, v]) => { out[k] = (out[k] || 0) + v; });
+        return out;
+    }
 
     // Az újraosztás ára: az első ingyenes, utána pénz vagy kristály (a szinttel arányosan)
     function respecPrice(skills, level, prices) {
@@ -158,11 +184,11 @@
             const def = BY_KEY[k], n = Math.floor(Number(v) || 0);
             if (def && n > 0) ranks[k] = Math.min(def.max, n);
         });
-        return { ranks, freeUsed: !!s.freeUsed, respecs: Math.max(0, Math.floor(Number(s.respecs) || 0)), v: VERSION };
+        return { ranks, freeUsed: !!s.freeUsed, respecs: Math.max(0, Math.floor(Number(s.respecs) || 0)), v: VERSION, ...(bonusOf(s) ? { bonusPts: bonusOf(s) } : {}) };
     }
     // Ha valamiért több pont van elköltve, mint amennyi jár (pl. az admin szintet vett el), mindent visszaadunk
     function fit(skills, level) {
-        if (spent(skills) > pointsForLevel(level)) skills.ranks = {};
+        if (spent(skills) > pointsForLevel(level) + bonusOf(skills)) skills.ranks = {};
         return skills;
     }
 

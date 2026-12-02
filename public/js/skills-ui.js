@@ -103,7 +103,8 @@ function renderSkills() {
     });
     html += `</div>`;
     html += skillRespecHtml(st);
-    html += `<div class="sg-q-h" style="margin:10px 2px 4px">Szintenként 1 pont, minden 10. szinten +1. Halálkor a képességek is elvesznek: az új túlélő elölről kezdi.</div>`;
+    html += `<div class="sg-q-h" style="margin:10px 2px 4px">Szintenként 1 pont, minden 10. szinten +1${st.bonusPts ? `, és ${st.bonusPts} pont könyvből` : ''}. Halálkor a képességek és a könyvekből tanult tudás is elvész: az új túlélő elölről kezdi.</div>`;
+    if (typeof booksSkillHtml === 'function') html += booksSkillHtml(); // elolvasott könyvek (v0.1.97)
     body.innerHTML = html;
     requestAnimationFrame(drawSkillLines);
 }

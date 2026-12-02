@@ -286,7 +286,7 @@ function shelterStructureCard(key, sh, near) {
         action = `<span class="sg-sh-btn done">KÉSZ</span>`;
     }
     // v0.1.48: a saját műhely / olvasztó megnyitása (a Barkács fülön csak a kézi receptek vannak)
-    const homeSt = { workbench: 'workshop', smelter: 'smelter' }[key];
+    const homeSt = { workbench: 'workshop', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }[key];
     if (homeSt && lvl >= 1 && !building) action = `<button class="sg-sh-btn${near ? '' : ' dim'}" ${near ? '' : 'disabled'} onclick="openHomeStation('${homeSt}')">HASZNÁL</button>`;
     const title = lvl > 0 ? cur.name : def.name;
     const nextInfo = next
@@ -299,10 +299,81 @@ function shelterStructureCard(key, sh, near) {
 }
 
 // ===== A MENEDÉK HÁZA (v0.1.79): a ház belseje felülről, a berendezésre koppintva felcsúszik a lapja =====
-const SH_SPOTS = { stash: [24, 46], workbench: [47, 22], bed: [67, 32], hearth: [73, 47], rain: [12, 64], barricade: [51.5, 78],
+const SH_SPOTS = { garden: [86, 30], greenhouse: [9, 34], compost: [89, 80], dryer: [36, 66], distiller: [21, 19], lab: [35, 34], stash: [24, 46], workbench: [47, 22], bed: [67, 32], hearth: [73, 47], rain: [12, 64], barricade: [51.5, 78],
     wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88] };
-const SH_SHORT = { stash: 'Raktár', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
-function shOpen(k) { shSheet = k; renderShelterModal(); }
+const SH_SHORT = { distiller: 'Lepárló', lab: 'Labor', garden: 'Veteményes', greenhouse: 'Üvegház', compost: 'Komposzt', dryer: 'Szárító', stash: 'Raktár', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
+function shOpen(k) { shSheet = k; gardenPick = null; renderShelterModal(); }
+// ---------- KERT (v0.1.94): ágyások a veteményes / üvegház lapján ----------
+let gardenPick = null; // melyik üres ágyásba ültetnénk (magválasztó)
+function gardenFmt(ms) { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} ó ${m % 60} p` : `${m} p`; }
+// v0.1.95: látványos kert – a kert képén ágyások, az ágyás földje és a növény az állapottól függ
+let gardenWaterAt = 0;
+const GD_IMG = '/images/garden/';
+// növekedési szakasz kép + szélesség (az ágyás szélességének %-a)
+function gardenStage(p) {
+    if (p < 0.1) return null;
+    if (p < 0.3) return ['stage1', 34];
+    if (p < 0.55) return ['stage2', 56];
+    if (p < 0.8) return ['stage3', 70];
+    return ['stage4', 60];
+}
+function gardenBedHtml(sh, i, near, now) {
+    const G = window.SurvivalGarden;
+    const b = sh.beds && sh.beds[i], st = G.bedState(sh, i, now), gh = G.isGreenhouseBed(sh, i);
+    const c = b && G.CROPS[b.crop], it = c && itemDatabase[c.item];
+    let soil = 'bed_empty', plant = '', label, sub = '', tap = '', cls = st.state;
+    if (!b) {
+        label = gh ? 'Üres · üvegház' : 'Üres ágyás'; sub = near ? 'Ültetés' : '';
+        if (near) tap = `gardenPick=${i};renderShelterModal()`;
+    } else {
+        if (st.state === 'thirsty') soil = 'bed_dry';
+        else if (st.state === 'growing' && b.wateredAt) soil = 'bed_wet';
+        else if (st.state === 'growing' && st.progress < 0.1) soil = 'bed_sown';
+        const stage = st.state === 'withered' ? ['withered', 54] : st.state === 'ready' ? ['stage4', 60] : gardenStage(st.progress);
+        if (stage) plant = `<img class="gd-plant ${stage[0]}" src="${GD_IMG}${stage[0]}.webp" style="width:${stage[1]}%" alt="">`;
+        if (st.state === 'ready' && it) plant += `<span class="gd-crop">${tileIconHtml(it)}</span>`;
+        label = c.name;
+        sub = { growing: (b.fert ? 'trágyázva · ' : '') + (b.wateredAt ? gardenFmt(st.readyAt - now) : 'Öntözd meg!'), thirsty: 'Öntözés kell!', ready: near ? 'Betakarítás!' : 'Beérett!', withered: near ? 'Kitakarítás' : 'Elszáradt' }[st.state];
+        if (near && (st.state === 'ready' || st.state === 'withered')) tap = `socket.emit('garden_harvest',{bed:${i}})`;
+    }
+    const glass = gh ? `<img class="gd-glass" src="${GD_IMG}bed_glass.webp" alt="">` : '';
+    const sign = it ? `<span class="gd-sign"><img src="${GD_IMG}marker.webp" alt=""><span>${tileIconHtml(it)}</span></span>` : '';
+    const can = Date.now() - gardenWaterAt < 1600 && b && st.state !== 'ready' && st.state !== 'withered' ? `<img class="gd-can" src="${GD_IMG}watering.webp" alt="">` : '';
+    const bar = b && (st.state === 'growing' || st.state === 'thirsty') ? `<span class="gd-bar"><i style="width:${Math.round(st.progress * 100)}%"></i></span>` : '';
+    return `<button class="gd-bed ${cls}${gh ? ' gh' : ''}${gardenPick === i ? ' pick' : ''}" ${tap ? `onclick="${tap}"` : 'disabled'}>
+        <span class="gd-art"><img class="gd-soil" src="${GD_IMG}${soil}.webp" alt="">${plant}${glass}${sign}${can}</span>
+        <b>${escapeAttr(label)}</b>${bar}<small class="gd-st ${cls}">${sub || '&nbsp;'}</small></button>`;
+}
+function gardenHtml(sh, near) {
+    const G = window.SurvivalGarden; if (!G) return '';
+    const n = G.bedCount(sh), now = Date.now();
+    if (!n) return '<div class="sg-sh-hint">Építsd meg a veteményest, és utána ültethetsz.</div>';
+    const beds = Array.from({ length: n }, (_, i) => gardenBedHtml(sh, i, near, now)).join('');
+    const thirsty = (sh.beds || []).some((b, i) => b && !b.wateredAt && ['growing', 'thirsty'].includes(G.bedState(sh, i, now).state));
+    const water = thirsty ? `<button class="sg-sh-btn gd-water${near ? '' : ' dim'}" ${near ? '' : 'disabled'} onclick="socket.emit('garden_water')"><img src="${GD_IMG}watering.webp" alt="">ÖNTÖZÉS<small>locsolókanna + víz</small></button>` : '';
+    let pick = '';
+    if (gardenPick !== null && gardenPick < n && !(sh.beds && sh.beds[gardenPick])) {
+        const gh = G.isGreenhouseBed(sh, gardenPick);
+        const seeds = Object.entries(G.CROPS).filter(([, c]) => (player.inventory || []).some(s => s.key === c.seed));
+        const hasCompost = (player.inventory || []).some(s => s.key === 'compost');
+        pick = `<div class="gd-pick"><div class="sg-q-head"><span>MIT ÜLTETSZ? (${gardenPick + 1}. ágyás)</span><button class="sg-claim" style="margin:0" onclick="gardenPick=null;renderShelterModal()">Mégse</button></div>
+            ${hasCompost ? '<label class="gd-fert"><input type="checkbox" id="gd-fert" checked> Trágyával (+1 termés)</label>' : ''}
+            ${seeds.length ? seeds.map(([k, c]) => { const bad = c.gh && !gh; return `<button class="gd-seed${bad ? ' off' : ''}" ${bad ? 'disabled' : ''} onclick="gardenPlant(${gardenPick},'${c.seed}')">${tileIconHtml(itemDatabase[c.seed])}<b>${escapeAttr(c.name)}</b><small>${bad ? 'csak üvegházban' : `${c.hours} óra`}</small></button>`; }).join('')
+                : '<div class="sg-sh-hint">Nincs nálad mag. Növényszedéskor, tanyákon, barkácsboltokban és betakarításkor akad.</div>'}</div>`;
+    }
+    return `<div class="gd-yard"><div class="gd-head">ÁGYÁSOK${near ? '' : ' · csak a menedéknél kezelheted'}</div><div class="gd-grid">${beds}</div></div>${water}${pick}
+        <div class="sg-sh-hint">Ültetéshez ásó, öntözéshez locsolókanna kell. Öntözés nélkül félidőben megáll a növekedés. Ha 2 napig nem takarítod be, elszárad.</div>`;
+}
+function gardenPlant(bed, seed) {
+    const f = document.getElementById('gd-fert');
+    socket.emit('garden_plant', { bed, seed, fert: !!(f && f.checked) });
+    gardenPick = null;
+}
+socket.on('garden_result', (d) => {
+    if (d && d.success && d.action === 'water') { gardenWaterAt = Date.now(); setTimeout(() => { if (shSheet) renderShelterModal(); }, 1700); }
+    if (d && d.message) { logMessage(d.message); if (typeof showToast === 'function') showToast(d.message); }
+    setTimeout(() => { if (typeof renderShelterModal === 'function' && shSheet) renderShelterModal(); }, 50);
+});
 function shClose() { shSheet = null; renderShelterModal(); }
 function shelterSceneHtml(sh, near) {
     const spots = Object.entries(SH_SPOTS).filter(([k]) => SurvivalShelter.STRUCTURES[k]).map(([k, [x, y]]) => {
@@ -318,7 +389,8 @@ function shelterSceneHtml(sh, near) {
 }
 function shelterSheetHtml(sh, near, k) {
     const def = SurvivalShelter.STRUCTURES[k]; if (!def) return '';
-    const extra = k === 'stash' ? `<button class="bg-emerald-800 tb-wide" onclick="shSheet=null;setShelterTab('stash')">RAKTÁR MEGNYITÁSA<small>${sh.stash.length} / ${SurvivalShelter.stashSlots(sh)} hely</small></button>` : '';
+    const extra = k === 'stash' ? `<button class="bg-emerald-800 tb-wide" onclick="shSheet=null;setShelterTab('stash')">RAKTÁR MEGNYITÁSA<small>${sh.stash.length} / ${SurvivalShelter.stashSlots(sh)} hely</small></button>`
+        : (k === 'garden' || k === 'greenhouse') ? gardenHtml(sh, near) : '';
     return `<div class="tbs-sheet-veil" onclick="shClose()"></div><div class="tbs-sheet"><div class="tbs-sheet-head"><span class="tbs-sheet-art"><img class="tbs-img" src="/images/shelter/s-${k}.webp" alt=""></span><div><b>${escapeAttr(def.name)}</b><small>A menedékedben</small></div><button class="tbs-x" onclick="shClose()">✕</button></div>
         <div class="tbs-sheet-body">${shelterStructureCard(k, sh, near)}${extra}</div></div>`;
 }

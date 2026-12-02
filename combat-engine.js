@@ -35,6 +35,31 @@ const ENEMIES = {
                       habitat: ['military', 'police'] },
     mercenary:      { name: 'Nehézfegyveres Zsoldos', avatar: '🪖', lvl: 6, hp: 470, dmg: 50, drops: ['ammo_762', 'mre_ration', 'bandage', 'tourniquet'],
                       habitat: ['military', 'hazmat', 'police'] },
+    // v0.1.91: erősebb ellenségek a fejlettebb túlélőknek (7–12. szint). A kezdők nem találkoznak velük (lásd enemyPoolFor).
+    wave_hunter:    { name: 'Hullámvadász',           avatar: '👁️', lvl: 7, hp: 520, dmg: 52, drops: ['antirad_pills', 'old_battery', 'radio_parts'], nightWeight: 2,
+                      habitat: ['household', 'culture', 'cemetery', 'industrial', 'office'] },
+    deserter:       { name: 'Kordonszökevény',        avatar: '🪖', lvl: 7, hp: 540, dmg: 54, drops: ['ammo_762', 'mre_ration', 'tourniquet', 'bandage'],
+                      habitat: ['police', 'military', 'warehouse', 'auto', 'grocery'] },
+    rust_hunter:    { name: 'Rozsdás Vadász',         avatar: '🗡️', lvl: 7, hp: 560, dmg: 50, drops: ['metal_scrap', 'rusty_bolts', 'duct_tape', 'leather'],
+                      habitat: ['scrap', 'industrial', 'auto', 'utility', 'hardware'] },
+    swamp_ghoul:    { name: 'Mocsári Ghoul',          avatar: '🧟', lvl: 8, hp: 640, dmg: 56, drops: ['bones', 'rag', 'iodine'], nightWeight: 2,
+                      habitat: ['farm', 'utility', 'beach', 'cemetery'] },
+    bonecrusher:    { name: 'Csontrágó',              avatar: '👹', lvl: 8, hp: 720, dmg: 60, drops: ['mutant_steak', 'bones', 'leather'],
+                      habitat: ['farm', 'scrap', 'industrial', 'warehouse'] },
+    prophet:        { name: 'Szektás Próféta',        avatar: '🕯️', lvl: 8, hp: 600, dmg: 62, drops: ['silver_necklace', 'candle', 'old_battery'],
+                      habitat: ['church', 'culture', 'cemetery', 'museum'] },
+    fogling:        { name: 'Ködlény',                avatar: '👤', lvl: 9, hp: 700, dmg: 70, drops: ['old_battery', 'silver_necklace', 'antirad_pills'], night: true,
+                      habitat: [] }, // éjjel bárhol (csak az erősebb túlélőknél)
+    riot_ghoul:     { name: 'Páncélos Ghoul',         avatar: '🧟', lvl: 9, hp: 820, dmg: 64, drops: ['ammo_9mm', 'tourniquet', 'bandage'],
+                      habitat: ['police', 'fire', 'industrial', 'school'] },
+    flame_merc:     { name: 'Tüzes Zsoldos',          avatar: '🔥', lvl: 10, hp: 900, dmg: 72, drops: ['gasoline_can', 'ammo_762', 'mre_ration'],
+                      habitat: ['military', 'hazmat', 'industrial'] },
+    test_subject:   { name: 'Kísérleti Alany',        avatar: '🧪', lvl: 10, hp: 780, dmg: 78, drops: ['antirad_pills', 'painkillers', 'adrenaline_shot', 'medkit'],
+                      habitat: ['hospital', 'hazmat', 'medical'] },
+    pack_alpha:     { name: 'Falkavezér',             avatar: '🐺', lvl: 11, hp: 1000, dmg: 80, drops: ['mutant_steak', 'leather', 'bones'], nightWeight: 2,
+                      habitat: ['farm', 'sport', 'cemetery', 'scrap'] },
+    nest_mother:    { name: 'Fészekanya',             avatar: '👾', lvl: 12, hp: 1300, dmg: 85, drops: ['mutant_steak', 'bones', 'old_battery', 'silver_necklace'],
+                      habitat: ['warehouse', 'utility', 'scrap', 'industrial'] },
     tuner:          { name: 'A Hangoló',              avatar: '🧠', lvl: 8, hp: 900, dmg: 70, drops: ['antirad_pills', 'medkit'], redZoneOnly: true,
                       habitat: [] },
     // VADÁSZAT (v0.1.42): az állatok csak a térképen, becserkészve jönnek (épületben soha: üres a habitat)
@@ -69,7 +94,6 @@ const FALLBACK_POOL = ['rats', 'looter', 'mutant'];
 function enemyPoolFor(buildingInfo, opts) {
     const info = buildingInfo || {};
     const night = !!(opts && opts.night);
-    const playerLvl = Math.max(1, Math.floor(Number(opts && opts.playerLevel) || 1));
     const groups = new Set(info.groups || []);
     const dangerous = (typeof info.encounter === 'number' ? info.encounter : 0) >= DANGEROUS_ENCOUNTER;
 
@@ -79,15 +103,21 @@ function enemyPoolFor(buildingInfo, opts) {
         if (e.night) return night;
         return e.habitat.some(g => groups.has(g));
     });
+    // v0.1.91: ha a játékos erősebb, mint a hely legerősebb ellensége, a hely legerősebbjei jönnek (felerősítve, lásd scaleEnemy)
+    const playerLvl = Math.max(1, Math.min(Math.floor(Number(opts && opts.playerLevel) || 1), habitatTop(buildingInfo)));
     const weightOf = key => {
         const e = ENEMIES[key];
         return levelWeight(e.lvl, playerLvl) * (night && e.nightWeight ? e.nightWeight : 1);
     };
 
-    let pool = candidates.filter(key => ENEMIES[key].lvl <= playerLvl + LEVEL_AHEAD_MAX).map(key => [key, weightOf(key)]);
+    // v0.1.91: a 7. szinttől felfelé az ellenség csak akkor jön, ha a játékos ereje már eléri a szintjét (nincs "eggyel erősebb" meglepetés)
+    const ahead = (lvl) => (lvl >= 7 ? 0 : LEVEL_AHEAD_MAX);
+    const rawLvl = Math.max(1, Math.floor(Number(opts && opts.playerLevel) || 1)); // az éjszakai (bárhol felbukkanó) ellenségeknél nincs helyi plafon
+    let pool = candidates.filter(key => ENEMIES[key].lvl <= (ENEMIES[key].night ? rawLvl : playerLvl) + ahead(ENEMIES[key].lvl)).map(key => [key, weightOf(key)]);
     if (dangerous) {
         // a veszélyes hely saját (erős) ellenségei mindig jöhetnek; a túl erősek ritkábban
-        candidates.filter(key => ENEMIES[key].lvl > playerLvl + LEVEL_AHEAD_MAX && !ENEMIES[key].night)
+        // v0.1.91: legfeljebb 6. szintig, vagy 3-mal a játékos fölött (a 7–12. szintű új ellenségek csak a fejlettebbeknek)
+        candidates.filter(key => ENEMIES[key].lvl > playerLvl + LEVEL_AHEAD_MAX && ENEMIES[key].lvl <= Math.max(6, playerLvl + 3) && !ENEMIES[key].night)
             .forEach(key => pool.push([key, 1]));
     }
     if (pool.length === 0) {
@@ -100,6 +130,13 @@ function enemyPoolFor(buildingInfo, opts) {
     }
     if (pool.length === 0) pool = FALLBACK_POOL.map(key => [key, 1]);
     return pool;
+}
+
+// A hely (épület) legerősebb, nem éjszakai ellenségének szintje
+function habitatTop(buildingInfo) {
+    const groups = new Set((buildingInfo && buildingInfo.groups) || []);
+    const lv = Object.keys(ENEMIES).filter(k => { const e = ENEMIES[k]; return !e.redZoneOnly && !e.night && !e.animal && e.habitat.some(g => groups.has(g)); }).map(k => ENEMIES[k].lvl);
+    return lv.length ? Math.max(...lv) : 2;
 }
 
 const RULES = {
@@ -152,20 +189,57 @@ function createHunt(animal) {
     };
 }
 
+// ===== FENYEGETETTSÉG (v0.1.91, titkos) =====
+// A játékos valódi ereje: a szint, a legerősebb használható fegyvere és a védelme együtt. Ebből dől el, milyen
+// erős ellenség jön. A kezdőknek (6. szintig) a szint dönt, utána a szint lassabban számít, a felszerelés egyre jobban.
+const THREAT = { LEVEL_W: 0.55, WEAPON_W: 0.30, DEF_W: 0.15, DMG_PER_TIER: 12, DEF_PER_TIER: 4, MAX: 30, SAFE: 6, HP_STEP: 0.25, DMG_STEP: 0.12 };
+function threatOf(p, itemDatabase) {
+    const level = Math.max(1, Math.floor(Number(p && p.level) || 1));
+    const tierL = Math.min(level, 6) + Math.max(0, level - 6) / 4;
+    let best = RULES.UNARMED_DMG;
+    WEAPON_SLOTS.forEach(slot => {
+        const key = p.equipment && p.equipment[slot], w = key && itemDatabase[key];
+        if (!w || SurvivalStats.isBroken(p, slot)) return;
+        if (w.reqAmmo && !(p.inventory || []).some(s => s.key === w.reqAmmo && s.count > 0)) return; // lőszer nélkül nem számít
+        best = Math.max(best, Number(w.dmg) || 0);
+    });
+    let def = 0;
+    try { def = SurvivalStats.computeStats(p, itemDatabase).defense || 0; } catch (e) { def = 0; }
+    const t = THREAT.LEVEL_W * tierL + THREAT.WEAPON_W * (best / THREAT.DMG_PER_TIER) + THREAT.DEF_W * (def / THREAT.DEF_PER_TIER);
+    // a kezdők ne kapjanak a szintjüknél gyengébbet csak azért, mert gyenge a fegyverük
+    return Math.max(1, Math.min(THREAT.MAX, Math.max(t, Math.min(level, 6))));
+}
+// Ha a játékos erősebb, mint a hely legerősebb ellensége, a hely összes ellensége felerősödik (több élet, nagyobb ütés),
+// és új nevet kap. Amíg a hely ellenségei elég erősek, nincs erősítés (a kezdőknek nem lesz nehezebb).
+const RANKS = [[10, 'Rettegett'], [7, 'Elit'], [4, 'Veterán'], [2, 'Edzett']];
+function scaleEnemy(base, threat, topLvl) {
+    // a kezdők védelme: THREAT.SAFE fenyegetettségig senki nem erősödik
+    const step = Math.max(0, Math.min(20, Math.floor(threat - Math.max(base.lvl, topLvl || base.lvl, THREAT.SAFE))));
+    const rank = (RANKS.find(([n]) => step >= n) || [0, ''])[1];
+    return {
+        name: rank ? `${rank} ${base.name}` : base.name,
+        lvl: base.lvl + step,
+        hp: Math.round(base.hp * (1 + THREAT.HP_STEP * step)),
+        dmg: Math.round(base.dmg * (1 + THREAT.DMG_STEP * step)),
+        rank
+    };
+}
+
 function createCombat(p, building, buildingInfo, random, opts) {
     random = random || Math.random;
-    const key = pickWeighted(enemyPoolFor(buildingInfo, { night: !!(opts && opts.night), playerLevel: p.level || 1 }), random);
+    const itemDb = opts && opts.itemDatabase;
+    const threat = itemDb ? threatOf(p, itemDb) : (p.level || 1);
+    const key = pickWeighted(enemyPoolFor(buildingInfo, { night: !!(opts && opts.night), playerLevel: Math.round(threat) }), random);
     const base = ENEMIES[key];
-    // Az ellenség ereje a saját szintjéből jön (a szintlétra), nem a játékos szintjéből
-    const maxHp = base.hp;
+    const sc = scaleEnemy(base, threat, base.night ? base.lvl : habitatTop(buildingInfo));
     return {
         buildingId: building.id,
         buildingName: building.name,
         buildingType: building.type,
         enemy: {
-            key, name: base.name, avatar: base.avatar, lvl: base.lvl,
-            hp: maxHp, maxHp,
-            dmg: base.dmg
+            key, name: sc.name, avatar: base.avatar, lvl: sc.lvl,
+            hp: sc.hp, maxHp: sc.hp,
+            dmg: sc.dmg, rank: sc.rank || undefined
         },
         round: 1,
         startedAt: Date.now()
@@ -210,15 +284,16 @@ function useAmmo(p, ammoKey) {
 // Az ellenség köre: a sebzést a játékos védelme csökkenti
 function enemyTurn(p, combat, itemDatabase, random) {
     // Kitérés (Harcos): eséllyel elkerülöd az ütést
-    const dodge = Skills.effects(p.skills).dodge || 0;
+    const dodge = (Skills.fxOf(p).dodge || 0) + Math.max(0, SurvivalStats.buffSum(p, 'dodge')); // + Rozsdapor (v0.1.94)
     if (dodge && random() < Math.min(0.5, dodge)) return { actor: 'enemy', type: 'dodge', amount: 0, hpAfter: Math.round(p.hp) };
     const stats = SurvivalStats.computeStats(p, itemDatabase);
     const mitigation = 1 - Math.min(RULES.DEFENSE_CAP, stats.defense * RULES.DEFENSE_PER_POINT);
     const roll = 1 + (random() * 2 - 1) * RULES.ENEMY_VARIANCE;
-    const amount = Math.max(1, Math.round(combat.enemy.dmg * roll * mitigation));
+    let amount = Math.max(1, Math.round(combat.enemy.dmg * roll * mitigation));
+    if (combat.k7) { amount = Math.max(1, Math.round(amount / 2)); combat.k7 = false; } // K-7 injekció (v0.1.96)
     p.hp = Math.max(0, p.hp - amount);
     // Utolsó lehelet (Túlélő): harconként egyszer 1 élettel túléled a halálos ütést
-    if (p.hp <= 0 && !combat.lastStand && Skills.effects(p.skills).lastStand) { p.hp = 1; combat.lastStand = true; return { actor: 'enemy', type: 'hit', amount, hpAfter: 1, lastStand: true }; }
+    if (p.hp <= 0 && !combat.lastStand && Skills.fxOf(p).lastStand) { p.hp = 1; combat.lastStand = true; return { actor: 'enemy', type: 'hit', amount, hpAfter: 1, lastStand: true }; }
     return { actor: 'enemy', type: 'hit', amount, hpAfter: Math.round(p.hp) };
 }
 
@@ -277,7 +352,7 @@ function attack(p, combat, itemDatabase, random, slot) {
     const events = [];
     const weapon = weaponInfo(p, itemDatabase, slot);
     let recovered = null;
-    const fx = Skills.effects(p.skills);
+    const fx = Skills.fxOf(p);
     const mod = weapon.ammoKey ? modOf(p, itemDatabase, WEAPON_SLOTS.includes(slot) ? slot : 'weapon') : null;
     if (weapon.ammoKey) {
         if (!(mod === 'mag' && magSaves(p, slot))) useAmmo(p, weapon.ammoKey);
@@ -285,10 +360,11 @@ function attack(p, combat, itemDatabase, random, slot) {
         if (back && random() < Math.min(0.95, back.chance + (fx.casing || 0))) recovered = back.key;
     }
 
-    const penalty = fatiguePenalty(p.fatigue || 0);
+    const penalty = SurvivalStats.buffSum(p, 'nofatigue') > 0 ? { dmg: 1, flee: 0 } : fatiguePenalty(p.fatigue || 0); // Vasakarat (v0.1.96)
     let amount = weapon.dmg + Math.floor(random() * (RULES.DMG_RANDOM + 1)) + ((p.level || 1) - 1) * RULES.LEVEL_DMG_BONUS;
     // Képességek: közelharc / lőfegyver sebzés, rajtaütés, kritikus esély és sebzés
     amount *= 1 + ((weapon.ranged ? fx.dmgRanged : fx.dmgMelee) || 0);
+    const bDmg = SurvivalStats.buffSum(p, 'dmg'); if (bDmg) amount *= 1 + Math.max(-0.35, Math.min(0.35, bDmg)); // v0.1.96: a Hullámkivonat +30%-ig // étel- és szerhatás (v0.1.92–93)
     if (ENEMIES[combat.enemy.key] && ENEMIES[combat.enemy.key].animal) amount *= 1 + (fx.animalDmg || 0); // Vadászösztön (v0.1.43)
     if (fx.firstStrike && !combat.struck) amount *= 1.5;
     combat.struck = true;
@@ -314,7 +390,7 @@ function heal(p, combat, itemDatabase, itemKey, random) {
     if (!slot) return { error: 'Nincs ilyen tárgy a leltáradban!' };
 
     const maxHp = SurvivalStats.computeStats(p, itemDatabase).maxHp;
-    const healPct = Skills.effects(p.skills).healPct || 0;
+    const healPct = Skills.fxOf(p).healPct || 0;
     const effects = healPct ? { ...item.effects, hp: Math.round(item.effects.hp * (1 + healPct)) } : item.effects;
     const changes = SurvivalStats.applyEffects(p, effects, maxHp);
     slot.count -= 1;
@@ -327,9 +403,9 @@ function heal(p, combat, itemDatabase, itemKey, random) {
 function flee(p, combat, itemDatabase, random) {
     random = random || Math.random;
     // Mentősíp a leltárban: a sípszóra a támadó megtorpan, a menekülés mindig sikerül
-    const fx = Skills.effects(p.skills);
+    const fx = Skills.fxOf(p);
     const whistle = (Array.isArray(p.inventory) && p.inventory.some(s => s.key === 'rescue_whistle' && s.count > 0)) || !!fx.fleeAlways;
-    const chance = whistle ? 1 : Math.min(1, RULES.FLEE_CHANCE + fatiguePenalty(p.fatigue || 0).flee + (fx.flee || 0));
+    const chance = whistle ? 1 : Math.min(1, RULES.FLEE_CHANCE + (SurvivalStats.buffSum(p, 'nofatigue') > 0 ? 0 : fatiguePenalty(p.fatigue || 0).flee) + (fx.flee || 0));
     if (whistle || random() < chance) return { events: [{ actor: 'player', type: 'flee', chance, whistle }], outcome: 'fled' };
     const events = [{ actor: 'player', type: 'flee_fail', chance }];
     if (enemyPhase(p, combat, itemDatabase, random, events) === 'won') return { events, outcome: 'won' };
@@ -347,4 +423,4 @@ function rewards(combat, random) {
     return { xp: 15 + 10 * lvl, money: 5 * lvl + Math.floor(random() * 11), drop };
 }
 
-module.exports = { ENEMIES, RULES, WEAPON_SLOTS, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };
+module.exports = { ENEMIES, RULES, WEAPON_SLOTS, THREAT, threatOf, scaleEnemy, habitatTop, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };

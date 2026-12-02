@@ -102,6 +102,10 @@ function onPlayerSaved(username, before, p) {
         if (num(s.itemsCrafted) > num(b.itemsCrafted)) logEvent('craft', username, { count: num(s.itemsCrafted) - num(b.itemsCrafted) });
         if (num(s.combatsWon) > num(b.combatsWon)) logEvent('combat_won', username, { enemy: before.enemy || null });
         if (before.dead && !p.dead) logEvent('respawn', username, null);
+        // funkcióhasználat a számlálókból (v0.1.98, elemzés)
+        [['animalsHunted', 'hunt'], ['fishCaught', 'fish'], ['herbsGathered', 'herb'], ['herbUses', 'drug'], ['booksRead', 'book']].forEach(([k, f]) => {
+            const d = num(s[k]) - num(b[k]); if (d > 0) logEvent('feat', username, { f, n: d });
+        });
         // Fagyos Csend és napi dolgok (v0.1.18): a monitorozáshoz
         const d = p.daily || {};
         if (d.lastDay && d.lastDay !== before.dailyDay) logEvent('daily_claim', username, { day: num(d.streak), date: d.lastDay });

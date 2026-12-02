@@ -330,7 +330,7 @@ const itemDatabase = {
     'corrugated_sheet': { name: 'Hullámlemez', type: 'material', icon: '⬜', img: 'SURV-1939_corrugated_metal_roofing', desc: 'Fém barikádhoz, falpanelhez', weight: 4, stackable: true, loot: { scrap: 4, industrial: 3, farm: 2, warehouse: 2, auto: 1 } },
     'corrugated_wall_panel': { name: 'Hullámlemez Falpanel', type: 'material', icon: '⬜', img: 'SURV-1962_corrugated_metal_wall_panel', desc: 'A fém falak eleme', weight: 6, stackable: true },
     'reinforced_door': { name: 'Megerősített Ajtó', type: 'material', icon: '🚪', img: 'SURV-1947_reinforced_shelter_door', desc: 'Lemezzel borított ajtó a fém falakhoz', weight: 12, stackable: true },
-    'sliding_bolt': { name: 'Tolózár', type: 'material', icon: '🔩', img: 'SURV-1950_sliding_door_bolt', desc: 'Ajtók belső zárásához', weight: 0.4, stackable: true, loot: { hardware: 3 } },
+    'sliding_bolt': { name: 'Tolózár', type: 'material', icon: '🔩', img: 'SURV-1950_sliding_door_bolt', desc: 'Ajtók belső zárásához', weight: 0.4, stackable: true, loot: { hardware: 5, warehouse: 1, tools: 1 } }, // v0.1.91: gyakoribb (a menedékhez kell)
     'supply_crate': { name: 'Fa Ellátmányláda', type: 'material', icon: '📦', img: 'SURV-2201_wooden_supply_crate', desc: 'A menedék raktárának bővítéséhez', weight: 5, stackable: true, loot: { warehouse: 1, military: 0.5 } },
     'shelter_kit': { name: 'Menedékalapító Csomag', type: 'material', icon: '🏚', img: 'SURV-2240_shelter_material_bundle', desc: 'Ezzel tehetsz egy épületet a menedékeddé (elfogy)', weight: 6, stackable: true, loot: { warehouse: 0.5, military: 0.3 } },
     'iron_banded_chest': { name: 'Vasalt Láda', type: 'material', icon: '🧰', img: 'SURV-2202_iron_banded_chest', desc: 'Erős láda a raktár második bővítéséhez', weight: 8, stackable: true, loot: { military: 0.3 } },
@@ -477,6 +477,20 @@ const itemDatabase = {
     'ordogszeker': { name: 'Ördögszekér Rövid Gépkarabély', type: 'weapon', slot: 'weapon', tier: 4, icon: '🔫', img: 'new/ordogszeker', desc: 'Tier 4 - Elsődleges fegyver (+105 Sebzés)', dmg: 105, reqAmmo: 'ammo_556', weight: 3.1, stackable: false, loot: { military: 0.3 } },
     'vasvarju_dmr': { name: 'Vasvarjú Mesterlövész Karabély', type: 'weapon', slot: 'weapon', tier: 4, icon: '🔫', img: 'new/vasvarju_dmr', desc: 'Tier 4 - Elsődleges fegyver (+120 Sebzés)', dmg: 120, reqAmmo: 'ammo_762', weight: 4.3, stackable: false, loot: { military: 0.3 } },
     'medve_lmg': { name: 'Medve Golyószóró', type: 'weapon', slot: 'weapon', tier: 5, icon: '🔫', img: 'new/medve_lmg', desc: 'Tier 5 - Elsődleges fegyver (+140 Sebzés)', dmg: 140, reqAmmo: 'ammo_762', weight: 8.5, stackable: false, loot: { military: 0.08 } },
+    'pa63': { name: 'PA-63 Pisztoly', type: 'weapon', slot: 'secondary', tier: 2, icon: '🔫', img: 'new/pa63', desc: 'Tier 2 - Másodlagos fegyver (+36 Sebzés). A régi magyar rendőrségi pisztoly. Könnyű, megbízható.', dmg: 36, reqAmmo: 'ammo_9mm', weight: 0.7, stackable: false, loot: { police: 0.8, household: 0.5, office: 0.3 } }, // v0.1.91
+    'rozsda_pistol': { name: 'Rozsda Házi Sörétes Pisztoly', type: 'weapon', slot: 'secondary', tier: 1, icon: '🔫', img: 'new/rozsda_pistol', desc: 'Tier 1 - Másodlagos fegyver (+38 Sebzés). Csövekből és deszkából drótozták össze. Egy lövés, de az nagyot szól.', dmg: 38, reqAmmo: 'ammo_buckshot', weight: 1.2, stackable: false, loot: { scrap: 1, farm: 0.5, household: 0.3 } }, // v0.1.91
+    'fecske_22': { name: 'Fecske Kispuska', type: 'weapon', slot: 'weapon', tier: 2, icon: '🔫', img: 'new/fecske_22', desc: 'Tier 2 - Elsődleges fegyver (+45 Sebzés). Könnyű, egylövetű kispuska. Kezdőnek jó választás.', dmg: 45, reqAmmo: 'ammo_9mm', weight: 2.0, stackable: false, loot: { farm: 0.8, sport: 0.8, household: 0.3 } }, // v0.1.91
+    'csakany45': { name: 'Csákány .45 Revolver', type: 'weapon', slot: 'secondary', tier: 3, icon: '🔫', img: 'new/csakany45', desc: 'Tier 3 - Másodlagos fegyver (+46 Sebzés). Hosszú csövű, nehéz revolver. Lassú, de erős.', dmg: 46, reqAmmo: 'ammo_9mm', weight: 1.3, stackable: false, loot: { police: 0.5, valuables: 0.4, culture: 0.3 } }, // v0.1.91
+    'heja_sawed': { name: 'Héja Rövidcsövű Sörétes', type: 'weapon', slot: 'secondary', tier: 3, icon: '🔫', img: 'new/heja_sawed', desc: 'Tier 3 - Másodlagos fegyver (+50 Sebzés). Lefűrészelt csövű duplacsövű. Közelről mindent elsöpör.', dmg: 50, reqAmmo: 'ammo_buckshot', weight: 2.0, stackable: false, loot: { farm: 0.6, auto: 0.4, household: 0.2 } }, // v0.1.91
+    'szocske_smg': { name: 'Szöcske Géppisztoly', type: 'weapon', slot: 'secondary', tier: 3, icon: '🔫', img: 'new/szocske_smg', desc: 'Tier 3 - Másodlagos fegyver (+52 Sebzés). Kicsi, gyors tüzelésű géppisztoly.', dmg: 52, reqAmmo: 'ammo_9mm', weight: 2.4, stackable: false, loot: { police: 0.4, military: 0.5 } }, // v0.1.91
+    'bivaly_shotgun': { name: 'Bivaly Félautomata Sörétes', type: 'weapon', slot: 'weapon', tier: 4, icon: '🔫', img: 'new/bivaly_shotgun', desc: 'Tier 4 - Elsődleges fegyver (+85 Sebzés). Félautomata sörétes, oldalt tartalék töltényekkel.', dmg: 85, reqAmmo: 'ammo_buckshot', weight: 3.6, stackable: false, loot: { police: 0.4, farm: 0.3, military: 0.3 } }, // v0.1.91
+    'nagant_carbine': { name: 'Nagant Karabély', type: 'weapon', slot: 'weapon', tier: 3, icon: '🔫', img: 'new/nagant_carbine', desc: 'Tier 3 - Elsődleges fegyver (+88 Sebzés). Rövidített régi ismétlőkarabély. Pontos és strapabíró.', dmg: 88, reqAmmo: 'ammo_sniper', weight: 3.4, stackable: false, loot: { military: 0.6, farm: 0.3, museum: 0.4 } }, // v0.1.91
+    'vador_rifle': { name: 'Vadőr Ismétlőpuska', type: 'weapon', slot: 'weapon', tier: 3, icon: '🔫', img: 'new/vador_rifle', desc: 'Tier 3 - Elsődleges fegyver (+92 Sebzés). Vadászpuska távcsővel. A vadőrök kedvence volt.', dmg: 92, reqAmmo: 'ammo_sniper', weight: 3.5, stackable: false, loot: { farm: 0.6, sport: 0.4 } }, // v0.1.91
+    'amd65': { name: 'AMD-65 Gépkarabély', type: 'weapon', slot: 'weapon', tier: 4, icon: '🔫', img: 'new/amd65', desc: 'Tier 4 - Elsődleges fegyver (+112 Sebzés). A magyar hadsereg csukható tusás gépkarabélya, első markolattal.', dmg: 112, reqAmmo: 'ammo_762', weight: 3.6, stackable: false, loot: { military: 0.8, police: 0.3 } }, // v0.1.91
+    'vihar_rifle': { name: 'Vihar Gépkarabély', type: 'weapon', slot: 'weapon', tier: 4, icon: '🔫', img: 'new/vihar_rifle', desc: 'Tier 4 - Elsődleges fegyver (+118 Sebzés). Modern, rövid gépkarabély piros pontos irányzékkal.', dmg: 118, reqAmmo: 'ammo_556', weight: 3.2, stackable: false, loot: { military: 0.5, police: 0.2 } }, // v0.1.91
+    'zivatar_shotgun': { name: 'Zivatar Automata Sörétes', type: 'weapon', slot: 'weapon', tier: 5, icon: '🔫', img: 'new/zivatar_shotgun', desc: 'Tier 5 - Elsődleges fegyver (+125 Sebzés). Dobtáras automata sörétes. Ritka és nagyon veszélyes.', dmg: 125, reqAmmo: 'ammo_buckshot', weight: 5.5, stackable: false, loot: { military: 0.15, police: 0.1 } }, // v0.1.91
+    'puszta_sniper': { name: 'Puszta Ostromlövész-puska', type: 'weapon', slot: 'weapon', tier: 5, icon: '🔫', img: 'new/puszta_sniper', desc: 'Tier 5 - Elsődleges fegyver (+150 Sebzés). Rongyba csavart mesterlövész-puska, nagy távcsővel és villaállvánnyal.', dmg: 150, reqAmmo: 'ammo_sniper', weight: 6.0, stackable: false, loot: { military: 0.1, hazmat: 0.05 } }, // v0.1.91
+    'gepard_rifle': { name: 'Gepárd Nehézpuska', type: 'weapon', slot: 'weapon', tier: 5, icon: '🔫', img: 'new/gepard_rifle', desc: 'Tier 5 - Elsődleges fegyver (+190 Sebzés). A magyar Gepárd nehézpuska. Hatalmas és nehéz, de semmi nem áll meg előtte.', dmg: 190, reqAmmo: 'ammo_sniper', weight: 12.0, stackable: false, loot: { military: 0.04 } }, // v0.1.91
     // ===== v0.1.35: ÚJ RUHÁK ÉS TÁSKÁK (fantázia márkák; mindegyik ad zsebet) =====
     'rapid_polo': { name: 'Nyúlcipő Sportpóló', type: 'torso', tier: 1, icon: '🧥', img: 'new/rapid_polo', desc: 'Tier 1 (+1 Véd., +5 hely)', def: 1, hpBonus: 2, bonusSlots: 5, weight: 0.2, stackable: false, loot: { sport: 2, household: 2 } },
     'kodar_top': { name: 'Kodar Futófelső', type: 'torso', tier: 1, icon: '🧥', img: 'new/kodar_top', desc: 'Tier 1 (+2 Véd., +3 hely)', def: 2, hpBonus: 3, bonusSlots: 3, weight: 0.3, stackable: false, loot: { sport: 2 } },
@@ -579,7 +593,7 @@ const itemDatabase = {
     // menedéképítés: ritkán a házakban is akad hozzá olyasmi, ami egy háznál előfordulhat (padlás, fészer, garázs, kert) (v0.1.40)
     [['wall_planks', 0.6], ['timber_beam', 0.4], ['plywood_panel', 0.4], ['corrugated_sheet', 0.3], ['hinge_latch', 1.5],
      ['hemp_rope', 0.8], ['iron_chain', 0.3], ['pipe', 0.4], ['concrete_mix', 0.25], ['metal_scrap', 0.6], ['gasoline_can', 0.3], ['copper_wire', 0.5],
-     ['palisade_stake', 0.4], ['plank_door', 0.15], ['storm_shutter', 0.2], ['supply_crate', 0.1], ['rain_barrel', 0.15]].forEach(([k, w]) => set(k, 'household', w));
+     ['palisade_stake', 0.4], ['plank_door', 0.15], ['storm_shutter', 0.2], ['supply_crate', 0.1], ['rain_barrel', 0.15], ['sliding_bolt', 0.3]].forEach(([k, w]) => set(k, 'household', w));
     // kész menedékelemek a hozzájuk illő helyeken
     set('plank_door', 'farm', 0.3); set('corrugated_wall_panel', 'scrap', 0.3); set('corrugated_wall_panel', 'industrial', 0.2);
     set('reinforced_door', 'industrial', 0.1); set('reinforced_door', 'military', 0.15); set('storm_shutter', 'warehouse', 0.3);
@@ -843,6 +857,196 @@ Object.keys(itemDatabase).forEach(key => {
     const tier = Math.min(5, Math.max(1, Math.round(Number(item.tier) || 2)));
     item.durability = WEAR_TABLE[kind][tier - 1];
 });
+
+// --- FŐZÉS (v0.1.92): alapanyagok, konyhai eszközök, magyar ételek ételhatással ---
+// buff: { min (perc), maxHp, regen, fatigue (lassabb fáradás), needs (lassabb éhezés), dmg (arányok), night (méter) }
+// Egyszerre egy ételhatás él; az újabb felülírja. Evőeszközzel / bögrével tovább tart.
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    const ING = (key, name, desc, loot, extra) => add(key, Object.assign({ name, type: 'material', icon: '🧺', img: 'new/' + key, desc, weight: 0.3, stackable: true, loot }, extra || {}));
+    ING('flour', 'Liszt', 'Kenyérhez, tésztához, lángoshoz', { grocery: 3, kitchen: 2, farm: 1, smallgoods: 0.8 }, { weight: 1 });
+    ING('yeast', 'Élesztő', 'Kelt tésztához: lángos, kenyér', { grocery: 1.5, kitchen: 1 }, { weight: 0.05, shelfH: 168 });
+    ING('butter', 'Vaj', 'Sütéshez, rétestésztához', { grocery: 1.5, kitchen: 0.8, farm: 0.5 }, { weight: 0.25, shelfH: 168 });
+    ING('sour_cream', 'Tejföl', 'Nélküle nem az igazi a gombapaprikás', { grocery: 1.5, farm: 1, kitchen: 0.5 }, { weight: 0.3, shelfH: 96 });
+    ING('garlic', 'Fokhagyma', 'Lángosra, kolbászba', { grocery: 1.5, farm: 2, kitchen: 1 }, { weight: 0.1, shelfH: 720 });
+    ING('ground_paprika', 'Őrölt Pirospaprika', 'A magyar konyha lelke: gulyásba, halászlébe', { grocery: 2, kitchen: 2, farm: 1, household: 0.5 }, { weight: 0.1 });
+    ING('dry_beans', 'Száraz Bab', 'Babgulyáshoz. Sokáig eláll', { grocery: 2, farm: 2, kitchen: 1 }, { weight: 0.5 });
+    ING('dry_lentils', 'Lencse', 'Levesbe, főzelékbe. Sokáig eláll', { grocery: 1.5, kitchen: 1 }, { weight: 0.5 });
+    ING('sugar', 'Kristálycukor', 'Lekvárhoz, palacsintához, réteshez', { grocery: 2, kitchen: 1.5, smallgoods: 0.5 }, { weight: 0.5 });
+    ING('rice', 'Rizs', 'Töltött káposztába', { grocery: 2, kitchen: 1 }, { weight: 0.5 });
+    ING('soup_pasta', 'Levestészta', 'Lebbencslevesbe', { grocery: 2, kitchen: 1.5 }, { weight: 0.3 });
+    const RAW = (key, name, desc, effects, loot, shelfH) => add(key, { name, type: 'food', icon: '🥬', img: 'new/' + key, desc, effects, weight: 0.3, stackable: true, loot, shelfH });
+    RAW('onion', 'Vöröshagyma', '+3 Éhség nyersen. Szinte minden ételbe kell', { hunger: 3 }, { grocery: 3, farm: 4, kitchen: 1.5, household: 0.5 }, 504);
+    RAW('bell_pepper', 'Friss Paprika', '+6 Éhség, +3 Szomjúság. Lecsóba!', { hunger: 6, thirst: 3 }, { grocery: 2, farm: 3 }, 168);
+    RAW('cabbage', 'Fejes Káposzta', '+8 Éhség. Töltött káposztához', { hunger: 8 }, { farm: 3, grocery: 1.5 }, 336);
+    RAW('apple', 'Alma', '+8 Éhség, +4 Szomjúság. Rétesbe is', { hunger: 8, thirst: 4 }, { farm: 3, grocery: 2, household: 0.5 }, 336);
+    RAW('plums', 'Szilva', '+6 Éhség, +4 Szomjúság. Lekvárnak is jó', { hunger: 6, thirst: 4 }, { farm: 3, household: 0.3 }, 168);
+    // eszközök
+    const TOOL = (key, name, desc, loot, extra) => add(key, Object.assign({ name, type: 'tool', icon: '🍳', img: 'new/' + key, desc, weight: 0.5, stackable: false, loot }, extra || {}));
+    TOOL('tripod', 'Bográcsállvány', 'Erre akasztod a bográcsot a tűz fölé. Bográcsos ételekhez kell', { farm: 0.6, hardware: 0.4, household: 0.2 }, { weight: 2.5 });
+    TOOL('baking_tray', 'Tepsi', 'Rakott krumplihoz, réteshez, pogácsához', { kitchen: 1, household: 0.6 }, { weight: 0.8 });
+    TOOL('cutting_board', 'Vágódeszka és Kés', 'Konyhai munkához', { kitchen: 1.2, household: 0.8 }, { weight: 0.6 });
+    TOOL('meat_grinder', 'Húsdaráló', 'Kolbászhoz, töltött káposztához', { kitchen: 0.5, farm: 0.4, household: 0.3 }, { weight: 2 });
+    TOOL('ladle_spoon', 'Merőkanál és Fakanál', 'Ha nálad van, a bográcsból 4 adagot is szedhetsz (nélküle legfeljebb 2-t)', { kitchen: 1.2, household: 0.8, farm: 0.5 }, { weight: 0.3 });
+    // tálalás: nem fogynak, a bográcsos ételek adagjaihoz kellenek
+    const SERVE = (key, name, loot) => TOOL(key, name, 'Tálaláshoz: bográcsos ételnél minden tányér +1 adag (nem fogy el)', loot, { serving: true, weight: 0.3, stackable: true });
+    SERVE('enamel_plate', 'Zománcos Lapostányér', { kitchen: 2, household: 1.5 });
+    SERVE('enamel_bowl', 'Zománcos Mélytányér', { kitchen: 2, household: 1.5, farm: 0.5 });
+    SERVE('wooden_board', 'Fatál', { farm: 1, household: 0.8 });
+    TOOL('cutlery_set', 'Evőeszközkészlet', 'Ha nálad van, az ételhatás 5%-kal tovább tart', { kitchen: 1.5, household: 1 }, { weight: 0.2, mealBonus: 0.05 });
+    TOOL('tin_mug', 'Bádogbögre', 'Ha nálad van, az ételhatás 5%-kal tovább tart', { kitchen: 1, household: 1, military: 0.5 }, { weight: 0.2, mealBonus: 0.05 });
+    add('campfire_kit', { name: 'Tűzrakás', type: 'material', icon: '🔥', img: 'new/campfire_kit', desc: 'Kövek és tűzifa: a bográcsos főzéshez kell (elég)', weight: 3, stackable: true });
+    add('recipe_page', { name: 'Szakácskönyv-lap', type: 'blueprint', learn: 'cook:any', icon: '📜', img: 'new/recipe_page', desc: 'Elolvasva megtanulsz egy új receptet, amit még nem ismersz (Barkács → Konyha)', weight: 0.02, stackable: true, loot: { kitchen: 1.2, household: 0.6, culture: 0.3, grocery: 0.3 } });
+    // a meglévő bogrács új képet kap, a pogácsa és a füstölőláda is
+    if (itemDatabase.cast_iron_pot) { itemDatabase.cast_iron_pot.img = 'new/bogracs'; itemDatabase.cast_iron_pot.desc = 'Főzéshez és vízforraláshoz. Bográcsos ételhez állvány és tűzrakás is kell'; }
+    if (itemDatabase.pogacsa) itemDatabase.pogacsa.img = 'new/pogacsa2';
+    if (itemDatabase.smoker_box) itemDatabase.smoker_box.img = 'new/smoker_box2';
+    // ételek
+    const fx = (b) => {
+        const t = [];
+        if (b.maxHp) t.push(`+${Math.round(b.maxHp * 100)}% max élet`);
+        if (b.regen) t.push(`${Math.round(b.regen * 100)}%-kal gyorsabb gyógyulás`);
+        if (b.fatigue) t.push(`${Math.round(b.fatigue * 100)}%-kal lassabb fáradás`);
+        if (b.needs) t.push(`${Math.round(b.needs * 100)}%-kal lassabb éhezés és szomjazás`);
+        if (b.dmg) t.push(`+${Math.round(b.dmg * 100)}% sebzés`);
+        if (b.night) t.push(`+${b.night} m éjjeli látás`);
+        return t.length ? ` Ételhatás ${b.min} percig: ${t.join(', ')}.` : '';
+    };
+    const DISH = (key, name, desc, effects, buff, shelfH, img) => add(key, { name, type: 'food', icon: '🍲', img: 'new/' + (img || key), desc: desc + fx(buff || {}), effects, buff: buff || undefined, weight: 0.4, stackable: true, shelfH });
+    DISH('lebbencs_soup', 'Lebbencsleves', '+40 Éhség, +25 Szomjúság.', { hunger: 40, thirst: 25 }, { min: 60, needs: 0.1 }, 48);
+    DISH('bogracs_gulyas', 'Bográcsgulyás', '+55 Éhség, +15 Szomjúság.', { hunger: 55, thirst: 15 }, { min: 60, maxHp: 0.1 }, 48);
+    DISH('mutans_gulyas', 'Mutánsgulyás', '+45 Éhség, +15 Szomjúság. Zóna-recept: ha nincs marha, ez is megteszi.', { hunger: 45, thirst: 15 }, { min: 45, maxHp: 0.06, needs: 0.05 }, 48, 'bogracs_gulyas');
+    DISH('halaszle', 'Halászlé', '+45 Éhség, +20 Szomjúság.', { hunger: 45, thirst: 20 }, { min: 60, regen: 0.1 }, 48);
+    DISH('bab_gulyas', 'Babgulyás', '+50 Éhség, +10 Szomjúság.', { hunger: 50, thirst: 10 }, { min: 45, fatigue: 0.07 }, 48);
+    DISH('lencsefozelek', 'Lencsefőzelék', '+40 Éhség, +10 Szomjúság. Laktató, sokáig eláll.', { hunger: 40, thirst: 10 }, { min: 45, regen: 0.06 }, 72); // v0.1.97: a lencsének is legyen haszna
+    DISH('kordon_babgulyas', 'Kordon-babgulyás', '+45 Éhség. Zóna-recept konzervből, ahogy a kordonon főzték.', { hunger: 45, thirst: 5 }, { min: 40, fatigue: 0.05 }, 72, 'bab_gulyas');
+    DISH('lecso', 'Lecsó', '+35 Éhség, +10 Szomjúság.', { hunger: 35, thirst: 10 }, { min: 30, fatigue: 0.08 }, 48);
+    DISH('paprikas_krumpli', 'Paprikás Krumpli', '+50 Éhség.', { hunger: 50 }, { min: 60, needs: 0.05 }, 48);
+    DISH('rakott_krumpli', 'Rakott Krumpli', '+55 Éhség.', { hunger: 55 }, { min: 60, maxHp: 0.07 }, 48);
+    DISH('toltott_kaposzta', 'Töltött Káposzta', '+60 Éhség.', { hunger: 60 }, { min: 90, maxHp: 0.08 }, 72);
+    DISH('vadporkolt', 'Vadpörkölt', '+55 Éhség.', { hunger: 55 }, { min: 60, dmg: 0.05 }, 48);
+    DISH('gombapaprikas', 'Gombapaprikás', '+35 Éhség.', { hunger: 35 }, { min: 30, night: 20 }, 48);
+    DISH('langos', 'Lángos', '+40 Éhség. Fokhagymával, tejföllel.', { hunger: 40 }, { min: 30, regen: 0.05 }, 24);
+    DISH('palacsinta', 'Palacsinta', '+15 Éhség, -5 Fáradtság.', { hunger: 15, fatigue: -5 }, null, 72);
+    DISH('almas_retes', 'Almás Rétes', '+25 Éhség, -15 Fáradtság. Gyors energia.', { hunger: 25, fatigue: -15 }, null, 96);
+    DISH('fustolt_kolbasz', 'Füstölt Kolbász', '+40 Éhség. Füstölve: nem romlik meg.', { hunger: 40 }, null, undefined);
+    DISH('szilvalekvar', 'Szilvalekvár', '+20 Éhség, +5 Szomjúság, -10 Fáradtság. Nem romlik meg, az üveg megmarad.', { hunger: 20, thirst: 5, fatigue: -10 }, null, undefined);
+    itemDatabase.szilvalekvar.leaves = 'empty_jar';
+    // a bolti / tanyai helyeken a kész étel is ritkán előfordul
+    [['lebbencs_soup', { kitchen: 0.3 }], ['fustolt_kolbasz', { farm: 0.6, kitchen: 0.3 }], ['szilvalekvar', { farm: 0.5, household: 0.3 }], ['palacsinta', { kitchen: 0.3 }]]
+        .forEach(([k, l]) => { itemDatabase[k].loot = l; });
+})();
+
+// --- ZÓNA-SZEREK 1. lépés (v0.1.93): gyűjtött növények, szárítás, teák ---
+// herb: { min, ...hatás, after: { min, ...mellékhatás } } – a szerhatás külön él az ételhatástól; egyszerre egy szer hat.
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    const HERB = (key, name, desc, shelfH) => add(key, { name, type: 'material', icon: '🌿', img: 'new/' + key, desc, weight: 0.1, stackable: true, shelfH, herbal: true });
+    HERB('chamomile', 'Kamilla', 'Frissen szedett. Teának, füstölőnek. Szárítva nem romlik meg', 48);
+    HERB('nettle', 'Csalán', 'Frissen szedett. Erősítő főzetbe', 48);
+    HERB('mint', 'Menta', 'Frissen szedett. Ízesít, és enyhíti a mellékhatásokat', 48);
+    HERB('silent_grass', 'Csendfű', 'Furcsa, ezüstös fű a Zónából, éjjel halványan világít. Szárítva pihentető szerek alapja', 48);
+    HERB('dried_chamomile', 'Szárított Kamilla', 'Nem romlik meg. Teának, füstölőnek');
+    HERB('dried_silent_grass', 'Szárított Csendfű', 'Nem romlik meg. Csendfű-teához, füstölőhöz');
+    add('pruning_shears', { name: 'Metszőolló', type: 'tool', durability: 60, icon: '✂️', img: 'new/pruning_shears', desc: 'Ha nálad van, növényszedéskor +1 növényt kapsz (kopik)', weight: 0.3, stackable: false, loot: { hardware: 1.5, farm: 1, household: 0.4 } });
+    add('drying_net', { name: 'Szárítóháló', type: 'tool', durability: 15, icon: '🕸️', img: 'new/drying_net', desc: 'Növények szárításához bárhol (Barkács → Füvek és szerek)', weight: 0.4, stackable: false, loot: { farm: 0.5, household: 0.2 } });
+    const fxText = (b) => {
+        const t = [];
+        if (b.regen) t.push(`${b.regen > 0 ? Math.round(b.regen * 100) + '%-kal gyorsabb' : Math.round(-b.regen * 100) + '%-kal lassabb'} gyógyulás`);
+        if (b.night) t.push(`${b.night > 0 ? '+' : ''}${b.night} m éjjeli látás`);
+        if (b.calm) t.push(`${Math.round(b.calm * 100)}%-kal ritkábban támad ellenség`);
+        if (b.rest) t.push(`${Math.round(-b.rest * 100)}%-kal lassabb pihenés`);
+        return t.join(', ');
+    };
+    const DRUG = (key, name, base, effects, herb, extra) => {
+        let desc = base;
+        if (herb && herb.min) desc += ` Hatás ${herb.min} percig: ${fxText(herb)}.`;
+        if (herb && herb.after) desc += ` Utána ${herb.after.min} percig: ${fxText(herb.after)}.`;
+        add(key, Object.assign({ name, type: 'drink', icon: '🍵', img: 'new/' + key, desc, effects, herb: herb || undefined, herbal: true, weight: 0.3, stackable: true }, extra || {}));
+    };
+    DRUG('chamomile_tea', 'Kamillatea', '+15 Élet, +20 Szomjúság, -5 Fáradtság. Nyugtat.', { hp: 15, thirst: 20, fatigue: -5 }, null, { shelfH: 24 });
+    DRUG('nettle_brew', 'Csalánfőzet', '+10 Szomjúság. Erősítő főzet.', { thirst: 10 }, { min: 30, regen: 0.25 }, { shelfH: 72 });
+    DRUG('silent_tea', 'Csendfű-tea', '-25 Fáradtság, +10 Szomjúság. Gyorsan pihentet.', { fatigue: -25, thirst: 10 }, { min: 1, after: { min: 30, night: -15 } }, { shelfH: 24 });
+    DRUG('silent_incense', 'Csendfű-füstölő', '-5 Fáradtság. Meggyújtva a füstje elriasztja a mutánsokat.', { fatigue: -5 }, { min: 15, calm: 0.5, after: { min: 30, rest: -0.3 } }, { type: 'medicine', icon: '🕯️', weight: 0.1 });
+})();
+
+// --- KERT (v0.1.94, Zóna-szerek 2. lépés): magok, új növények, kerti eszközök, új szerek ---
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    const PLANT = (key, name, desc, shelfH, loot) => add(key, { name, type: 'material', icon: '🌿', img: 'new/' + key, desc, weight: 0.1, stackable: true, shelfH, herbal: true, loot });
+    PLANT('rust_moss', 'Rozsdamoha', 'Rozsdás fémen nő a Zónában. Szárítva és porrá törve: Rozsdapor', 72, { scrap: 0.6, industrial: 0.4 });
+    PLANT('blood_poppy', 'Vérpipacs', 'Mélyvörös mezei virág. Szirupot főznek belőle', 48);
+    PLANT('wave_mushroom', 'Hullámgomba', 'Sötétben halványan világító gomba. Erős labor-szerek alapanyaga', 48);
+    PLANT('bitter_root', 'Keserűgyökér', 'Keserű, csomós gyökér. Tonikba, és a függőség ellenszerébe', 336);
+    PLANT('mist_flower', 'Ködvirág', 'Ritka! Csak üvegházban nő. A legerősebb szerek alapja', 72);
+    PLANT('wave_lily', 'Hullámliliom', 'Nagyon ritka! Két nap alatt nő meg az üvegházban, és sötétben világít. A gyűjtők jó pénzt adnak érte', 168);
+    PLANT('dried_rust_moss', 'Szárított Rozsdamoha', 'Nem romlik meg. Mozsárban porrá törhető');
+    PLANT('dried_wave_mushroom', 'Szárított Hullámgomba', 'Nem romlik meg. Labor-szerekhez');
+    const SEED = (key, name, desc, loot) => add(key, { name, type: 'material', icon: '🌱', img: 'new/' + key, desc: desc + ' Elültethető a menedék veteményesében (ásó kell).', weight: 0.05, stackable: true, seed: true, loot });
+    SEED('seed_chamomile', 'Kamillamag', 'Érés: 4 óra.', { farm: 1, hardware: 0.6, household: 0.3 });
+    SEED('seed_nettle', 'Csalánmag', 'Érés: 4 óra.', { farm: 0.8, hardware: 0.5 });
+    SEED('seed_mint', 'Mentamag', 'Érés: 5 óra.', { farm: 0.8, hardware: 0.6, household: 0.3 });
+    SEED('seed_silent', 'Csendfűmag', 'Érés: 6 óra.', { cemetery: 0.4, farm: 0.2 });
+    SEED('seed_onion', 'Dughagyma', 'Érés: 6 óra.', { farm: 1.5, hardware: 0.8, grocery: 0.4 });
+    SEED('seed_potato', 'Vetőburgonya', 'Érés: 8 óra.', { farm: 1.5, hardware: 0.6, grocery: 0.4 });
+    SEED('seed_rust_moss', 'Rozsdamoha-spóra', 'Érés: 8 óra.', { scrap: 0.4, industrial: 0.3 });
+    SEED('seed_pepper', 'Paprikamag', 'Érés: 10 óra.', { farm: 1.2, hardware: 0.8 });
+    SEED('seed_tomato', 'Paradicsommag', 'Érés: 10 óra.', { farm: 1.2, hardware: 0.8 });
+    SEED('seed_poppy', 'Vérpipacsmag', 'Érés: 10 óra.', { farm: 0.4, cemetery: 0.3 });
+    SEED('seed_wave_mushroom', 'Hullámgomba-spóra', 'Érés: 12 óra.', { hazmat: 0.4, utility: 0.2, cemetery: 0.15 });
+    SEED('seed_bitter_root', 'Keserűgyökér-dugvány', 'Érés: 16 óra.', { farm: 0.3, medical: 0.2 });
+    SEED('seed_mist_flower', 'Ködvirágmag', 'Ritka! Érés: 24 óra, csak üvegházban.', { hazmat: 0.12, hospital: 0.05 });
+    SEED('seed_wave_lily', 'Hullámliliom-hagyma', 'Nagyon ritka! Érés: 48 óra, csak üvegházban.', { hazmat: 0.03, military: 0.02 });
+    add('watering_can', { name: 'Locsolókanna', type: 'tool', icon: '🚿', img: 'new/watering_can', desc: 'A veteményes öntözéséhez (2 ágyásonként 1 adag víz)', weight: 0.8, stackable: false, loot: { hardware: 1, farm: 1, household: 0.4 } });
+    add('mortar_pestle', { name: 'Mozsár és Törő', type: 'tool', icon: '🪨', img: 'new/mortar_pestle', desc: 'Szárított növények porrá töréséhez', weight: 1.2, stackable: false, loot: { kitchen: 0.4, medical: 0.4, household: 0.2 } });
+    add('glass_vial', { name: 'Üvegfiola', type: 'material', icon: '🧪', img: 'new/glass_vial', desc: 'Szirupokhoz, cseppekhez. Az elhasznált szer után megmarad', weight: 0.05, stackable: true, loot: { medical: 1.5, hospital: 1.5, school: 0.4 } });
+    add('compost', { name: 'Trágya', type: 'material', icon: '🟤', img: 'new/compost', desc: 'Komposztálóban készül. Ültetéskor az ágyásba téve +1 termés', weight: 1, stackable: true, loot: { farm: 1 } });
+    add('bp_greenhouse', { name: 'Tervrajz: Üvegház', type: 'blueprint', learn: 'shelter:greenhouse', icon: '📜', img: 'new/blueprint_shelter', desc: 'Ritka! Elolvasva a menedékedhez üvegházat építhetsz: +2 ágyás, gyorsabb érés, ritka növények.', weight: 0.05, stackable: true, loot: { farm: 0.15, hardware: 0.08, culture: 0.05 } });
+    // szerek
+    add('rust_powder', { name: 'Rozsdapor', type: 'medicine', icon: '🟠', img: 'new/rust_powder', desc: '-5 Fáradtság. Hatás 20 percig: +15% esély kitérni az ütés elől. Utána 30 percig 30%-kal gyorsabban éhezel.', effects: { fatigue: -5 }, herb: { min: 20, dodge: 0.15, after: { min: 30, needs: -0.3 } }, herbal: true, weight: 0.05, stackable: true });
+    add('poppy_syrup', { name: 'Vérpipacs-szirup', type: 'medicine', icon: '🩸', img: 'new/poppy_syrup', desc: '+40 Élet, de álmosít (+10 Fáradtság). A fiola megmarad.', effects: { hp: 40, fatigue: 10 }, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
+    add('bone_tonic', { name: 'Csonttonik', type: 'drink', icon: '🦴', img: 'new/bone_tonic', desc: '+10 Szomjúság. Hatás 60 percig: +15% max élet, de 15%-kal gyorsabban szomjazol.', effects: { thirst: 10 }, herb: { min: 60, maxHp: 0.15, needs: -0.15 }, herbal: true, weight: 0.3, stackable: true });
+})();
+
+// --- LABOR ÉS FÜGGŐSÉG (v0.1.96, Zóna-szerek 3. lépés): lepárló, laborasztal, harci szerek, Keserű elixír ---
+// combatDrug: harci szer (naponta legfeljebb 3); addict: függőségi pont (kicsi 5, közepes 12, nagy 25)
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    add('syringe', { name: 'Fecskendő', type: 'material', icon: '💉', img: 'new/syringe', desc: 'Steril, egyszer használatos. Injekciókhoz a laborban', weight: 0.02, stackable: true, loot: { hospital: 1.2, medical: 0.5, military: 0.3, hazmat: 0.4 } });
+    add('wave_extract', { name: 'Hullámkivonat', type: 'medicine', icon: '🧪', img: 'new/wave_extract', desc: 'Harci szer. Hatás 10 percig: +30% sebzés. Utána 20 percig 25%-kal gyorsabban fáradsz. A fiola megmarad.', effects: { fatigue: -5 }, herb: { min: 10, dmg: 0.30, after: { min: 20, fatigue: -0.25 } }, combatDrug: true, addict: 12, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
+    add('fog_drop', { name: 'Ködcsepp', type: 'medicine', icon: '💧', img: 'new/fog_drop', desc: 'Szemcsepp ködvirágból. Hatás 30 percig: +80 m éjjeli látás. Utána 30 percig 10%-kal gyengébben ütsz (fejfájás). A fiola megmarad.', effects: {}, herb: { min: 30, night: 80, after: { min: 30, dmg: -0.10 } }, addict: 5, herbal: true, leaves: 'glass_vial', weight: 0.05, stackable: true });
+    add('iron_will', { name: 'Vasakarat Tabletta', type: 'medicine', icon: '💊', img: 'new/iron_will', desc: 'Harci szer. Hatás 15 percig: a fáradtság nem gyengít harcban. Utána 30 percig 40%-kal gyorsabban fáradsz.', effects: { fatigue: -10 }, herb: { min: 15, nofatigue: 1, after: { min: 30, fatigue: -0.4 } }, combatDrug: true, addict: 25, herbal: true, weight: 0.02, stackable: true });
+    add('k7_injection', { name: 'K-7 Stimulánsinjekció', type: 'medicine', icon: '💉', img: 'new/k7_injection', desc: 'Harci szer, harc közben is beadható. +60 élet, és harcban az ellenség következő ütése csak fél sebzést okoz. Utána 1 óráig felével lassabban gyógyulsz.', effects: { hp: 60 }, herb: { min: 1, after: { min: 60, regen: -0.5 } }, combatDrug: true, k7: true, addict: 25, herbal: true, weight: 0.05, stackable: true });
+    add('bitter_elixir', { name: 'Keserű Elixír', type: 'drink', icon: '🧉', img: 'new/bitter_elixir', desc: 'A függőség ellenszere: megszünteti a sóvárgást és az elvonást, és sokat csökkent a függőségen. Utána 10 percig gyorsabban éhezel (keserű). A fiola megmarad.', effects: { thirst: 5 }, herb: { min: 1, after: { min: 10, needs: -0.3 } }, cure: 60, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
+    add('lily_balm', { name: 'Liliombalzsam', type: 'medicine', icon: '🌸', img: 'new/lily_balm', desc: 'Hullámliliomból. +100 élet, -40 fáradtság, és elmulasztja az épp ható szer mellékhatását. A fiola megmarad.', effects: { hp: 100, fatigue: -40 }, clearSide: true, addict: 12, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
+    add('bp_distiller', { name: 'Tervrajz: Lepárló', type: 'blueprint', learn: 'shelter:distiller', icon: '📜', img: 'new/blueprint_shelter', desc: 'Elolvasva a menedékedben lepárlót építhetsz (kivonatok, elixír). Lepárló a térképen is akad: kocsmákban, géptelepeken, gyárakban.', weight: 0.05, stackable: true, loot: { farm: 0.12, industrial: 0.1, drinks: 0.05 } });
+    add('bp_lab', { name: 'Tervrajz: Laborasztal', type: 'blueprint', learn: 'shelter:lab', icon: '📜', img: 'new/blueprint_shelter', desc: 'Ritka! Elolvasva a menedékedben laborasztalt építhetsz (cseppek, tabletták, injekciók). Labor a térképen is akad: kórházakban, gyógyszertárakban.', weight: 0.05, stackable: true, loot: { hospital: 0.06, hazmat: 0.08, school: 0.02 } });
+    add('bp_iron_will', { name: 'Tervrajz: Vasakarat Tabletta', type: 'blueprint', learn: 'iron_will', icon: '📜', img: 'new/blueprint', desc: 'Ritka! Elolvasva a laborban Vasakarat tablettát készíthetsz.', weight: 0.05, stackable: true, loot: { hospital: 0.05, hazmat: 0.06, military: 0.04 } });
+    add('bp_k7', { name: 'Tervrajz: K-7 Injekció', type: 'blueprint', learn: 'k7_injection', icon: '📜', img: 'new/blueprint', desc: 'Nagyon ritka! A K-7 kutatóintézet receptje: elolvasva a laborban K-7 stimulánsinjekciót készíthetsz.', weight: 0.05, stackable: true, loot: { hospital: 0.03, hazmat: 0.05, military: 0.03 } });
+    // a már meglévő szerek függősége (v0.1.96)
+    const A = { silent_tea: 5, silent_incense: 5, poppy_syrup: 12, rust_powder: 12, bone_tonic: 5 };
+    Object.entries(A).forEach(([k, n]) => { if (itemDatabase[k]) itemDatabase[k].addict = n; });
+    itemDatabase.rust_powder.combatDrug = true;
+    // a ritka növények mostantól hasznosak
+    itemDatabase.mist_flower.desc = 'Ritka! Csak üvegházban nő. A legerősebb szerek alapja: Ködcsepp, K-7 injekció (laborban)';
+    itemDatabase.wave_lily.desc = 'Nagyon ritka! Két nap alatt nő meg az üvegházban, és sötétben világít. Liliombalzsam készül belőle a laborban';
+    itemDatabase.wave_mushroom.desc = 'Sötétben halványan világító gomba. Szárítva a lepárlóban Hullámkivonat lesz belőle';
+    itemDatabase.dried_wave_mushroom.desc = 'Nem romlik meg. A lepárlóban Hullámkivonat készül belőle';
+    itemDatabase.bitter_root.desc = 'Keserű, csomós gyökér. Tonikba, és a lepárlóban a függőség ellenszerébe (Keserű elixír)';
+})();
+
+// --- KÖNYVEK (v0.1.97): a könyvek adatai a books.js-ben vannak, itt lesznek belőlük tárgyak ---
+(function () {
+    const B = (typeof window !== 'undefined' && window.SurvivalBooks) || (typeof require === 'function' ? require('./books') : null);
+    if (!B) return;
+    Object.entries(B.BOOKS).forEach(([key, b]) => {
+        const mag = b.kind === 'mag';
+        const desc = mag ? `Magazin. Elolvasva (1 perc): ${b.text}. Utána újságpapír marad belőle.`
+            : b.kind === 'sp' ? `Ritka! Elolvasva (${b.min} perc): ${b.text}. A könyv megmarad, odaadhatod másnak.`
+            : `Könyv. Elolvasva (${b.min} perc) véglegesen: ${b.text}. Halálkor a tudás elvész. A könyv megmarad, odaadhatod vagy eladhatod.`;
+        itemDatabase[key] = { name: b.name, type: 'book', icon: mag ? '📰' : '📖', img: 'new/' + key, desc, weight: mag ? 0.1 : 0.4, stackable: true, book: true, loot: b.loot };
+    });
+})();
 
 // --- KÖNNYEBB TÁRGYAK (v0.1.55) ---
 // Minden tárgy negyedével könnyebb, az 5 kg fölöttiek 40%-kal. A hal (saját kilója van) és a vadtetem nem változik.

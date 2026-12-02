@@ -3,9 +3,16 @@
     const E = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const KEY = 'sg_changelog_seen';
     const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
-    function entryHtml(e) {
-        const d = e.date ? new Date(e.date + 'T12:00:00').toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) : '';
-        return `<div class="cl-entry"><div class="cl-h"><b>v${E(e.v)}</b> ${E(e.title)}${d ? ` <small>${E(d)}</small>` : ''}</div><ul>${e.items.map(i => `<li>${E(i)}</li>`).join('')}</ul></div>`;
+    // v0.1.96: a verziók napok szerint egy listába olvadnak (egy éjféli frissítés = egy blokk), verziószámok nélkül;
+    // a napon belül a témák (a bejegyzések címei) kis alcímek
+    function dayLabel(date) { return date ? new Date(date + 'T12:00:00').toLocaleDateString('hu-HU', { month: 'long', day: 'numeric' }) : ''; }
+    function groupsOf(list) {
+        const out = [];
+        list.forEach(e => { const g = out.find(x => x.date === e.date); if (g) g.entries.push(e); else out.push({ date: e.date, entries: [e] }); });
+        return out;
+    }
+    function groupHtml(g, head) {
+        return `<div class="cl-entry"><div class="cl-h"><b>${E(head || dayLabel(g.date))}</b></div>${g.entries.map(e => `<div class="cl-topic">${E(e.title)}</div><ul>${e.items.map(i => `<li>${E(i)}</li>`).join('')}</ul>`).join('')}</div>`;
     }
     window.openChangelog = function (onlyNew) {
         try { const C0 = window.SurvivalChangelog; if (C0 && !onlyNew) localStorage.setItem(KEY, C0.latest); } catch (e) { /* */ }
@@ -21,9 +28,9 @@
             document.body.appendChild(m);
         }
         m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-5 flex flex-col max-h-[85vh] shadow-2xl clipped-panel border-amber-500/70" style="max-height:85vh;display:flex;flex-direction:column">
-            <div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2"><div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">📰 ÚJDONSÁGOK</h2><div class="text-[11px] text-emerald-300/80">${onlyNew ? 'Ez változott, mióta legutóbb jártál itt' : 'Minden frissítés, a legújabb elöl'}</div></div>
+            <div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2"><div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">📰 ÚJDONSÁGOK</h2><div class="text-[11px] text-emerald-300/80">${onlyNew ? 'Ez változott, mióta legutóbb jártál itt' : 'Minden frissítés napok szerint, a legújabb elöl'}</div></div>
             <button onclick="closeChangelog()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>
-            <div class="overflow-y-auto pr-1" style="overflow-y:auto;min-height:0;flex:1">${list.map(entryHtml).join('')}</div>
+            <div class="overflow-y-auto pr-1" style="overflow-y:auto;min-height:0;flex:1">${onlyNew ? groupHtml({ entries: list }, 'A legutóbbi frissítéssel jött') : groupsOf(list).map(g => groupHtml(g)).join('')}</div>
             <div class="flex gap-2 mt-3">${onlyNew ? '<button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="openChangelog(false)">Mind</button>' : ''}<button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="closeChangelog()">Rendben</button></div></div>`;
         m.classList.remove('hidden');
     };

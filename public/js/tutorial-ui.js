@@ -206,7 +206,7 @@ function renderQuestModal() {
     const steps = SurvivalTutorial.STEPS;
     const n = SurvivalTutorial.doneCount(t);
     const nextKey = (steps.find(s => !t.done[s.key]) || {}).key;
-    let html = (typeof adventCardHtml === 'function' ? adventCardHtml() : '') + (typeof winterCardHtml === 'function' ? winterCardHtml() : '') + (typeof collectCardHtml === 'function' ? collectCardHtml() : '') + (typeof inviteCardHtml === 'function' ? inviteCardHtml() : '') + `<div class="sg-q-head"><span>NAPI BÓNUSZ</span><span>${dailyStatus().available ? 'MA MÉG ÁTVEHETŐ' : '✓ MA MEGVOLT'}</span></div>
+    let html = (typeof adventCardHtml === 'function' ? adventCardHtml() : '') + (typeof winterCardHtml === 'function' ? winterCardHtml() : '') + (typeof collectCardHtml === 'function' ? collectCardHtml() : '') + (typeof inviteCardHtml === 'function' ? inviteCardHtml() : '') + shelterQuestHtml() + herbQuestHtml() + `<div class="sg-q-head"><span>NAPI BÓNUSZ</span><span>${dailyStatus().available ? 'MA MÉG ÁTVEHETŐ' : '✓ MA MEGVOLT'}</span></div>
         <div class="sg-d-grid sg-d-small">${dailyStripHtml()}</div>${dailyButtonHtml()}<div style="height:12px"></div>` + (typeof questsCardHtml === 'function' ? questsCardHtml() : '');
     if (!t.finalClaimed) {
         html += `<div class="sg-q-head"><span>ELSŐ LÉPÉSEK</span><span>${n} / ${steps.length}</span></div>
@@ -232,13 +232,52 @@ function renderQuestModal() {
     body.innerHTML = html;
 }
 
+// ---------- Egyszeri küldetéssorok (v0.1.91 Saját menedék, v0.1.93 Az első gyűjtés) ----------
+// A teljesített lépés jutalmát kézzel kell átvenni; ha nem fér el, a szerver nem ad semmit.
+function chainHtml(Q, sq, id, title, extra) {
+    if (!Q || !Q.active(sq)) return '';
+    const cur = Q.stepIndex(sq);
+    let html = `<div class="sg-q-head"><span>${title}</span><span>${cur} / ${Q.STEPS.length}</span></div>
+        <div class="sg-q-prog"><i style="width:${Math.round(cur / Q.STEPS.length * 100)}%"></i></div>`;
+    html += Q.STEPS.map((s, i) => {
+        const done = i < cur, next = i === cur, ready = next && sq.ready;
+        const reward = (s.items || []).map(r => (itemDatabase[r.key] || { name: r.key }).name).join(', ');
+        const body = ready
+            ? `<div class="sg-q-h">Kész! Vedd át a jutalmat.${reward ? ' Ha nem fér el, előbb csinálj helyet a hátizsákban.' : ''}</div>
+               <button class="sg-claim" style="margin-top:6px" onclick="socket.emit('chain_claim',{id:'${id}'})">Átveszem</button>`
+            : next ? `<div class="sg-q-h">${escapeAttr(s.hint)}</div>${extra ? extra(s) : ''}` : '';
+        return `<div class="sg-q-step${done ? ' done' : ''}${next ? ' next' : ''}">
+            <span class="sg-q-check">${done || ready ? '✓' : ''}</span>
+            <div style="flex:1;min-width:0"><div class="sg-q-t">${escapeAttr(s.title)}</div>${body}</div>
+            <span class="sg-q-xp">+${s.xp} XP${reward ? `<br>${escapeAttr(reward)}` : ''}</span></div>`;
+    }).join('');
+    return html + '<div style="height:12px"></div>';
+}
+const qBar = (n, t) => `<div class="sg-qs-bar"><i style="width:${Math.round(Math.min(1, n / t) * 100)}%"></i><span>${Math.min(n, t)} / ${t}</span></div>`;
+function shelterQuestHtml() {
+    const Q = typeof SurvivalShelterQuest !== 'undefined' ? SurvivalShelterQuest : null, sq = player && player.shelterQuest;
+    const cnt = (k) => (player.inventory || []).reduce((n, s) => n + (s.key === k ? s.count : 0), 0);
+    return chainHtml(Q, sq, 'shelter', 'SAJÁT MENEDÉK', (s) => {
+        if (s.key === 'loot') return qBar(((player.stats && player.stats.buildingsLooted) || 0) - (sq.lootBase || 0), Q.LOOT_TARGET);
+        if (s.key === 'mats') return `<div class="sg-q-h">${Object.entries(Q.MATS).map(([k, n]) => `${escapeAttr((itemDatabase[k] || { name: k }).name)}: ${Math.min(n, cnt(k))} / ${n}`).join(' · ')}</div>`;
+        return '';
+    });
+}
+function herbQuestHtml() {
+    const Q = typeof SurvivalHerbQuest !== 'undefined' ? SurvivalHerbQuest : null, sq = player && player.herbQuest;
+    return chainHtml(Q, sq, 'herbs', Q ? Q.TITLE : '', (s) => {
+        const k = Q.STAT[s.key]; if (!k || (s.target || 1) < 2) return '';
+        return qBar(((player.stats && player.stats[k]) || 0) - ((sq.base && sq.base[k]) || 0), s.target);
+    });
+}
+
 function updateQuestBadge() {
     const badge = document.getElementById('nav-quest-badge');
     if (!badge) return;
     const t = player.tutorial;
     const daily = player.daily !== undefined && dailyStatus().available ? 1 : 0;
     const left = t && !t.finalClaimed ? Math.max(1, SurvivalTutorial.STEPS.length - SurvivalTutorial.doneCount(t)) : 0;
-    const advent = (typeof adventHasOpenable === 'function' && adventHasOpenable() ? 1 : 0) + (typeof winterHasSpin === 'function' && winterHasSpin() ? 1 : 0);
+    const advent = (typeof adventHasOpenable === 'function' && adventHasOpenable() ? 1 : 0) + (player.shelterQuest && player.shelterQuest.ready ? 1 : 0) + (player.herbQuest && player.herbQuest.ready ? 1 : 0) + (player.quests && SurvivalQuests.claimables ? SurvivalQuests.claimables(player.quests).length : 0) + (typeof winterHasSpin === 'function' && winterHasSpin() ? 1 : 0);
     if (left + daily + advent === 0) { badge.classList.add('hidden'); return; }
     badge.textContent = String(left + daily + advent);
     badge.classList.remove('hidden');
@@ -332,6 +371,7 @@ socket.on('daily_result', (data) => {
 });
 socket.on('tutorial_result', (data) => {
     if (data && data.message) logMessage((data.success ? '🎁 ' : '') + data.message);
+    if (data && !data.success && data.message && typeof showToast === 'function') showToast(data.message);
     renderQuestModal();
     updateQuestBadge();
 });

@@ -87,6 +87,13 @@ function toggleAuthMode() {
     }
 }
 
+// A regisztrációs avatarválasztó a közös listából épül (v0.1.91: js/avatars.js)
+function renderAvatarOptions() {
+    const box = document.getElementById('avatar-options');
+    if (!box || box.childElementCount || typeof SurvivalAvatars === 'undefined') return;
+    box.innerHTML = SurvivalAvatars.LIST.map(a => `<img src="/images/avatars/${a.file}" width="48" height="48" class="avatar-option rounded-full border-2 ${a.file === selectedAvatar ? 'border-amber-400 scale-110' : 'border-emerald-900'} cursor-pointer hover:border-emerald-400 transition" onclick="selectAvatar('${a.file}', this)" alt="">`).join('');
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAvatarOptions); else renderAvatarOptions();
 function selectAvatar(avatarName, imgElement) {
     selectedAvatar = avatarName;
     // Leszedjük a keretet az összesről, majd rárakjuk a kiválasztultra

@@ -74,8 +74,8 @@
 
         // Képességek (v0.1.20)
         const SK = skillsApi();
-        if (SK && player && player.skills) {
-            const fx = SK.effects(player.skills);
+        if (SK && player && (player.skills || player.books)) {
+            const fx = SK.fxOf ? SK.fxOf(player) : SK.effects(player.skills); // + könyvek (v0.1.97)
             if (fx.maxHp || fx.defense || fx.slots || fx.maxWeight || fx.fatigueSave) {
                 bonuses.push({ source: 'skills', maxHp: fx.maxHp || 0, defense: fx.defense || 0, slots: fx.slots || 0, maxWeight: fx.maxWeight || 0,
                     fatigueRate: 1 - Math.min(0.5, fx.fatigueSave || 0) });
@@ -163,6 +163,43 @@
     // a foglalt helyek: a tárgyak + a pénztárca nélküli készpénz címletei
     function usedSlots(player, itemDatabase) { return (Array.isArray(player && player.inventory) ? player.inventory.length : 0) + cashSlots(player, itemDatabase); }
 
+    // A most ható ételhatás (v0.1.92), vagy null: { key, name, until, maxHp, regen, fatigue, needs, dmg, night }
+    function foodBuff(player, now) {
+        const b = player && player.foodBuff;
+        return b && typeof b === 'object' && num(b.until, 0) > (now || Date.now()) ? b : null;
+    }
+    // Szerhatás (v0.1.93): { key, name, until, ...hatás, after: { until, ...mellékhatás } }. A mellékhatás a hatás után jön.
+    function herbBuff(player, now) {
+        const b = player && player.herbBuff, t = now || Date.now();
+        if (!b || typeof b !== 'object') return null;
+        if (num(b.until, 0) > t) return { phase: 'main', ...b };
+        if (b.after && num(b.after.until, 0) > t) return { phase: 'after', key: b.key, name: b.name, ...b.after };
+        return null;
+    }
+    // Az összes most ható étel- és szerhatás összege egy mezőre (pl. 'regen', 'night', 'calm')
+    function buffSum(player, field, now) {
+        return [foodBuff(player, now), herbBuff(player, now), addictionPenalty(player, now)].reduce((s, b) => s + (b ? num(b[field], 0) : 0), 0);
+    }
+    // ---- FÜGGŐSÉG (v0.1.96) ----
+    // player.addiction = { pts, at }: a pontok maguktól fogynak (naponta ADDICT.DECAY). 50-től sóvárgás, 80-tól elvonás.
+    // A sóvárgás csak akkor hat, ha épp nem hat szer; az elvonás mindig.
+    const ADDICT = { DECAY: 30, CRAVE: 50, WITHDRAW: 80, MAX: 150, COMBAT_PER_DAY: 3 };
+    function addictionPts(player, now) {
+        const a = player && player.addiction;
+        if (!a || typeof a !== 'object') return 0;
+        const t = now || Date.now();
+        return Math.max(0, num(a.pts, 0) - Math.max(0, t - num(a.at, t)) / 86400000 * ADDICT.DECAY);
+    }
+    function addictionLevel(player, now) {
+        const v = addictionPts(player, now);
+        return v >= ADDICT.WITHDRAW ? 'withdraw' : v >= ADDICT.CRAVE ? 'crave' : null;
+    }
+    function addictionPenalty(player, now) {
+        const lv = addictionLevel(player, now);
+        if (lv === 'withdraw') return { dmg: -0.20, regen: -0.5, fatigue: -0.15 };
+        if (lv === 'crave') { const h = herbBuff(player, now); return h && h.phase === 'main' ? null : { dmg: -0.10, fatigue: -0.15 }; }
+        return null;
+    }
     function computeStats(player, itemDatabase) {
         const stats = { ...BASE };
         collectBonuses(player, itemDatabase).forEach(b => {
@@ -172,6 +209,10 @@
             stats.maxWeight += num(b.maxWeight, 0);
             stats.fatigueRate *= b.fatigueRate === undefined ? 1 : num(b.fatigueRate, 1);
         });
+        // ételhatás (v0.1.92): max élet %-ban, lassabb fáradás
+        const bMax = buffSum(player, 'maxHp'), bFat = buffSum(player, 'fatigue');
+        if (bMax) stats.maxHp = Math.round(stats.maxHp * (1 + bMax));
+        if (bFat) stats.fatigueRate *= 1 - Math.max(-0.5, Math.min(0.5, bFat));
         stats.weight = carriedWeight(player, itemDatabase);
         stats.used = usedSlots(player, itemDatabase); // tárgyak + a pénztárca nélküli készpénz (v0.1.53)
         stats.weightHardCap = Math.round(stats.maxWeight * OVERWEIGHT_HARD_CAP * 100) / 100;
@@ -190,7 +231,7 @@
 
     // Fogyasztható: van legalább egy hatása (éhség, szomjúság, HP, fáradtság)
     function isConsumable(item) {
-        return !!(item && item.effects && EFFECT_KEYS.some(k => num(item.effects[k], 0) !== 0));
+        return !!(item && ((item.effects && EFFECT_KEYS.some(k => num(item.effects[k], 0) !== 0)) || item.herb || item.cure)); // v0.1.96: a hatás nélküli szer (Ködcsepp) is használható
     }
 
     // Melyik felszerelési helyre való a tárgy (fegyvereknél a "slot" mező, egyébként a típusa)
@@ -242,7 +283,7 @@
         return null;
     }
 
-    const api = { SETS, SET_TEXT,
+    const api = { SETS, SET_TEXT, foodBuff, herbBuff, buffSum, ADDICT, addictionPts, addictionLevel, addictionPenalty,
         BASE, EQUIPMENT_SLOTS, HP_PER_LEVEL, OVERWEIGHT_FACTOR, OVERWEIGHT_HARD_CAP, EFFECT_KEYS,
         num, collectBonuses, carriedWeight, slotWeight, cashParts, walletParts, walletMoney, cashWeight, cashSlots, walletOf, usedSlots, CASH_KG, TRAIN, trainingKg, trainGain, computeStats, overweightMultiplier,
         isConsumable, isEquippable, equipSlot, applyEffects, findUsableLight,

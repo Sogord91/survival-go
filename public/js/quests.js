@@ -66,6 +66,12 @@
                      title: (q) => `Használj el ${q.target} ételt, italt vagy kötszert`, hint: 'Készlet → koppints a tárgyra → Használ.' },
         d_fgift:   { scope: 'daily', move: false, icon: '🎁', targets: [1, 1, 2], xp: 40, money: 25,
                      title: (q) => `Küldj ajándékot ${q.target > 1 ? q.target + ' barátodnak' : 'egy barátodnak'}`, hint: 'Avatar → Barátok → a barátod mellett az AJÁNDÉK gomb. Ha még nincs barátod, hívj meg valakit!' },
+        d_herb:    { scope: 'daily', move: true, icon: '🌿', targets: [5, 8, 12], xp: 60, money: 40,
+                     title: (q) => `Szedj ${q.target} növényt a térképen`, hint: 'Parkokban, réteken, kertek közelében virágos foltok jelennek meg. 30 m-en belülről szedheted.' },
+        d_brew:    { scope: 'daily', move: false, icon: '🍵', targets: [1, 1, 2], xp: 40, money: 25,
+                     title: (q) => `Készíts ${q.target > 1 ? q.target + ' teát vagy főzetet' : 'egy teát vagy főzetet'}`, hint: 'Barkács → Füvek és szerek.' },
+        d_cook:    { scope: 'daily', move: false, icon: '🍲', targets: [1, 1, 2], xp: 40, money: 25,
+                     title: (q) => `Főzz ${q.target > 1 ? q.target + ' ételt' : 'egy ételt'}`, hint: 'Barkács → Konyha. A bográcsos ételhez állvány és tűzrakás is kell.' },
         repair:    { scope: 'daily', move: false, icon: '🔧', targets: [1, 1, 2], xp: 40, money: 25,
                      title: (q) => `Javíts meg ${q.target > 1 ? q.target + ' tárgyat' : 'egy tárgyat'}`, hint: 'Koppints egy kopott tárgyra → Javítás (szerszám és ragasztószalag kell hozzá).' },
         stash:     { scope: 'daily', move: false, icon: '📦', targets: [3, 5, 8], xp: 40, money: 25,
@@ -106,6 +112,12 @@
                      title: (q) => `Küldj ${q.target} ajándékot a barátaidnak a héten`, hint: 'Avatar → Barátok → AJÁNDÉK.' },
         w_craft:   { scope: 'weekly', move: false, icon: '🛠️', targets: [10, 15, 20], xp: 150, money: 100,
                      title: (q) => `Barkácsolj ${q.target} tárgyat a héten`, hint: 'Bármelyik recept számít.' },
+        w_herb:    { scope: 'weekly', move: true, icon: '🌿', targets: [25, 40, 60], xp: 250, money: 150,
+                     title: (q) => `Szedj ${q.target} növényt a héten`, hint: 'Minél több helyen jársz, annál több növényfolt nő a közeledben.' },
+        w_brew:    { scope: 'weekly', move: false, icon: '🧪', targets: [4, 6, 8], xp: 150, money: 100,
+                     title: (q) => `Készíts ${q.target} teát, főzetet vagy szert a héten`, hint: 'Barkács → Füvek és szerek. A lepárló és a labor a térképen is akad (kocsma, kórház, gyógyszertár).' },
+        w_cook:    { scope: 'weekly', move: false, icon: '🍲', targets: [3, 5, 7], xp: 150, money: 100,
+                     title: (q) => `Főzz ${q.target} ételt a héten`, hint: 'Barkács → Konyha. A szakácskönyv-lapokból új recepteket tanulsz.' },
         w_win:     { scope: 'weekly', move: false, icon: '🗡️', targets: [6, 8, 10], xp: 150, money: 100,
                      title: (q) => `Győzz le ${q.target} ellenséget a héten`, hint: 'Az épületekben néha ellenség vár.' }
     };
@@ -150,7 +162,7 @@
 
     function makeQuest(kind, level, rand) {
         const def = DEFS[kind], tier = tierOf(level);
-        const q = { kind, target: def.targets[tier], progress: 0, done: false };
+        const q = { kind, target: def.targets[tier], progress: 0, done: false, claimed: false };
         if (def.dist) q.dist = def.dist[tier];
         if (kind === 'landmark') { const keys = Object.keys(LANDMARKS); q.group = keys[Math.floor(rand() * keys.length)]; }
         return q;
@@ -184,13 +196,15 @@
         q = q && typeof q === 'object' ? q : {};
         const out = {
             day: q.day || null, daily: Array.isArray(q.daily) ? q.daily : [], rerolled: !!q.rerolled, dailyBonus: !!q.dailyBonus,
+            dailyBonusClaimed: q.dailyBonusClaimed === undefined ? !!q.dailyBonus : !!q.dailyBonusClaimed, // v0.1.91: a jutalmat kézzel kell átvenni
+            weeklyBonusClaimed: q.weeklyBonusClaimed === undefined ? !!q.weeklyBonus : !!q.weeklyBonusClaimed,
             spread: Array.isArray(q.spread) ? q.spread : [], exploreXp: q.exploreXp || 0, types: Array.isArray(q.types) ? q.types : [], marks: Array.isArray(q.marks) ? q.marks : [],
             week: q.week || null, weekly: Array.isArray(q.weekly) ? q.weekly : [], weeklyBonus: !!q.weeklyBonus, towns: Array.isArray(q.towns) ? q.towns : [],
             cells: Array.isArray(q.cells) ? q.cells : [], lootCells: q.lootCells && typeof q.lootCells === 'object' ? q.lootCells : {}
         };
         const day = dayKey(now), week = weekKey(now);
-        if (out.day !== day) Object.assign(out, { day, daily: generateDaily(username, level, day, opts), rerolled: false, dailyBonus: false, spread: [], exploreXp: 0, types: [] });
-        if (out.week !== week) Object.assign(out, { week, weekly: generateWeekly(username, level, week, opts), weeklyBonus: false, towns: [], marks: [] });
+        if (out.day !== day) Object.assign(out, { day, daily: generateDaily(username, level, day, opts), rerolled: false, dailyBonus: false, dailyBonusClaimed: false, spread: [], exploreXp: 0, types: [] });
+        if (out.week !== week) Object.assign(out, { week, weekly: generateWeekly(username, level, week, opts), weeklyBonus: false, weeklyBonusClaimed: false, towns: [], marks: [] });
         return out;
     }
 
@@ -284,6 +298,12 @@
         } else if (kind === 'craft') {
             of('craft', 'w_craft').forEach(x => bump(x, Math.max(1, Number(data.count) || 1)));
             if (data.ornament) of('d_orn').forEach(x => bump(x, Math.max(1, Number(data.count) || 1)));
+        } else if (kind === 'herb') {
+            of('d_herb', 'w_herb').forEach(x => bump(x, Math.max(1, Number(data.count) || 1)));
+        } else if (kind === 'brew') {
+            of('d_brew', 'w_brew').forEach(x => bump(x, Math.max(1, Number(data.count) || 1)));
+        } else if (kind === 'cook') {
+            of('d_cook', 'w_cook').forEach(x => bump(x, Math.max(1, Number(data.count) || 1)));
         } else if (kind === 'fgift') {
             of('d_fgift', 'w_fgift').forEach(x => bump(x, 1));
         } else if (kind === 'repair') {
@@ -323,6 +343,16 @@
         return res;
     }
 
+    // Átvehető (kész, de még át nem vett) jutalmak: [{ scope, index, bonus }]
+    function claimables(q) {
+        const out = [];
+        if (!q) return out;
+        (q.daily || []).forEach((x, i) => { if (x.done && !x.claimed) out.push({ scope: 'daily', index: i }); });
+        (q.weekly || []).forEach((x, i) => { if (x.done && !x.claimed) out.push({ scope: 'weekly', index: i }); });
+        if (q.dailyBonus && !q.dailyBonusClaimed) out.push({ scope: 'daily', bonus: true });
+        if (q.weeklyBonus && !q.weeklyBonusClaimed) out.push({ scope: 'weekly', bonus: true });
+        return out;
+    }
     function rewardOf(quest) { const d = DEFS[quest.kind] || {}; return { xp: d.xp || 0, money: d.money || 0 }; }
     function describe(quest) {
         const d = DEFS[quest.kind];
@@ -333,6 +363,7 @@
     function publicView(q) {
         if (!q) return null;
         return { day: q.day, week: q.week, daily: q.daily, weekly: q.weekly, rerolled: q.rerolled, dailyBonus: q.dailyBonus, weeklyBonus: q.weeklyBonus,
+            dailyBonusClaimed: q.dailyBonusClaimed, weeklyBonusClaimed: q.weeklyBonusClaimed,
             towns: q.towns, explored: (q.cells || []).length };
     }
     function progressText(quest) {
@@ -341,7 +372,7 @@
     }
 
     const api = { DEFS, LANDMARKS, DAILY_BONUS, WEEKLY_BONUS, EXPLORE_XP, EXPLORE_XP_DAILY_MAX, SPREAD_METERS, TREE_FAR_METERS, CELL_LAT, CELL_LNG,
-        dayKey, weekKey, tierOf, cellOf, cellCenter, dist, homeOf, generateDaily, generateWeekly, refresh, reroll, event, rewardOf, describe, publicView, progressText, km };
+        dayKey, weekKey, claimables, tierOf, cellOf, cellCenter, dist, homeOf, generateDaily, generateWeekly, refresh, reroll, event, rewardOf, describe, publicView, progressText, km };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalQuests = api;
 })(this);

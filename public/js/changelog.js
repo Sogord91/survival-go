@@ -2,6 +2,64 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.97', date: '2026-12-03', title: 'Könyvek és olvasás', items: [
+            'Könyvek: könyvtárakban, iskolákban, házakban, boltokban 19 szakkönyvet találhatsz (elsősegély, vadászat, horgászat, lakatosmesterség, kertészet, fegyverismeret…). Elolvasva kis, de végleges bónuszt adnak. A Zóna-kalauz három kötete együtt extra bónuszt ad.',
+            'Nagyon ritka: a Tapasztalt túlélő jegyzetei +1 képességpontot ad (főleg ládákból).',
+            'Magazinok: gyorsan elolvashatók, és 1 óráig adnak egy kis bónuszt.',
+            'Az olvasás időbe telik, és közben egy helyben kell maradnod. A menedékedben feleannyi ideig tart.',
+            'Fontos változás: halálkor mostantól minden tudás elvész, a tervrajzokból, a szakácskönyv-lapokból és a könyvekből tanultak is.'
+        ] },
+        { v: '0.1.96', date: '2026-12-03', title: 'Labor, harci szerek, függőség', items: [
+            'Lepárló és labor: egyes kocsmákban, géptelepeken és gyárakban lepárló, egyes kórházakban, gyógyszertárakban és vegyvédelmi központokban labor van (kis jel a jelölőn). Tervrajzzal a menedékedbe is megépítheted őket.',
+            'Új szerek: Hullámkivonat (+30% sebzés), Ködcsepp (messzebbre látsz éjjel), Liliombalzsam (nagy gyógyulás, elmulasztja a mellékhatást), és két titkos, tervrajzos szer a legerősebbek közül. A ködvirág, a hullámliliom és a hullámgomba mostantól ezekhez kell.',
+            'Harci szerből naponta legfeljebb 3 használható.',
+            'Függőség: aki túl sűrűn használ szert, sóvárogni kezd, aztán elvonási tünetei lesznek. Ellenszer a Keserű elixír, a kórházi méregtelenítés, vagy pár nap pihenés szerek nélkül. A HUD-on egy címke jelzi.',
+            'Új képességág: Füvesember (12 képesség) a kertnek, a gyűjtésnek és a szereknek.',
+            'Új heti küldetés: készíts teákat, főzeteket, szereket.'
+        ] },
+        { v: '0.1.95', date: '2026-12-03', title: 'Látványos kert, új térképjelölők, javítások', items: [
+            'A veteményes lapján most a kertedet látod: az ágyások a hátsó udvaron állnak, a föld és a növény pedig az állapotuk szerint változik.',
+            'A frissen vetett ágyásban magsorok vannak, megöntözve nedves lesz a föld, öntözés nélkül kiszárad és megreped. A növény öt szakaszban nő a csírától a bimbós bokorig, beérve felette lebeg a termés.',
+            'Az üvegház ágyásai üvegtető alatt állnak, a táblácskán látod, mi nő az ágyásban. Koppints az ágyásra az ültetéshez vagy a betakarításhoz.',
+            'Térkép: a jelölők színe mostantól a hely jellegét mutatja (élelem zöld, bolt türkiz, orvosi piros, katonai narancs, bank lila, hivatal kék…), így messziről is látod, mi van ott. A színek magyarázata a wikiben.',
+            'Térkép: az egymásra lógó jelölők egy számozott körbe olvadnak. Koppints rá, és listából választhatod ki a helyet, zoomolás nélkül.',
+            'Javítás: a kézben tartott fegyver is számít szerszámnak a barkácsolásnál (pl. a tűzoltó baltával karót hegyezhetsz).',
+            'Javítás: a kis napelem szétszedve most tényleg ad elektronikát (rádióalkatrészt) és üvegszilánkot is.',
+            'A téli szettek darabjai, a melegítők, a munkásoverál, a símaszk, a motoros dzseki és a vadászkabát is szétszedhetők.'
+        ] },
+        { v: '0.1.94', date: '2026-12-03', title: 'Kert a menedékben', items: [
+            'Veteményes a menedékben (2, 4, majd 6 ágyás): magokat ültethetsz, a növény valós időben érik, akkor is, ha nem játszol. Öntözni kell, trágyával több termés jár.',
+            'Üvegház (tervrajzzal): +2 ágyás, gyorsabb érés, és csak itt nő a ritka ködvirág és a két nap alatt érő hullámliliom.',
+            'Komposztáló: romlott ételből és csontból trágya.',
+            '14 féle mag: kamilla, csalán, menta, csendfű, krumpli, hagyma, paprika, paradicsom és a Zóna növényei (rozsdamoha, vérpipacs, hullámgomba, keserűgyökér, ködvirág, hullámliliom).',
+            'Új szerek: Rozsdapor (jobb kitérés, utána gyorsabb éhezés), Vérpipacs-szirup (+40 élet, de álmosít), Csonttonik (több max élet, de gyorsabban szomjazol).',
+            'Új eszközök: locsolókanna, mozsár, üvegfiola.'
+        ] },
+        { v: '0.1.93', date: '2026-12-03', title: 'Gyűjtés, teák és füstölő', items: [
+            'Növényfoltok a térképen: a 2. szinttől parkokban, réteken, kertek közelében kamillát, csalánt, mentát és a Zóna furcsa növényét, a csendfüvet szedheted. Metszőollóval többet.',
+            'Szárítás szárítóhálón bárhol, vagy jobb aránnyal a menedék új Szárítóján. A szárított növény nem romlik meg.',
+            'Új Füvek és szerek fül a Barkácsban: kamillatea, csalánfőzet (gyorsabb gyógyulás), csendfű-tea (gyorsan pihentet, utána egy ideig rosszabbul látsz éjjel) és csendfű-füstölő (ritkábban támadnak a mutánsok, utána lassabban pihensz).',
+            'Új küldetéssor a 2. szinttől: Az első gyűjtés. Új napi és heti küldetések is: szedj növényt, készíts teát.'
+        ] },
+        { v: '0.1.92', date: '2026-12-03', title: 'Főzés', items: [
+            'Új Konyha fül a Barkács ablakban: magyar ételek, a lebbencslevestől a bográcsgulyásig. A jó étel egy ideig ételhatást is ad: több max életet, lassabb fáradást, gyorsabb gyógyulást vagy egy kicsit nagyobb sebzést. Az óra alatt látod, meddig tart.',
+            '17 új alapanyag (liszt, hagyma, pirospaprika, bab, káposzta, alma, szilva…) a boltokban, tanyákon és konyhákban.',
+            'Bográcsozás: bogrács, állvány és tűzrakás kell hozzá. Minden nálad lévő tányér +1 adag, merőkanállal 4 adagot is szedhetsz egy főzésből.',
+            'Új eszközök: tepsi, húsdaráló, vágódeszka, tányérok, evőeszköz, bádogbögre. Evőeszközzel és bögrével tovább tart az ételhatás.',
+            'Szakácskönyv-lapok: elolvasva egy új receptet tanulsz, köztük a Zóna saját receptjeit is (Mutánsgulyás, Kordon-babgulyás).',
+            'Új napi és heti küldetés: főzz ételt.'
+        ] },
+        { v: '0.1.91', date: '2026-12-03', title: 'Új ellenségek, fegyverek, avatarok, vésztároló', items: [
+            'Új küldetéssor az 5. szinttől: SAJÁT MENEDÉK. Lépésről lépésre végigvezet az első menedékeden, a Küldetés gomb alatt követheted. Minden lépés jutalmát magad veszed át, ha elfér nálad. Az első lépésért kalapács jár.',
+            'A napi és heti küldetések jutalmát is kézzel veszed át: a kész küldetésnél megjelenik az ÁTVESZEM gomb, több jutalomnál egyszerre is átveheted. Ha elfelejted, nem vész el: nap- vagy hétváltáskor magától jóváíródik.',
+            'Az avatarodat mostantól a profilban is lecserélheted (Profil → szerkesztés). Az első csere ingyenes, utána 10 000 Ft. 24 új avatar érkezett: 12 férfi és 12 női túlélő.',
+            '14 új lőfegyver: többek között PA-63 pisztoly, AMD-65 gépkarabély, Gepárd nehézpuska, Héja rövidcsövű sörétes és Csákány .45 revolver. A gyengébbek tanyákon, házakban, rendőrségen, a legerősebbek csak katonai helyeken, nagyon ritkán.',
+            '12 új, erős ellenség a tapasztalt túlélőknek: Hullámvadász, Kordonszökevény, Csontrágó, Szektás próféta, Páncélos ghoul, Fészekanya, Rozsdás vadász, Ködlény, Mocsári ghoul, Tüzes zsoldos, Kísérleti alany és Falkavezér. Csak akkor bukkannak fel, ha már elég erős vagy hozzájuk.',
+            'Új: VÉSZTÁROLÓ a Készletben. Ha egy jutalom, láda vagy ajándék nem fér el nálad, nem vész el: legfeljebb 5 helyen 12 óráig megvár, onnan egy koppintással kiveheted. Betenni nem lehet bele.',
+            'Az ellenségek most már veled együtt erősödnek. Ahogy fejlődsz, egyre gyakrabban jönnek Edzett, Veterán, Elit, sőt Rettegett ellenfelek: több életük van, nagyobbat ütnek, de több XP-t és pénzt is adnak.',
+            'A tolózár gyakrabban akad: barkácsboltban, raktárban, szerszámos helyeken, és nagy ritkán romos házban is.',
+            'Javítás: az értéktárgyak leírásában már nem szerepel, hogy a kereskedő „hamarosan” megveszi őket, mert már megveszi.'
+        ] },
         { v: '0.1.90', date: '2026-12-02', title: 'iPhone-javítások', items: [
             'iPhone / Safari: a játék már nem nagyítható bele véletlenül két ujjal vagy dupla koppintással (a térkép nagyítása ugyanúgy működik), és nem ugrál az alsó sáv.',
             'iPhone-on egyszer megjelenik egy tipp: a „Főképernyőhöz adás” után a játék appként, teljes képernyőn fut, Safari-sávok nélkül.'

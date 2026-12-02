@@ -134,7 +134,7 @@ function setup(ctx) {
     }
     function shotDamage(p, slot, f) {
         const weapon = CombatEngine.weaponInfo(p, itemDatabase, slot);
-        const fx = Skills.effects(p.skills);
+        const fx = Skills.fxOf(p);
         const mod = weapon.ammoKey ? CombatEngine.modOf(p, itemDatabase, slot) : null; // v0.1.34 kiegészítők
         if (weapon.ammoKey && !(mod === 'mag' && CombatEngine.magSaves(p, slot))) {
             const s = p.inventory.find(x => x.key === weapon.ammoKey && x.count > 0);
@@ -275,7 +275,7 @@ function setup(ctx) {
         if (action === 'flee') {
             let fx = {}, outcome = null, graze = null;
             const rr = await withPlayer(name, (p) => {
-                fx = Skills.effects(p.skills);
+                fx = Skills.fxOf(p);
                 const whistle = (p.inventory || []).some(s => s.key === 'rescue_whistle' && s.count > 0) || !!fx.fleeAlways;
                 const chance = whistle ? 1 : Math.min(0.98, R.FLEE + CombatEngine.fatiguePenalty(p.fatigue || 0).flee + (fx.flee || 0) + (me === 'd' && f.refused ? R.FLEE_REFUSED_BONUS : 0));
                 outcome = random() < chance ? 'fled' : 'fail';
@@ -309,7 +309,7 @@ function setup(ctx) {
                 const item = itemDatabase[d.item];
                 const slot = item && item.effects && item.effects.hp > 0 && p.inventory.find(s => s.key === d.item && s.count > 0);
                 if (!slot) { res = { error: 'Nincs ilyen gyógyszered.' }; return { save: false }; }
-                const before = p.hp, maxHp = playerStats(p).maxHp, healPct = Skills.effects(p.skills).healPct || 0;
+                const before = p.hp, maxHp = playerStats(p).maxHp, healPct = Skills.fxOf(p).healPct || 0;
                 SurvivalStats.applyEffects(p, healPct ? { ...item.effects, hp: Math.round(item.effects.hp * (1 + healPct)) } : item.effects, maxHp);
                 slot.count -= 1; if (slot.count <= 0) p.inventory = p.inventory.filter(s => s !== slot);
                 res = { amount: Math.round(p.hp - before), item: item.name };
@@ -364,7 +364,7 @@ function setup(ctx) {
                 const mit = 1 - Math.min(CombatEngine.RULES.DEFENSE_CAP, playerStats(p).defense * CombatEngine.RULES.DEFENSE_PER_POINT);
                 shot.amount = Math.max(1, Math.round(shot.amount * mit));
                 p.hp = Math.max(0, p.hp - shot.amount);
-                const fxd = Skills.effects(p.skills);
+                const fxd = Skills.fxOf(p);
                 if (p.hp <= 0 && fxd.lastStand && !f['ls' + foe]) { p.hp = 1; f['ls' + foe] = true; }
                 if (p.hp <= 0) { dead = true; dropAll(p, f, foeName, name); }
             }

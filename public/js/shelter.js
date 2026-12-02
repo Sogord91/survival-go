@@ -86,6 +86,53 @@
                 { name: 'Olvasztókemence', desc: 'Saját olvasztó otthon: nem kell a városba menned. Nagyon ritka tervrajz kell hozzá', req: { concrete_mix: 5, iron_sheet: 3, pipe: 3, metal_scrap: 10, steel_plate: 2 }, minutes: 180, img: 'SURV-2341_camp_cooking_hearth', requires: { workbench: 1 }, bp: 'shelter:smelter' }
             ]
         },
+        // v0.1.94: kert – veteményes ágyások, üvegház, komposztáló (a növények: garden.js)
+        garden: {
+            name: 'Veteményes', tab: 'stations', icon: '🌱',
+            levels: [
+                { name: 'Nincs veteményes' },
+                { name: 'Veteményes (2 ágyás)', desc: 'Magokat ültethetsz: kamilla, csalán, zöldségek, Zóna-növények', req: { wall_planks: 2, nails: 4 }, minutes: 30 },
+                { name: 'Bővített veteményes (4 ágyás)', desc: '+2 ágyás', req: { wall_planks: 3, nails: 6, compost: 2 }, minutes: 60, requires: { garden: 1 } },
+                { name: 'Nagy kert (6 ágyás)', desc: '+2 ágyás', req: { wall_planks: 4, nails: 8, compost: 4 }, minutes: 120, requires: { garden: 2 } }
+            ]
+        },
+        greenhouse: {
+            name: 'Üvegház', tab: 'stations', icon: '🪟',
+            levels: [
+                { name: 'Nincs üvegház' },
+                { name: 'Üvegház', desc: '+2 ágyás, 25%-kal gyorsabb érés, és csak itt nő a ködvirág és a hullámliliom', req: { wall_planks: 4, glass_shards: 6, plastic_bottle: 6, duct_tape: 2 }, minutes: 180, requires: { garden: 1 }, bp: 'shelter:greenhouse' }
+            ]
+        },
+        compost: {
+            name: 'Komposztáló', tab: 'stations', icon: '🟤',
+            levels: [
+                { name: 'Nincs komposztáló' },
+                { name: 'Komposztáló láda', desc: 'Romlott ételből és csontból trágya lesz (Barkács → Füvek és szerek, a menedéknél)', req: { wall_planks: 3, nails: 4 }, minutes: 20 }
+            ]
+        },
+        // v0.1.93: szárító – a növények jobb aránnyal száradnak rajta (Barkács → Füvek és szerek, a menedéknél)
+        dryer: {
+            name: 'Szárító', tab: 'stations', icon: '🌿',
+            levels: [
+                { name: 'Nincs szárító' },
+                { name: 'Szárítóállvány', desc: 'A növények itt jobb aránnyal száradnak: 2 friss csokorból lesz 1 szárított (hálón 3-ból)', req: { stick: 6, cotton_cord: 3, wall_planks: 1 }, minutes: 20 }
+            ]
+        },
+        // v0.1.96: lepárló és laborasztal (Zóna-szerek 3. lépés) – tervrajzzal; a térképen is akad belőlük
+        distiller: {
+            name: 'Lepárló', tab: 'stations', icon: '🥃',
+            levels: [
+                { name: 'Nincs lepárló' },
+                { name: 'Házi lepárló', desc: 'Kivonatok és a Keserű elixír (Barkács → Füvek és szerek, a menedéknél)', req: { cast_iron_pot: 1, copper_wire: 3, pipe: 2, glass_shards: 2 }, minutes: 60, bp: 'shelter:distiller' }
+            ]
+        },
+        lab: {
+            name: 'Laborasztal', tab: 'stations', icon: '🧪',
+            levels: [
+                { name: 'Nincs laborasztal' },
+                { name: 'Laborasztal', desc: 'Cseppek, tabletták, injekciók (Barkács → Füvek és szerek, a menedéknél)', req: { wall_planks: 3, glass_vial: 6, radio_parts: 2, alcohol: 2, duct_tape: 2 }, minutes: 120, bp: 'shelter:lab' }
+            ]
+        },
         hearth: {
             name: 'Tűzhely', tab: 'stations', icon: '🔥',
             levels: [
@@ -95,8 +142,8 @@
         }
     };
     const STRUCTURE_KEYS = Object.keys(STRUCTURES);
-    const STATIONS = { workshop: 'workbench', smelter: 'smelter' }; // recept "station" -> építmény
-    const STATION_NAMES = { workshop: 'Barkácsasztal', smelter: 'Olvasztókemence' };
+    const STATIONS = { workshop: 'workbench', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }; // recept "station" -> építmény
+    const STATION_NAMES = { workshop: 'Barkácsasztal', smelter: 'Olvasztókemence', dryer: 'Szárító', compost: 'Komposztáló', distiller: 'Lepárló', lab: 'Laborasztal' };
 
     function maxLevel(key) { return STRUCTURES[key] ? STRUCTURES[key].levels.length - 1 : 0; }
 
