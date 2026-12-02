@@ -1,0 +1,2 @@
+Az eredeti (zöld) ikonok. A Fagyos Csend után (január 6.) ezeket kell visszamásolni a public/icons mappába,
+és a ?v=w26 jelölést a public/index.html, public/wiki.html és public/manifest.webmanifest fájlokban átírni (pl. ?v=n27).

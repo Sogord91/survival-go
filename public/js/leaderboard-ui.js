@@ -36,7 +36,7 @@ function lbAv(r, size) {
     return typeof profAvatarHtml === 'function' ? profAvatarHtml({ avatar: r.avatar || 'avatar1.png', frame: r.frame, level: r.level, profile: {} }, size) : '';
 }
 function lbClick(r, mine) {
-    if (r.team) return r.id ? ` onclick="lbTeamOpen('${String(r.id).replace(/[^a-f0-9]/gi, '')}')"` : '';
+    if (r.team) return r.id ? ` onclick="lbTeamOpen('${String(r.id).replace(/[^a-z0-9_-]/gi, '')}')"` : '';
     return !mine && typeof openProfile === 'function' ? ` onclick="openProfile('${String(r.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')"` : '';
 }
 // NYILVÁNOS CSAPATLAP (v0.1.85): koppintásra alulról felcsúszik
