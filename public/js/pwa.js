@@ -184,3 +184,37 @@ function scheduleAppPrompt() {
     setTimeout(tick, 25000);
 }
 function appLater() { closeAppPrompt(); }
+
+
+// ===== iPHONE / SAFARI (v0.1.90) =====
+// 1) Két ujjas nagyítás tiltása az oldalon (a térkép saját nagyítása ettől még működik), dupla koppintásos nagyítás tiltása.
+// 2) Ha valahogy mégis belenagyított, visszaállítjuk.
+// 3) Egyszeri tipp iPhone-on: „Főképernyőhöz adás”, mert úgy Safari-keret nélkül, teljes képernyőn fut.
+(function () {
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, (e) => { e.preventDefault(); }, { passive: false }));
+    document.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 1 && !(e.target.closest && e.target.closest('#map'))) e.preventDefault();
+    }, { passive: false });
+    // a dupla koppintásos nagyítást a CSS „touch-action: manipulation” tiltja (a gyors egymás utáni koppintások így is működnek)
+    const vv = window.visualViewport;
+    if (vv) {
+        let t = null;
+        vv.addEventListener('resize', () => {
+            clearTimeout(t);
+            t = setTimeout(() => {
+                if (vv.scale > 1.02 && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) {
+                    const m = document.querySelector('meta[name=viewport]'); if (!m) return;
+                    const c = m.getAttribute('content'); m.setAttribute('content', c + ', user-scalable=no'); setTimeout(() => m.setAttribute('content', c), 300);
+                }
+            }, 400);
+        });
+    }
+})();
+function iosInstallHint() {
+    if (!isIos() || isRunningAsApp()) return;
+    try { if (localStorage.getItem('sg_ios_hint')) return; localStorage.setItem('sg_ios_hint', '1'); } catch (e) { return; }
+    const d = document.createElement('div'); d.className = 'sg-ios-hint';
+    d.innerHTML = `<b>Teljes képernyőn jobb!</b><span>Safariban nyomd meg alul a Megosztás gombot (négyzet felfelé nyíllal), majd a „Főképernyőhöz adás” lehetőséget. Így appként, teljes képernyőn, ugráló sávok nélkül indul a játék.</span><button>RENDBEN</button>`;
+    d.querySelector('button').onclick = () => d.remove();
+    document.body.appendChild(d);
+}

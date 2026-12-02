@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.90', date: '2026-12-02', title: 'iPhone-javítások', items: [
+            'iPhone / Safari: a játék már nem nagyítható bele véletlenül két ujjal vagy dupla koppintással (a térkép nagyítása ugyanúgy működik), és nem ugrál az alsó sáv.',
+            'iPhone-on egyszer megjelenik egy tipp: a „Főképernyőhöz adás” után a játék appként, teljes képernyőn fut, Safari-sávok nélkül.'
+        ] },
         { v: '0.1.89', date: '2026-12-02', title: 'Téli ikon, javítások', items: [
             'A Fagyos Csend idejére a játék ikonja is téli ruhába öltözött.',
             'Javítás: a ranglista Csapatok fülén most már tényleg megnyílik a csapatok lapja.'

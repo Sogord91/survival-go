@@ -115,6 +115,8 @@ function showAuthScreen(message) {
 
 // A játék indítása a szerver által küldött adatokkal. Ide fut a kézi belépés és az automatikus belépés is.
 function enterGame(data) {
+    document.documentElement.classList.add('sg-in-game'); // v0.1.90: játék közben nem görgethető az oldal (Safari)
+    if (typeof iosInstallHint === 'function') setTimeout(iosInstallHint, 6000);
     if (data.token) setAuthToken(data.token);
 
     Object.assign(player, data.player);

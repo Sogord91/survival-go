@@ -29,6 +29,11 @@
         /* SAFARI / iPhone (v0.1.84): ne nagyítsa fel magától a szöveget, ne zoomoljon be beíráskor, régebbi iOS-en is teljes képernyő */
         html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
         html, body { height: 100%; overscroll-behavior: none; }
+        html { touch-action: manipulation; }
+        html.sg-in-game, html.sg-in-game body { overflow: hidden; } /* v0.1.90: játék közben az oldal nem görgethető, így a Safari sávjai nem ugrálnak */
+        .sg-ios-hint { position: fixed; z-index: 6000; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; color: #efe6c8; background: rgba(24,28,18,.96); border: 1.5px solid rgba(232,195,90,.6); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.6); font: 600 13px/1.4 var(--sg-font, sans-serif); }
+        .sg-ios-hint b { font: 900 14px var(--sg-font, sans-serif); letter-spacing: .06em; color: #ffe39a; }
+        .sg-ios-hint button { align-self: flex-end; padding: 6px 14px; font: 900 12px var(--sg-font, sans-serif); letter-spacing: .08em; color: #1a1408; background: #e8c35a; border: 0; border-radius: 8px; }
         @supports (-webkit-touch-callout: none) { input, select, textarea { font-size: max(16px, 1em) !important; } }
         body { margin: 0; padding: 0; background: #050b05; color: #a3e635; font-family: 'Share Tech Mono', monospace; }
         
