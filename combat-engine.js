@@ -290,7 +290,7 @@ function enemyTurn(p, combat, itemDatabase, random) {
     const mitigation = 1 - Math.min(RULES.DEFENSE_CAP, stats.defense * RULES.DEFENSE_PER_POINT);
     const roll = 1 + (random() * 2 - 1) * RULES.ENEMY_VARIANCE;
     let amount = Math.max(1, Math.round(combat.enemy.dmg * roll * mitigation));
-    if (combat.k7) { amount = Math.max(1, Math.round(amount / 2)); combat.k7 = false; } // K-7 injekció (v0.1.96)
+    if (combat.k7 > 0) { amount = Math.max(1, Math.round(amount / 2)); combat.k7 = Number(combat.k7) - 1; } // K-7 injekció: a következő két ütés fél sebzés (v0.1.99)
     p.hp = Math.max(0, p.hp - amount);
     // Utolsó lehelet (Túlélő): harconként egyszer 1 élettel túléled a halálos ütést
     if (p.hp <= 0 && !combat.lastStand && Skills.fxOf(p).lastStand) { p.hp = 1; combat.lastStand = true; return { actor: 'enemy', type: 'hit', amount, hpAfter: 1, lastStand: true }; }

@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.99', date: '2026-12-03', title: 'Ételek és szerek finomhangolása', items: [
+            'A főtt ételek hatása kétszer olyan sokáig tart (1–3 óra), így egy egész séta alatt kitart.',
+            'Erősebb lett a Vérpipacs-szirup (+60 élet) és a K-7 injekció (+80 élet, a következő két ütés fél sebzés). Tovább hat a Csonttonik és a Ködcsepp.',
+            'Néhány tárgy az erejéhez igazítva: a Rozsda házi sörétes pisztoly, a Hal és sült krumpli és a Sült mutáns hús kicsit gyengébb.'
+        ] },
         { v: '0.1.97', date: '2026-12-03', title: 'Könyvek és olvasás', items: [
             'Könyvek: könyvtárakban, iskolákban, házakban, boltokban 19 szakkönyvet találhatsz (elsősegély, vadászat, horgászat, lakatosmesterség, kertészet, fegyverismeret…). Elolvasva kis, de végleges bónuszt adnak. A Zóna-kalauz három kötete együtt extra bónuszt ad.',
             'Nagyon ritka: a Tapasztalt túlélő jegyzetei +1 képességpontot ad (főleg ládákból).',

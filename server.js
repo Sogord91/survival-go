@@ -3647,7 +3647,7 @@ io.on('connection', (socket) => {
                 // v0.1.96: harc közben beadott szer (K-7, Liliombalzsam, Vérpipacs-szirup): függőség, hatás; a K-7 felezi a következő ütést
                 if (!step.error && hItem && (hItem.herb || hItem.addict || hItem.clearSide)) {
                     const note = drugApply(p, data.itemKey, hItem);
-                    if (hItem.k7) combat.k7 = true;
+                    if (hItem.k7) combat.k7 = 2; // a következő két ütés fél sebzés (v0.1.99)
                     if (hItem.leaves && itemDatabase[hItem.leaves]) giveItem(p, hItem.leaves, 1, hItem.name, username);
                     if (step.events && step.events[0] && note) step.events[0].note = note.trim();
                 }
