@@ -377,7 +377,7 @@ function poiRing(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex;
     let [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    const mix = lum < 0.3 ? 0.5 : lum < 0.45 ? 0.3 : 0.12; // mennyi fehér kerüljön bele
+    const mix = lum < 0.2 ? 0.25 : lum < 0.3 ? 0.1 : 0; // v0.1.100: csak a nagyon sötét színek világosodnak (a tompa színek maradnak tompák)
     [r, g, b] = [r, g, b].map(v => Math.round(v + (255 - v) * mix));
     return (_poiRingCache[hex] = `rgb(${r},${g},${b})`);
 }

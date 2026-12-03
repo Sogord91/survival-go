@@ -39,6 +39,35 @@
         try { localStorage.setItem(KEY, window.SurvivalChangelog.latest); } catch (e) { /* */ }
         if (typeof renderMenuBadges === 'function') renderMenuBadges();
     };
+    // „HIÁNYZOL A ZÓNÁBÓL” (v0.1.101): a visszatérő csomag, és ami azóta jött, hogy utoljára itt jártál
+    window.openComeback = function (d) {
+        if (!d) return;
+        window.__comebackShown = true;
+        const C = window.SurvivalChangelog;
+        const sinceDay = new Date(d.since).toLocaleDateString('sv-SE', { timeZone: 'Europe/Budapest' });
+        const list = C ? C.CHANGELOG.filter(e => e.date && e.date > sinceDay) : [];
+        const it = (o) => { const item = (typeof itemDatabase !== 'undefined' && itemDatabase[o.key]) || {}; const ic = typeof tileIconHtml === 'function' ? tileIconHtml(item) : ''; return `<div class="cb-it"><span class="cb-ic">${ic}</span><span>${E(o.name || item.name || o.key)}${o.count > 1 ? ` <b>×${o.count}</b>` : ''}${o.where === 'rescue' ? ' <small>(a hátizsákod tele volt: a mentett tárgyaid között vár)</small>' : ''}</span></div>`; };
+        const money = window.SurvivalMoney ? window.SurvivalMoney.ftx(d.money) : d.money + ' egység';
+        let m = document.getElementById('cb-modal');
+        if (!m) {
+            m = document.createElement('div'); m.id = 'cb-modal';
+            m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3600]';
+            document.body.appendChild(m);
+        }
+        m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-5 flex flex-col shadow-2xl clipped-panel border-amber-500/70" style="max-height:86vh;display:flex;flex-direction:column">
+            <div class="mb-2 border-b border-amber-500/30 pb-2"><h2 class="text-sm font-bold text-amber-300 tracking-wider">HIÁNYZOL A ZÓNÁBÓL</h2>
+            <div class="text-[12px] text-emerald-200/90">${d.days} napja nem jártál erre, túlélő. Jó, hogy visszajöttél! Ezt hoztuk neked:</div></div>
+            <div style="overflow-y:auto;min-height:0;flex:1" class="pr-1">
+                <div class="cb-pack">${d.items.map(it).join('')}<div class="cb-it"><span class="cb-ic cb-money"><img src="${window.SurvivalMoney ? window.SurvivalMoney.img(5000) : ''}" alt=""></span><span>${E(money)} készpénz</span></div></div>
+                ${list.length ? `<div class="cb-sub">AMIÓTA NEM JÁRTÁL ITT</div>${groupsOf(list).map(g => groupHtml(g)).join('')}` : ''}
+            </div>
+            <button class="mt-3 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="closeComeback()">Irány a Zóna</button></div>`;
+        m.classList.remove('hidden');
+        try { if (C) localStorage.setItem(KEY, C.latest); } catch (e) { /* */ }
+        if (typeof renderMenuBadges === 'function') renderMenuBadges();
+    };
+    window.closeComeback = function () { const m = document.getElementById('cb-modal'); if (m) m.classList.add('hidden'); };
+    socket.on('comeback', (d) => { try { closeChangelog(); } catch (e) { /* */ } openComeback(d); });
     // piros jelvény a Menü gombon és az Újdonságok soron, amíg meg nem nézi (v0.1.65)
     window.changelogUnread = function () {
         const C = window.SurvivalChangelog; if (!C) return 0;
@@ -54,6 +83,7 @@
             let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) { return; }
             if (!seen) { try { localStorage.setItem(KEY, C.latest); } catch (e) { /* */ } return; }
             if (typeof renderMenuBadges === 'function') renderMenuBadges();
+            if (window.__comebackShown) return; // a visszatérő ablak már megmutatta az újdonságokat (v0.1.101)
             if (cmp(C.latest, seen) > 0) openChangelog(true);
         }, 4000);
     });

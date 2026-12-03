@@ -12,6 +12,10 @@ const REF_TITLES = [{ at: 1, key: 'title_recruiter' }, { at: 3, key: 'title_hera
 // TÉLI MEGHÍVÁSI BÓNUSZ (v0.1.76): a Fagyos Csend alatt minden sikeres meghívásért mindkettőtöknek egy Téli Láda is jár
 const REF_WINTER = { from: '2026-12-01', until: '2027-01-06', item: 'crate_winter' };
 const refWinterOn = (now) => DAY(now) >= REF_WINTER.from && DAY(now) <= REF_WINTER.until;
+// TOBORZÓHÉT (v0.1.101): ezalatt dupla XP és pénz jár a sikeres meghívásért (mindkettőtöknek)
+const REF_WEEK = { from: '2026-12-05', until: '2026-12-14', mult: 2 };
+const refWeekOn = (now) => DAY(now) >= REF_WEEK.from && DAY(now) <= REF_WEEK.until;
+const refReward = (base, now) => { const m = refWeekOn(now) ? REF_WEEK.mult : 1; return { money: base.money * m, xp: base.xp * m }; };
 const FRIENDS_MAX = 50;
 const GIFTS_PER_DAY = 5;                               // naponta ennyi barátnak küldhetsz ajándékot (mindegyiknek 1-et)
 const GIFT_ITEMS = [{ key: 'bandage', count: 1 }, { key: 'canned_food', count: 1 }, { key: 'water_bottle', count: 1 }, { key: 'aa_batteries', count: 1 }, { key: 'rag', count: 2 }];
@@ -104,14 +108,15 @@ function setup(ctx) {
         const inviter = u.refBy;
         const winter = refWinterOn(Date.now()); // téli bónusz: Téli Láda mindkettőnek (v0.1.76)
         const giveCrate = (p) => { if (!itemDatabase[REF_WINTER.item]) return; if (!giveItem(p, REF_WINTER.item, 1, 'Meghívás')) p.money += 250; };
-        await reward(username, REF_REWARD_NEW, `🤝 Elérted az ${REF_LEVEL}. szintet, ${inviter} meghívója jutalma${winter ? ' (és egy Téli Láda)' : ''}:`, winter ? giveCrate : null);
+        const rNew = refReward(REF_REWARD_NEW, Date.now()), rInv = refReward(REF_REWARD_INVITER, Date.now());
+        await reward(username, rNew, `🤝 Elérted az ${REF_LEVEL}. szintet, ${inviter} meghívója jutalma${winter ? ' (és egy Téli Láda)' : ''}:`, winter ? giveCrate : null);
         const iv = await PlayerModel.findOne({ username: inviter }, { refDone: 1 }).lean();
         const done = ((iv && iv.refDone) || 0) + 1;
         await PlayerModel.updateOne({ username: inviter }, { refDone: done });
-        await reward(inviter, REF_REWARD_INVITER, `🤝 ${username} elérte az ${REF_LEVEL}. szintet, a meghívásod jutalma${winter ? ' (és egy Téli Láda)' : ''}:`, winter ? giveCrate : null);
+        await reward(inviter, rInv, `🤝 ${username} elérte az ${REF_LEVEL}. szintet, a meghívásod jutalma${winter ? ' (és egy Téli Láda)' : ''}:`, winter ? giveCrate : null);
         const title = REF_TITLES.find(t => t.at === done);
         if (title && prem()) { try { await prem().grantCosmetic(inviter, title.key); emitTo(inviter, 'player_notice', { message: '🏅 Új cím a Gyűjteményedben a toborzásért!' }); } catch (e) { /* */ } }
-        notify(inviter, '🤝 Megjött a meghívásod jutalma!', `${username} elérte az ${REF_LEVEL}. szintet: +${REF_REWARD_INVITER.xp} XP, +${ftx(REF_REWARD_INVITER.money)}.`);
+        notify(inviter, '🤝 Megjött a meghívásod jutalma!', `${username} elérte az ${REF_LEVEL}. szintet: +${rInv.xp} XP, +${ftx(rInv.money)}.`);
         Admin.logEvent('referral_reward', inviter, { invited: username, done });
     }
 
@@ -188,7 +193,7 @@ function setup(ctx) {
             const host = (socket.handshake && socket.handshake.headers && socket.handshake.headers.host) || 'survivalgo.hu';
             socket.emit('social_state', {
                 friends, team: team.team, teamInvites: team.invites, teamApps: team.apps, giftsLeft: Math.max(0, GIFTS_PER_DAY - await giftsSentToday(username)),
-                ref: { code, link: `https://${host}/?ref=${code}`, joined, done: (u && u.refDone) || 0, level: REF_LEVEL, rewardNew: REF_REWARD_NEW, rewardInviter: REF_REWARD_INVITER },
+                ref: { code, link: `https://${host}/?ref=${code}`, joined, done: (u && u.refDone) || 0, level: REF_LEVEL, rewardNew: refReward(REF_REWARD_NEW, Date.now()), rewardInviter: refReward(REF_REWARD_INVITER, Date.now()), week: refWeekOn(Date.now()) ? { until: REF_WEEK.until, mult: REF_WEEK.mult } : null },
                 platforms: platformLinks().map(p => ({ ...p, claimed: ((u && u.socialClaimed) || []).includes(p.key) })), socialReward: SOCIAL_REWARD,
                 share: { reward: SHARE_REWARD, done: !!(u && u.shareDay === DAY(Date.now())) },
                 campaign: campaignOn(Date.now()) ? { key: CAMPAIGN.key, until: CAMPAIGN.until, reward: CAMPAIGN.reward, img: CAMPAIGN.img, text: CAMPAIGN.text, title: CAMPAIGN.title, file: CAMPAIGN.file, done: campDone } : null,

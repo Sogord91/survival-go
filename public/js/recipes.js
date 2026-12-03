@@ -23,7 +23,7 @@ function toolOptions(entry) {
     if (options.some(k => TOOLBOX_REPLACES.includes(k)) && !options.includes('toolbox')) options.push('toolbox');
     return options;
 }
-const CRAFT_CATEGORIES = ['Elsősegély', 'Víz és étel', 'Konyha', 'Füvek és szerek', 'Fegyverek', 'Lőszer', 'Harci eszközök', 'Eszközök és fény', 'Ruha és táska', 'Menedék', 'Vadászat', 'Alapanyag', 'Szilveszter', 'Szétszerelés'];
+const CRAFT_CATEGORIES = ['Elsősegély', 'Víz és étel', 'Konyha', 'Füvek és szerek', 'Fegyverek', 'Fegyverkészítés', 'Lőszer', 'Harci eszközök', 'Eszközök és fény', 'Ruha és táska', 'Menedék', 'Vadászat', 'Alapanyag', 'Szilveszter', 'Szétszerelés'];
 
 const craftingRecipes = [
     // --- ELSŐSEGÉLY ---
@@ -481,6 +481,70 @@ const craftingRecipes = [
     F({ key: 'iron_will', count: 2, name: 'Vasakarat Tabletta', desc: 'Rozsdapor és vérpipacs-szirup tablettává préselve (2 db)', req: { rust_powder: 1, poppy_syrup: 1 }, station: 'lab', bp: 'iron_will' });
     F({ key: 'k7_injection', name: 'K-7 Stimulánsinjekció', desc: 'Hullámkivonat és ködvirág, fecskendőbe', req: { wave_extract: 1, mist_flower: 1, syringe: 1 }, station: 'lab', bp: 'k7_injection' });
     F({ key: 'lily_balm', count: 2, name: 'Liliombalzsam', desc: 'Hullámliliom mentával, fiolába (2 adag)', req: { wave_lily: 1, mint: 1, glass_vial: 2 }, water: 1, station: 'lab' });
+})();
+
+// --- FEGYVERKÉSZÍTÉS (v0.1.100): öntés az olvasztóban, megmunkálás és összeszerelés a műhelyben, szétszedés ---
+(function () {
+    const C = 'Fegyverkészítés';
+    const D = (typeof window !== 'undefined' && window.itemDatabase) || (typeof require === 'function' ? require('./items') : null);
+    const G = (typeof window !== 'undefined' && window.SurvivalGunsmith) || (typeof require === 'function' ? require('./gunsmith') : null);
+    const R = (r) => craftingRecipes.push(Object.assign({ cat: C, station: 'workshop' }, r));
+    const FILE = 'file_set', DRILL = 'hand_drill', GRIP = ['pliers', 'multitool'], SCREW = ['screwdriver', 'multitool', 'socket_wrench'];
+    // öntőforma és öntés
+    R({ key: 'sand_mold', name: 'Homok Öntőforma', desc: 'Zúzott kő deszkakeretbe döngölve (6 öntésre jó)', req: { stone: 3, wall_planks: 1 }, tools: ['claw_hammer'] });
+    R({ key: 'cast_steel', result: 'raw_casting', name: 'Acél Öntése', desc: 'Egy acéltömb megolvasztva, formába öntve', req: { steel_ingot: 1 }, tools: ['sand_mold'], station: 'smelter' });
+    R({ key: 'cast_alu', result: 'raw_casting', name: 'Alumínium Öntése', desc: 'Két alumíniumtömbből gyengébb, de jó öntvény', req: { aluminium_ingot: 2 }, tools: ['sand_mold'], station: 'smelter' });
+    R({ key: 'file_set', name: 'Reszelőkészlet', desc: 'Edzett acélból reszelők, rongyba csavarva', req: { steel_ingot: 1, rag: 1 }, tools: ['claw_hammer'], station: 'smelter' });
+    // alkatrészek megmunkálása
+    R({ key: 'gun_barrel_short', name: 'Rövid Fegyvercső', desc: 'Öntvényből kifúrva, simára reszelve', req: { raw_casting: 1 }, tools: [FILE, DRILL] });
+    R({ key: 'gun_barrel_long', name: 'Hosszú Fegyvercső', desc: 'Két öntvény összehegesztve, kifúrva', req: { raw_casting: 2 }, tools: [FILE, DRILL] });
+    R({ key: 'gun_barrel_shotgun', name: 'Sörétes Cső', desc: 'Vastag falú, széles furatú cső', req: { raw_casting: 2 }, tools: [DRILL] });
+    R({ key: 'gun_bolt', name: 'Zártest', desc: 'Öntvényből reszelve, rugóval', req: { raw_casting: 1, coil_spring: 1 }, tools: [FILE] });
+    R({ key: 'gun_receiver', name: 'Tokszerkezet', desc: 'A fegyver váza, csavarokkal', req: { raw_casting: 2, rusty_bolts: 2 }, tools: [FILE, DRILL] });
+    R({ key: 'gun_trigger', name: 'Elsütőszerkezet', desc: 'Ravasz, kakas és rugó', req: { raw_casting: 1, coil_spring: 1, rusty_bolts: 1 }, tools: [FILE] });
+    R({ key: 'gun_spring', count: 2, name: 'Fegyverrugó', desc: 'Sodronykötél szálaiból tekerve (2 db)', req: { steel_cable: 1 }, tools: [GRIP] });
+    R({ key: 'gun_mag', name: 'Fegyvertár', desc: 'Hajlított vaslemez, rugóval', req: { iron_sheet: 1, gun_spring: 1 }, tools: [GRIP, FILE] });
+    R({ key: 'gun_stock', name: 'Tus és Markolat', desc: 'Gerendából faragva', req: { timber_beam: 1 }, tools: ['bow_saw', FILE] });
+    R({ key: 'gun_cylinder', name: 'Forgódob', desc: 'Hat furat egy öntvényben', req: { raw_casting: 2 }, tools: [FILE, DRILL] });
+    // kiegészítők (tervrajz nélkül)
+    R({ key: 'weapon_light', name: 'Fegyverlámpa', desc: 'Elemlámpa a csőre szerelve', req: { flashlight: 1, duct_tape: 1, rusty_bolts: 1 }, tools: [SCREW] });
+    R({ key: 'foregrip', name: 'Függőleges Előmarkolat', desc: 'Faragott fogantyú bilinccsel', req: { stick: 2, duct_tape: 1, rusty_bolts: 1 }, tools: [FILE] });
+    R({ key: 'bipod', name: 'Villaláb', desc: 'Két rugós csőláb', req: { pipe: 2, coil_spring: 1, rusty_bolts: 2 }, tools: [GRIP] });
+    // Fegyveroptika és Szerelékek tervrajz
+    R({ key: 'red_dot', bp: 'gun:optics', name: 'Vöröspont-irányzék', desc: 'Lencse, LED és elem alumíniumházban', req: { scope_lens: 1, battery: 1, radio_parts: 1, aluminium_ingot: 1 }, tools: [SCREW, FILE] });
+    R({ key: 'laser_sight', bp: 'gun:optics', name: 'Lézeres Célzó', desc: 'Rádióalkatrészből, lencsével', req: { radio_parts: 1, aa_batteries: 1, scope_lens: 1, duct_tape: 1 }, tools: [SCREW] });
+    R({ key: 'compensator', bp: 'gun:optics', name: 'Kompenzátor', desc: 'Oldalfuratos csővég', req: { raw_casting: 1 }, tools: [FILE, DRILL] });
+    R({ key: 'shotgun_choke', bp: 'gun:optics', name: 'Sörétszűkítő', desc: 'Szűkülő csővég sörétes fegyverre', req: { raw_casting: 1 }, tools: [DRILL] });
+    R({ key: 'speed_loader', bp: 'gun:optics', name: 'Gyorstöltő', desc: 'Revolverhez és sörétes fegyverhez', req: { iron_sheet: 1, gun_spring: 1 }, tools: [GRIP] });
+    // Precíziós Megmunkálás tervrajz
+    R({ key: 'gun_barrel_precise', bp: 'gun:precision', name: 'Precíziós Cső', desc: 'Tiszta fémből, olajban csiszolva', req: { gun_barrel_long: 1, pure_metal_bar: 1, machine_oil: 1 }, tools: [FILE, DRILL] });
+    R({ key: 'gun_trigger_match', bp: 'gun:precision', name: 'Versenyelsütő', desc: 'Finomra hangolt ravasz', req: { gun_trigger: 1, pure_metal_bar: 1, gun_spring: 1 }, tools: [FILE] });
+    R({ key: 'gun_spring_hard', bp: 'gun:precision', name: 'Edzett Rugó', desc: 'Két rugó olajban edzve', req: { gun_spring: 2, machine_oil: 1 }, station: 'smelter' });
+    R({ key: 'gun_stock_light', bp: 'gun:precision', name: 'Könnyített Tus', desc: 'Alumíniumvázas, kifúrt tus', req: { gun_stock: 1, aluminium_ingot: 1 }, tools: [FILE, DRILL] });
+    R({ key: 'drum_mag', bp: 'gun:precision', name: 'Dobtár', desc: 'Nagy, nehéz tár géppisztolyhoz és gépkarabélyhoz', req: { gun_mag: 1, iron_sheet: 2, gun_spring: 2 }, tools: [GRIP, FILE] });
+    // Modern Fegyvertechnika tervrajz
+    R({ key: 'gun_barrel_polygonal', bp: 'gun:modern', name: 'Poligonális Cső', desc: 'Sokszögű huzagolás edzett acélból', req: { gun_barrel_short: 1, steel_ingot: 2, machine_oil: 1 }, tools: [FILE, DRILL] });
+    R({ key: 'gun_bcg_nitride', bp: 'gun:modern', name: 'Nitridált Zárcsoport', desc: 'Zártest edzett, kopásálló bevonattal', req: { gun_bolt: 1, pure_metal_bar: 1, machine_oil: 2 }, station: 'smelter' });
+    R({ key: 'gun_buffer', bp: 'gun:modern', name: 'Hátrasiklás-csillapító', desc: 'Rugók és bőrbetét alumíniumcsőben', req: { gun_spring: 2, aluminium_ingot: 1, leather: 1 }, tools: [FILE] });
+    R({ key: 'gun_receiver_polymer', bp: 'gun:modern', name: 'Polimer Tokszerkezet', desc: 'Megolvasztott műanyag, ragasztva', req: { plastic_bottle: 8, glue: 2, gun_spring: 1 }, station: 'smelter' });
+    // összeszerelés
+    const A = (weapon, bp, req, desc) => R(Object.assign({ key: 'gs_' + weapon, result: weapon, name: (D && D[weapon] && D[weapon].name) || weapon, desc, req, tools: [FILE, SCREW], gunBuild: true }, bp ? { bp } : {}));
+    A('rozsda_pistol', null, { gun_barrel_shotgun: 1, gun_trigger: 1, gun_stock: 1 }, 'Sörétes cső, elsütő, markolat');
+    A('fecske_22', 'gun:fecske_22', { gun_barrel_long: 1, gun_bolt: 1, gun_stock: 1 }, 'Kispuska saját alkatrészekből');
+    A('tisza_single', 'gun:tisza_single', { gun_barrel_shotgun: 1, gun_bolt: 1, gun_trigger: 1, gun_stock: 1 }, 'Egylövetű sörétes puska');
+    A('heja_sawed', 'gun:heja_sawed', { gun_barrel_shotgun: 2, gun_receiver: 1, gun_trigger: 1, gun_stock: 1 }, 'Kétcsövű, rövid sörétes');
+    A('csakany45', 'gun:csakany45', { gun_barrel_short: 1, gun_cylinder: 1, gun_receiver: 1, gun_trigger: 1, gun_stock: 1 }, 'Nehéz revolver');
+    A('szocske_smg', 'gun:szocske_smg', { gun_barrel_short: 1, gun_bolt: 1, gun_receiver: 1, gun_mag: 1, gun_trigger: 1, gun_spring: 1 }, 'Gyors tüzelésű géppisztoly');
+    A('nagant_carbine', 'gun:nagant_carbine', { gun_barrel_long: 1, gun_bolt: 1, gun_receiver: 1, gun_trigger: 1, gun_stock: 1 }, 'Ismétlő karabély');
+    A('amd65', 'gun:amd65', { gun_barrel_long: 1, gun_bolt: 1, gun_receiver: 1, gun_mag: 2, gun_trigger: 1, gun_spring: 2, gun_stock: 1, pure_metal_bar: 2 }, 'Gépkarabély, minden alkatrész kell hozzá');
+    A('ak47', 'gun:ak47', { gun_barrel_long: 1, gun_bolt: 1, gun_receiver: 1, gun_mag: 2, gun_trigger: 1, gun_spring: 2, gun_stock: 1, pure_metal_bar: 2 }, 'Gépkarabély, minden alkatrész kell hozzá');
+    // szétszedés: a talált lőfegyverből kopott alkatrészek
+    if (D && G) Object.keys(D).forEach(k => {
+        const parts = G.stripParts(k, D[k]);
+        if (!parts) return;
+        const extra = {}; parts.slice(1).forEach(x => { extra[x] = (extra[x] || 0) + 1; });
+        craftingRecipes.push({ key: 'gs_strip_' + k, cat: 'Szétszerelés', result: parts[0], extra, name: D[k].name + ' Szétszedése', desc: 'Alkatrészekre bontva', req: { [k]: 1 }, tools: [SCREW], gunStrip: true });
+    });
 })();
 
 // a szakácskönyv-lapból tanulható receptek (a sorrend nem számít)

@@ -127,6 +127,9 @@
             const item = equipment[slot] && itemDatabase[equipment[slot]];
             if (item) total += num(item.weight, 0);
         });
+        // fegyverkiegészítők súlya, könnyített tus / polimer tok (v0.1.100)
+        const GS = (typeof window !== 'undefined' && window.SurvivalGunsmith) || (typeof require === 'function' ? require('./gunsmith') : null);
+        if (GS) GS.SLOTS.forEach(sl => { total += GS.extraWeight(player, sl, itemDatabase); });
         total += cashWeight(player, itemDatabase); // a készpénz súlya (v0.1.53)
         return Math.round(total * 100) / 100;
     }

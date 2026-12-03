@@ -88,6 +88,7 @@ ol li, ul li { margin: 4px 0; }
 <script src="/js/money.js"></script>
 <script src="/js/changelog.js"></script>
 <script src="/js/books.js"></script>
+<script src="/js/gunsmith.js"></script>
 <script src="/js/items.js"></script>
 <script src="/js/recipes.js"></script>
 <script src="/js/stats.js"></script>
@@ -789,6 +790,44 @@ const GUIDES = [
     <h2>Magazinok</h2>
     <p>A magazin gyorsan elolvasható, elolvasva elfogy (újságpapír marad belőle), és ${BK.MAG_MIN} percig hat. Egyszerre egy magazin hatása él.</p>
     <div class="tbl"><table><tr><th>Magazin</th><th>Hatás</th><th>Olvasás</th></tr>${rows('mag')}</table></div>`; } },
+  { slug: 'fegyverkeszites', title: 'Fegyverkészítés', group: 'Útmutatók', render: () => {
+    const G = window.SurvivalGunsmith, I = (k) => itemLink(k);
+    const RC = window.craftingRecipes;
+    const mats = (r) => Object.entries(r.req).map(([k, n]) => `${n > 1 ? n + '× ' : ''}${I(k)}`).join(', ');
+    const tools = (r) => (r.tools || []).map(t => Array.isArray(t) ? t.map(I).join(' / ') : I(t)).join(', ');
+    const where = (r) => r.station === 'smelter' ? 'olvasztó' : 'műhely';
+    const row = (r) => `<tr><td>${I(r.result || r.key)}${r.bp ? ' <small class="muted">(tervrajz)</small>' : ''}</td><td>${mats(r)}</td><td>${tools(r)}</td><td>${where(r)}</td></tr>`;
+    const gs = RC.filter(r => r.cat === 'Fegyverkészítés');
+    const parts = gs.filter(r => /^(sand_mold|cast_|file_set|gun_(barrel_(short|long|shotgun)|bolt|receiver|trigger|spring|mag|stock|cylinder)$)/.test(r.key));
+    const builds = gs.filter(r => r.gunBuild);
+    const ups = gs.filter(r => G.UPGRADES[r.result || r.key]);
+    const atts = gs.filter(r => G.ATTACH[r.result || r.key]);
+    const KH = { pistol: 'pisztoly', revolver: 'revolver', smg: 'géppisztoly', shotgun: 'sörétes', rifle: 'puska', assault: 'gépkarabély' };
+    const attRows = Object.entries(G.ATTACH).map(([k, a]) => `<tr><td>${I(k)}</td><td>${esc(G.MOUNTS[a.mount])}</td><td>${esc(a.text)}</td><td>${a.kinds.map(x => KH[x]).join(', ')}</td></tr>`).join('');
+    const upRows = Object.entries(G.UPGRADES).map(([k, u]) => `<tr><td>${I(k)}</td><td>${esc(u.text)}</td></tr>`).join('');
+    return `<h1>Fegyverkészítés</h1>
+    <p class="lead">Nem kell a szerencsére várnod: a fegyvert alkatrészekből magad is összerakhatod, a talált fegyvert szétszedheted, és kiegészítőkkel, jobb alkatrészekkel fejlesztheted.</p>
+    <ol><li><b>Öntés</b> az olvasztóban: ${I('sand_mold')} és fémtömb kell hozzá, ebből lesz ${I('raw_casting')}.</li>
+      <li><b>Megmunkálás</b> a műhelyben: ${I('file_set')} és ${I('hand_drill')} kell hozzá, az öntvényből cső, zártest, tok, elsütő lesz.</li>
+      <li><b>Összeszerelés</b> a műhelyben. A ${I('rozsda_pistol')} tervrajz nélkül is megy, a többi fegyverhez tervrajz kell.</li></ol>
+    <p>Műhely és olvasztó a menedékedben építhető, és a térképen is akad (kis kalapács vagy láng jelzi).</p>
+    <h2>Alkatrészek</h2>
+    <div class="tbl"><table><tr><th>Mi</th><th>Alapanyag</th><th>Eszköz</th><th>Hol</th></tr>${parts.map(row).join('')}</table></div>
+    <h2>Összeszerelhető fegyverek</h2>
+    <div class="tbl"><table><tr><th>Fegyver</th><th>Alkatrész</th><th>Eszköz</th><th>Hol</th></tr>${builds.map(row).join('')}</table></div>
+    <p>A tervrajzok rendőrségen, sportboltban, tanyán és katonai helyeken akadnak. Az AMD-65 és az AK-47 tervrajza nagyon ritka.</p>
+    <h2>Szétszedés</h2>
+    <p>A talált lőfegyvert csavarhúzóval vagy multitoollal szétszedheted (Barkács → Szétszerelés). Az egyszerűbb fegyverből 2, a jobbakból 3 (a gépkarabélyokból akár 4) alkatrész marad. A házi csőfegyver és a Zóna-fegyverek nem szedhetők szét.</p>
+    <h2>Kiegészítők</h2>
+    <p>A kiegészítőt a Készletben a tárgyra koppintva szereled fel a felvett lőfegyveredre. Rögzítési helyenként egy lehet rajta: irányzék, csőtorkolat, alsó sín, oldalsín és tár. Ha leveszed vagy lecseréled a fegyvert, a kiegészítők visszakerülnek a hátizsákba. A kiegészítők együtt legfeljebb +15% sebzést adnak.</p>
+    <div class="tbl"><table><tr><th>Kiegészítő</th><th>Hely</th><th>Hatás</th><th>Milyen fegyverre</th></tr>${attRows}</table></div>
+    <div class="tbl"><table><tr><th>Barkácsolható kiegészítő</th><th>Alapanyag</th><th>Eszköz</th><th>Hol</th></tr>${atts.map(row).join('')}</table></div>
+    <p class="muted">A holografikus irányzék, a prizmás céltávcső, a gyári hangtompító és a szögletes markolat modern gyári darab: csak katonai és rendőrségi helyeken találod.</p>
+    <h2>Fejlesztett alkatrészek</h2>
+    <p>Ezeket egy műhelyben építed be a felvett lőfegyveredbe (a Készletben a tárgyra koppintva). Egy fegyverben legfeljebb ${G.MAX_PARTS} lehet. A beépített alkatrész a fegyverhez tartozik: ha lecseréled, nem hat, de ha ugyanazt a fegyvert visszaveszed, újra hat. A műhelyes finomítással együtt legfeljebb +${Math.round(G.DMG_CAP * 100)}% sebzés jöhet ki belőlük.</p>
+    <div class="tbl"><table><tr><th>Alkatrész</th><th>Hatás</th></tr>${upRows}</table></div>
+    <div class="tbl"><table><tr><th>Készítés</th><th>Alapanyag</th><th>Eszköz</th><th>Hol</th></tr>${ups.map(row).join('')}</table></div>
+    <p>A <b>Precíziós Megmunkálás</b> tervrajz a klasszikus, a <b>Modern Fegyvertechnika</b> tervrajz a modern alkatrészeket tanítja meg. Halálkor a tervrajzok is elvesznek.</p>`; } },
   { slug: 'fozes', title: 'Főzés', group: 'Útmutatók', render: () => {
     const I = (k) => itemLink(k);
     const all = window.craftingRecipes.filter(r => r.cat === 'Konyha' && ITEMS[r.result || r.key] && ITEMS[r.result || r.key].type === 'food');

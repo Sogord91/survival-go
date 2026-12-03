@@ -104,6 +104,7 @@ function inviteHtml(st) {
     return `<div class="sg-so-card"><b>🤝 Hozd a barátod!</b>
         <p>Küldd el a saját linkedet. Aki ezzel regisztrál, automatikusan a barátod lesz, és ha eléri a <b>${r.level}. szintet</b>:</p>
         <ul><li>te kapsz <b>+${r.rewardInviter.xp} XP-t és ${ftx(r.rewardInviter.money)}-ot</b>${st.refWinter ? ' <b>és egy Téli Ládát</b>' : ''},</li><li>ő kap <b>+${r.rewardNew.xp} XP-t és ${ftx(r.rewardNew.money)}-ot</b>${st.refWinter ? ' <b>és egy Téli Ládát</b>' : ''},</li><li>címeket: 1 meghívás <b>„Toborzó”</b>, 3 <b>„Hírnök”</b>, 5 <b>„Csapatvezér”</b>, 10 <b>„A Zóna Hangja”</b>.</li></ul>
+        ${r.week ? `<p class="sg-so-week"><b>TOBORZÓHÉT</b> ${new Date(r.week.until + 'T12:00:00').toLocaleDateString('hu-HU', { month: 'long', day: 'numeric' })}-ig: dupla XP és pénz jár minden sikeres meghívásért, mindkettőtöknek!</p>` : ''}
         ${st.refWinter ? '<p class="sg-so-camp-note">❄ Fagyos Csend bónusz január 6-ig: minden sikeres meghívásért mindkettőtöknek Téli Láda jár!</p>' : ''}
         <div class="sg-so-link"><input readonly value="${sEsc(r.link || '')}" onclick="this.select()"><button onclick="socialCopyLink()">MÁSOL</button></div>
         <button class="ok wide" onclick="socialShareLink()">📤 LINK KÜLDÉSE (Messenger, WhatsApp, Viber…)</button>

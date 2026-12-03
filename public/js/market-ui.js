@@ -339,12 +339,24 @@
     });
     socket.on('trade_error', (d) => toast(d && d.message));
 
+    // v0.1.100: CSEREABLAK két rácsos oldallal (bal: amit te adsz, jobb: amit ő ad), oldalanként 12 hely,
+    // alattuk a pénz és a „kész” jelző. A saját tárgyadra koppintva visszaveszed, a másikéra a leírását látod.
+    const TRADE_SLOTS = 12;
     function offerHtml(side, mine) {
-        const it = side.items.map(o => `<div class="inv-tile" title="${E(o.name)}">${tile(o.key, o.icon)}${o.count > 1 ? `<span class="tile-count">${o.count}</span>` : ''}${o.kg ? `<span class="mk-kg">${kgTxt(o.kg)}</span>` : ''}</div>`).join('');
-        return `<div class="mk-offer${side.ready ? ' ready' : ''}"><div class="mk-offer-h"><b>${mine ? 'TE ADOD' : E(side.name).toUpperCase() + ' ADJA'}</b>${side.ready ? '<em>KÉSZ</em>' : ''}</div>
-            <div class="mk-offer-g">${it || (side.money ? '' : '<span class="mk-empty">semmi</span>')}</div>
-            <div class="mk-offer-m"${mine ? ' id="mk-my-money"' : ''}>${moneyBox(side.money)}</div></div>`;
+        const cells = [];
+        side.items.forEach(o => cells.push(`<div class="tw-slot full" onclick="${mine ? `mkUnpick(${Number(o.idx)})` : `mkTradeInfo('${J(o.key)}')`}" title="${E(o.name)}">${tile(o.key, o.icon)}${o.count > 1 ? `<span class="tile-count">${o.count}</span>` : ''}${o.kg ? `<span class="mk-kg">${kgTxt(o.kg)}</span>` : ''}</div>`));
+        while (cells.length < TRADE_SLOTS) cells.push('<div class="tw-slot"></div>');
+        const money = mine
+            ? `<input id="mk-tmoney" type="number" inputmode="numeric" min="0" step="100" value="${E(typedMoney !== null ? typedMoney : (side.money ? M().toFt(side.money) : ''))}" placeholder="0" oninput="mkMoneyInput(this.value)" onkeydown="if(event.key==='Enter'){this.blur();mkTradeSend()}" onblur="mkTradeSend()">`
+            : `<div class="tw-mval">${side.money ? M().toFt(side.money).toLocaleString('hu-HU') : '0'}</div>`;
+        return `<div class="tw-side${side.ready ? ' ready' : ''}">
+            <div class="tw-h"><b>${mine ? 'TE ADOD' : E(side.name).toUpperCase()}</b><i class="tw-lamp" title="${side.ready ? 'Jóváhagyta' : 'Még nem hagyta jóvá'}"></i></div>
+            <div class="tw-grid">${cells.join('')}</div>
+            <div class="tw-money"><img src="${M().img(5000)}" alt="">${money}<span>Ft</span></div>
+            ${mine ? '<div class="tw-mine-cash" id="mk-my-money"></div>' : ''}</div>`;
     }
+    window.mkTradeInfo = function (key) { const it = itemOf(key); if (!it) return; if (typeof openItemInfo === 'function') openItemInfo(key); else toast(`${it.name}: ${String(it.desc || '').slice(0, 160)}`); };
+    window.mkUnpick = function (idx) { if (!trade) return; delete pick[idx]; mkTradeSend(); };
     // a felajánlott pénz bankjegyekkel és az összeggel (v0.1.66)
     function moneyBox(units) { return units > 0 ? `${cashHtml(units)}<b>${ft(units)}</b>` : ''; }
     function renderTrade() {
@@ -357,16 +369,16 @@
             return `<button class="inv-tile${n ? ' mk-picked' : ''}" onclick="mkPick(${i})" title="${E((itemOf(s.key) || {}).name || s.key)}">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">${n ? `${n}/` : ''}${s.count}</span>` : ''}</button>`;
         }).join('');
         show(`${head('🤝', 'CSERE', "socket.emit('trade_cancel')", other.name)}
-            <div class="mk-trade">${offerHtml(mine, true)}${offerHtml(other, false)}</div>
-            <div class="mk-sub">A HÁTIZSÁKOD <small>koppints arra, amit odaadnál (többször: több darab)</small></div>
-            <div class="sg-pv-grid mk-pick">${grid || '<span class="sg-pv-empty">Üres a hátizsákod.</span>'}</div>
-            <div class="mk-sub">KÉSZPÉNZ <small>nálad: ${ft((player && player.money) || 0)} · beírás után magától elküldi</small></div>
-            <div class="mk-row"><input id="mk-tmoney" type="number" inputmode="numeric" min="0" step="100" value="${E(typedMoney !== null ? typedMoney : (pickMoney ? M().toFt(pickMoney) : ''))}" placeholder="Készpénz (Ft)" oninput="mkMoneyInput(this.value)" onkeydown="if(event.key==='Enter'){this.blur();mkTradeSend()}" onblur="mkTradeSend()"><span>Ft</span><button class="shrink-0 bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold" onclick="mkTradeSend()">Ajánlom</button></div>
-            <div class="grid grid-cols-2 gap-2 mt-3 mk-acts">
-                <button class="flex-1 ${mine.ready ? 'bg-amber-700' : 'bg-emerald-700'} text-white py-2.5 rounded-lg text-xs font-bold" onclick="socket.emit('trade_ready',{ready:${mine.ready ? 'false' : 'true'}})">${mine.ready ? 'Mégse kész' : 'Kész, mehet'}</button>
-                <button class="flex-1 bg-red-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="socket.emit('trade_cancel')">Lemondom</button>
+            <div class="tw-win">
+                <div class="tw-sides">${offerHtml(mine, true)}${offerHtml(other, false)}</div>
+                <div class="tw-acts">
+                    <button class="tw-ok${mine.ready ? ' on' : ''}" onclick="socket.emit('trade_ready',{ready:${mine.ready ? 'false' : 'true'}})">${mine.ready ? 'Mégse kész' : 'Kész, mehet'}</button>
+                    <button class="tw-no" onclick="socket.emit('trade_cancel')">Lemondom</button>
+                </div>
+                <div class="tw-note">${other.ready ? `<b>${E(other.name)} már jóváhagyta.</b> ` : ''}A saját tárgyadra koppintva visszaveszed, a másikéra a leírását látod. Ha bárki módosít, újra jóvá kell hagyni. Nálad: ${ft((player && player.money) || 0)}.</div>
             </div>
-            <div class="text-[10px] text-amber-300/80 mt-2 text-center">${other.ready ? `${E(other.name)} már jóváhagyta. ` : ''}Ha bármelyikőtök módosít az ajánlaton, mindkettőtöknek újra jóvá kell hagynia. Cserélni 50 méteren belül lehet.</div>`);
+            <div class="mk-sub">A HÁTIZSÁKOD <small>koppints arra, amit odaadnál (többször: több darab)</small></div>
+            <div class="sg-pv-grid mk-pick">${grid || '<span class="sg-pv-empty">Üres a hátizsákod.</span>'}</div>`);
         if (focused) { const el = document.getElementById('mk-tmoney'); if (el) { el.focus(); try { const v = el.value; el.value = ''; el.value = v; } catch (e) { /* */ } } }
     }
     // v0.1.66: a beírt összeg nem vész el, ha közben frissül az ablak, és rövid szünet után magától elmegy
@@ -376,7 +388,7 @@
         // azonnal látszik a „TE ADOD” részen (bankjegyekkel és összeggel), a szerver rövid szünet után megerősíti
         const box = document.getElementById('mk-my-money');
         const units = Math.min(M().toUnits(Number(String(v).replace(/\s/g, '')) || 0), Math.floor((player && player.money) || 0));
-        if (box) { box.innerHTML = moneyBox(units); const g = box.previousElementSibling; const em = g && g.querySelector('.mk-empty'); if (em) em.style.display = units > 0 ? 'none' : ''; }
+        if (box) box.textContent = '';
         clearTimeout(moneyTimer);
         moneyTimer = setTimeout(() => mkTradeSend(), 800);
     };

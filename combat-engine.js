@@ -4,6 +4,7 @@
 // naplót ír, később pedig animációt (pl. Shakes & Fidget-stílusban) lehet építeni rá. A PvP ugyanerre épülhet.
 const SurvivalStats = require('./public/js/stats');
 const Skills = require('./public/js/skills'); // képességek (v0.1.20)
+const Gunsmith = require('./public/js/gunsmith'); // fegyveralkatrészek és kiegészítők (v0.1.100)
 
 // Ellenségek (lvl: veszélyességi szint, hp/dmg: alapérték 1. szintű játékoshoz)
 // drops: a legyőzött ellenségnél talált tárgyak lehetséges listája
@@ -256,7 +257,9 @@ function weaponInfo(p, itemDatabase, slot) {
     if (SurvivalStats.isBroken(p, slotName)) return { name: weapon.name + ' (tönkrement)', dmg: RULES.UNARMED_DMG, ammoKey: null, noAmmo: false, broken: true };
     // fegyverfinomítás a műhelyben (v0.1.60): fokonként +5% sebzés, ha ugyanaz a fegyver van ezen a helyen
     const ref = p.refine && p.refine[slotName];
-    const mult = ref && ref.key === key ? 1 + 0.05 * Math.max(0, Math.min(3, Number(ref.lvl) || 0)) : 1;
+    const refMult = ref && ref.key === key ? 1 + 0.05 * Math.max(0, Math.min(3, Number(ref.lvl) || 0)) : 1;
+    // v0.1.100: lőfegyvernél a beépített alkatrészek és a kiegészítők is (finomítás + alkatrész legfeljebb +25%, kiegészítők legfeljebb +15%)
+    const mult = weapon.reqAmmo ? Gunsmith.dmgMult(p, slotName, refMult) : refMult;
     const base = Math.round((weapon.dmg || RULES.UNARMED_DMG) * mult);
     const name = weapon.name + (mult > 1 ? ` +${Math.round((mult - 1) * 100)}%` : '');
     if (weapon.reqAmmo) {
@@ -301,16 +304,22 @@ function enemyTurn(p, combat, itemDatabase, random) {
 // Visszatérés: { events, outcome: 'won' | 'lost' | null, recovered: tárgykulcs, ha a lövés után visszakaptál valamit
 //   (lőfegyver: üres hüvely, íj: nyílvessző) }
 // Fegyverkiegészítő a helyen (v0.1.34): 'silencer' | 'scope' | 'mag' – csak lőfegyveren hat
+// v0.1.100 óta helyenként több kiegészítő lehet; ez a régi hívóknak az első kiegészítő régi azonosítóját adja
 function modOf(p, itemDatabase, slot) {
-    const key = p.mods && p.mods[slot];
-    const it = key && itemDatabase[key];
-    return it && it.attach ? it.attach : null;
+    const f = Gunsmith.fxOf(p, slot);
+    return f.quiet ? 'silencer' : f.ammoEvery ? 'mag' : f.hit ? 'scope' : null;
 }
-// Bővített tár: minden 3. lövés ingyen
-function magSaves(p, slot) {
+// Bővített tár / dobtár / gyorstöltő: minden N. lövés ingyen
+function magSaves(p, slot, every) {
     p.magShots = p.magShots || {};
     p.magShots[slot] = (p.magShots[slot] || 0) + 1;
-    return p.magShots[slot] % 3 === 0;
+    return p.magShots[slot] % (every || 3) === 0;
+}
+// a fáradtság sebzésszorzója: a Vasakarat kioltja, a markolat / csillapító felezi a romlást (v0.1.100)
+function fatigueDmg(p, gx) {
+    if (SurvivalStats.buffSum(p, 'nofatigue') > 0) return 1;
+    const d = fatiguePenalty(p.fatigue || 0).dmg;
+    return gx && gx.steady ? 1 - (1 - d) / 2 : d;
 }
 // Az ellenség köre a dobható hatásokkal: égés (sebez), kábulás (kimarad)
 function enemyPhase(p, combat, itemDatabase, random, events) {
@@ -353,14 +362,15 @@ function attack(p, combat, itemDatabase, random, slot) {
     const weapon = weaponInfo(p, itemDatabase, slot);
     let recovered = null;
     const fx = Skills.fxOf(p);
-    const mod = weapon.ammoKey ? modOf(p, itemDatabase, WEAPON_SLOTS.includes(slot) ? slot : 'weapon') : null;
+    const gSlot = WEAPON_SLOTS.includes(slot) ? slot : 'weapon';
+    const gx = weapon.ammoKey ? Gunsmith.fxOf(p, gSlot) : null; // kiegészítők és alkatrészek (v0.1.34, v0.1.100)
     if (weapon.ammoKey) {
-        if (!(mod === 'mag' && magSaves(p, slot))) useAmmo(p, weapon.ammoKey);
+        if (!(gx.ammoEvery && magSaves(p, gSlot, gx.ammoEvery))) useAmmo(p, weapon.ammoKey);
         const back = ammoRecovery(itemDatabase[weapon.ammoKey]);
         if (back && random() < Math.min(0.95, back.chance + (fx.casing || 0))) recovered = back.key;
     }
 
-    const penalty = SurvivalStats.buffSum(p, 'nofatigue') > 0 ? { dmg: 1, flee: 0 } : fatiguePenalty(p.fatigue || 0); // Vasakarat (v0.1.96)
+    const penalty = { dmg: fatigueDmg(p, gx) }; // Vasakarat (v0.1.96), markolat (v0.1.100)
     let amount = weapon.dmg + Math.floor(random() * (RULES.DMG_RANDOM + 1)) + ((p.level || 1) - 1) * RULES.LEVEL_DMG_BONUS;
     // Képességek: közelharc / lőfegyver sebzés, rajtaütés, kritikus esély és sebzés
     amount *= 1 + ((weapon.ranged ? fx.dmgRanged : fx.dmgMelee) || 0);
@@ -368,7 +378,7 @@ function attack(p, combat, itemDatabase, random, slot) {
     if (ENEMIES[combat.enemy.key] && ENEMIES[combat.enemy.key].animal) amount *= 1 + (fx.animalDmg || 0); // Vadászösztön (v0.1.43)
     if (fx.firstStrike && !combat.struck) amount *= 1.5;
     combat.struck = true;
-    const crit = random() < RULES.CRIT_CHANCE + (fx.critChance || 0) + (mod === 'scope' ? 0.1 : 0);
+    const crit = random() < RULES.CRIT_CHANCE + (fx.critChance || 0) + (gx ? gx.crit : 0);
     if (crit) amount *= RULES.CRIT_MULT + (fx.critDmg || 0);
     amount = Math.max(1, Math.round(amount * penalty.dmg));
 
@@ -405,7 +415,7 @@ function flee(p, combat, itemDatabase, random) {
     // Mentősíp a leltárban: a sípszóra a támadó megtorpan, a menekülés mindig sikerül
     const fx = Skills.fxOf(p);
     const whistle = (Array.isArray(p.inventory) && p.inventory.some(s => s.key === 'rescue_whistle' && s.count > 0)) || !!fx.fleeAlways;
-    const chance = whistle ? 1 : Math.min(1, RULES.FLEE_CHANCE + (SurvivalStats.buffSum(p, 'nofatigue') > 0 ? 0 : fatiguePenalty(p.fatigue || 0).flee) + (fx.flee || 0));
+    const chance = whistle ? 1 : Math.min(1, RULES.FLEE_CHANCE + (SurvivalStats.buffSum(p, 'nofatigue') > 0 ? 0 : fatiguePenalty(p.fatigue || 0).flee) + (fx.flee || 0) + Gunsmith.fleeBonus(p));
     if (whistle || random() < chance) return { events: [{ actor: 'player', type: 'flee', chance, whistle }], outcome: 'fled' };
     const events = [{ actor: 'player', type: 'flee_fail', chance }];
     if (enemyPhase(p, combat, itemDatabase, random, events) === 'won') return { events, outcome: 'won' };
@@ -423,4 +433,4 @@ function rewards(combat, random) {
     return { xp: 15 + 10 * lvl, money: 5 * lvl + Math.floor(random() * 11), drop };
 }
 
-module.exports = { ENEMIES, RULES, WEAPON_SLOTS, THREAT, threatOf, scaleEnemy, habitatTop, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };
+module.exports = { fatigueDmg, ENEMIES, RULES, WEAPON_SLOTS, THREAT, threatOf, scaleEnemy, habitatTop, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };

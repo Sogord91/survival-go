@@ -193,7 +193,7 @@
         /* térképes épületjelölő (v0.1.38): jobban látható */
         .sg-poi { position: relative; width: 33px; height: 33px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
             background: radial-gradient(circle at 50% 38%, #3a3d33 0%, #15170f 75%); border: 3px solid var(--ring, #c9a66b);
-            box-shadow: 0 0 0 1.5px #050604, 0 2px 6px rgba(0,0,0,.85), 0 0 9px color-mix(in srgb, var(--ring, #c9a66b) 45%, transparent); }
+            box-shadow: 0 0 0 1.5px #050604, 0 2px 6px rgba(0,0,0,.85), 0 0 6px color-mix(in srgb, var(--ring, #c9a66b) 25%, transparent); }
         .sg-poi .sg-poi-img { width: 25px; height: 25px; filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 1.5px rgba(255,240,200,.55)); }
         .sg-poi svg.sg-poi-img { color: #f1e6c4; }
         /* v0.1.95: egymásra lógó jelölők csoportja és listája */
@@ -1938,6 +1938,34 @@
         .mk-kg { position: absolute; left: 2px; top: 2px; font: 700 9px var(--sg-font); color: #fff; text-shadow: 0 1px 2px #000; }
         .mk-sub { font: 800 11px var(--sg-font); letter-spacing: .1em; color: var(--sg-muted); margin: 4px 0; } .mk-sub small { font-weight: 600; letter-spacing: 0; }
         .mk-pick .mk-picked { outline: 3px solid #e9c45a; outline-offset: -3px; }
+        .sg-so-week { margin: 6px 0; padding: 7px 9px; border: 2px solid #c2702c; background: linear-gradient(#3a2412, #24160a); color: #f0dcae; border-radius: 6px; font-size: 12px; } .sg-so-week b { color: #ffb347; letter-spacing: .08em; }
+        /* v0.1.101: Hiányzol a Zónából */
+        .cb-pack { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+        .cb-it { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.3); border: 1px solid #4a4f3a; border-radius: 6px; padding: 4px; font: 600 12px/1.2 var(--sg-font); letter-spacing: 0; color: #e8dcc0; }
+        .cb-it b { color: #e9c45a; } .cb-it small { display: block; color: #cdb98a; font-size: 10px; }
+        .cb-ic { width: 34px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; } .cb-ic img { width: 34px !important; height: 34px !important; object-fit: contain; } .cb-money img { height: 18px !important; object-fit: cover; border-radius: 2px; }
+        .cb-sub { font: 800 11px var(--sg-font); letter-spacing: .1em; color: #e9c45a; margin: 6px 0 4px; }
+        /* v0.1.100: csereablak két rácsos oldallal (Metin2-szerű) */
+        .tw-win { background: linear-gradient(#1a1b15, #12130e); border: 2px solid #5a4a2e; box-shadow: inset 0 0 0 1px #000, 0 2px 8px rgba(0,0,0,.6); border-radius: 6px; padding: 6px; margin-bottom: 8px; }
+        .tw-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+        .tw-side { padding: 0 4px; } .tw-side + .tw-side { border-left: 2px solid #4a3c24; }
+        .tw-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; padding: 3px 5px; background: linear-gradient(#6b3a1c, #4a2410); border: 1px solid #2a1408; border-radius: 3px; }
+        .tw-h b { font: 800 10.5px var(--sg-font); letter-spacing: .08em; color: #f0dcae; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tw-lamp { flex: none; width: 12px; height: 12px; border-radius: 3px; background: #3a2a1a; border: 1px solid #000; box-shadow: inset 0 0 3px #000; }
+        .tw-side.ready .tw-lamp { background: #8fd14a; box-shadow: 0 0 6px #8fd14a; }
+        .tw-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+        .tw-slot { position: relative; aspect-ratio: 1; background: radial-gradient(circle at 50% 40%, #1d1e18, #0c0c09); border: 1px solid #5a4a2e; clip-path: polygon(18% 0, 82% 0, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0 82%, 0 18%); display: flex; align-items: center; justify-content: center; }
+        .tw-slot.full { cursor: pointer; background: radial-gradient(circle at 50% 40%, #2c2d24, #14150f); }
+        .tw-slot > * { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; } .tw-slot img { width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; object-fit: contain; transform: scale(1.12); } .tw-slot > .tile-count, .tw-slot > .mk-kg { width: auto; height: auto; position: absolute; } .tw-slot .tile-count { font-size: 10px; right: 3px; bottom: 1px; } .tw-slot .mk-kg { font-size: 8px; }
+        .tw-side.ready .tw-slot { border-color: #8fd14a; }
+        .tw-money { display: flex; align-items: center; gap: 4px; margin-top: 5px; background: #0b0b08; border: 1px solid #5a4a2e; border-radius: 3px; padding: 2px 4px; }
+        .tw-money img { width: 26px; height: 14px; object-fit: cover; flex: none; border-radius: 2px; }
+        .tw-money input, .tw-money .tw-mval { flex: 1; min-width: 0; width: 100%; background: transparent !important; border: 0 !important; box-shadow: none !important; outline: 0; color: #e9c45a !important; font: 800 13px var(--sg-font); text-align: right; padding: 3px 0; }
+        .tw-money span { font: 700 11px var(--sg-font); color: #cfc5a8; }
+        .tw-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+        .tw-acts button { padding: 8px 4px; border-radius: 5px; font: 800 12px var(--sg-font); letter-spacing: .05em; color: #fff; border: 1px solid #000; }
+        .tw-ok { background: linear-gradient(#5f7a2a, #3f541a); } .tw-ok.on { background: linear-gradient(#a86a1c, #7a4a10); } .tw-no { background: linear-gradient(#8a2a20, #5e1a12); }
+        .tw-note { margin-top: 5px; font: 600 10px/1.3 var(--sg-font); color: #cdb98a; text-align: center; } .tw-note b { color: #8fd14a; }
         /* RÁDIÓ (v0.1.49, js/radio-ui.js): tábori rádió kinézet */
         .sg-radio-fab { position: absolute; z-index: 1000; right: 14px; bottom: calc(var(--sg-safe-b) + 282px); width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--sg-dark);
             box-shadow: 0 3px 6px rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -2764,6 +2792,7 @@
     <script src="js/player.js"></script>
     <script src="js/money.js"></script>
     <script src="js/books.js"></script>
+    <script src="js/gunsmith.js"></script>
     <script src="js/items.js"></script>
     <script src="js/roles.js"></script>
     <script src="js/recipes.js"></script>

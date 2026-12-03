@@ -23,11 +23,11 @@
             [...one('repair_kit', 'artifact_mama_beads', 'artifact_medusa', 'diamond_gem', 'gold_bar', 'rolex_watch', 'night_vision', 'adrenaline_shot', 'blood_bag', 'chest_seal', 'led_lantern', 'power_bank', 'field_radio', 'geiger_counter', 'pearl_strand')],
             one('zx_patko', 'zx_bakancs')) },
         crate_weapon: { price: 300, daily: 3, tiers: T(
-            [['ammo_9mm', 10, 20], ['ammo_buckshot', 6, 12], ['arrow', 6, 10], ['ammo_762', 6, 10], ...one('knife', 'baseball_bat', 'pipe_pistol', 'makarov', 'crowbar', 'spear', 'wrench', 'machete', 'baton', 'folding_shovel', 'bayonet', 'butcher_cleaver', 'hand_crossbow', 'varju9', 'tisza_single'),
+            [['ammo_9mm', 10, 20], ['ammo_buckshot', 6, 12], ['arrow', 6, 10], ['ammo_762', 6, 10], ...one('knife', 'baseball_bat', 'pipe_pistol', 'makarov', 'crowbar', 'spear', 'wrench', 'machete', 'baton', 'folding_shovel', 'bayonet', 'butcher_cleaver', 'hand_crossbow', 'varju9', 'tisza_single', 'foregrip', 'weapon_light', 'speed_loader', 'file_set', 'hand_drill', 'bp_gun_fecske', 'bp_gun_tisza'),
              ['molotov', 1, 2], ['smoke_grenade', 1, 1], ['whetstone', 1, 1], ['gun_cleaning_kit', 1, 1]],
-            [...one('double_barrel', 'revolver_nagant', 'sks_rifle', 'hunting_knife', 'axe', 'silencer', 'ext_mag', 'shotgun', 'submachine_ppsh', 'hussar_saber', 'ice_axe', 'kotro38', 'crossbow', 'bow', 'rifle_scope', 'demo_hammer'),
+            [...one('double_barrel', 'revolver_nagant', 'sks_rifle', 'hunting_knife', 'axe', 'silencer', 'ext_mag', 'shotgun', 'submachine_ppsh', 'hussar_saber', 'ice_axe', 'kotro38', 'crossbow', 'bow', 'rifle_scope', 'demo_hammer', 'red_dot', 'laser_sight', 'compensator', 'bipod', 'shotgun_choke', 'bp_gun_optics', 'bp_gun_heja', 'bp_gun_csakany', 'bp_gun_precision'),
              ['ammo_762', 15, 25], ['ammo_556', 10, 20], ['flashbang', 1, 2], ['frag_grenade', 1, 1]],
-            [...one('m4a1_carbine', 'ordogszeker', 'vasvarju_dmr', 'kalapacs12', 'darazs_smg', 'val_rifle', 'vintorez_sniper', 'ak47', 'hunting_rifle', 'combat_shotgun', 'chainsaw', 'rpk_machinegun', 'medve_lmg'), ['frag_grenade', 2, 3], ['ammo_sniper', 10, 15]],
+            [...one('m4a1_carbine', 'ordogszeker', 'vasvarju_dmr', 'kalapacs12', 'darazs_smg', 'val_rifle', 'vintorez_sniper', 'ak47', 'hunting_rifle', 'combat_shotgun', 'chainsaw', 'rpk_machinegun', 'medve_lmg', 'holo_sight', 'acog_scope', 'suppressor_factory', 'angled_grip', 'drum_mag', 'bp_gun_szocske', 'bp_gun_nagant', 'bp_gun_modern', 'bp_gun_ak47'), ['frag_grenade', 2, 3], ['ammo_sniper', 10, 15]],
             one('zx_karabely', 'zx_macseta')) },
         crate_gear: { price: 240, daily: 3, tiers: T(
             one('tshirt', 'flannel_shirt', 'hoodie', 'jeans', 'work_pants', 'sneakers', 'rubber_boots', 'beanie', 'cap', 'work_gloves', 'fanny_pack', 'school_backpack', 'shorts', 'windbreaker', 'tracksuit_top', 'tracksuit_pants',

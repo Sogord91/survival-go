@@ -2,6 +2,19 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.101', date: '2026-12-04', title: 'Hiányzol a Zónából, Toborzóhét', items: [
+            'Aki legalább 5 napja nem járt a Zónában, visszatéréskor csomagot kap (láda, kötszer, víz, étel, készpénz; két hétnél hosszabb távollét után egy Fegyveres Láda is), és egy ablakban látja, mi minden jött a játékba, amióta utoljára itt járt.',
+            'Toborzóhét december 5-től 14-ig: minden sikeres meghívásért dupla XP és pénz jár, mindkettőtöknek, a Téli Láda mellé.'
+        ] },
+        { v: '0.1.100', date: '2026-12-04', title: 'Fegyverkészítés', items: [
+            'Fegyvert mostantól magad is összerakhatsz: az olvasztóban öntőformába öntöd a fémet, a műhelyben reszelővel és fúróval csövet, zártestet, tokot, elsütőt készítesz belőle, aztán összeszereled. A Rozsda pisztolyhoz nem kell tervrajz, a Fecskétől az AK-47-ig a többihez igen.',
+            'A talált lőfegyvert szét is szedheted alkatrészekre (a tárgyra koppintva).',
+            'Kiegészítők: a lőfegyveren most egyszerre több is lehet: irányzék, csőtorkolat, alsó sín, oldalsín és tár. Új: vöröspont-irányzék, holografikus irányzék, prizmás céltávcső, kompenzátor, sörétszűkítő, gyári hangtompító, előmarkolat, villaláb, lézeres célzó, fegyverlámpa, dobtár, gyorstöltő.',
+            'Fejlesztett alkatrészek: egy műhelyben legfeljebb 3-at építhetsz a fegyveredbe (precíziós cső, versenyelsütő, edzett rugó, könnyített tus, és a ritka modern darabok).',
+            'Minden részlet a wikiben: Fegyverkészítés.',
+            'A térkép jelölőinek színei tompábbak, jobban illenek a Zónához.',
+            'Új csereablak: két oldalon 12-12 hely (amit te adsz, és amit ő ad), alattuk a pénz és egy jelzőfény, ha a másik már jóváhagyta. A saját tárgyadra koppintva visszaveszed, a másikéra a leírását látod.'
+        ] },
         { v: '0.1.99', date: '2026-12-03', title: 'Ételek és szerek finomhangolása', items: [
             'A főtt ételek hatása kétszer olyan sokáig tart (1–3 óra), így egy egész séta alatt kitart.',
             'Erősebb lett a Vérpipacs-szirup (+60 élet) és a K-7 injekció (+80 élet, a következő két ütés fél sebzés). Tovább hat a Csonttonik és a Ködcsepp.',

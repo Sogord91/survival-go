@@ -764,8 +764,15 @@ function renderItemSheet() {
     document.getElementById('item-sheet-desc').textContent = itemFlavorText(item.desc);
 
     const weight = Math.round(SurvivalStats.slotWeight(slot || { count }, item) * 100) / 100;
-    const modKey = ref.source === 'eq' && player.mods && player.mods[ref.slot], modItem = modKey && itemDatabase[modKey];
-    document.getElementById('item-sheet-meta').textContent = `Súly: ${weight} kg` + (ref.source === 'eq' ? ' · Felszerelve' : '') + (modItem ? ` · Kiegészítő: ${modItem.name}` : '')
+    const GSm = window.SurvivalGunsmith, eqGun = ref.source === 'eq' && GSm && GSm.SLOTS.includes(ref.slot);
+    const modNames = eqGun ? GSm.attachList(player, ref.slot).map(k => (itemDatabase[k] || {}).name).filter(Boolean) : [];
+    const partNames = eqGun ? GSm.modsOf(player, ref.slot).map(k => (itemDatabase[k] || {}).name).filter(Boolean) : [];
+    let realDmg = '';
+    if (eqGun && item.reqAmmo && typeof item.dmg === 'number') { // finomítással, alkatrészekkel, kiegészítőkkel együtt (v0.1.100)
+        const rf = player.refine && player.refine[ref.slot], rm = rf && rf.key === ref.key ? 1 + 0.05 * Math.min(3, Number(rf.lvl) || 0) : 1;
+        const d = Math.round(item.dmg * GSm.dmgMult(player, ref.slot, rm)); if (d !== item.dmg) realDmg = ` · Valódi sebzés: ${d}`;
+    }
+    document.getElementById('item-sheet-meta').textContent = `Súly: ${weight} kg` + (ref.source === 'eq' ? ' · Felszerelve' : '') + realDmg + (modNames.length ? ` · Kiegészítők: ${modNames.join(', ')}` : '') + (partNames.length ? ` · Beépítve: ${partNames.join(', ')}` : '')
         + (item.type === 'blueprint' && (player.blueprints || []).includes(item.learn) ? ' · Már ismered' : '');
     // Tartósság: a leltárban a slot "dur" mezője, felvett tárgynál az equipmentDur
     const durSlot = ref.source === 'inv' ? slot : { key: ref.key, dur: SurvivalStats.equipmentDur(player, ref.slot) ?? undefined };
@@ -822,12 +829,24 @@ function renderItemSheet() {
         if (item.wallet) actions += btn('💰 Megnyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openWallet()`); // v0.1.53
         if (item.type === 'book' && typeof bookSheetAction === 'function') actions += bookSheetAction(ref.key, btn); // könyv (v0.1.97)
         if (item.type === 'blueprint') actions += btn('Elolvasom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('learn_blueprint',{key:'${ref.key}'});closeItemSheet()`);
-        if (item.attach) { const guns = ['weapon', 'secondary'].filter(sl => { const w = player.equipment && itemDatabase[player.equipment[sl]]; return w && w.reqAmmo; });
-            if (!guns.length) actions += btn('Nincs felvett lőfegyver', 'bg-slate-700 opacity-50', '');
+        if (item.attach && window.SurvivalGunsmith) { // kiegészítő: csak a hozzá illő felvett lőfegyverre (v0.1.100)
+            const G = window.SurvivalGunsmith;
+            const guns = G.SLOTS.filter(sl => { const k = player.equipment && player.equipment[sl], w = k && itemDatabase[k]; return w && w.reqAmmo && G.fits(ref.key, G.kindOf(k, w)); });
+            if (!guns.length) actions += btn('Nincs hozzá illő lőfegyvered', 'bg-slate-700 opacity-50', '');
             guns.forEach(sl => {
-            const w = itemDatabase[player.equipment[sl]];
-            actions += btn(guns.length > 1 ? `Rá: ${escapeAttr(w.name).slice(0, 18)}` : 'Fegyverre szerelem', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('mod_attach',{key:'${ref.key}',slot:'${sl}'});closeItemSheet()`);
-        }); }
+                const w = itemDatabase[player.equipment[sl]];
+                actions += btn(guns.length > 1 ? `Rá: ${escapeAttr(w.name).slice(0, 18)}` : 'Fegyverre szerelem', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('mod_attach',{key:'${ref.key}',slot:'${sl}'});closeItemSheet()`);
+            });
+        }
+        if (item.gunUpgrade && window.SurvivalGunsmith) { // fejlesztett alkatrész: beépítés műhelyben (v0.1.100)
+            const G = window.SurvivalGunsmith;
+            const guns = G.SLOTS.filter(sl => { const k = player.equipment && player.equipment[sl], w = k && itemDatabase[k]; return w && w.reqAmmo && G.kindOf(k, w); });
+            if (!guns.length) actions += btn('Nincs felvett lőfegyvered', 'bg-slate-700 opacity-50', '');
+            guns.forEach(sl => {
+                const w = itemDatabase[player.equipment[sl]];
+                actions += btn(guns.length > 1 ? `Beépítem: ${escapeAttr(w.name).slice(0, 14)}` : 'Beépítem (műhelyben)', 'bg-emerald-700 hover:bg-emerald-600', `gunPartInstall('${ref.key}','${sl}');closeItemSheet()`);
+            });
+        }
         if (repairInfo) actions += btn('Javít', `bg-sky-800 hover:bg-sky-700${repairInfo.ok ? '' : ' opacity-50'}`, `itemSheetAction('repair')`);
         // Lámpa: elem / olaj behelyezése vagy powerbankos töltés (kézzel, v0.1.19)
         const lampSlot = player.inventory[ref.index];
@@ -844,12 +863,29 @@ function renderItemSheet() {
     } else {
         if (repairInfo) actions += btn('Javít', `bg-sky-800 hover:bg-sky-700${repairInfo.ok ? '' : ' opacity-50'}`, `itemSheetAction('repair')`);
         actions += btn('Levesz', 'bg-red-900/80 hover:bg-red-800', `itemSheetAction('unequip')`);
-        const mk = player.mods && player.mods[ref.slot], mi = mk && itemDatabase[mk];
-        if (mi) actions += btn(`${escapeAttr(mi.name).slice(0, 16)} le`, 'bg-slate-700 hover:bg-slate-600', `socket.emit('mod_detach',{slot:'${ref.slot}'});closeItemSheet()`);
+        const nMods = eqGun ? GSm.attachList(player, ref.slot).length + GSm.modsOf(player, ref.slot).length : 0;
+        if (nMods) actions += btn(`Kiegészítők (${nMods})`, 'bg-slate-700 hover:bg-slate-600', `gunModsActions('${ref.slot}')`);
     }
-    document.getElementById('item-sheet-actions').innerHTML = actions;
+    const actEl = document.getElementById('item-sheet-actions');
+    actEl.classList.remove('flex-wrap');
+    actEl.innerHTML = actions;
+}
+// a felvett lőfegyver kiegészítői és beépített alkatrészei egyenként leszerelhetők (v0.1.100)
+function gunModsActions(slot) {
+    const G = window.SurvivalGunsmith, el = document.getElementById('item-sheet-actions');
+    if (!G || !el) return;
+    const b = (label, action, cls) => `<button onclick="${action}" class="${cls || 'bg-slate-700 hover:bg-slate-600'} text-white py-2.5 px-3 rounded-lg text-xs font-bold" style="flex:1 1 45%">${label}</button>`;
+    let html = '';
+    Object.entries(G.attachMap(player, slot)).forEach(([mt, k]) => { const it = itemDatabase[k]; if (it) html += b(`${escapeAttr(it.name)} le`, `socket.emit('mod_detach',{slot:'${slot}',mount:'${mt}'});closeItemSheet()`); });
+    G.modsOf(player, slot).forEach(k => { const it = itemDatabase[k]; if (it) html += b(`${escapeAttr(it.name)} ki (műhely)`, `gunPartRemove('${k}','${slot}');closeItemSheet()`); });
+    html += b('Vissza', `openItemSheet('eq','${slot}')`, 'bg-emerald-800 hover:bg-emerald-700');
+    el.classList.add('flex-wrap');
+    el.innerHTML = html;
 }
 
+// fejlesztett alkatrész be- és kiszerelése: a menedék műhelyében vagy egy térképen lévő műhely mellett (v0.1.100)
+function gunPartInstall(key, slot) { const at = typeof craftAtNear === 'function' ? craftAtNear() : null; socket.emit('gun_part_install', { key, slot, ...(at ? { buildingId: at.id } : {}) }); }
+function gunPartRemove(key, slot) { const at = typeof craftAtNear === 'function' ? craftAtNear() : null; socket.emit('gun_part_remove', { key, slot, ...(at ? { buildingId: at.id } : {}) }); }
 function refuelLamp(index, how) { socket.emit('refuel_light', { index, with: how }); }
 socket.on('gear_result', (d) => { if (d && d.message) { logMessage((d.success ? '' : '⚠️ ') + d.message); if (!d.success && typeof showToast === 'function') showToast(d.message); else playSound('craft'); } });
 socket.on('refuel_result', (d) => {

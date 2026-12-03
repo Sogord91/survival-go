@@ -1049,6 +1049,76 @@ Object.keys(itemDatabase).forEach(key => {
     });
 })();
 
+// --- FEGYVERKÉSZÍTÉS (v0.1.100): öntőforma, nyers öntvény, alkatrészek, finom alkatrészek, eszközök, fegyver-tervrajzok ---
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    const PART = (key, name, desc, w, loot) => add(key, { name, type: 'material', icon: '🔩', img: 'new/' + key, desc: desc + ' Fegyverek összeszereléséhez a műhelyben.', weight: w, stackable: true, gunpart: true, loot });
+    add('sand_mold', { name: 'Homok Öntőforma', type: 'tool', durability: 6, icon: '🧱', img: 'new/sand_mold', desc: 'Az olvasztóban ebbe öntöd a fémet. Hat öntés után szétesik', weight: 2, stackable: false });
+    add('raw_casting', { name: 'Nyers Acélöntvény', type: 'material', icon: '🧱', img: 'new/raw_casting', desc: 'Öntőformából kivett, megmunkálatlan acél. A műhelyben reszelővel és fúróval alkatrész lesz belőle', weight: 1.2, stackable: true, loot: { industrial: 0.4, scrap: 0.2 } });
+    add('file_set', { name: 'Reszelőkészlet', type: 'tool', durability: 30, icon: '🪚', img: 'new/file_set', desc: 'Fegyveralkatrészek megmunkálásához (kopik)', weight: 0.6, stackable: false, loot: { hardware: 0.8, tools: 0.6, auto: 0.3 } });
+    add('hand_drill', { name: 'Kézi Fúró', type: 'tool', durability: 30, icon: '🪛', img: 'new/hand_drill', desc: 'Csövek és tokok kifúrásához (kopik)', weight: 1, stackable: false, loot: { hardware: 0.6, tools: 0.5, farm: 0.2 } });
+    PART('gun_barrel_short', 'Rövid Fegyvercső', 'Pisztolyhoz, revolverhez, géppisztolyhoz.', 0.4, { police: 0.15, military: 0.15 });
+    PART('gun_barrel_long', 'Hosszú Fegyvercső', 'Puskához, karabélyhoz.', 1, { military: 0.15, farm: 0.05 });
+    PART('gun_barrel_shotgun', 'Sörétes Cső', 'Sörétes fegyverekhez.', 1, { farm: 0.1, police: 0.08 });
+    PART('gun_bolt', 'Zártest', 'A puskák és karabélyok szíve.', 0.5, { military: 0.12 });
+    PART('gun_receiver', 'Tokszerkezet', 'Ebbe épül minden alkatrész.', 1, { military: 0.1, police: 0.05 });
+    PART('gun_trigger', 'Elsütőszerkezet', 'Ravasz, kakas, elsütőrugó.', 0.3, { police: 0.12, military: 0.12, hardware: 0.05 });
+    PART('gun_spring', 'Fegyverrugó', 'Zár- és tárrugó.', 0.05, { hardware: 0.2, police: 0.1, military: 0.1 });
+    PART('gun_mag', 'Fegyvertár', 'Géppisztolyhoz, karabélyhoz.', 0.3, { military: 0.15, police: 0.1 });
+    PART('gun_stock', 'Tus és Markolat', 'Fából vagy bőrből.', 0.8, { farm: 0.1, sport: 0.08 });
+    PART('gun_cylinder', 'Forgódob', 'Revolverhez.', 0.4, { police: 0.08 });
+    // finom alkatrészek: a fegyverbe építve fejlesztik (legfeljebb 3 egy fegyveren)
+    const G = (typeof window !== 'undefined' && window.SurvivalGunsmith) || (typeof require === 'function' ? require('./gunsmith') : null);
+    const UP = (key, name, w) => add(key, { name, type: 'material', icon: '⚙️', img: 'new/' + key, desc: `Fejlesztett alkatrész. Egy műhelyben a felvett lőfegyveredbe építheted: ${G ? G.UPGRADES[key].text : ''}. Egy fegyveren legfeljebb 3 ilyen lehet.`, weight: w, stackable: true, gunUpgrade: true, loot: { military: 0.03 } });
+    UP('gun_barrel_precise', 'Precíziós Cső', 0.8);
+    UP('gun_trigger_match', 'Versenyelsütő', 0.2);
+    UP('gun_spring_hard', 'Edzett Rugó', 0.05);
+    UP('gun_stock_light', 'Könnyített Tus', 0.4);
+    UP('gun_barrel_polygonal', 'Poligonális Cső', 0.7);
+    UP('gun_bcg_nitride', 'Nitridált Zárcsoport', 0.4);
+    UP('gun_buffer', 'Hátrasiklás-csillapító', 0.15);
+    UP('gun_receiver_polymer', 'Polimer Tokszerkezet', 0.5);
+    ['gun_barrel_polygonal', 'gun_bcg_nitride', 'gun_buffer', 'gun_receiver_polymer'].forEach(k => { itemDatabase[k].modern = true; itemDatabase[k].loot = { military: 0.015 }; });
+    // kiegészítők: rögzítési helyenként egy (irányzék, csőtorkolat, alsó sín, oldalsín, tár)
+    const KIND_HU = { pistol: 'pisztoly', revolver: 'revolver', smg: 'géppisztoly', shotgun: 'sörétes', rifle: 'puska', assault: 'gépkarabély' };
+    const AT = (key, name, icon, w, loot, extra) => {
+        const a = G && G.ATTACH[key];
+        const old = itemDatabase[key] || {};
+        add(key, Object.assign({}, old, { name, type: 'attachment', attach: a ? a.mount : true, icon, img: old.img || 'new/' + key, weight: w, stackable: false,
+            desc: a ? `${G.MOUNTS[a.mount]} kiegészítő. Lőfegyverre szerelve: ${a.text}. Ezekre jó: ${a.kinds.map(k => KIND_HU[k]).join(', ')}. Rögzítési helyenként egy kiegészítő lehet a fegyveren.` : old.desc,
+            loot: loot || old.loot }, extra || {}));
+    };
+    AT('silencer', 'Barkácsolt Hangtompító', '🤫', 0.4);
+    AT('rifle_scope', 'Céltávcső', '🎯', 0.5);
+    AT('ext_mag', 'Bővített Tár', '🔸', 0.3);
+    AT('suppressor_factory', 'Gyári Hangtompító', '🤫', 0.35, { military: 0.02, police: 0.01 }, { modern: true });
+    AT('compensator', 'Kompenzátor', '🔩', 0.2, { military: 0.05, police: 0.04, sport: 0.03 });
+    AT('shotgun_choke', 'Sörétszűkítő', '🔩', 0.15, { farm: 0.06, sport: 0.05 });
+    AT('red_dot', 'Vöröspont-irányzék', '🔴', 0.25, { military: 0.05, police: 0.05, sport: 0.04 });
+    AT('holo_sight', 'Holografikus Irányzék', '🔳', 0.3, { military: 0.02, police: 0.01 }, { modern: true });
+    AT('acog_scope', 'Prizmás Céltávcső (4×)', '🎯', 0.5, { military: 0.012 }, { modern: true });
+    AT('foregrip', 'Függőleges Előmarkolat', '✊', 0.15, { military: 0.06, police: 0.04, sport: 0.03 });
+    AT('angled_grip', 'Szögletes Előmarkolat', '✊', 0.12, { military: 0.02 }, { modern: true });
+    AT('bipod', 'Villaláb', '🦵', 0.4, { military: 0.04, farm: 0.03, sport: 0.03 });
+    AT('laser_sight', 'Lézeres Célzó', '🔴', 0.12, { military: 0.03, police: 0.04 });
+    AT('weapon_light', 'Fegyverlámpa', '🔦', 0.15, { police: 0.06, military: 0.04, hardware: 0.02 });
+    AT('drum_mag', 'Dobtár', '🥁', 1.2, { military: 0.015 });
+    AT('speed_loader', 'Gyorstöltő', '🔸', 0.1, { police: 0.06, sport: 0.04, farm: 0.02 });
+    // tervrajzok
+    const BP = (key, learn, name, desc, loot) => add(key, { name: 'Tervrajz: ' + name, type: 'blueprint', learn, icon: '📜', img: 'new/blueprint', desc, weight: 0.05, stackable: true, loot });
+    BP('bp_gun_fecske', 'gun:fecske_22', 'Fecske Kispuska', 'Elolvasva a műhelyben összeszerelheted a Fecske kispuskát.', { sport: 0.1, farm: 0.08, police: 0.05 });
+    BP('bp_gun_tisza', 'gun:tisza_single', 'Tisza Egylövetű Puska', 'Elolvasva a műhelyben összeszerelheted a Tisza egylövetű puskát.', { farm: 0.1, sport: 0.06, police: 0.04 });
+    BP('bp_gun_heja', 'gun:heja_sawed', 'Héja Rövidcsövű Sörétes', 'Elolvasva a műhelyben összeszerelheted a Héja rövidcsövűt.', { farm: 0.05, police: 0.04, auto: 0.03 });
+    BP('bp_gun_csakany', 'gun:csakany45', 'Csákány .45 Revolver', 'Ritka! Elolvasva a műhelyben összeszerelheted a Csákány revolvert.', { police: 0.03, culture: 0.02 });
+    BP('bp_gun_szocske', 'gun:szocske_smg', 'Szöcske Géppisztoly', 'Ritka! Elolvasva a műhelyben összeszerelheted a Szöcske géppisztolyt.', { police: 0.02, military: 0.03 });
+    BP('bp_gun_nagant', 'gun:nagant_carbine', 'Nagant Karabély', 'Ritka! Elolvasva a műhelyben összeszerelheted a Nagant karabélyt.', { military: 0.03, farm: 0.02 });
+    BP('bp_gun_amd65', 'gun:amd65', 'AMD-65 Gépkarabély', 'Nagyon ritka! Elolvasva a műhelyben összeszerelheted az AMD-65-öt. Drága és nehéz, de a tiéd lesz.', { military: 0.015 });
+    BP('bp_gun_ak47', 'gun:ak47', 'AK-47 Gépkarabély', 'Nagyon ritka! Elolvasva a műhelyben összeszerelheted az AK-47-et. Drága és nehéz, de a tiéd lesz.', { military: 0.012 });
+    BP('bp_gun_optics', 'gun:optics', 'Fegyveroptika és Szerelékek', 'Elolvasva a műhelyben vöröspont-irányzékot, lézeres célzót, kompenzátort, sörétszűkítőt és gyorstöltőt készíthetsz.', { police: 0.04, sport: 0.04, military: 0.03 });
+    BP('bp_gun_modern', 'gun:modern', 'Modern Fegyvertechnika', 'Nagyon ritka! Elolvasva modern belső alkatrészeket készíthetsz: poligonális csövet, nitridált zárcsoportot, hátrasiklás-csillapítót, polimer tokot.', { military: 0.01 });
+    BP('bp_gun_precision', 'gun:precision', 'Precíziós Megmunkálás', 'Ritka! Elolvasva a műhelyben fejlesztett alkatrészeket készíthetsz: precíziós csövet, versenyelsütőt, edzett rugót, könnyített tust.', { military: 0.02, industrial: 0.02 });
+})();
+
 // --- KÖNNYEBB TÁRGYAK (v0.1.55) ---
 // Minden tárgy negyedével könnyebb, az 5 kg fölöttiek 40%-kal. A hal (saját kilója van) és a vadtetem nem változik.
 Object.values(itemDatabase).forEach(item => {

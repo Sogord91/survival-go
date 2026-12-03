@@ -12,6 +12,7 @@
 'use strict';
 const { ftx } = require('./public/js/money.js'); // forint kijelzés (v0.1.53)
 const crypto = require('crypto');
+const Gunsmith = require('./public/js/gunsmith'); // kiegészítők, alkatrészek (v0.1.100)
 
 const R = {
     MIN_LEVEL: 5, RANGE: 100, ACTIVE_MS: 10 * 60000,
@@ -135,18 +136,18 @@ function setup(ctx) {
     function shotDamage(p, slot, f) {
         const weapon = CombatEngine.weaponInfo(p, itemDatabase, slot);
         const fx = Skills.fxOf(p);
-        const mod = weapon.ammoKey ? CombatEngine.modOf(p, itemDatabase, slot) : null; // v0.1.34 kiegészítők
-        if (weapon.ammoKey && !(mod === 'mag' && CombatEngine.magSaves(p, slot))) {
+        const gx = weapon.ammoKey ? Gunsmith.fxOf(p, slot) : null; // v0.1.34 / v0.1.100 kiegészítők és alkatrészek
+        if (weapon.ammoKey && !(gx.ammoEvery && CombatEngine.magSaves(p, slot, gx.ammoEvery))) {
             const s = p.inventory.find(x => x.key === weapon.ammoKey && x.count > 0);
             if (s) { s.count -= 1; if (s.count <= 0) p.inventory = p.inventory.filter(x => x !== s); }
         }
         let amount = weapon.dmg + Math.floor(random() * (CombatEngine.RULES.DMG_RANDOM + 1));
         amount *= 1 + ((weapon.ranged ? fx.dmgRanged : fx.dmgMelee) || 0);
-        const crit = random() < CombatEngine.RULES.CRIT_CHANCE + (fx.critChance || 0) + (mod === 'scope' ? 0.1 : 0);
+        const crit = random() < CombatEngine.RULES.CRIT_CHANCE + (fx.critChance || 0) + (gx ? gx.crit : 0);
         if (crit) amount *= CombatEngine.RULES.CRIT_MULT + (fx.critDmg || 0);
-        amount *= CombatEngine.fatiguePenalty(p.fatigue || 0).dmg * R.DMG_MULT;
+        amount *= CombatEngine.fatigueDmg(p, gx) * R.DMG_MULT;
         return { amount: Math.max(1, Math.round(amount)), crit, weapon: weapon.name, ranged: !!weapon.ranged || !!weapon.ammoKey, noAmmo: weapon.noAmmo,
-            silent: mod === 'silencer' && !weapon.noAmmo, hitBonus: mod === 'scope' ? 0.1 : 0 };
+            silent: !!(gx && gx.quiet) && !weapon.noAmmo, hitBonus: gx ? Math.min(0.2, gx.hit) : 0 };
     }
 
     function view(f, name) {
@@ -440,7 +441,7 @@ function setup(ctx) {
         const items = [];
         (p.inventory || []).forEach(s => items.push({ key: s.key, count: s.count, dur: s.dur, ...(s.exp ? { exp: s.exp } : {}), ...(s.kg ? { kg: s.kg } : {}) })); // a romlandóság és a hal súlya is megmarad (v0.1.55)
         Object.entries(p.equipment || {}).forEach(([slot, key]) => { if (key) items.push({ key, count: 1, dur: p.equipmentDur && p.equipmentDur[slot] }); });
-        Object.values(p.mods || {}).forEach(key => { if (key) items.push({ key, count: 1 }); }); p.mods = {};
+        (Gunsmith.allAttachments(p)).forEach(key => items.push({ key, count: 1 })); p.mods = {};
         const money = p.money || 0;
         p.inventory = []; Object.keys(p.equipment || {}).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {}; p.money = 0;
         f.drop = { items, money, victim, killer };

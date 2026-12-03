@@ -412,17 +412,18 @@
 
     // v0.1.95: SZÍNCSALÁDOK a térképen – a hasonló helyek közös színt kapnak, hogy messziről is látsszon, mi az
     const FAMILIES = {
-        food:     { name: 'Élelem és ital',          color: '#3fd46b' },
-        shop:     { name: 'Boltok és áruházak',      color: '#2fd3c4' },
-        medical:  { name: 'Orvosi',                  color: '#ff5a5a' },
-        military: { name: 'Katonai és veszélyes',    color: '#ff8a1f' },
-        office:   { name: 'Hivatal, iskola, rend',   color: '#4c8dff' },
-        money:    { name: 'Bank',                    color: '#b58cff' },
-        culture:  { name: 'Templom, kultúra, temető', color: '#ffd54a' },
-        industry: { name: 'Ipar, autó, közmű',       color: '#c08a4a' },
-        farm:     { name: 'Mezőgazdaság',            color: '#b5e04a' },
-        living:   { name: 'Lakóház és szállás',      color: '#e8d2a6' },
-        sport:    { name: 'Sport és strand',         color: '#5fd0ff' }
+        // v0.1.100: tompa, „poros” színek (a játékosok szerint a v0.1.95 élénk színei nem illettek a Zónához)
+        food:     { name: 'Élelem és ital',          color: '#6b9a45' },
+        shop:     { name: 'Boltok és áruházak',      color: '#3f8c80' },
+        medical:  { name: 'Orvosi',                  color: '#b34a3c' },
+        military: { name: 'Katonai és veszélyes',    color: '#c2702c' },
+        office:   { name: 'Hivatal, iskola, rend',   color: '#4f66a0' },
+        money:    { name: 'Bank',                    color: '#86689e' },
+        culture:  { name: 'Templom, kultúra, temető', color: '#c2a046' },
+        industry: { name: 'Ipar, autó, közmű',       color: '#8e6b45' },
+        farm:     { name: 'Mezőgazdaság',            color: '#a3a33c' },
+        living:   { name: 'Lakóház és szállás',      color: '#a39577' },
+        sport:    { name: 'Sport és strand',         color: '#5b93b5' }
     };
     const FAMILY_OF = {
         'Élelmiszerbolt': 'food', 'Kisbolt / Trafik': 'food', 'Étterem / Kávézó / Fagyizó / Csárda': 'food', 'Piac / Vásárcsarnok': 'food', 'Kocsma / Pub / Söröző': 'food', 'Diszkont / Áruház': 'food',
