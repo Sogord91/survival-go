@@ -84,6 +84,17 @@ body.embed header h1 { font-size: 15px; }
 }
 .hidden { display: none !important; }
 @media (max-width: 600px) { .two { grid-template-columns: 1fr; } main { padding: 10px; } header { position: static; } nav { top: 0; } }
+.gp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:320px;overflow-y:auto;margin:8px 0;padding:2px}
+.gp-it{display:flex;align-items:center;gap:6px;text-align:left;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px;color:inherit;cursor:pointer;font:inherit;min-width:0}
+.gp-it:hover{border-color:var(--gold);background:rgba(233,196,90,.1)}
+.gp-it i,.gp-pick i{width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px}
+.gp-it i img,.gp-pick i img{width:34px;height:34px;object-fit:contain}
+.gp-it b{display:block;font-size:12px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.gp-it small{display:none}
+.gp-sel{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.gp-pick{display:inline-flex;align-items:center;gap:6px;background:rgba(233,196,90,.12);border:1px solid var(--gold);border-radius:8px;padding:3px 6px;font-size:12px}
+.gp-pick input{width:56px;padding:2px 4px}
+.gp-pick i,.gp-pick i img{width:26px;height:26px}
 </style>
 </head>
 <body>
@@ -782,17 +793,42 @@ function openSet() {
 let giftTarget = null;
 function openGift(name) {
   giftTarget = name;
-  const opts = Object.entries(typeof itemDatabase !== 'undefined' ? itemDatabase : {}).sort((a, b) => a[1].name.localeCompare(b[1].name, 'hu')).map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)} (${esc(k)})</option>`).join('');
+  // v0.1.112: kereshető, képes tárgyválasztó
   const html = `<div class="card" style="margin-top:10px"><h3>🎁 Ajándék ${name ? esc(name) + ' részére' : 'MINDENKINEK'}</h3>
-    <div id="gift-items"></div>
-    <div class="row"><select id="gift-key" style="max-width:340px">${opts}</select><input id="gift-n" type="number" value="1" min="1" style="width:70px"><button class="btn ghost" onclick="giftAdd()">+ TÁRGY</button></div>
-    <div class="row"><div><label>Pénz (Ft)</label><input id="gift-money" type="number" step="100" value="0" style="width:110px"></div><div><label>XP</label><input id="gift-xp" type="number" value="0" style="width:110px"></div><div style="flex:1"><label>Üzenet (a játékos látja)</label><input id="gift-note" style="width:100%" placeholder="Pl.: Köszi a hibajelentést!"></div></div>
+    <div id="gift-items" class="gp-sel"></div>
+    <div class="row" style="align-items:center"><input id="gift-q" placeholder="Keresés: név vagy kulcs (pl. rádió, kötszer, ak47)" style="flex:1;min-width:200px" oninput="giftFind()">
+      <select id="gift-type" onchange="giftFind()"><option value="">minden fajta</option>${[...new Set(Object.values(itemDatabase).map(v => v.type).filter(Boolean))].sort().map(t => `<option>${esc(t)}</option>`).join('')}</select>
+      <label class="muted" style="display:flex;align-items:center;gap:4px">db <input id="gift-n" type="number" value="1" min="1" style="width:64px"></label></div>
+    <div id="gift-list" class="gp-grid"></div>
+    <div class="row"><div><label>Pénz (Ft)</label><input id="gift-money" type="number" step="100" value="0" style="width:110px"></div><div><label>XP</label><input id="gift-xp" type="number" value="0" style="width:110px"></div><div style="flex:1"><label>Üzenet (a játékos látja)</label><input id="gift-note" style="width:100%" maxlength="200" placeholder="Pl.: Köszi a hibajelentést!"></div></div>
     <div style="margin-top:8px"><button class="btn gold" onclick="giftSend()">KÜLDÉS</button> <button class="btn ghost" onclick="this.closest('.card').remove()">MÉGSE</button></div></div>`;
   window._gift = [];
   if (name) { $('p-extra').innerHTML = html; } else { $('drawer').innerHTML = `<div class="row"><h2>Ajándék mindenkinek</h2><span class="sp" style="flex:1"></span><button class="btn ghost" onclick="closeDrawer()">✕ BEZÁR</button></div><p class="muted">Kárpótlásnak vagy ünnepi meglepetésnek. Az offline játékosok a következő belépéskor látják a cuccot.</p>` + html; $('drawer').classList.remove('hidden'); }
+  giftFind(); renderGift(); setTimeout(() => { const q = $('gift-q'); if (q) q.focus(); }, 50);
 }
-function giftAdd() { window._gift.push({ key: $('gift-key').value, count: Number($('gift-n').value) || 1 }); renderGift(); }
-function renderGift() { $('gift-items').innerHTML = window._gift.map((g, i) => `<span class="pill gold">${esc(itemDatabase[g.key] ? itemDatabase[g.key].name : g.key)} ×${g.count} <a href="#" onclick="window._gift.splice(${i},1);renderGift();return false">✕</a></span>`).join(' '); }
+const gpFold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const gpIcon = (v) => v && v.img ? `<img src="/images/items/${esc(v.img)}.webp" alt="" loading="lazy" data-e="${esc(v.icon || '📦')}" onerror="this.outerHTML=this.dataset.e">` : `<span>${esc((v && v.icon) || '📦')}</span>`;
+function giftFind() {
+  const box = $('gift-list'); if (!box) return;
+  const q = gpFold($('gift-q').value.trim()), t = $('gift-type').value;
+  const words = q.split(/\s+/).filter(Boolean);
+  const all = Object.entries(itemDatabase).filter(([k, v]) => (!t || v.type === t) && words.every(w => gpFold(v.name).includes(w) || k.toLowerCase().includes(w)))
+    .sort((a, b) => a[1].name.localeCompare(b[1].name, 'hu'));
+  const shown = all.slice(0, 80);
+  box.innerHTML = shown.map(([k, v]) => `<button class="gp-it" title="${esc(v.name)} (${esc(k)})${v.desc ? '\n' + esc(v.desc) : ''}" onclick="giftAdd('${esc(k)}')"><i>${gpIcon(v)}</i><b>${esc(v.name)}</b><small>${esc(k)}</small></button>`).join('')
+    + (all.length > shown.length ? `<p class="muted" style="grid-column:1/-1">…és még ${all.length - shown.length} tárgy. Szűkítsd a keresést.</p>` : '') + (!all.length ? '<p class="muted" style="grid-column:1/-1">Nincs ilyen tárgy.</p>' : '');
+}
+function giftAdd(key) {
+  const n = Math.max(1, Number($('gift-n').value) || 1), cur = window._gift.find(g => g.key === key);
+  if (cur) cur.count += n; else window._gift.push({ key, count: n });
+  renderGift();
+}
+function renderGift() {
+  const el = $('gift-items'); if (!el) return;
+  el.innerHTML = window._gift.length ? window._gift.map((g, i) => { const v = itemDatabase[g.key] || {}; return `<span class="gp-pick"><i>${gpIcon(v)}</i>${esc(v.name || g.key)}
+    <input type="number" min="1" value="${g.count}" onchange="window._gift[${i}].count=Math.max(1,Number(this.value)||1)"><a href="#" onclick="window._gift.splice(${i},1);renderGift();return false">✕</a></span>`; }).join('')
+    : '<span class="muted">Még nincs kiválasztott tárgy. Keress lent, és kattints a tárgyra.</span>';
+}
 async function giftSend() {
   const body = { items: window._gift, money: U($('gift-money').value), xp: Number($('gift-xp').value) || 0, note: $('gift-note').value };
   if (giftTarget) await pAct('gift', body);
