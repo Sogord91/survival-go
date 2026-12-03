@@ -277,7 +277,7 @@ function setup(ctx) {
             let fx = {}, outcome = null, graze = null;
             const rr = await withPlayer(name, (p) => {
                 fx = Skills.fxOf(p);
-                const whistle = (p.inventory || []).some(s => s.key === 'rescue_whistle' && s.count > 0) || !!fx.fleeAlways;
+                const whistle = SurvivalStats.beltHas(p, 'rescue_whistle') || !!fx.fleeAlways; // v0.1.105: kiegészítőként
                 const chance = whistle ? 1 : Math.min(0.98, R.FLEE + CombatEngine.fatiguePenalty(p.fatigue || 0).flee + (fx.flee || 0) + (me === 'd' && f.refused ? R.FLEE_REFUSED_BONUS : 0));
                 outcome = random() < chance ? 'fled' : 'fail';
                 return { save: false };
@@ -442,6 +442,7 @@ function setup(ctx) {
         (p.inventory || []).forEach(s => items.push({ key: s.key, count: s.count, dur: s.dur, ...(s.exp ? { exp: s.exp } : {}), ...(s.kg ? { kg: s.kg } : {}) })); // a romlandóság és a hal súlya is megmarad (v0.1.55)
         Object.entries(p.equipment || {}).forEach(([slot, key]) => { if (key) items.push({ key, count: 1, dur: p.equipmentDur && p.equipmentDur[slot] }); });
         (Gunsmith.allAttachments(p)).forEach(key => items.push({ key, count: 1 })); p.mods = {};
+        SurvivalStats.beltList(p).forEach(s => items.push({ key: s.key, count: 1, dur: s.dur })); p.belt = []; // kiegészítők (v0.1.105)
         const money = p.money || 0;
         p.inventory = []; Object.keys(p.equipment || {}).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {}; p.money = 0;
         f.drop = { items, money, victim, killer };

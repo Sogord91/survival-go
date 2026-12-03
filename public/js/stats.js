@@ -127,6 +127,7 @@
             const item = equipment[slot] && itemDatabase[equipment[slot]];
             if (item) total += num(item.weight, 0);
         });
+        beltList(player).forEach(sl => { const it = itemDatabase[sl.key]; if (it) total += num(it.weight, 0); }); // kiegészítők (v0.1.105)
         // fegyverkiegészítők súlya, könnyített tus / polimer tok (v0.1.100)
         const GS = (typeof window !== 'undefined' && window.SurvivalGunsmith) || (typeof require === 'function' ? require('./gunsmith') : null);
         if (GS) GS.SLOTS.forEach(sl => { total += GS.extraWeight(player, sl, itemDatabase); });
@@ -154,9 +155,16 @@
     function cashParts(player, itemDatabase) { return parts(num(player && player.money, 0) - walletMoney(player, itemDatabase)); }
     function walletParts(player, itemDatabase) { return parts(walletMoney(player, itemDatabase)); }
     function cashWeight(player, itemDatabase) { return cashParts(player, itemDatabase).concat(walletParts(player, itemDatabase)).reduce((w, [v, n]) => w + (CASH_KG[v] || 0.001) * n, 0); }
+    // KIEGÉSZÍTŐK (v0.1.105): a karakterre csatolt, nálad lévő hasznos tárgyak. Csak innen hatnak, és nem foglalnak helyet a hátizsákban.
+    const BELT_SIZE = 6;
+    const BELT_KEYS = ['field_radio', 'walkie_talkie', 'binoculars', 'pocket_compass', 'topo_map', 'rescue_whistle', 'sleeping_bag', 'thermos',
+        'ladle_spoon', 'cutlery_set', 'tin_mug', 'lockpick', 'chimney_sweep', 'rabbit_foot', 'zx_patko'];
+    function isBeltItem(key, item) { return BELT_KEYS.includes(key) || !!(item && item.wallet); }
+    function beltList(player) { return Array.isArray(player && player.belt) ? player.belt.filter(s => s && typeof s.key === 'string') : []; }
+    function beltHas(player, key) { return beltList(player).some(s => s.key === key); }
     function walletOf(player, itemDatabase) {
         let best = null;
-        (Array.isArray(player && player.inventory) ? player.inventory : []).forEach(s => {
+        beltList(player).forEach(s => {
             const it = s && itemDatabase[s.key];
             if (it && it.wallet && (!best || num(it.wallet.slots, 0) > num(best.wallet.slots, 0))) best = it;
         });
@@ -288,6 +296,7 @@
 
     const api = { SETS, SET_TEXT, foodBuff, herbBuff, buffSum, ADDICT, addictionPts, addictionLevel, addictionPenalty,
         BASE, EQUIPMENT_SLOTS, HP_PER_LEVEL, OVERWEIGHT_FACTOR, OVERWEIGHT_HARD_CAP, EFFECT_KEYS,
+        BELT_SIZE, BELT_KEYS, isBeltItem, beltList, beltHas,
         num, collectBonuses, carriedWeight, slotWeight, cashParts, walletParts, walletMoney, cashWeight, cashSlots, walletOf, usedSlots, CASH_KG, TRAIN, trainingKg, trainGain, computeStats, overweightMultiplier,
         isConsumable, isEquippable, equipSlot, applyEffects, findUsableLight,
         equipmentDur, isBroken

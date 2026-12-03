@@ -414,7 +414,7 @@ function flee(p, combat, itemDatabase, random) {
     random = random || Math.random;
     // Mentősíp a leltárban: a sípszóra a támadó megtorpan, a menekülés mindig sikerül
     const fx = Skills.fxOf(p);
-    const whistle = (Array.isArray(p.inventory) && p.inventory.some(s => s.key === 'rescue_whistle' && s.count > 0)) || !!fx.fleeAlways;
+    const whistle = SurvivalStats.beltHas(p, 'rescue_whistle') || !!fx.fleeAlways; // v0.1.105: kiegészítőként
     const chance = whistle ? 1 : Math.min(1, RULES.FLEE_CHANCE + (SurvivalStats.buffSum(p, 'nofatigue') > 0 ? 0 : fatiguePenalty(p.fatigue || 0).flee) + (fx.flee || 0) + Gunsmith.fleeBonus(p));
     if (whistle || random() < chance) return { events: [{ actor: 'player', type: 'flee', chance, whistle }], outcome: 'fled' };
     const events = [{ actor: 'player', type: 'flee_fail', chance }];

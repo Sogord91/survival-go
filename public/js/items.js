@@ -1134,6 +1134,14 @@ if (typeof window !== 'undefined') {
     }
 }
 
+// KIEGÉSZÍTŐK (v0.1.105): ezek a tárgyak csak a karakterre téve hatnak (6 hely), a leírásuk is ezt mondja
+['field_radio', 'walkie_talkie', 'binoculars', 'pocket_compass', 'topo_map', 'rescue_whistle', 'sleeping_bag', 'thermos', 'ladle_spoon', 'cutlery_set', 'tin_mug',
+    'lockpick', 'chimney_sweep', 'rabbit_foot', 'zx_patko', 'wallet_cloth', 'wallet_leather'].forEach(k => {
+    const it = itemDatabase[k]; if (!it || !it.desc) return;
+    if (/ha nálad van/i.test(it.desc)) it.desc = it.desc.replace(/ha nálad van[,:]?\s*/i, (m) => (it.desc.indexOf(m) === 0 ? 'Kiegészítőként a karakteren: ' : 'kiegészítőként a karakteren: '));
+    else it.desc += ' (Kiegészítőként a karakterre kell tenni.)';
+});
+
 // Szerver (Node.js) támogatás
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = itemDatabase;

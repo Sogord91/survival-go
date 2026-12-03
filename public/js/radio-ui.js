@@ -4,7 +4,7 @@ let radioCh = 1, radioList = [], radioMore = false, radioBusy = false, radioUnre
 try { radioCh = Math.max(1, Math.min(40, Number(localStorage.getItem('sg-radio-ch')) || 1)); } catch (e) { /* */ }
 const rE = (s) => (typeof escapeAttr === 'function' ? escapeAttr(String(s)) : String(s));
 const rJ = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-const radioHas = () => !!(player && Array.isArray(player.inventory) && player.inventory.some(s => s && s.key === 'field_radio'));
+const radioHas = () => !!(player && window.SurvivalStats && SurvivalStats.beltHas(player, 'field_radio')); // v0.1.105: kiegészítőként
 const radioOpen = () => { const m = document.getElementById('radio-modal'); return m && !m.classList.contains('hidden'); };
 const pad2 = (n) => String(n).padStart(2, '0');
 

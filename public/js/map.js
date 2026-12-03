@@ -437,8 +437,8 @@ function refreshMapMarkers() {
 
         let obj = markerById.get(bData.id);
         if (!obj) {
-            const marker = L.marker([bData.lat, bData.lng], { icon: buildingMarkerIcon(bData, state) }).addTo(map);
-            obj = { id: bData.id, lat: bData.lat, lng: bData.lng, bounds: bData.bounds, name: bData.name, type: bData.type, looted: locked, state, lockedUntil: bData.lockedUntil, marker };
+            const marker = L.marker([bData.lat, bData.lng], { icon: buildingMarkerIcon(bData, state), zIndexOffset: isServiceSpot(bData) ? 300 : 0 }).addTo(map); // a kereskedő / bank / kórház a csoportok fölött
+            obj = { id: bData.id, lat: bData.lat, lng: bData.lng, bounds: bData.bounds, name: bData.name, type: bData.type, trader: !!bData.trader, looted: locked, state, lockedUntil: bData.lockedUntil, marker };
             marker.on('click', () => { if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return; interactWithBuilding(obj); });
             // bank és kereskedő körül biztonságos zóna: zöld szaggatott kör (v0.1.67)
             if (SurvivalBuildings.isBank(bData.type) || SurvivalBuildings.traderAt(bData)) {
@@ -478,7 +478,9 @@ function refreshMapMarkers() {
 // ---------- CSOPORTOSÍTÁS (v0.1.95): az egymásra lógó épületjelölők egy körbe olvadnak, rajta a darabszám ----------
 // A kör szeletei a bent lévő helyek színcsaládjai. Koppintásra lista nyílik, onnan választod ki az épületet.
 let clusterLayer = null, clusterTimer = null;
-function clusterable(o) { return o.visible !== false && o.type !== 'Partnerhely' && (o.state === 'free' || o.state === 'locked'); }
+// v0.1.102: a szolgáltató helyek (kereskedő, bank, kórház) soha nem bújnak el egy csoportban: mindig külön látszanak
+function isServiceSpot(o) { return SurvivalBuildings.isBank(o.type) || SurvivalBuildings.traderAt(o) || SurvivalBuildings.isHospital(o.type); }
+function clusterable(o) { return o.visible !== false && o.type !== 'Partnerhely' && (o.state === 'free' || o.state === 'locked') && !isServiceSpot(o); }
 function showBuildingMarker(o, on) {
     if (o.visible === false) return;
     const has = map.hasLayer(o.marker);

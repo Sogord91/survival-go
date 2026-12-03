@@ -2,6 +2,24 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.105', date: '2026-12-04', title: 'Kiegészítők a karakteren', items: [
+            'Új: 6 kiegészítő hely a karakteren (Karakter és felszerelés ablak, a figura jobb oldalán). Ide teheted a hasznos tárgyakat: rádió, adó-vevő, távcső, iránytű, térkép, mentősíp, hálózsák, termosz, merőkanál, evőeszköz, bádogbögre, álkulcs, szerencsetárgyak és a pénztárca.',
+            'Ezek mostantól csak kiegészítőként hatnak, viszont nem foglalnak helyet a hátizsákban. Koppints a tárgyra a hátizsákban, és válaszd a „Kiegészítőnek” gombot; levenni a kiegészítőre koppintva tudod.',
+            'Ami eddig nálad volt, azt a játék magától áttette a kiegészítő helyekre (legfeljebb 6-ot), így senki nem veszít el semmit.'
+        ] },
+        { v: '0.1.104', date: '2026-12-04', title: 'Zene és hangok', items: [
+            'Hangja lett a Zónának: lágy alapzene, harcban feszült zene. Mellette néha egy-egy utcai hang: széllökés, nyikorgó kapu, lobogó ponyva, fémes csörrenés, varjú, távoli kutyaugatás, éjjel bagoly, viharban mennydörgés.',
+            'Ami a térképeden van, a saját hangján szólal meg időnként: a malac és a vaddisznó röfög, a tyúk kotkodácsol, a liba gágog, a kecske mekeg, a tehén bőg, az őz riaszt, a róka vonyít, a fácán kakatol, a mutáns kopó vicsorog, a mutáns morog, a kutyafalka ugat, a bandita fütyül. Minél közelebb van, annál hangosabb, és abból az irányból hallod. Hamarosan a többi szörny is hangot kap.',
+            'Séta közben hallod a lépteidet: hóban ropognak, esőben cuppognak. Az eső és a hó a valódi időjárást követi. Új hang van a zsákmányra és a barkácsolásra.',
+            'Menü → Hangok és zene: a zene, az utca és állatok hangjai, és az effektek külön állíthatók vagy kikapcsolhatók. A hang az első érintésre indul.'
+        ] },
+        { v: '0.1.103', date: '2026-12-04', title: 'Kóborló ellenségek a térképen', items: [
+            'Ellenségek kóborolnak a környékeden, a portréjuk jelzi őket a térképen (csak te látod őket). Koppints rá, ha elég közel vagy: közelharci fegyverrel 30 m, lőfegyverrel 75 m. Legyőzésükért több XP jár, és gyakran van náluk valami.',
+            'A piros keretes vérszomjas: ha 30 m-en belülre mész, ő támad rád. Éjjel többen vannak, és vérszomjasabbak. Bank, kereskedő és a menedéked mellett, valamint a 3. szint alatt nem támadnak rád.'
+        ] },
+        { v: '0.1.102', date: '2026-12-04', title: 'Kereskedők a térképen', items: [
+            'A kereskedők, bankok és kórházak a térképen soha nem bújnak el a csoportosított jelölők között: mindig külön látszanak, a többi hely fölött.'
+        ] },
         { v: '0.1.101', date: '2026-12-04', title: 'Hiányzol a Zónából, Toborzóhét', items: [
             'Aki legalább 5 napja nem járt a Zónában, visszatéréskor csomagot kap (láda, kötszer, víz, étel, készpénz; két hétnél hosszabb távollét után egy Fegyveres Láda is), és egy ablakban látja, mi minden jött a játékba, amióta utoljára itt járt.',
             'Toborzóhét december 5-től 14-ig: minden sikeres meghívásért dupla XP és pénz jár, mindkettőtöknek, a Téli Láda mellé.'

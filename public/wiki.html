@@ -361,6 +361,15 @@ const GUIDES = [
     <p>XP (15 + 10 × az ellenfél szintje), pénz, ${pct(W.combat.DROP_CHANCE)} eséllyel egy tárgy az ellenféltől, és az épület átkutatása. A harc +${R().fatigueCombat}% fáradtság.</p>
     <p>Az ellenfelek listája: <a href="#/ellenfelek">Ellenfelek</a>.</p>
     <div class="box tip">💡 A felszerelés kopik a harcban. A tönkrement felszerelés rajtad marad, de nem ad bónuszt – <a href="#/oldal/felszereles">javítsd meg</a> időben!</div>` },
+  { slug: 'koborlok', title: 'Kóborló ellenségek', group: 'Útmutatók', render: () => `<h1>Kóborló ellenségek</h1>
+    <p class="lead">Nem csak az épületekben leselkedik veszély: az utcákon is kóborolnak ellenségek. A térképen a portréjuk jelzi őket, és csak te látod őket.</p>
+    <ul><li><b>Megtámadás:</b> koppints rá, ha elég közel vagy: közelharci fegyverrel 30 m, lőfegyverrel vagy íjjal 75 m.</li>
+    <li><b>Jutalom:</b> 25%-kal több XP, mint egy épületben, és 70% eséllyel van nála valami. Épület nincs, így nincs mit átkutatni.</li>
+    <li><b>Vérszomjasak (piros keret):</b> ha 30 m-en belülre mész, ők támadnak rád. Kerüld ki őket, vagy készülj fel. Két rajtaütés között legalább 5 perc telik el.</li>
+    <li><b>Éjjel</b> többen vannak (3 a 2 helyett), és többségük vérszomjas.</li>
+    <li><b>Biztonság:</b> bank, kereskedő és a menedéked mellett, valamint a 3. szint alatt nem támadnak rád.</li>
+    <li>Ha nem bántod őket, fél óra körül továbbállnak, és máshol bukkan fel új.</li></ul>
+    <p>Az ellenség ereje a te erődhöz igazodik, ugyanúgy, mint az épületekben.</p>` },
   { slug: 'vadaszat', title: 'Vadászat és horgászat', group: 'Útmutatók', render: () => {
     const H = window.SurvivalHunting, list = (f) => `<div class="grid">${Object.entries(ITEMS).filter(([k, it]) => f(it, k)).map(([k, it]) => card(k, it, '')).join('')}</div>`;
     return `<h1>Vadászat és horgászat</h1>
