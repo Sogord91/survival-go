@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.110', date: '2026-12-04', title: 'Szereplők és megbízások', items: [
+            'Új: a Zónában túlélők adnak munkát. Hordós Vendel a kocsmákban, Fehérholló Irma doktornő a kórházakban és gyógyszertárakban, Vasmarok Tódor a kereskedőknél, Csendes Ambrus, az öreg vadász a tanyákon és piacokon, Harangos Szilvánusz atya a templomokban. Koppints a helyre, és válaszd a nevüket a körmenüben.',
+            'Vándorok is felbukkannak a közeledben (sárga keretes portré a térképen): Szélfútta Kincső, Rozsdaszív Barnabás és a titokzatos Hamuvándor. Menj oda hozzájuk, segítséget kérnek.',
+            'Minden szereplőnek saját története van: tárgyakat kérnek, harcra, vadászatra, sétára vagy messzi szállításra küldenek, és jól fizetnek érte, néha ritka holmival. A folyamatban lévő megbízásokat a Küldetés gomb alatt látod.'
+        ] },
         { v: '0.1.108', date: '2026-12-04', title: 'Deszka a házakból is', items: [
             'Új: házakban, irodákban és kocsmákban törött széket és szétesett szekrényt, boltokban, garázsokban és raktárakban raklapot találhatsz. Kalapáccsal vagy feszítővassal szétszedve (Barkácsolás → Szétszerelés) deszka, szög, a szekrényből rétegelt lemez, a raklapból gerenda is lesz.',
             'Így a menedékhez akkor is juthatsz deszkához, ha nincs barkácsáruház vagy raktár a közeledben.'

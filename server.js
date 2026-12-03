@@ -49,6 +49,7 @@ let qrHooks = null;              // QR-matricák (qrstickers.js, v0.1.24)
 let partnerHooks = null;         // partnerhelyek (partners.js, v0.1.51)
 let pvpHooks = null;
 let marketHooks = null;
+let npcHooks = null;           // NPC-k és megbízásaik (npcs-server.js, v0.1.110)
 let servicesHooks = null;        // pénzes szolgáltatások, rejtekhelyek (services.js, v0.1.60)          // BANK, KERESKEDŐ, CSERE (market.js, v0.1.53)             // TÁMADÁS / PvP (pvp.js, v0.1.26)
 let premiumHooks = null;         // a fájl végén áll össze (Premium.setup)
 const SurvivalShelter = require('./public/js/shelter'); // menedék: építmények, raktár (v0.1.12)
@@ -186,6 +187,7 @@ const userSchema = new mongoose.Schema({
         lifeStartedAt: { type: Number, default: null },                   // a mostani túlélő mikor indult (a leghosszabb élethez)
         quickbar: { type: Array, default: [] },                           // gyorssáv: 3 kitűzött fogyasztható tárgy kulcsa (vagy null)
         tutorial: { type: mongoose.Schema.Types.Mixed, default: null },   // Első lépések: { introSeen, done: { lépés: időpont }, finalClaimed }
+        npc: { type: mongoose.Schema.Types.Mixed, default: null },        // NPC-megbízások (v0.1.110): { a, story, rep, rc }
         shelterQuest: { type: mongoose.Schema.Types.Mixed, default: null }, // Saját menedék küldetéssor: { start, step, lootBase, ready, skip } (v0.1.91)
         rescue: { type: Array, default: [] },
         avatarChanges: { type: Number, default: 0 },
@@ -647,6 +649,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         comebackAt: Math.max(0, num(p.comebackAt, 0)),
         drugDay: p.drugDay && typeof p.drugDay === 'object' && typeof p.drugDay.day === 'string' ? { day: p.drugDay.day, n: clamp(Math.floor(num(p.drugDay.n, 0)), 0, 20) } : null,
         herbQuest: normalizeChainState(p.herbQuest),
+        npc: npcHooks ? npcHooks.normalize(p.npc) : (p.npc && typeof p.npc === 'object' ? p.npc : null),
         daily: normalizeDaily(p.daily),
         quests: normalizeQuests(p.quests),
         season: normalizeSeason(p.season),
@@ -1023,6 +1026,7 @@ function questEvent(p, username, kind, data, winter) {
     const d = { ...(data || {}) };
     if (kind === 'loot' || kind === 'tree') d.home = SurvivalQuests.homeOf(q, p.shelter);
     const r = SurvivalQuests.event(q, kind, d, Date.now());
+    try { if (npcHooks) npcHooks.onEvent(p, username, kind, data); } catch (err) { console.error('NPC esemény hiba:', err); } // NPC-megbízások (v0.1.110)
     let levels = 0;
     if (r.newCell) seasonAdd(p, 'cells', 1);
     if (r.completed.length) seasonAdd(p, 'quests', r.completed.length);
@@ -2554,7 +2558,8 @@ io.on('connection', (socket) => {
     if (partnerHooks) partnerHooks.attach(socket); // partnerhelyek és kuponok (v0.1.51)
     if (pvpHooks) pvpHooks.attach(socket); // támadás, zsákok (v0.1.26)
     if (marketHooks) marketHooks.attach(socket, username); // bank, kereskedő, csere (v0.1.53)
-    if (servicesHooks) servicesHooks.attach(socket, username); // szolgáltatások, rejtekhely (v0.1.60)
+    if (servicesHooks) servicesHooks.attach(socket, username);
+    if (npcHooks) npcHooks.attach(socket, username); // NPC-k (v0.1.110) // szolgáltatások, rejtekhely (v0.1.60)
 
     // Egy fiókhoz egyszerre egy munkamenet tartozhat: az újabb kapcsolat kidobja a régit.
     // A játékos a csatlakozás pillanatától online, így minden válasz és státuszfrissítés eljut hozzá;
@@ -3855,14 +3860,14 @@ io.on('connection', (socket) => {
                 bumpStat(p, 'combatsWon');
                 bumpStat(p, 'animalsHunted');
                 markTutorial(p, 'combat');
-                questEvent(p, username, 'win', null, qFlags());
+                questEvent(p, username, 'win', { enemy: combat.enemy.key, animal: true }, qFlags());
                 const enemyKey = combat.enemy.key;
                 p.stats.kills[enemyKey] = (p.stats.kills[enemyKey] || 0) + 1;
                 addFatigue(p, config.FATIGUE_COMBAT);
                 const reward = Combat.rewards(combat);
                 reward.xp = Math.round(reward.xp * (1 + (skillFx(p).wildXp || 0))); // A vadon ura
                 const levels = grantXp(p, reward.xp);
-                questEvent(p, username, 'hunt', null, qFlags());
+                questEvent(p, username, 'hunt', { enemy: combat.enemy.key }, qFlags());
                 const carcass = (SurvivalHunting.ANIMALS[enemyKey] || {}).carcass;
                 let msg = `Elejtetted: ${combat.enemy.name}! +${reward.xp} XP.`;
                 if (carcass && itemDatabase[carcass]) {
@@ -3877,7 +3882,7 @@ io.on('connection', (socket) => {
                 bumpStat(p, 'combatsWon');
                 bumpStat(p, 'killsTotal');
                 markTutorial(p, 'combat');
-                questEvent(p, username, 'win', null, qFlags());
+                questEvent(p, username, 'win', { enemy: combat.enemy.key }, qFlags());
                 const enemyKey = combat.enemy.key;
                 p.stats.kills[enemyKey] = (p.stats.kills[enemyKey] || 0) + 1;
                 addFatigue(p, config.FATIGUE_COMBAT);
@@ -3911,7 +3916,7 @@ io.on('connection', (socket) => {
                 bumpStat(p, 'combatsWon');
                 bumpStat(p, 'killsTotal');
                 markTutorial(p, 'combat');
-                questEvent(p, username, 'win', null, qFlags());
+                questEvent(p, username, 'win', { enemy: combat.enemy.key }, qFlags());
                 try { // a győzelem után átkutatott épület is számít
                     const b = await getBuilding(combat.buildingId);
                     if (b) questEvent(p, username, 'loot', { lat: b.lat, lng: b.lng, type: b.type }, qFlags());
@@ -5499,6 +5504,12 @@ servicesHooks = require('./services').setup({
     teamPrice
 });
 if (process.env.SG_TEST) global.__servicesHooks = servicesHooks;
+npcHooks = require('./npcs-server').setup({ // NPC-k és megbízásaik (v0.1.110)
+    withPlayer, getBuilding, activePlayers, itemDatabase, SurvivalBuildings, sendPlayerState, countItem, removeItem, addItem, giveItem, grantXp, queueNotice, distanceMeters,
+    capacityMessages: CAPACITY_MESSAGES, positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000, streetPointsAround, offsetPoint,
+    log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } }
+});
+if (process.env.SG_TEST) global.__npcHooks = npcHooks;
 
 // Nyilvános fa-lista (bejelentkezés nélkül, megosztható): a stáb díszei nem számítanak bele
 app.get('/api/public/trees', async (req, res) => {

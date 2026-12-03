@@ -1,0 +1,140 @@
+// npcs-ui.js – NPC-K (v0.1.110): beszélgetőablak, vándorok a térképen, megbízások a Küldetés ablakban.
+// Az állandó szereplők a helyükhöz tartozó épületre koppintva érhetők el (körmenü), a vándorok a térképen látszanak.
+(function () {
+    const N = () => window.SurvivalNpcs;
+    const E = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const iname = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] ? itemDatabase[k].name : k);
+    const st = () => (player && player.npc) || { a: {}, story: {}, rep: {}, rc: {} };
+    const portrait = (k, cls) => `<img class="${cls}" src="/images/npcs/${k}.webp" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} emo',textContent:'${N().NPCS[k].icon}'}))">`;
+    let cur = null; // { npc, where: { buildingId } | { wid } }
+
+    // ugyanaz, mint a szerveren (offerFor)
+    function offerFor(k) {
+        const S = st(), story = N().STORY[k] || [], si = (S.story && S.story[k]) || 0;
+        if (S.a && S.a[k]) return null;
+        if (si < story.length) return (player.level || 1) >= (story[si].lvl || 1) ? { ref: { r: 0, i: si } } : { lvl: story[si].lvl };
+        const rep = N().REPEAT[k] || [];
+        if (!rep.length) return null;
+        const at = (S.rep && S.rep[k]) || 0;
+        if (Date.now() < at) return { wait: at - Date.now() };
+        return { ref: { r: 1, i: ((S.rc && S.rc[k]) || 0) % rep.length } };
+    }
+    const cnt = (k) => (player.inventory || []).reduce((n, s) => n + (s.key === k ? s.count : 0), 0);
+    const hrs = (ms) => { const h = Math.ceil(ms / 3600000); return h <= 1 ? 'egy óra múlva' : `${h} óra múlva`; };
+
+    function rewardHtml(q) {
+        const R = q.reward || {}, parts = [];
+        if (R.xp) parts.push(`+${R.xp} XP`);
+        if (R.money) parts.push(window.SurvivalMoney ? SurvivalMoney.ftx(R.money) : R.money * 100 + ' Ft');
+        Object.entries(R.items || {}).forEach(([k, n]) => parts.push(`${n > 1 ? n + ' ' : ''}${iname(k)}`));
+        return `<div class="npc-rw"><b>JUTALOM</b> ${E(parts.join(' · '))}</div>`;
+    }
+    function stepsHtml(k, q, a) {
+        return q.steps.map((s, i) => {
+            const done = a && i < a.s, now = a && i === a.s;
+            let extra = '';
+            if (now && s.t === 'ev') { const p = Math.min(s.n, a.n || 0); extra = `<div class="npc-bar"><i style="width:${Math.round(p / s.n * 100)}%"></i><span>${s.kind === 'move' ? `${(p / 1000).toFixed(1)} / ${(s.n / 1000).toFixed(1)} km` : `${p} / ${s.n}`}</span></div>`; }
+            if (now && s.t === 'bring') extra = `<div class="npc-have">${Object.entries(s.items).map(([key, n]) => `<span class="${cnt(key) >= n ? 'ok' : ''}">${E(iname(key))}: ${Math.min(n, cnt(key))} / ${n}</span>`).join('')}</div>`;
+            return `<div class="npc-st${done ? ' done' : ''}${now ? ' now' : ''}"><span>${done ? '✓' : i + 1}</span><div>${E(N().stepText(s, iname))}${extra}</div></div>`;
+        }).join('');
+    }
+
+    function render() {
+        if (!cur || !N()) return;
+        const k = cur.npc, n = N().NPCS[k], S = st(), a = S.a && S.a[k];
+        let say = n.hello, body = '', btns = '';
+        const go = (ev, label, cls) => `<button class="npc-btn ${cls || ''}" onclick="npcSend('${ev}')">${label}</button>`;
+        if (a) {
+            const q = N().questOf(k, a), step = q.steps[a.s], ready = a.s >= q.steps.length;
+            say = ready ? `Na? Megcsináltad, amit kértem? (${q.title})` : step.t === 'bring' ? q.say : step.t === 'visit' ? `Még mindig itt vagy? Indulj, ${E(N().NPCS[step.npc].place)} keresd.` : 'Szólj, ha végeztél. A Zóna nem vár.';
+            body = `<div class="npc-qt">${E(q.title)}</div>${stepsHtml(k, q, a)}${rewardHtml(q)}`;
+            if (ready) btns += go('npc_turnin', 'Átveszem a jutalmat', 'main');
+            else if (step.t === 'bring') btns += go('npc_turnin', 'Átadom', 'main');
+            btns += go('npc_abandon', 'Feladom', 'ghost');
+        } else {
+            const off = offerFor(k);
+            if (off && off.ref) {
+                const q = N().questOf(k, off.ref);
+                say = q.say;
+                body = `<div class="npc-qt">${E(q.title)}${off.ref.r ? ' <small>(ismétlődő)</small>' : ''}</div>${stepsHtml(k, q, null)}${rewardHtml(q)}`;
+                btns += go('npc_accept', 'Elvállalom', 'main');
+            } else if (off && off.lvl) say = `${n.hello} ...Bár te még elég zöldfülűnek tűnsz. Gyere vissza, ha megedződtél. (${off.lvl}. szinttől)`;
+            else if (off && off.wait) say = `Most nincs több dolgom neked. Gyere vissza ${hrs(off.wait)}.`;
+            else say = n.wander ? 'Köszönök mindent. Talán még összefutunk.' : 'Most nincs dolgom neked.';
+        }
+        // máshonnan ide küldött megbízások
+        const here = Object.entries(S.a || {}).filter(([kk, aa]) => { const q = N().questOf(kk, aa), s = q && q.steps[aa.s]; return s && s.t === 'visit' && s.npc === k; });
+        const sent = here.length ? `<div class="npc-note">Ide küldtek: ${here.map(([kk, aa]) => E(N().questOf(kk, aa).title)).join(', ')}. Ha elég messze vagy onnan, ahol a megbízást kaptad, ez a lépés kész.</div>` : '';
+        let m = document.getElementById('npc-modal');
+        if (!m) { m = document.createElement('div'); m.id = 'npc-modal'; m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3500]'; document.body.appendChild(m); }
+        m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-4 shadow-2xl clipped-panel border-amber-500/70 npc-box">
+            <div class="npc-head">${portrait(k, 'npc-pic')}<div><div class="npc-name">${E(n.name)}</div><div class="npc-role">${E(n.role)}</div></div><button class="npc-x" onclick="npcClose()">✕</button></div>
+            <div class="npc-say">${E(say)}</div>${sent}${body}
+            <div class="npc-btns">${btns}${go('', 'Viszlát', 'ghost').replace("npcSend('')", 'npcClose()')}</div></div>`;
+        m.classList.remove('hidden');
+    }
+    window.npcOpen = function (k, where) {
+        if (!N() || !N().NPCS[k]) return;
+        cur = { npc: k, where: where || {} };
+        render();
+        socket.emit('npc_talk', Object.assign({ npc: k }, cur.where));
+    };
+    window.npcClose = function () { cur = null; const m = document.getElementById('npc-modal'); if (m) m.classList.add('hidden'); };
+    window.npcSend = function (ev) { if (cur) socket.emit(ev, Object.assign({ npc: cur.npc }, cur.where)); };
+    socket.on('npc_result', (d) => {
+        if (!d) return;
+        const msg = d.error || d.message;
+        if (msg) { if (typeof logMessage === 'function') logMessage((d.error ? '⚠️ ' : '💬 ') + msg); if (typeof showToast === 'function') showToast(msg); }
+        if (d.success && typeof playSound === 'function') playSound('craft');
+        setTimeout(render, 60);
+    });
+
+    // körmenü: az épületnél álló szereplők
+    window.npcActionsFor = function (b) {
+        if (!N()) return [];
+        return N().npcsAt(b, (x) => SurvivalBuildings.traderAt(x)).map(k => {
+            const a = st().a && st().a[k], off = !a && offerFor(k);
+            const mark = a ? (N().questOf(k, a) && a.s >= N().questOf(k, a).steps.length ? ' ✓' : '') : (off && off.ref ? ' !' : '');
+            return { ic: N().NPCS[k].icon, t: N().NPCS[k].name.split(' ').pop() + mark, js: `npcOpen('${k}',{buildingId:window.__actB.id})` };
+        });
+    };
+
+    // ---------- vándorok a térképen ----------
+    let wand = null, wandMk = null;
+    function wTick() { if (typeof socket === 'undefined' || !socket || !player || player.dead) return; socket.emit('wanderers_near'); }
+    setTimeout(() => { wTick(); setInterval(wTick, 30000); }, 12000);
+    socket.on('wanderers_data', (d) => {
+        const w = d && d.w;
+        if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+        if (wandMk && (!w || !wand || wand.id !== w.id)) { map.removeLayer(wandMk); wandMk = null; }
+        wand = w;
+        if (!w || wandMk) return;
+        const n = N() && N().NPCS[w.npc]; if (!n) return;
+        wandMk = L.marker([w.lat, w.lng], { icon: L.divIcon({ className: 'custom-icon', html: `<div class="sg-npc-mk"><span class="sg-npc-in">${portrait(w.npc, 'sg-npc-img')}</span><b>!</b></div>`, iconSize: [44, 44], iconAnchor: [22, 22] }), zIndexOffset: 470 }).addTo(map);
+        wandMk.on('click', tapWanderer);
+        if (typeof huntHint === 'function') huntHint('npc', 'VÁNDOROK', ['Időnként egy vándor bukkan fel a közeledben (a sárga keretes portré). Csak te látod.',
+            'Menj oda hozzá (45 m-en belülre), és koppints rá: segítséget kér, és cserébe jutalmat ad. Egy ideig vár rád, aztán továbbáll.',
+            'Állandó szereplőket is találsz: a kocsmákban, a kórházakban és gyógyszertárakban, a kereskedőknél, a tanyákon és piacokon, és a templomokban. Koppints a helyre, és válaszd a nevüket.']);
+    });
+    function tapWanderer() {
+        if (!wand) return;
+        const n = N().NPCS[wand.npc];
+        const here = typeof playerMarker !== 'undefined' && playerMarker ? playerMarker.getLatLng() : null;
+        const dist = here ? Math.round(SurvivalBuildings.haversine(here.lat, here.lng, wand.lat, wand.lng)) : null;
+        if (dist !== null && dist > N().RANGE + 10) { if (typeof showToast === 'function') showToast(`${n.name} ${dist} m-re van. Menj közelebb (${N().RANGE} m)!`); return; }
+        npcOpen(wand.npc, { wid: wand.id });
+    }
+
+    // ---------- Küldetés ablak: folyamatban lévő megbízások ----------
+    window.npcQuestsHtml = function () {
+        if (!N() || !player) return '';
+        const list = Object.entries(st().a || {}).map(([k, a]) => ({ k, a, q: N().questOf(k, a) })).filter(x => x.q);
+        if (!list.length) return '';
+        return `<div class="sg-q-head"><span>MEGBÍZÁSOK</span><span>${list.length}</span></div>` + list.map(({ k, a, q }) => {
+            const n = N().NPCS[k], ready = a.s >= q.steps.length;
+            const where = ready ? (n.wander ? '' : `Kész! Menj vissza ${n.to} (${n.place}) a jutalomért.`) : '';
+            return `<div class="npc-ql">${portrait(k, 'npc-qpic')}<div style="flex:1;min-width:0"><div class="sg-q-t">${E(q.title)} <small class="npc-qn">· ${E(n.name)}</small></div>
+                ${ready ? `<div class="sg-q-h">${E(where)}</div>` : stepsHtml(k, q, a)}</div></div>`;
+        }).join('') + '<div style="height:12px"></div>';
+    };
+})();

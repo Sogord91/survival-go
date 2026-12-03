@@ -90,6 +90,7 @@ ol li, ul li { margin: 4px 0; }
 <script src="/js/books.js"></script>
 <script src="/js/gunsmith.js"></script>
 <script src="/js/items.js"></script>
+<script src="/js/npcs.js"></script>
 <script src="/js/recipes.js"></script>
 <script src="/js/stats.js"></script>
 <script src="/js/buildings.js"></script>
@@ -361,6 +362,21 @@ const GUIDES = [
     <p>XP (15 + 10 × az ellenfél szintje), pénz, ${pct(W.combat.DROP_CHANCE)} eséllyel egy tárgy az ellenféltől, és az épület átkutatása. A harc +${R().fatigueCombat}% fáradtság.</p>
     <p>Az ellenfelek listája: <a href="#/ellenfelek">Ellenfelek</a>.</p>
     <div class="box tip">💡 A felszerelés kopik a harcban. A tönkrement felszerelés rajtad marad, de nem ad bónuszt – <a href="#/oldal/felszereles">javítsd meg</a> időben!</div>` },
+  { slug: 'npc', title: 'Szereplők és megbízások', group: 'Útmutatók', render: () => { const S = window.SurvivalNpcs, I = (k) => (itemDatabase[k] ? itemDatabase[k].name : k);
+    const row = (k) => { const n = S.NPCS[k], st = S.STORY[k] || [];
+      return `<tr><td><b>${n.name}</b><br><small class="muted">${n.role}${n.wander ? ' · vándor' : ' · ' + n.place}</small></td><td>${st.map(q => `${q.title}${q.lvl > 1 ? ` <small class="muted">(${q.lvl}. szinttől)</small>` : ''}`).join('<br>')}${(S.REPEAT[k] || []).length ? '<br><small class="muted">utána ismétlődő megbízások</small>' : ''}</td></tr>`; };
+    return `<h1>Szereplők és megbízások</h1>
+    <p class="lead">A Zónában nem csak ellenségek vannak. Néhány túlélő munkát ad, és jól megfizeti.</p>
+    <h2>Hol találod őket?</h2>
+    <ul><li><b>Állandó szereplők:</b> minden hozzájuk illő helyen ott vannak. Koppints a helyre, és a körmenüben válaszd a nevüket. A <b>!</b> jel azt jelenti, hogy új megbízást kínálnak, a <b>✓</b>, hogy átveheted a jutalmat.</li>
+    <li><b>Vándorok:</b> időnként felbukkannak a közeledben (sárga keretes portré a térképen, csak te látod). Menj ${S.RANGE} m-en belülre, és koppints rájuk. Kb. ${S.WANDER.LIFETIME_MIN} percig várnak, aztán továbbállnak.</li></ul>
+    <h2>Hogyan működik?</h2>
+    <ul><li>Egy szereplőtől egyszerre egy megbízásod lehet. A folyamatban lévőket a Küldetés gomb alatt, a Megbízások részben látod.</li>
+    <li>A lépések: tárgyakat hozol, valamit csinálsz a Zónában (kutatás, harc, vadászat, séta...), vagy elmész egy másik szereplőhöz, messzebbre.</li>
+    <li>Az állandó szereplőhöz a jutalomért vissza kell menni (bármelyik olyan helyre, ahol áll). A vándor a végén magától megkeres.</li>
+    <li>Minden szereplőnek van egy történetszála. Az állandók utána ${S.REPEAT_HOURS} óránként ismétlődő megbízást is adnak.</li>
+    <li>Ha meghalsz, az új túlélőt a szereplők még nem ismerik: elölről kezdődik minden.</li></ul>
+    <h2>Szereplők</h2><div class="tbl"><table><tr><th>Ki</th><th>Megbízások</th></tr>${Object.keys(S.NPCS).map(row).join('')}</table></div>`; } },
   { slug: 'koborlok', title: 'Kóborló ellenségek', group: 'Útmutatók', render: () => `<h1>Kóborló ellenségek</h1>
     <p class="lead">Nem csak az épületekben leselkedik veszély: az utcákon is kóborolnak ellenségek. A térképen a portréjuk jelzi őket, és csak te látod őket.</p>
     <ul><li><b>Megtámadás:</b> koppints rá, ha elég közel vagy: közelharci fegyverrel 30 m, lőfegyverrel vagy íjjal 75 m.</li>

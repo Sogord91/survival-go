@@ -584,7 +584,7 @@ function interactWithBuilding(b) {
 
     // v0.1.47: műhely / olvasztó / edzőterem: körmenü (átkutatás, műhely, olvasztó, edzés)
     const tInfo = SurvivalBuildings.typeInfo(b.type);
-    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60)
+    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type) || (typeof npcActionsFor === 'function' && npcActionsFor(b).length > 0); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60)
     if (!b.__direct && (SurvivalBuildings.stationsAt(b).length || tInfo.gym || svc) && typeof radialMenu === 'function') { buildingActions(b, tInfo); return; }
     b.__direct = false;
 
@@ -663,6 +663,7 @@ function buildingActions(b, info) {
     if (SurvivalBuildings.traderAt(b)) items.push({ ic: '💰', t: 'Kereskedő', js: 'openTrader(window.__actB)' });
     if (SurvivalBuildings.isHospital(b.type)) items.push({ ic: '🏥', t: 'Orvos', js: 'doctorVisit(window.__actB)' });
     if (SurvivalBuildings.isHospital(b.type) && window.SurvivalStats && SurvivalStats.addictionPts(player) >= 10) items.push({ ic: '💉', t: 'Méregtelenítés', js: 'doctorDetox(window.__actB)' }); // v0.1.96
+    if (typeof npcActionsFor === 'function') npcActionsFor(b).forEach(x => items.push(x)); // NPC-k (v0.1.110)
     items.push({ ic: '❌', t: 'Mégse', js: '' });
     const iconName = (window.SG_EMOJI && SG_EMOJI[String(info.icon).replace(/\ufe0f/g, '')]) || 'house';
     radialMenu({ img: `/images/icons/${iconName}.webp`, title: b.name || b.type, sub: b.type.split(' / ')[0] }, items, x, y);

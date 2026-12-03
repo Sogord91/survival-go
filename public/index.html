@@ -1856,6 +1856,30 @@
         /* v0.1.104: hangok és zene */
         .snd-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; } .snd-l { flex: 1; min-width: 0; } .snd-l b { display: block; font-size: 13px; color: #e8dcc0; } .snd-l small { font-size: 10px; color: #a8b48a; }
         .snd-row input[type=range] { width: 120px; accent-color: #8fa24a; } .snd-row span { width: 38px; text-align: right; font: 700 11px var(--sg-font); color: #e9c45a; }
+        /* v0.1.110: NPC-k */
+        .sg-npc-mk { position: relative; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #1b1d14;
+            border: 3px solid #e9c45a; box-shadow: 0 0 0 1.5px #050604, 0 2px 6px rgba(0,0,0,.85), 0 0 12px rgba(233,196,90,.55); animation: sgHuntBob 2.4s ease-in-out infinite; }
+        .sg-npc-in { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; clip-path: circle(50%); display: flex; align-items: center; justify-content: center; }
+        .sg-npc-mk b { position: absolute; right: -6px; top: -6px; border: 1.5px solid #050604; width: 16px; height: 16px; border-radius: 50%; background: #e9c45a; color: #1b1d14; font: 900 12px/16px var(--sg-font); text-align: center; }
+        .sg-npc-img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.45) translateY(14%); } .sg-npc-img.emo { font-size: 22px; display: flex; align-items: center; justify-content: center; }
+        .npc-box { max-height: 88vh; overflow-y: auto; }
+        .npc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .npc-pic { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; border: 2px solid #b9a06a; flex: none; background: #1b1d14; } .npc-pic.emo { display: flex; align-items: center; justify-content: center; font-size: 34px; }
+        .npc-name { font: 800 15px var(--sg-font); color: #e9c45a; letter-spacing: .04em; } .npc-role { font-size: 11px; color: #a8b48a; }
+        .npc-x { margin-left: auto; align-self: flex-start; color: #cdb98a; font-size: 16px; padding: 2px 6px; }
+        .npc-say { background: #efe6cf; color: #2b2418; border-radius: 8px; padding: 9px 11px; font: italic 13px/1.4 Georgia, serif; margin-bottom: 10px; position: relative; }
+        .npc-say::before { content: ''; position: absolute; left: 22px; top: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: #efe6cf; }
+        .npc-qt { font: 800 12px var(--sg-font); letter-spacing: .08em; color: #e9c45a; margin: 4px 0 6px; text-transform: uppercase; } .npc-qt small { color: #a8b48a; text-transform: none; letter-spacing: 0; }
+        .npc-st { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #d6ccb2; margin: 4px 0; } .npc-st > span { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1px solid #6b6a4a; display: flex; align-items: center; justify-content: center; font: 700 10px var(--sg-font); }
+        .npc-st.done { color: #8a9a6a; } .npc-st.done > span { background: #5c7a2e; border-color: #5c7a2e; color: #fff; } .npc-st.now > span { border-color: #e9c45a; color: #e9c45a; } .npc-st > div { flex: 1; min-width: 0; }
+        .npc-bar { position: relative; height: 14px; background: rgba(0,0,0,.4); border-radius: 4px; overflow: hidden; margin-top: 4px; } .npc-bar i { position: absolute; inset: 0 auto 0 0; background: #7c9a3a; } .npc-bar span { position: relative; display: block; text-align: center; font: 700 10px/14px var(--sg-font); color: #fff; }
+        .npc-have { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .npc-have span { font-size: 10px; background: rgba(216,64,46,.2); border: 1px solid rgba(216,64,46,.5); border-radius: 4px; padding: 1px 5px; } .npc-have span.ok { background: rgba(124,154,58,.25); border-color: #7c9a3a; }
+        .npc-rw { margin-top: 8px; font-size: 11px; color: #e8dcc0; background: rgba(233,196,90,.1); border: 1px solid rgba(233,196,90,.35); border-radius: 6px; padding: 5px 8px; } .npc-rw b { color: #e9c45a; font: 800 10px var(--sg-font); letter-spacing: .08em; margin-right: 4px; }
+        .npc-note { font-size: 11px; color: #cfe3a8; background: rgba(124,154,58,.15); border-radius: 6px; padding: 5px 8px; margin-bottom: 8px; }
+        .npc-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; } .npc-btn { flex: 1; min-width: 90px; padding: 9px 6px; border-radius: 8px; font: 800 12px var(--sg-font); letter-spacing: .04em; background: #3a3f2c; color: #e8dcc0; border: 1px solid #5a5f44; }
+        .npc-btn.main { background: #5c7a2e; border-color: #7c9a3a; color: #fff; } .npc-btn.ghost { background: transparent; }
+        .npc-ql { display: flex; gap: 8px; align-items: flex-start; background: rgba(0,0,0,.25); border: 1px solid #4a4f3a; border-radius: 8px; padding: 7px; margin: 5px 0; }
+        .npc-qpic { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; flex: none; } .npc-qpic.emo { display: flex; align-items: center; justify-content: center; font-size: 22px; } .npc-qn { color: #a8b48a; font-weight: 400; }
         /* v0.1.103: kóborló ellenségek */
         .sg-roam-mk { width: 42px; height: 42px; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #1b1d14;
             border: 3px solid #b9a06a; box-shadow: 0 0 0 1.5px #050604, 0 2px 6px rgba(0,0,0,.85); transform: rotate(45deg); animation: sgRoamPace 3.2s ease-in-out infinite; }
@@ -2875,6 +2899,8 @@
     <script src="js/hunting-ui.js"></script>
     <script src="js/roamers.js"></script>
     <script src="js/roamers-ui.js"></script>
+    <script src="js/npcs.js"></script>
+    <script src="js/npcs-ui.js"></script>
     <script src="js/sound.js"></script>
     <script src="js/notices.js"></script>
     <script src="js/staff.js"></script>
