@@ -204,6 +204,10 @@ const craftingRecipes = [
 
     // --- SZÉTSZERELÉS ---
     { key: 'scrap_toaster', cat: 'Szétszerelés', result: 'metal_scrap', count: 2, name: 'Kenyérpirító Szétszedése', desc: 'Fémhulladék a házából', req: { broken_toaster: 1 }, tools: ['screwdriver'] },
+    // v0.1.108: bútorbontás
+    { key: 'scrap_chair', cat: 'Szétszerelés', result: 'wall_planks', count: 1, extra: { nails: 2 }, name: 'Szék Szétszedése', desc: 'Deszka és szög', req: { broken_chair: 1 }, tools: [['claw_hammer', 'crowbar']] },
+    { key: 'scrap_wardrobe', cat: 'Szétszerelés', result: 'wall_planks', count: 1, extra: { plywood_panel: 1, nails: 3 }, name: 'Szekrény Szétszedése', desc: 'Deszka, rétegelt lemez és szög', req: { broken_wardrobe: 1 }, tools: [['claw_hammer', 'crowbar']] },
+    { key: 'scrap_pallet', cat: 'Szétszerelés', result: 'wall_planks', count: 1, extra: { timber_beam: 1, nails: 4 }, name: 'Raklap Szétszedése', desc: 'Deszka, gerenda és szög', req: { wooden_pallet: 1 }, tools: [['claw_hammer', 'crowbar']] },
     { key: 'scrap_radiator', cat: 'Szétszerelés', result: 'metal_scrap', count: 3, name: 'Radiátor Szétszedése', desc: 'Az alumíniumbordák fémhulladéknak', req: { radiator_chunk: 1 }, tools: [['pliers', 'socket_wrench', 'pipe_wrench']] },
     { key: 'strip_wire', cat: 'Szétszerelés', result: 'wire', name: 'Kábel Kibontása', desc: 'A gabalyból használható drót', req: { scrap_wire_bundle: 1 }, tools: [['pliers', 'multitool']] },
     { key: 'cut_tshirt', cat: 'Szétszerelés', result: 'rag', count: 2, name: 'Szakadt Póló Szétvágása', desc: 'Rongynak vágva', req: { tshirt: 1 }, tools: [['multitool', 'sewing_kit', 'tin_snips']] },

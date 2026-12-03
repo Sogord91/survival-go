@@ -909,6 +909,26 @@ function setup(c) {
         res.json({ success: true, message: 'Az újraosztás ára mentve.', prices: skillPricesValue });
     }, 'events');
 
+    // ---- karácsonyfák a térképen (v0.1.107) ----
+    route('get', '/api/admin/trees', async (req, res) => {
+        const W = require('./public/js/winter.js');
+        let all = [];
+        try { const TM = (mongoose.models && mongoose.models.SurvivalTree) || mongoose.model('SurvivalTree'); all = await TM.find({}).lean(); } catch (e) { all = []; }
+        res.json({ success: true, trees: all.filter(t => Number.isFinite(t.lat) && Number.isFinite(t.lng)).map(t => {
+            const contrib = Object.entries(t.contributors || {}).sort((a, b) => b[1] - a[1]);
+            return { id: t._id, name: t.name, place: t.place, lat: t.lat, lng: t.lng, hall: t.hall || null, square: !!t.square,
+                points: num(t.points), hung: num(t.hung), ornaments: t.ornaments || {}, stage: W.stageOf(num(t.points), t.place), goal: (W.STAGES[t.place] || W.STAGES.village),
+                people: contrib.length, top: contrib.slice(0, 5).map(([name, pts]) => ({ name, pts })) };
+        }) });
+    }, 'events');
+    route('post', '/api/admin/trees/load', async (req, res) => {
+        const b = req.body || {}, lat = Number(b.lat), lng = Number(b.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ success: false, message: 'Adj meg egy koordinátát, pl. 47.4979, 19.0402' });
+        if (!c.adminTreesLoad) return res.status(500).json({ success: false, message: 'Nem érhető el.' });
+        const n = await c.adminTreesLoad(lat, lng);
+        res.json({ success: true, message: `${n} fa van ezen a környéken (12 km).` });
+    }, 'events');
+
     // ---- mentés most ----
     // térképadatok egy környéken (v0.1.105): ellenőrzés vagy újratöltés
     route('post', '/api/admin/area', async (req, res) => {

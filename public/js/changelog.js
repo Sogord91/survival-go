@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.108', date: '2026-12-04', title: 'Deszka a házakból is', items: [
+            'Új: házakban, irodákban és kocsmákban törött széket és szétesett szekrényt, boltokban, garázsokban és raktárakban raklapot találhatsz. Kalapáccsal vagy feszítővassal szétszedve (Barkácsolás → Szétszerelés) deszka, szög, a szekrényből rétegelt lemez, a raklapból gerenda is lesz.',
+            'Így a menedékhez akkor is juthatsz deszkához, ha nincs barkácsáruház vagy raktár a közeledben.'
+        ] },
         { v: '0.1.107', date: '2026-12-04', title: 'Kiegyensúlyozottabb harcok', items: [
             'A 4. szinttől felfelé az ellenségeknek kevesebb élete van, és valamivel kisebbet ütnek. Eddig az erejük gyorsabban nőtt, mint a fegyvereké, ezért a harcok túl hosszúak voltak. Kihívás marad: egy erős ellenfélhez most is kellhet kötszer.',
             'Javítva: ha a kocsmai tippben megnevezett épületben ellenség támadt rád, a győzelem után a rejtett láda nem volt meg. Mostantól a harc után is a zsákmányban találod.',

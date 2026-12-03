@@ -260,6 +260,16 @@ body.embed header h1 { font-size: 15px; }
   <section class="tab" id="t-win">
     <div class="row" style="margin-bottom:8px"><button class="btn ghost" onclick="loadWinter()">↻ FRISSÍTÉS</button><span class="muted" id="win-asof"></span></div>
     <div class="grid cards" id="win-kpis"></div>
+    <div class="card" style="margin-top:10px"><h3>Karácsonyfák a térképen</h3>
+      <p class="muted" style="margin:4px 0 8px">Egy fa akkor kerül fel, ha valaki a környékén járt (vagy itt betöltöd). Szürke: még dísztelen · arany: félig díszített · zöld: kész. Minél nagyobb a kör, annál több dísz van rajta. Koppints egy fára a részletekért.</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <input id="tree-ll" placeholder="47.4979, 19.0402" style="flex:1;min-width:160px">
+        <button class="btn" onclick="treesLoad()">FÁK BETÖLTÉSE (12 km)</button>
+        <button class="btn ghost" onclick="$('tree-ll').value='47.4979, 19.0402';treesLoad()">BUDAPEST</button>
+        <span class="muted" id="tree-sum"></span>
+      </div>
+      <div id="tree-map" style="height:460px;border-radius:8px"></div>
+    </div>
     <div class="grid two" style="margin-top:10px">
       <div class="card"><h3>Adventi naptár – ablakonként (hányan nyitották ki; ebből pótlás)</h3><div id="win-advent"></div></div>
       <div class="card"><h3>Szerencsekerék – nyeremények (tény / várt a kiírt esélyek szerint)</h3><div id="win-wheel"></div></div>
@@ -1528,9 +1538,50 @@ async function teamAct(id, body, confirmText) {
   loadTeams();
 }
 
+// ---------- karácsonyfák térképe (v0.1.107) ----------
+let treeMap = null, treeLayer = null;
+async function loadTreeMap(fit) {
+  if (!treeMap) {
+    treeMap = L.map('tree-map').setView([47.4979, 19.0402], 11);
+    L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '&copy; Stadia Maps &copy; OpenMapTiles &copy; OpenStreetMap' }).addTo(treeMap);
+  }
+  setTimeout(() => treeMap.invalidateSize(), 50);
+  const d = await api('/api/admin/trees', { quiet: true });
+  if (!d || !d.success) return;
+  if (treeLayer) treeMap.removeLayer(treeLayer);
+  treeLayer = L.layerGroup().addTo(treeMap);
+  const PL = { city: 'város', town: 'kisváros', village: 'falu', suburb: 'városrész' };
+  const ST = ['még dísztelen', 'félig díszített', 'kész'], COL = ['#8a8a8a', '#e9c45a', '#5fd47a'];
+  const iname = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] ? itemDatabase[k].name : k);
+  d.trees.forEach(t => {
+    const orn = Object.entries(t.ornaments || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    const html = `<b>${esc(t.name)}</b> <span class="muted">(${PL[t.place] || t.place})</span><br>`
+      + `${t.hall ? esc(t.hall) + '<br>' : ''}`
+      + `<b>${fmt(t.hung)}</b> dísz · <b>${fmt(t.points)}</b> pont · ${ST[t.stage]} (félig: ${t.goal[0]}, kész: ${t.goal[1]} pont)<br>`
+      + `${t.people} díszítő`
+      + (orn.length ? '<br><br>' + orn.map(([k, n]) => `${esc(iname(k))}: ${n}`).join('<br>') : '')
+      + (t.top.length ? '<br><br><b>Legtöbbet díszítettek:</b><br>' + t.top.map(x => `${esc(x.name)}: ${x.pts} pont`).join('<br>') : '');
+    L.circleMarker([t.lat, t.lng], { radius: 6 + Math.min(16, Math.sqrt(t.hung) * 2), color: COL[t.stage], weight: 2, fillColor: COL[t.stage], fillOpacity: 0.55 })
+      .bindTooltip(`${esc(t.name)} · ${fmt(t.hung)} dísz`).bindPopup(html).addTo(treeLayer);
+  });
+  $('tree-sum').textContent = `${fmt(d.trees.length)} fa · ${fmt(d.trees.reduce((a, t) => a + t.hung, 0))} dísz`;
+  if (fit && d.trees.length) treeMap.fitBounds(L.latLngBounds(d.trees.map(t => [t.lat, t.lng])).pad(0.1));
+}
+async function treesLoad() {
+  const m = ($('tree-ll').value || '').trim().match(/(-?\d+[.,]\d+)\s*[,; ]\s*(-?\d+[.,]\d+)/);
+  if (!m) { toast('Adj meg egy koordinátát, pl. 47.4979, 19.0402', true); return; }
+  const lat = Number(m[1].replace(',', '.')), lng = Number(m[2].replace(',', '.'));
+  toast('Betöltés… (akár fél perc is lehet)');
+  const d = await api('/api/admin/trees/load', { method: 'POST', body: { lat, lng } });
+  if (!d || !d.success) return;
+  toast(d.message);
+  await loadTreeMap(false);
+  treeMap.setView([lat, lng], 11);
+}
 async function loadWinter() {
   const d = await api('/api/admin/winter', { quiet: true });
   if (!d || !d.success) return;
+  loadTreeMap(false).catch(() => {});
   $('win-asof').textContent = ' Frissítve: ' + new Date().toLocaleTimeString('hu-HU');
   const k = (label, v, sub) => `<div class="card kpi"><h3>${label}</h3><div class="v">${v}</div><div class="s">${sub || ''}</div></div>`;
   $('win-kpis').innerHTML = [
