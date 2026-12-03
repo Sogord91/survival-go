@@ -3932,6 +3932,9 @@ io.on('connection', (socket) => {
                 const pick = useLockpick(p);
                 const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100 });
                 if (pick.broke) messages.push(`Eltört: ${itemDatabase.lockpick.name}.`);
+                // v0.1.107: a kocsmai tipp ládája harc után is megvan (eddig elveszett, ha ellenség támadt az épületben)
+                const intelCrate = (servicesHooks && combat.buildingId) ? servicesHooks.intelOnLoot(p, combat.buildingId) : null;
+                if (intelCrate) { found.unshift({ key: intelCrate, count: 1 }); messages.push(`Megvan a csapos által súgott láda: ${itemDatabase[intelCrate].name}.`); }
                 if (reward.drop) {
                     found.unshift({ key: reward.drop, count: 1 });
                     messages.push(`Nála volt: ${itemDatabase[reward.drop].name}.`);

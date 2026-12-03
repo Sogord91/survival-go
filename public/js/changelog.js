@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.107', date: '2026-12-04', title: 'Kiegyensúlyozottabb harcok', items: [
+            'A 4. szinttől felfelé az ellenségeknek kevesebb élete van, és valamivel kisebbet ütnek. Eddig az erejük gyorsabban nőtt, mint a fegyvereké, ezért a harcok túl hosszúak voltak. Kihívás marad: egy erős ellenfélhez most is kellhet kötszer.',
+            'Javítva: ha a kocsmai tippben megnevezett épületben ellenség támadt rád, a győzelem után a rejtett láda nem volt meg. Mostantól a harc után is a zsákmányban találod.',
+            'Javítva: egyes érmés (kereskedős) boltoknál a zöld kör és a pénz ikon látszott, de a Kereskedő gomb nem jelent meg. Mostantól minden kereskedőnél ott van.'
+        ] },
         { v: '0.1.105', date: '2026-12-04', title: 'Kiegészítők a karakteren', items: [
             'Új: 6 kiegészítő hely a karakteren (Karakter és felszerelés ablak, a figura jobb oldalán). Ide teheted a hasznos tárgyakat: rádió, adó-vevő, távcső, iránytű, térkép, mentősíp, hálózsák, termosz, merőkanál, evőeszköz, bádogbögre, álkulcs, szerencsetárgyak és a pénztárca.',
             'Ezek mostantól csak kiegészítőként hatnak, viszont nem foglalnak helyet a hátizsákban. Koppints a tárgyra a hátizsákban, és válaszd a „Kiegészítőnek” gombot; levenni a kiegészítőre koppintva tudod.',
