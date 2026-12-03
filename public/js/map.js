@@ -447,7 +447,8 @@ function refreshMapMarkers() {
                 obj.zoneFill = L.circle([bData.lat, bData.lng], { pane: 'sgSafeFill', radius: zr, stroke: false, fillColor: '#7fd65a', fillOpacity: 1, interactive: false }).addTo(map); // v0.1.74: a jelölők fölött, halványzöld belsővel
             }
             markerById.set(bData.id, obj);
-        } else if (obj.state !== state) {
+        } else if (obj.state !== state || obj.trader !== !!bData.trader) {
+            obj.trader = !!bData.trader; // a kereskedő a marker menüjében is (v0.1.102)
             obj.marker.setIcon(buildingMarkerIcon(bData, state));
         }
         obj.looted = locked;

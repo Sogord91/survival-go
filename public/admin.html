@@ -460,6 +460,16 @@ body.embed header h1 { font-size: 15px; }
       <div class="card"><h3>Mentés</h3><div id="srv-backup"></div><div style="margin-top:8px"><button class="btn" id="btn-backup" onclick="backupNow()">MENTÉS MOST</button></div></div>
       <div class="card"><h3>Legutóbbi szerverhibák</h3><div id="srv-err"></div></div>
     </div>
+    <div class="card" style="margin-top:12px"><h3>Térképadatok egy helyen</h3>
+      <p class="muted" style="margin:4px 0 8px">Ha egy játékosnál nem jelennek meg az épületek. Google Térképen nyomj hosszan a helyre, és másold be a koordinátát (pl. 47.6852, 19.2834).</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <input id="area-ll" placeholder="47.6852, 19.2834" style="flex:1;min-width:160px">
+        <select id="area-km"><option value="0.5">0,5 km</option><option value="1" selected>1 km</option><option value="2">2 km</option></select>
+        <button class="btn" onclick="areaCheck(false)">ELLENŐRZÉS</button>
+        <button class="btn" onclick="areaCheck(true)">ÚJRATÖLTÉS</button>
+      </div>
+      <div id="area-res" style="margin-top:8px"></div>
+    </div>
   </section>
 </main>
 </div>
@@ -926,6 +936,16 @@ function renderServer() {
     k('Épületek', fmt(s.counts.survivalbuildings), 'tárolt épület') + k('Cellák', fmt(s.counts.survivalcells), 'betöltött térképnégyzet') + k('Napló', fmt(s.counts.survivalevents), 'esemény (180 napig)');
   $('srv-backup').innerHTML = s.lastBackup ? `Utolsó: <b>${esc(s.lastBackup.file)}</b><br>${dt(s.lastBackup.t)} (${ago(s.lastBackup.t)}) · ${(s.lastBackup.size / 1048576).toFixed(1)} MB` : '<span class="muted">Nincs mentés a szerveren (vagy nem elérhető a mappa).</span>';
   $('srv-err').innerHTML = s.recentErrors.map(e => `<div class="ev"><span class="muted">${dt(e.t)}</span> ${esc(e.text)}</div>`).join('') || '<span class="muted">Nincs hiba. 👍</span>';
+}
+async function areaCheck(refresh) {
+  const m = String($('area-ll').value || '').match(/(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)/);
+  if (!m) { toast('Adj meg egy koordinátát, pl. 47.6852, 19.2834', true); return; }
+  if (refresh && !confirm('Biztosan újratöltöd ennek a környéknek a térképadatait? A következő belépéskor az OSM-ből újra lekérdezzük (a zárak megmaradnak).')) return;
+  const d = await api('/api/admin/area', { method: 'POST', body: { lat: Number(m[1].replace(',', '.')), lng: Number(m[2].replace(',', '.')), km: Number($('area-km').value), refresh } });
+  if (!d || !d.success) return;
+  $('area-res').innerHTML = `<b>${d.cells}</b> cella a környéken, ebből <b>${d.stored}</b> tárolva (${d.empty} üres), összesen <b>${d.buildings}</b> épület.`
+    + (d.oldestDays !== null ? ` A legrégebbi adat ${d.oldestDays} napos.` : '')
+    + (d.refreshed ? '<br><b>Újratöltés kész:</b> aki legközelebb arra jár, annál friss adatot kér a játék az OSM-ből.' : (d.stored && d.empty === d.stored ? '<br>Minden tárolt cella üres: valószínűleg egy OSM-kimaradáskor tárolódtak. Érdemes újratölteni.' : ''));
 }
 async function backupNow() { $('btn-backup').disabled = true; try { const d = await api('/api/admin/backup', { method: 'POST', body: {} }); toast(d.message); loadOverview(); } finally { $('btn-backup').disabled = false; } }
 

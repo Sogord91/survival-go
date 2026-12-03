@@ -2205,6 +2205,18 @@ function assignTraders(buildings) {
     }
     if (fresh.length) TraderSpotModel.insertMany(fresh.map(t => ({ _id: t.id, lat: t.lat, lng: t.lng, at: Date.now() })), { ordered: false }).catch(() => { });
 }
+// ADMIN (v0.1.105): egy környék térképadatainak ellenőrzése / újratöltése (ha egy helyen nem jelennek meg az épületek).
+// check: hány cella és épület van tárolva; refresh: a tárolt cellák törlése, a következő belépéskor újra lekérdezzük az OSM-ből.
+async function adminAreaCells(lat, lng, km, refresh) {
+    const ring = Math.max(1, Math.min(12, Math.round((Number(km) || 1) * 1000 / 200)));
+    const ids = SurvivalBuildings.cellsAround(lat, lng, ring);
+    const docs = await CellModel.find({ _id: { $in: ids } }, { ids: 1, fetchedAt: 1 }).lean();
+    const buildings = docs.reduce((n, d) => n + ((d.ids || []).length), 0);
+    const empty = docs.filter(d => !(d.ids || []).length).length;
+    const oldest = docs.reduce((m, d) => Math.min(m, d.fetchedAt || Date.now()), Date.now());
+    if (refresh) { ids.forEach(id => cellCache.delete(id)); await CellModel.deleteMany({ _id: { $in: ids } }); }
+    return { cells: ids.length, stored: docs.length, empty, buildings, oldestDays: docs.length ? Math.round((Date.now() - oldest) / 86400000 * 10) / 10 : null, refreshed: !!refresh };
+}
 function rememberCell(cellId, buildings, fetchedAt) {
     assignTraders(buildings);
     if (cellCache.size >= CELL_CACHE_LIMIT) cellCache.delete(cellCache.keys().next().value);
@@ -5367,7 +5379,7 @@ io.on('connection', (socket) => {
 // ===== ADMIN (v0.1.13) =====
 adminHooks = Admin.setup({
     app, io, PlayerModel, config, authToken, activePlayers, itemDatabase, bcrypt, enemies: Combat.ENEMIES,
-    withPlayer, pushItem, grantXp, playerStats, sendPlayerState,
+    withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells,
     push: {
         notifyUser: (user, msg) => (pushHooks ? pushHooks.notifyUser(user, msg) : Promise.resolve(0)),
         notifyAll: (msg) => (pushHooks ? pushHooks.notifyAll(msg) : Promise.resolve({ tried: 0, ok: 0, total: 0 })),

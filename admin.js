@@ -910,6 +910,15 @@ function setup(c) {
     }, 'events');
 
     // ---- mentés most ----
+    // térképadatok egy környéken (v0.1.105): ellenőrzés vagy újratöltés
+    route('post', '/api/admin/area', async (req, res) => {
+        const b = req.body || {}, lat = Number(b.lat), lng = Number(b.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ success: false, message: 'Adj meg egy koordinátát, pl. 47.68, 19.28' });
+        if (!c.adminAreaCells) return res.status(500).json({ success: false, message: 'Nem érhető el.' });
+        const r = await c.adminAreaCells(lat, lng, b.km, !!b.refresh);
+        if (b.refresh) audit(req, 'area_refresh', `${lat.toFixed(4)},${lng.toFixed(4)}`, { km: b.km });
+        res.json({ success: true, ...r });
+    }, 'server');
     route('post', '/api/admin/backup', async (req, res) => {
         execFile(process.execPath, [path.join(__dirname, 'scripts', 'mentes.js')], { env: process.env, timeout: 120000 }, (err, stdout, stderr) => {
             audit(req, 'backup');

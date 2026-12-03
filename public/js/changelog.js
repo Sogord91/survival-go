@@ -18,7 +18,8 @@
             'A piros keretes vérszomjas: ha 30 m-en belülre mész, ő támad rád. Éjjel többen vannak, és vérszomjasabbak. Bank, kereskedő és a menedéked mellett, valamint a 3. szint alatt nem támadnak rád.'
         ] },
         { v: '0.1.102', date: '2026-12-04', title: 'Kereskedők a térképen', items: [
-            'A kereskedők, bankok és kórházak a térképen soha nem bújnak el a csoportosított jelölők között: mindig külön látszanak, a többi hely fölött.'
+            'A kereskedők, bankok és kórházak a térképen soha nem bújnak el a csoportosított jelölők között: mindig külön látszanak, a többi hely fölött.',
+            'Javítva: egyes érmés (kereskedős) boltokra koppintva nem jelent meg a Kereskedő gomb, csak az átkutatás. Mostantól minden kereskedőnél ott van.'
         ] },
         { v: '0.1.101', date: '2026-12-04', title: 'Hiányzol a Zónából, Toborzóhét', items: [
             'Aki legalább 5 napja nem járt a Zónában, visszatéréskor csomagot kap (láda, kötszer, víz, étel, készpénz; két hétnél hosszabb távollét után egy Fegyveres Láda is), és egy ablakban látja, mi minden jött a játékba, amióta utoljára itt járt.',
