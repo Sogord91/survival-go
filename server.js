@@ -1233,11 +1233,13 @@ function updateShelterIndex(owner, shelter) {
 }
 
 // A térképre: a környék menedékei (mindenki látja őket)
-function sheltersAround(lat, lng, radius) {
+// v0.1.111: a stáb menedéke csak a tulajdonosának látszik (viewer: a néző neve)
+function sheltersAround(lat, lng, radius, viewer) {
     const now = Date.now();
     const out = [];
     shelterIndex.forEach(row => {
         if (SurvivalBuildings.haversine(lat, lng, row.lat, row.lng) > radius) return;
+        if (row.owner !== viewer && Admin.isStaffName(row.owner)) return;
         const settled = SurvivalShelter.settle({ levels: row.levels, build: row.build }, now);
         out.push({ owner: row.owner, name: row.name, lat: row.lat, lng: row.lng, levels: settled.levels,
             hp: SurvivalShelter.structureHp(settled), building: !!settled.build });
@@ -5321,7 +5323,7 @@ io.on('connection', (socket) => {
         const lat = data && Number(data.lat), lng = data && Number(data.lng);
         const at = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : (entry && entry.lat !== null ? entry : null);
         if (!at) return;
-        io.to(socket.id).emit('shelters_list', { shelters: sheltersAround(at.lat, at.lng, config.SHELTER_VIEW_METERS || 3000), me: username });
+        io.to(socket.id).emit('shelters_list', { shelters: sheltersAround(at.lat, at.lng, config.SHELTER_VIEW_METERS || 3000, username), me: username });
     });
 
     // --- ÚJ TÚLÉLŐ INDÍTÁSA (csak halott karakterrel) ---
