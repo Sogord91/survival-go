@@ -113,7 +113,9 @@ const userSchema = new mongoose.Schema({
     role: { type: String, default: '' },
     // közösség (v0.1.21, social.js): meghívó kód, ki hívta meg, csapat, közösségi jutalmak
     refCode: { type: String, default: null },
-    cbPush: { type: mongoose.Schema.Types.Mixed, default: null }, // „Hiányzol a Zónából” értesítések állapota: { seen, n, at } (v0.1.101)
+    cbPush: { type: mongoose.Schema.Types.Mixed, default: null },
+    newsletter: { type: mongoose.Schema.Types.Mixed, default: null }, // e-mail hírlevél hozzájárulás: { on, at, src } (v0.1.113)
+    nlAsked: { type: Number, default: 0 },                            // mikor kérdeztük meg a játékban (v0.1.113) // „Hiányzol a Zónából” értesítések állapota: { seen, n, at } (v0.1.101)
     refBy: { type: String, default: null },
     refRewarded: { type: Boolean, default: false },
     refDone: { type: Number, default: 0 },
@@ -341,7 +343,7 @@ app.get('/api/registration', async (req, res) => {
 // --- REGISZTRÁCIÓS VÉGPONT ---
 app.post('/api/register', async (req, res) => {
     try {
-        const { username, email, password, avatar, inviteCode, ageConfirmed, privacyAccepted, ref, qr } = req.body || {};
+        const { username, email, password, avatar, inviteCode, ageConfirmed, privacyAccepted, ref, qr, newsletter } = req.body || {};
         // Zárt teszt: meghívókód nélkül nem lehet regisztrálni (a találgatást a belépési korlát fogja meg)
         if (config.REGISTRATION_CODE) {
             const ip = req.ip || 'unknown';
@@ -382,6 +384,8 @@ app.post('/api/register', async (req, res) => {
             avatar: safeAvatar(avatar),
             earlySurvivor: early,
             privacyAcceptedAt: Date.now(),
+            newsletter: newsletter === true ? { on: true, at: Date.now(), src: 'reg' } : null, // csak ha külön bejelölte (v0.1.113)
+            nlAsked: Date.now(),
             playerData: newPlayerData(early)
         });
 
@@ -2561,7 +2565,8 @@ io.on('connection', (socket) => {
     if (pvpHooks) pvpHooks.attach(socket); // támadás, zsákok (v0.1.26)
     if (marketHooks) marketHooks.attach(socket, username); // bank, kereskedő, csere (v0.1.53)
     if (servicesHooks) servicesHooks.attach(socket, username);
-    if (npcHooks) npcHooks.attach(socket, username); // NPC-k (v0.1.110) // szolgáltatások, rejtekhely (v0.1.60)
+    if (npcHooks) npcHooks.attach(socket, username); // NPC-k (v0.1.110)
+    if (typeof nlHooks !== 'undefined' && nlHooks) nlHooks.attach(socket, username); // e-mail hírlevél (v0.1.113) // szolgáltatások, rejtekhely (v0.1.60)
 
     // Egy fiókhoz egyszerre egy munkamenet tartozhat: az újabb kapcsolat kidobja a régit.
     // A játékos a csatlakozás pillanatától online, így minden válasz és státuszfrissítés eljut hozzá;
@@ -2668,11 +2673,13 @@ io.on('connection', (socket) => {
             let msg = '', xp = 0;
             if (b.kind === 'perk') {
                 books.read = [...new Set([...books.read, r.key])];
-                msg = `Elolvastad: ${b.name}. Mostantól: ${b.text}.`; xp = 15;
+                removeItem(p, r.key, 1); // v0.1.114: elolvasás után szétesik (nem lehet körbeadni)
+                msg = `Elolvastad: ${b.name}. Mostantól: ${b.text}. A megsárgult lapok közben szétestek.`; xp = 15;
                 const s = b.series && SurvivalBooks.SERIES[b.series];
                 if (s && s.books.every(k => books.read.includes(k))) msg += ` A teljes ${s.name} sorozat a tiéd: ${s.text}!`;
             } else if (b.kind === 'sp') {
                 books.sp = Math.min(SurvivalBooks.SP_MAX, (books.sp || 0) + 1);
+                removeItem(p, r.key, 1); // v0.1.114: elolvasás után szétesik
                 p.skills = { ...SurvivalSkills.normalize(p.skills), bonusPts: ((p.skills && p.skills.bonusPts) || 0) + 1 };
                 msg = `Elolvastad: ${b.name}. Kaptál 1 képességpontot!`; xp = 25;
             } else {
@@ -5386,10 +5393,12 @@ io.on('connection', (socket) => {
     });
 });
 
+// ===== E-MAIL HÍRLEVÉL (v0.1.113): csak a feliratkozottaknak =====
+const nlHooks = require('./newsletter').setup({ app, PlayerModel, config, log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } } });
 // ===== ADMIN (v0.1.13) =====
 adminHooks = Admin.setup({
     app, io, PlayerModel, config, authToken, activePlayers, itemDatabase, bcrypt, enemies: Combat.ENEMIES,
-    withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells,
+    withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells, newsletter: () => nlHooks,
     adminTreesLoad: async (lat, lng) => (await treesNear(lat, lng)).length, // karácsonyfák betöltése egy körzetben (v0.1.107)
     push: {
         notifyUser: (user, msg) => (pushHooks ? pushHooks.notifyUser(user, msg) : Promise.resolve(0)),

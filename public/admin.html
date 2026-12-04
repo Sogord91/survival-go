@@ -224,6 +224,15 @@ body.embed header h1 { font-size: 15px; }
         <p class="muted">Ne küldj túl gyakran (legfeljebb hetente 1–2), különben kikapcsolják. Naponta 17:30-kor a szerver magától küld egy emlékeztetőt annak, aki aznap még nem lépett be.</p>
       </div>
       <div class="card">
+        <h3>✉️ E-mail hírlevél – csak a feliratkozottaknak</h3>
+        <p class="muted" id="nl-stat">…</p>
+        <label>Tárgy (max. 120 karakter)</label><input id="nl-subject" style="width:100%" maxlength="120" placeholder="Új szereplők és megbízások a Zónában">
+        <label>Szöveg (üres sor = új bekezdés; a {nev} helyére a játékos neve kerül)</label><textarea id="nl-body" maxlength="5000" style="min-height:160px" placeholder="Rég nem jártál a Zónában, {nev}! Azóta…"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="nlPreview()">ELŐNÉZET</button><button class="btn ghost" onclick="nlTest()">TESZTLEVÉL NEKEM</button><button class="btn gold" onclick="nlSend()">KÜLDÉS A FELIRATKOZOTTAKNAK</button></div>
+        <p class="muted">A levél elejére a „Szia [név]!” megszólítás, a végére az „Irány a Zóna” gomb és a leiratkozó link magától kerül. Ne küldj túl gyakran: legfeljebb havonta 2–3 levelet.</p>
+        <iframe id="nl-prev" style="width:100%;height:0;border:0;border-radius:8px;margin-top:8px;background:#14160f"></iframe>
+      </div>
+      <div class="card">
         <h3>Gyors üzenet mindenkinek, aki MOST online (felugró sáv)</h3>
         <input id="bc-text" style="width:100%" maxlength="300" placeholder="Pl.: 5 perc múlva rövid frissítés, mentsétek a cuccot!">
         <div class="row" style="margin-top:8px"><button class="btn red" onclick="broadcast()">KÜLDÉS MOST</button>
@@ -556,7 +565,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.t));
   curTab = b.dataset.t;
   if (curTab === 'map') { initMap(); setTimeout(() => map && map.invalidateSize(), 50); }
-  if (curTab === 'msg') loadAnn();
+  if (curTab === 'msg') { loadAnn(); loadNl(); }
   if (curTab === 'rep') loadReports();
   if (curTab === 'log') loadLog();
   if (curTab === 'pl') loadPlayers();
@@ -655,7 +664,9 @@ async function loadAna() {
   $('ana-craft').innerHTML = list(A.crafted); $('ana-use').innerHTML = list(A.used);
   $('ana-never').innerHTML = `<h4>Használható tárgyak, amiket senki nem használt (${A.neverUsedCount})</h4><p class="muted" style="line-height:1.5">${A.neverUsed.map(esc).join(', ') || '–'}</p><h4>Receptek, amiket senki nem készített (${A.neverCraftedCount})</h4><p class="muted" style="line-height:1.5">${A.neverCrafted.map(esc).join(', ') || '–'}</p>`;
   $('ana-quest').innerHTML = A.quests.length ? tbl(['Küldetés', { t: 'Kész', n: 1 }, { t: 'Lecserélve', n: 1 }], A.quests.map(q => `<tr><td>${esc(q.kind)}</td><td class="n">${q.done}</td><td class="n" style="${q.rerolled > q.done ? 'color:#e07a6a' : ''}">${q.rerolled}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
-  $('ana-money').innerHTML = A.money.length ? tbl(['Fajta', { t: 'Be', n: 1 }, { t: 'Ki', n: 1 }, { t: 'Db', n: 1 }], A.money.map(m => `<tr><td>${esc(m.kind)}</td><td class="n">${ftx(m.in)}</td><td class="n">${ftx(m.out)}</td><td class="n">${m.n}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
+  // v0.1.115: magyar nevek a pénzmozgásokhoz (ismeretlennél a belső név marad)
+  const MONEY_KIND = { crate_buy: 'Láda vásárlás a kereskedőnél', trader_buy: 'Vásárlás a kereskedőnél', trader_sell: 'Eladás a kereskedőnek', intel: 'Kocsmai tipp', renovate: 'Felújítás', refine: 'Fegyverfinomítás', gym_pass: 'Edzőterem-bérlet', pub: 'Kocsma (ital, étel)', motel: 'Motel', insurance: 'Biztosítás', lotto: 'Lottószelvény', lotto_win: 'Lottónyeremény', radio_ad: 'Rádióhirdetés', doctor: 'Orvos', bank_fee: 'Banki díj', transfer_fee: 'Utalási díj', safe_buy: 'Széfbérlés', workshop_repair: 'Műhelyes javítás', shelter_rush: 'Menedék: gyorsítás', shelter_space: 'Menedék: bővítés', bounty: 'Vérdíj kitűzése', bounty_won: 'Vérdíj begyűjtése' };
+  $('ana-money').innerHTML = A.money.length ? tbl(['Fajta', { t: 'Be', n: 1 }, { t: 'Ki', n: 1 }, { t: 'Db', n: 1 }], A.money.map(m => `<tr><td title="${esc(m.kind)}">${esc(MONEY_KIND[m.kind] || m.kind)}</td><td class="n">${ftx(m.in)}</td><td class="n">${ftx(m.out)}</td><td class="n">${m.n}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
   const sk = Object.entries(A.skills).sort((a, b) => b[1] - a[1]); const skmax = Math.max(1, ...sk.map(x => x[1]));
   $('ana-skill').innerHTML = sk.length ? sk.map(([b, n]) => `<div style="display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center"><span>${esc(window.SurvivalSkills ? SurvivalSkills.branchName(b) : b)}</span>${pbar(n, skmax, fmt(n))}</div>`).join('') : '<p class="muted">Még nincs adat.</p>';
   $('ana-towns').innerHTML = A.towns.length ? tbl(['Település', { t: 'Óra', n: 1 }], A.towns.map(t => `<tr><td>${esc(t.name)}</td><td class="n">${String(t.hours).replace('.', ',')}</td></tr>`)) : '<p class="muted">Még nincs adat (10 percenként gyűlik).</p>';
@@ -1613,6 +1624,26 @@ async function treesLoad() {
   toast(d.message);
   await loadTreeMap(false);
   treeMap.setView([lat, lng], 11);
+}
+// ---------- e-mail hírlevél (v0.1.113) ----------
+async function loadNl() {
+  const d = await api('/api/admin/newsletter', { quiet: true }).catch(() => null); if (!d) return;
+  const j = d.job;
+  $('nl-stat').innerHTML = `<b>${fmt(d.subs)}</b> feliratkozott a(z) ${fmt(d.total)} játékosból (${fmt(d.asked)} játékost kérdeztünk meg eddig). `
+    + (d.configured ? `Feladó: ${esc(d.from)}.` : '<b style="color:var(--red)">A levélküldés még nincs beállítva a szerveren (BREVO_API_KEY, MAIL_FROM).</b>')
+    + (j ? `<br>Utolsó küldés: „${esc(j.subject)}” · ${fmt(j.sent)} / ${fmt(j.total)} elküldve${j.failed ? `, ${fmt(j.failed)} hiba` : ''}${j.done ? '' : ' · folyamatban…'}${j.errors && j.errors.length ? '<br><small>' + j.errors.map(esc).join('<br>') + '</small>' : ''}` : '');
+  if (j && !j.done) setTimeout(() => { if (curTab === 'msg') loadNl(); }, 4000);
+}
+const nlBody = () => ({ subject: $('nl-subject').value, body: $('nl-body').value });
+async function nlPreview() {
+  const d = await api('/api/admin/newsletter/preview', { method: 'POST', body: nlBody() }); const f = $('nl-prev');
+  f.style.height = '520px'; f.srcdoc = d.html;
+}
+async function nlTest() { const d = await api('/api/admin/newsletter/test', { method: 'POST', body: nlBody() }); toast(d.message); }
+async function nlSend() {
+  const b = nlBody(); if (!b.subject.trim() || !b.body.trim()) { toast('Írd meg a tárgyat és a szöveget.', true); return; }
+  if (!confirm('Biztosan kiküldöd minden feliratkozott játékosnak? Előtte érdemes egy tesztlevelet küldeni magadnak.')) return;
+  const d = await api('/api/admin/newsletter/send', { method: 'POST', body: b }); toast(d.message); loadNl();
 }
 async function loadWinter() {
   const d = await api('/api/admin/winter', { quiet: true });

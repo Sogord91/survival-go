@@ -404,6 +404,9 @@
         #intro-modal, #quest-modal { position: fixed; inset: 0; }
         #intro-modal { z-index: 3200; } #quest-modal { z-index: 3000; }
         #quest-modal > .hud-panel { max-height: 90vh; display: flex; flex-direction: column; }
+        /* v0.1.115: a menü görgethető, ha nem fér ki a képernyőre */
+        #settings-modal { align-items: flex-start; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+        #settings-modal > .hud-panel { margin: auto 0; flex: none; }
         #quest-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
         .sg-age { display: flex; align-items: center; gap: 8px; margin-top: 12px; font: 600 12px var(--sg-font); color: var(--sg-thread); cursor: pointer; }
         .sg-age input { width: 18px; height: 18px; accent-color: #59652f; flex: none; }
@@ -1216,7 +1219,7 @@
         .sg-pv-heals button { width: 56px; padding: 0; background: none; border: 0; text-align: center; } .sg-pv-heals .inv-tile { display: flex; width: 56px; }
         .sg-pv-heals small { display: block; margin-top: 2px; font: 800 10px var(--sg-font); letter-spacing: .06em; color: #c9d48a; } .sg-pv-heals button:disabled { opacity: .45; }
         .sg-pv-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-height: 260px; overflow-y: auto; margin-bottom: 6px; }
-        .sg-pv-grid .inv-tile { padding: 0; cursor: pointer; } .sg-pv-empty { grid-column: 1 / -1; font: 600 12px var(--sg-font); color: var(--sg-muted); }
+        .sg-pv-grid .inv-tile { padding: 0; cursor: pointer; aspect-ratio: 1; min-width: 0; } /* v0.1.115: négyzetes csempék (a cserénél összenyomódtak) */ .sg-pv-empty { grid-column: 1 / -1; font: 600 12px var(--sg-font); color: var(--sg-muted); }
         .sg-pv-money { flex-direction: column; } .sg-pv-money b { font: 800 14px var(--sg-font); color: #e9c45a; } .sg-pv-money small { font: 700 10px var(--sg-font); color: var(--sg-muted); }
         .sg-pv-chosen { min-height: 16px; margin-bottom: 4px; font: 600 11.5px var(--sg-font); color: var(--sg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .sg-bag-mk { position: relative; width: 36px; height: 36px; padding: 4px; border-radius: 50%; background: #6b4a1c; border: 2px solid var(--sg-dark); box-shadow: 0 3px 6px rgba(0,0,0,.7); }
@@ -2189,6 +2192,7 @@
                     <!-- Korellenőrzés (v0.1.11): a játék 16 éven felülieknek szól -->
                     <label class="sg-age"><input type="checkbox" id="auth-age"> <span>Elmúltam 16 éves.</span></label>
                     <label class="sg-age"><input type="checkbox" id="auth-privacy"> <span>Elolvastam és elfogadom az <a href="/adatvedelem.html" target="_blank" rel="noopener" class="sg-privacy-link">adatkezelési tájékoztatót</a>.</span></label>
+                    <label class="sg-age"><input type="checkbox" id="auth-newsletter"> <span>Kérek e-mailt az újdonságokról és eseményekről (nem kötelező, bármikor leiratkozhatok).</span></label>
                 </div>
 
                 <!-- Gombok -->
@@ -2225,6 +2229,9 @@
                 </button>
                 <button onclick="openChangelog(false)" class="w-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 py-2.5 rounded-xl text-xs font-bold text-emerald-200 flex items-center justify-center gap-2 transition shadow">
                     📰 Újdonságok (mi változott?) <b id="changelog-badge" class="sg-inline-badge hidden">ÚJ</b>
+                </button>
+                <button onclick="openNewsletter()" class="w-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 py-2.5 rounded-xl text-xs font-bold text-emerald-200 flex items-center justify-center gap-2 transition">
+                    ✉️ E-mail értesítések
                 </button>
                 <button onclick="openSoundSettings()" class="w-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 py-2.5 rounded-xl text-xs font-bold text-emerald-200 flex items-center justify-center gap-2 transition">
                     🔊 Hangok és zene
@@ -2901,6 +2908,7 @@
     <script src="js/roamers-ui.js"></script>
     <script src="js/npcs.js"></script>
     <script src="js/npcs-ui.js"></script>
+    <script src="js/newsletter-ui.js"></script>
     <script src="js/sound.js"></script>
     <script src="js/notices.js"></script>
     <script src="js/staff.js"></script>

@@ -909,6 +909,29 @@ function setup(c) {
         res.json({ success: true, message: 'Az újraosztás ára mentve.', prices: skillPricesValue });
     }, 'events');
 
+    // ---- e-mail hírlevél (v0.1.113): csak a feliratkozottaknak ----
+    const NL = () => (c.newsletter ? c.newsletter() : null);
+    const nlMsg = (b) => ({ subject: String((b && b.subject) || '').trim().slice(0, 120), body: String((b && b.body) || '').trim().slice(0, 5000) });
+    route('get', '/api/admin/newsletter', async (req, res) => { const n = NL(); if (!n) return res.status(500).json({ success: false, message: 'Nem érhető el.' }); res.json({ success: true, ...(await n.stats()) }); }, 'announce');
+    route('post', '/api/admin/newsletter/preview', async (req, res) => {
+        const n = NL(), m = nlMsg(req.body); if (!n) return res.status(500).json({ success: false, message: 'Nem érhető el.' });
+        res.json({ success: true, html: n.render({ username: req.admin }, m.subject || '(tárgy)', m.body || '(szöveg)').html });
+    }, 'announce');
+    route('post', '/api/admin/newsletter/test', async (req, res) => {
+        const n = NL(), m = nlMsg(req.body); if (!n) return res.status(500).json({ success: false, message: 'Nem érhető el.' });
+        if (!m.subject || !m.body) return res.status(400).json({ success: false, message: 'Írd meg a tárgyat és a szöveget.' });
+        const me = await PlayerModel.findOne({ username: req.admin }, { username: 1, email: 1 }).lean();
+        await n.sendOne(me, '[TESZT] ' + m.subject, m.body);
+        res.json({ success: true, message: `Tesztlevél elküldve ide: ${me.email}` });
+    }, 'announce');
+    route('post', '/api/admin/newsletter/send', async (req, res) => {
+        const n = NL(), m = nlMsg(req.body); if (!n) return res.status(500).json({ success: false, message: 'Nem érhető el.' });
+        if (!m.subject || !m.body) return res.status(400).json({ success: false, message: 'Írd meg a tárgyat és a szöveget.' });
+        const job = await n.sendAll(m.subject, m.body);
+        audit(req, 'newsletter', null, { subject: m.subject, total: job.total });
+        res.json({ success: true, message: `A küldés elindult: ${job.total} feliratkozott játékos.` });
+    }, 'announce');
+
     // ---- karácsonyfák a térképen (v0.1.107) ----
     route('get', '/api/admin/trees', async (req, res) => {
         const W = require('./public/js/winter.js');

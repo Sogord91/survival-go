@@ -200,7 +200,7 @@ async function handleAuthSubmit() {
 
     const endpoint = isRegisterMode ? '/api/register' : '/api/login';
     const payload = isRegisterMode
-        ? { username, email, password, avatar: selectedAvatar, inviteCode, ageConfirmed, privacyAccepted, ref: (() => { try { return localStorage.getItem('sg-ref') || undefined; } catch (e) { return undefined; } })(), qr: (() => { try { return localStorage.getItem('sg-qr') || undefined; } catch (e) { return undefined; } })() }
+        ? { username, email, password, avatar: selectedAvatar, inviteCode, ageConfirmed, privacyAccepted, newsletter: !!(document.getElementById('auth-newsletter') || {}).checked, ref: (() => { try { return localStorage.getItem('sg-ref') || undefined; } catch (e) { return undefined; } })(), qr: (() => { try { return localStorage.getItem('sg-qr') || undefined; } catch (e) { return undefined; } })() }
         : { username, password };
 
     try {

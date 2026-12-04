@@ -2,6 +2,17 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.115', date: '2026-12-05', title: 'Javítások: menü és csereablak', items: [
+            'Javítva: kisebb képernyőn a Menü alja (Értesítések, Kijelentkezés) nem fért ki, és nem lehetett lejjebb görgetni. Mostantól a menü görgethető.',
+            'Javítva: a csereablakban sok tárgynál a hátizsák csempéi laposra nyomódtak, és alig látszottak a tárgyak. Mostantól rendes négyzetek.'
+        ] },
+        { v: '0.1.114', date: '2026-12-05', title: 'A könyvek szétesnek', items: [
+            'Az elolvasott könyv a régi, megsárgult lapok miatt szétesik, és eltűnik a készletből. A tudás megmarad, de a könyvet már nem adhatod tovább. Ha egy könyvet már ismersz, olvasás helyett add el vagy add oda valakinek.'
+        ] },
+        { v: '0.1.113', date: '2026-12-05', title: 'E-mail értesítések', items: [
+            'Ha szeretnéd, e-mailben is szólunk, ha új esemény, frissítés vagy ajándék vár a Zónában (legfeljebb havonta 2–3 levél). Csak az kap levelet, aki ezt külön kéri: a játékban egyszer rákérdezünk, és a Menü → E-mail értesítések alatt bármikor fel- vagy leiratkozhatsz. Minden levél alján is van leiratkozó link.',
+            'Frissült az adatkezelési tájékoztató: bekerült a hírlevél, és a levélküldő szolgáltató (Brevo).'
+        ] },
         { v: '0.1.110', date: '2026-12-04', title: 'Szereplők és megbízások', items: [
             'Új: a Zónában túlélők adnak munkát. Hordós Vendel a kocsmákban, Fehérholló Irma doktornő a kórházakban és gyógyszertárakban, Vasmarok Tódor a kereskedőknél, Csendes Ambrus, az öreg vadász a tanyákon és piacokon, Harangos Szilvánusz atya a templomokban. Koppints a helyre, és válaszd a nevüket a körmenüben.',
             'Vándorok is felbukkannak a közeledben (sárga keretes portré a térképen): Szélfútta Kincső, Rozsdaszív Barnabás és a titokzatos Hamuvándor. Menj oda hozzájuk, segítséget kérnek.',

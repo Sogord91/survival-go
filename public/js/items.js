@@ -1047,8 +1047,8 @@ Object.keys(itemDatabase).forEach(key => {
     Object.entries(B.BOOKS).forEach(([key, b]) => {
         const mag = b.kind === 'mag';
         const desc = mag ? `Magazin. Elolvasva (1 perc): ${b.text}. Utána újságpapír marad belőle.`
-            : b.kind === 'sp' ? `Ritka! Elolvasva (${b.min} perc): ${b.text}. A könyv megmarad, odaadhatod másnak.`
-            : `Könyv. Elolvasva (${b.min} perc) véglegesen: ${b.text}. Halálkor a tudás elvész. A könyv megmarad, odaadhatod vagy eladhatod.`;
+            : b.kind === 'sp' ? `Ritka! Elolvasva (${b.min} perc): ${b.text}. Olvasás után a könyv szétesik.`
+            : `Könyv. Elolvasva (${b.min} perc) véglegesen: ${b.text}. Halálkor a tudás elvész. Olvasás után a könyv szétesik, ezért előtte érdemes eladni vagy odaadni, ha már tudod.`;
         itemDatabase[key] = { name: b.name, type: 'book', icon: mag ? '📰' : '📖', img: 'new/' + key, desc, weight: mag ? 0.1 : 0.4, stackable: true, book: true, loot: b.loot };
     });
 })();
