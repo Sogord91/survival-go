@@ -810,7 +810,7 @@ function setup(ctx) {
             const r = await withTeam(id, (t) => { if (!t) return nosave(null); t.chat.push(msg); if (t.chat.length > CHAT_MAX) t.chat = t.chat.slice(-CHAT_MAX); return { ok: true }; });
             if (!r.t) return;
             await backfill(id);
-            ChatModel.create({ _id: msg.id, team: id, t: msg.t, from: username, text, del: false }).catch(e => console.error('Csapatchat archív hiba:', e.message));
+            ChatModel.updateOne({ _id: msg.id }, { $setOnInsert: { team: id, t: msg.t, from: username, text, del: false } }, { upsert: true }).catch(e => console.error('Csapatchat archív hiba:', e.message)); // v0.1.119: a backfill már elmenthette (nem hiba)
             r.t.members.forEach(n => emitTo(n, 'team_chat', { msg }));
             // telefonos értesítés a nem online tagoknak: tagonként legfeljebb félóránként egy
             r.t.members.filter(n => n !== username && !activePlayers[n] && Date.now() - (chatPushAt.get(n) || 0) > 30 * 60000).forEach(n => { chatPushAt.set(n, Date.now()); notify(n, `💬 [${r.t.tag}] ${username}`, text.slice(0, 100)); });

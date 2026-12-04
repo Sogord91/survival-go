@@ -477,7 +477,7 @@ body.embed header h1 { font-size: 15px; }
   <!-- NAPLÓ -->
   <section class="tab" id="t-log">
     <div class="row" style="margin-bottom:8px">
-      <select id="log-type" onchange="loadLog()"><option value="">minden esemény</option><option value="register">regisztráció</option><option value="login">belépés</option><option value="level_up">szintlépés</option><option value="death">halál</option><option value="combat_won">győzelem</option><option value="loot">átkutatás</option><option value="craft">barkács</option><option value="respawn">újrakezdés</option><option value="admin">admin műveletek</option><option value="trade">csere játékosok között</option><option value="transfer">utalás</option><option value="crate">láda nyitás</option></select>
+      <select id="log-type" onchange="loadLog()"><option value="">minden esemény</option><option value="register">regisztráció</option><option value="login">belépés</option><option value="level_up">szintlépés</option><option value="death">halál</option><option value="combat_won">győzelem</option><option value="loot">átkutatás</option><option value="craft">barkács</option><option value="respawn">újrakezdés</option><option value="admin">admin műveletek</option><option value="trade">csere játékosok között</option><option value="transfer">utalás</option><option value="crate">láda nyitás</option><option value="team_stash_take">kivétel a közös raktárból</option><option value="team_stash_put">berakás a közös raktárba</option><option value="collect">gyűjtőlap</option><option value="search">kutatás</option></select>
       <input id="log-user" placeholder="játékos neve" oninput="clearTimeout(window._lt); window._lt = setTimeout(loadLog, 500)">
     </div>
     <div class="card" id="log-list"></div>
@@ -538,6 +538,31 @@ function applyPerms() {
 }
 const SLOT_HU = { weapon: 'Elsődleges fegyver', secondary: 'Másodlagos fegyver', melee: 'Közelharci', helmet: 'Sisak', torso: 'Felső', armor: 'Mellény', legs: 'Nadrág', shoes: 'Cipő', backpack: 'Hátizsák' };
 const EV_NAMES = { register: '🆕 regisztrált', login: '🔌 belépett', level_up: '⬆️ szintet lépett', death: '💀 meghalt', combat_won: '⚔️ harcot nyert', loot: '🏚 átkutatott egy épületet', craft: '🔧 barkácsolt', respawn: '♻️ újrakezdte', admin: '🛠️ admin', transfer: '🏦 utalt', transfer_in: '🏦 utalást kapott', trade: '🤝 cserélt', crate: '📦 ládát nyitott'};
+// v0.1.119: minden eseménytípus magyarul (az ismeretlen a belső nevén marad)
+Object.assign(EV_NAMES, { collect: 'gyűjtőlapra tett egy tárgyat', team_stash_put: 'betett a közös raktárba', team_stash_take: 'kivett a közös raktárból', use: 'használt egy tárgyat', skill_learn: 'képességet tanult', skill_respec: 'újraosztotta a képességeit',
+  team_deposit: 'pénzt tett a csapatkasszába', team_create: 'csapatot alapított', team_join: 'belépett egy csapatba', team_leave: 'kilépett a csapatból', team_disband: 'feloszlatta a csapatot', team_apply: 'jelentkezett egy csapatba', team_quest: 'csapatküldetés',
+  quest_done: 'küldetést teljesített', quest_bonus: 'küldetés-bónuszt kapott', quest_reroll: 'küldetést cserélt', daily_claim: 'átvette a napi jutalmat', advent_open: 'kinyitott egy adventi ablakot', feedback: 'hibát jelentett / ötletet küldött',
+  nl_on: 'feliratkozott a hírlevélre', nl_off: 'leiratkozott a hírlevélről', newsletter: 'hírlevél kiküldve', search: 'átkutatott (részletek)', fight: 'harcba keveredett', roam: 'kóborló támadta meg', money: 'pénzmozgás',
+  garden: 'kertészkedett', friend_add: 'barátot jelölt', friend_gift: 'ajándékot küldött barátnak', wheel_spin: 'szerencsekereket pörgetett', tree_hang: 'díszt akasztott a karácsonyfára', social_claim: 'követésért jutalmat kapott',
+  shelter_claim: 'menedéket foglalt', share: 'megosztotta a játékot', session: 'játékmenet vége', season_reward: 'szezonjutalmat kapott', referral_reward: 'meghívásért jutalmat kapott', referral_join: 'meghívóval regisztrált',
+  radio_report: 'rádióüzenetet jelentett', radio_mute: 'rádión némítva', radio_del: 'rádióüzenet törölve', qr_claim: 'QR-matricát váltott be', pvp_surrender: 'megadta magát (PvP)', pvp_loot: 'kifosztott valakit (PvP)', pvp_kill: 'megölt valakit (PvP)',
+  pvp_flee: 'elmenekült (PvP)', pvp_attack: 'megtámadott valakit (PvP)', profile_set: 'módosította a profilját', profile_report: 'profilt jelentett', partner_coupon: 'partnerkupont kapott', partner_coupon_used: 'partnerkupont váltott be',
+  npc_wander: 'vándor bukkant fel nála', npc_take: 'megbízást vállalt', npc_drop: 'megbízást adott fel', npc_done: 'megbízást teljesített', lotto_win: 'nyert a lottón', gift_open: 'ajándékot bontott', feat: 'kitüntetést szerzett', econ: 'gazdasági esemény',
+  dm_send: 'magánüzenetet küldött', dm_report: 'magánüzenetet jelentett', dm_block: 'letiltott valakit', craft_r: 'receptet használt', comeback: 'visszatérő csomagot kapott', comeback_push: 'visszahívó értesítést kapott', client_error: 'hiba a játékában', campaign_share: 'kampányt osztott meg', bounty: 'vérdíjat tűzött ki' });
+const EV_KEYS = { item: '', key: '', items: '', count: 'db', amount: 'összeg', q: 'küldetés', quest: 'küldetés', npc: 'szereplő', skill: 'képesség', building: 'épület', type: 'hely', enemy: 'ellenfél', kind: 'fajta', xp: 'XP', day: 'nap', src: 'honnan', to: 'kinek', from: 'kitől', with: 'kivel', reason: 'ok', text: '', coll: 'lap', n: 'darab', bt: 'hely', enc: 'ellenség támadt', milestone: 'jutalom', team: 'csapat', name: '', branch: 'ág', rank: 'fokozat', level: 'karakterszint', title: '' };
+function evDetails(d) {
+  const nm = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] ? itemDatabase[k].name : null);
+  const val = (k, v) => {
+    if (Array.isArray(v)) return v.slice(0, 6).map(x => x && typeof x === 'object' ? `${x.count > 1 ? x.count + ' ' : ''}${nm(x.key) || x.key || ''}` : (nm(x) || x)).join(', ') + (v.length > 6 ? '…' : '');
+    if (v && typeof v === 'object') return '';
+    if (typeof v === 'string') return nm(v) || v.slice(0, 80);
+    if (typeof v === 'number' && /money|amount|price|fee|cost/i.test(k)) return ftx(v);
+    if (typeof v === 'boolean') return v ? 'igen' : 'nem';
+    return String(v);
+  };
+  return Object.entries(d).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !/^(lat|lng|ua|ip|t|id)$/.test(k) && !(k === 'key' && (d.name || d.title) && !nm(v))).slice(0, 6)
+    .map(([k, v]) => { const x = val(k, v); if (!x) return ''; const l = k in EV_KEYS ? EV_KEYS[k] : k; return l ? `${l}: ${x}` : x; }).filter(Boolean).join(' · ');
+}
 
 function toast(text, err) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (err ? ' err' : ''); clearTimeout(m._t); m._t = setTimeout(() => m.classList.add('hidden'), 5000); }
 async function api(url, opts) {
@@ -977,6 +1002,7 @@ function evLine(e) {
   else if (e.type === 'transfer_in') extra = `${ftx(d.amount || 0)} ← ${d.from || '?'}`;
   else if (e.type === 'crate') extra = `${(typeof itemDatabase !== 'undefined' && itemDatabase[d.crate] ? itemDatabase[d.crate].name : d.crate) || ''} → ${(typeof itemDatabase !== 'undefined' && itemDatabase[d.item] ? itemDatabase[d.item].name : d.item) || '?'}`;
   else if (e.type === 'trade') return `<div class="ev"><span class="muted">${dt(e.t)}</span> · 🤝 <b>${esc(e.user || '')}</b> ⇄ <b>${esc(d.with || '?')}</b><br><span class="muted" style="margin-left:14px">${esc(e.user || '')} adta: </span>${esc(d.gave || 'semmit')}<br><span class="muted" style="margin-left:14px">${esc(d.with || '?')} adta: </span>${esc(d.got || 'semmit')}</div>`;
+  if (!extra && !['login', 'register', 'respawn'].includes(e.type)) { try { extra = evDetails(d); } catch (err) { extra = ''; } } // v0.1.119: a többi eseménynél a részletek
   return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || '')}</b> ${EV_NAMES[e.type] || esc(e.type)} <span class="muted">${esc(extra)}</span></div>`;
 }
 async function loadLog() {
@@ -992,7 +1018,8 @@ function renderServer() {
   const up = s.uptimeSec > 86400 ? Math.floor(s.uptimeSec / 86400) + ' nap' : s.uptimeSec > 3600 ? Math.floor(s.uptimeSec / 3600) + ' óra' : Math.floor(s.uptimeSec / 60) + ' perc';
   const k = (l, v, sub) => `<div class="card kpi"><h3>${l}</h3><div class="v">${v}</div><div class="s">${sub || ''}</div></div>`;
   $('srv-kpis').innerHTML = k('Fut', up, 'az utolsó újraindítás óta') + k('Memória', s.rssMb + ' MB', 'heap ' + s.heapMb + ' MB') + k('Adatbázis', s.dbState === 1 ? 'OK' : 'HIBA?', 'állapot: ' + s.dbState) + k('Hibák', s.errors, 'újraindítás óta') + k('Node', s.node, '') +
-    k('Épületek', fmt(s.counts.survivalbuildings), 'tárolt épület') + k('Cellák', fmt(s.counts.survivalcells), 'betöltött térképnégyzet') + k('Napló', fmt(s.counts.survivalevents), 'esemény (180 napig)');
+    k('Épületek', fmt(s.counts.survivalbuildings), 'tárolt épület') + k('Cellák', fmt(s.counts.survivalcells), 'betöltött térképnégyzet') + k('Napló', fmt(s.counts.survivalevents), 'esemény (180 napig)')
+    + (s.perf && s.perf.total ? k('Válaszidő', s.perf.total.avg + ' ms', `átlag egy játékos-műveletre (90%: ${s.perf.total.p90} ms) · adatbázis: betöltés ${s.perf.load ? s.perf.load.avg : '?'} ms, mentés ${s.perf.save ? s.perf.save.avg : '?'} ms · sorban állás ${s.perf.wait ? s.perf.wait.avg : '?'} ms`) : '');
   $('srv-backup').innerHTML = s.lastBackup ? `Utolsó: <b>${esc(s.lastBackup.file)}</b><br>${dt(s.lastBackup.t)} (${ago(s.lastBackup.t)}) · ${(s.lastBackup.size / 1048576).toFixed(1)} MB` : '<span class="muted">Nincs mentés a szerveren (vagy nem elérhető a mappa).</span>';
   $('srv-err').innerHTML = s.recentErrors.map(e => `<div class="ev"><span class="muted">${dt(e.t)}</span> ${esc(e.text)}</div>`).join('') || '<span class="muted">Nincs hiba. 👍</span>';
 }

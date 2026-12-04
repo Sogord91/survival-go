@@ -62,32 +62,32 @@
         irma: [
             { key: 'bandages', title: 'Kötszerhiány', lvl: 1, say: 'Elfogyott a kötszer. Rongyból és tiszta alkoholból tudok csinálni, hozz nekem.',
               steps: [{ t: 'bring', items: { rag: 5, alcohol: 1 } }], done: 'Köszönöm. Fogd, ebből neked is jut.', reward: { xp: 80, money: 30, items: { bandage: 3, painkillers: 2 } } },
-            { key: 'pharmacy', title: 'Gyógyszertári kör', lvl: 2, say: 'A környék gyógyszertáraiban és rendelőiben még maradhatott valami. Nézz körül három ilyen helyen, és ami használható, tartsd meg, csak legyél óvatos.',
-              steps: [{ t: 'ev', kind: 'loot', n: 3, groups: ['medical', 'hospital'] }], done: 'Ügyes vagy. Az ilyen kör többet ér, mint gondolnád.', reward: { xp: 120, money: 80, items: { antiseptic_wipes: 2 } } },
+            { key: 'pharmacy', title: 'Gyógyszertári kör', lvl: 2, say: 'A környék gyógyszertáraiban és kórházaiban még maradhatott valami. Kutass át hármat közülük (gyógyszertár, kórház, de a plázák patikáiban is akad), és ami használható, tartsd meg, csak legyél óvatos.',
+              steps: [{ t: 'ev', kind: 'loot', n: 3, groups: ['medical', 'hospital'], what: 'gyógyszertárat, kórházat vagy plázát' }], done: 'Ügyes vagy. Az ilyen kör többet ér, mint gondolnád.', reward: { xp: 120, money: 80, items: { antiseptic_wipes: 2 } } },
             { key: 'infected', title: 'A fertőzöttek', lvl: 4, say: 'A ghoulok egyre közelebb jönnek a kórházhoz. Győzz le hármat közülük, mielőtt valakit elkapnak.',
-              steps: [{ t: 'ev', kind: 'win', n: 3, enemies: ['ghoul', 'hospital_ghoul', 'swamp_ghoul', 'riot_ghoul'] }], done: 'Ma éjjel nyugodtan alszanak a betegek. Ezt tedd el, egyszer még megmenti az életed.', reward: { xp: 200, money: 100, items: { medkit: 1, antirad_pills: 2 } } }
+              steps: [{ t: 'ev', kind: 'win', n: 3, enemies: ['ghoul', 'hospital_ghoul', 'swamp_ghoul', 'riot_ghoul'], what: 'ghoult (bármilyen fajtát)' }], done: 'Ma éjjel nyugodtan alszanak a betegek. Ezt tedd el, egyszer még megmenti az életed.', reward: { xp: 200, money: 100, items: { medkit: 1, antirad_pills: 2 } } }
         ],
         todor: [
             { key: 'scrap', title: 'Ócskavas', lvl: 1, say: 'A fém most aranyat ér. Hozz fémhulladékot és csavart, jobb árat adok, mint bárki.',
               steps: [{ t: 'bring', items: { metal_scrap: 5, rusty_bolts: 5 } }], done: 'Rendben, áll az üzlet.', reward: { xp: 80, money: 90 } },
             { key: 'debtors', title: 'Rossz adósok', lvl: 3, say: 'Banditák tartoznak nekem, és nem akarnak fizetni. Győzz le hármat a fajtájukból: fosztogatót, banditát, zsoldost, szökevényt, mindegy.',
-              steps: [{ t: 'ev', kind: 'win', n: 3, enemies: ['looter', 'bandit', 'mercenary', 'deserter', 'flame_merc', 'cordon_soldier'] }], done: 'Híre megy, hogy velem nem érdemes kukoricázni. A részed.', reward: { xp: 150, money: 150 } },
+              steps: [{ t: 'ev', kind: 'win', n: 3, enemies: ['looter', 'bandit', 'mercenary', 'deserter', 'flame_merc', 'cordon_soldier'], what: 'banditát, fosztogatót, zsoldost vagy katonát' }], done: 'Híre megy, hogy velem nem érdemes kukoricázni. A részed.', reward: { xp: 150, money: 150 } },
             { key: 'longroad', title: 'A hosszú út', lvl: 5, say: 'Egy fontos szállítmányt kell eljuttatni egy másik kereskedőhöz, legalább 2 kilométerre innen. Gyalog, mert az autókat már mind kifosztották.',
               steps: [{ t: 'visit', npc: 'todor', dist: 2000 }], done: 'Megérkezett, hiánytalanul. Ritka az ilyen. Ezt a ládát magamnak tettem félre, de megérdemled.', reward: { xp: 220, money: 200, items: { crate_tools: 1 } } }
         ],
         ambrus: [
             { key: 'stew', title: 'Nyúlpörkölt', lvl: 1, say: 'Az öreg fogam már csak a puha húst bírja. Ejts el két nyulat vagy fácánt, a többit a bogrács elintézi.',
-              steps: [{ t: 'ev', kind: 'hunt', n: 2, animals: ['rabbit', 'pheasant'] }], done: 'Szép lövések. Ezek a vesszők jobban repülnek, mint a boltiak.', reward: { xp: 80, money: 40, items: { arrow: 10 } } },
+              steps: [{ t: 'ev', kind: 'hunt', n: 2, animals: ['rabbit', 'pheasant'], what: 'nyulat vagy fácánt' }], done: 'Szép lövések. Ezek a vesszők jobban repülnek, mint a boltiak.', reward: { xp: 80, money: 40, items: { arrow: 10 } } },
             { key: 'hides', title: 'Bőrök a télre', lvl: 2, say: 'Jön a fagy, a bundám meg lyukas. Nyúzz meg három vadat, a bőrt tartsd meg, csak tanuld meg rendesen csinálni.',
               steps: [{ t: 'ev', kind: 'skin', n: 3 }], done: 'Már nem úgy fogod a kést, mint egy hentesinas. Jó.', reward: { xp: 120, money: 80 } },
             { key: 'boars', title: 'A vaddisznók nyomában', lvl: 4, say: 'A vaddisznók és a mutáns kopók feltúrják a földeket. Ejts el kettőt közülük, mielőtt a falkák még közelebb jönnek.',
-              steps: [{ t: 'ev', kind: 'hunt', n: 2, animals: ['boar', 'mutant_hound'] }], done: 'Most már vadásznak hívnálak. Ez a láda a fiamé volt. Neki már nem kell.', reward: { xp: 200, money: 100, items: { crate_weapon: 1 } } }
+              steps: [{ t: 'ev', kind: 'hunt', n: 2, animals: ['boar', 'mutant_hound'], what: 'vaddisznót vagy mutáns kopót' }], done: 'Most már vadásznak hívnálak. Ez a láda a fiamé volt. Neki már nem kell.', reward: { xp: 200, money: 100, items: { crate_weapon: 1 } } }
         ],
         szilvanusz: [
             { key: 'candles', title: 'Gyertyák az oltárra', lvl: 1, say: 'Sötét van a templomban, és az emberek félnek a sötétben. Hozz gyertyát, ha találsz.',
               steps: [{ t: 'bring', items: { candle: 3 } }], done: 'Fény van. Ezt a szegényeknek gyűjtöttük, de neked is jár belőle.', reward: { xp: 80, money: 30, items: { canned_food: 2, bandage: 2 } } },
             { key: 'souls', title: 'Nyugtalan lelkek', lvl: 3, say: 'Éjjelente árnyak járnak a temető körül. Győzz le hármat a sötét teremtményekből: árnyékot, ghoult, ködlényt vagy szektást.',
-              steps: [{ t: 'ev', kind: 'win', n: 3, enemies: ['shade', 'fogling', 'ghoul', 'prophet', 'wave_hunter'] }], done: 'Csend van a temetőben. Isten veled, és ez is veled.', reward: { xp: 160, money: 100 } },
+              steps: [{ t: 'ev', kind: 'win', n: 3, enemies: ['shade', 'fogling', 'ghoul', 'prophet', 'wave_hunter'], what: 'árnyat, ghoult, ködlényt vagy szektást' }], done: 'Csend van a temetőben. Isten veled, és ez is veled.', reward: { xp: 160, money: 100 } },
             { key: 'pilgrim', title: 'Zarándokút', lvl: 4, say: 'A zarándok lába viszi a reményt egyik faluból a másikba. Gyalogolj öt kilométert, és vidd a hírt, hogy itt még van menedék.',
               steps: [{ t: 'ev', kind: 'move', n: 5000 }], done: 'Hallottam, merre jártál. Ezt egy öreg asszony hagyta itt szerencsére. Rád fér.', reward: { xp: 200, money: 60, items: { rabbit_foot: 1 } } }
         ],
@@ -130,7 +130,7 @@
         ambrus: [
             { key: 'fish', title: 'Halászat', say: 'Fogj három halat. A hal nem kérdez, csak harap.', steps: [{ t: 'ev', kind: 'fish', n: 3 }], done: 'Jó fogás.', reward: { xp: 70, money: 50 } },
             { key: 'hunt', title: 'Vadászat', say: 'Ejts el három vadat, akármit.', steps: [{ t: 'ev', kind: 'hunt', n: 3 }], done: 'Ügyes.', reward: { xp: 80, money: 50, items: { arrow: 5 } } },
-            { key: 'pack', title: 'A falka', say: 'Kutyafalkák és fenevadak járnak a földeken. Győzz le kettőt.', steps: [{ t: 'ev', kind: 'win', n: 2, enemies: ['dogpack', 'beast', 'pack_alpha', 'bonecrusher'] }], done: 'Nyugodtabb lesz az éjszaka.', reward: { xp: 90, money: 60 } }
+            { key: 'pack', title: 'A falka', say: 'Kutyafalkák és fenevadak járnak a földeken. Győzz le kettőt.', steps: [{ t: 'ev', kind: 'win', n: 2, enemies: ['dogpack', 'beast', 'pack_alpha', 'bonecrusher'], what: 'kutyafalkát vagy fenevadat' }], done: 'Nyugodtabb lesz az éjszaka.', reward: { xp: 90, money: 60 } }
         ],
         szilvanusz: [
             { key: 'alms', title: 'Alamizsna', say: 'A szegényeknek nincs mit enniük. Hozz három konzervet.', steps: [{ t: 'bring', items: { canned_food: 3 } }], done: 'Isten fizesse meg. Addig is én.', reward: { xp: 60, money: 50 } },
@@ -158,7 +158,7 @@
         if (st.t === 'bring') return 'Hozd el: ' + Object.entries(st.items).map(([k, n]) => `${n} ${nm(k)}`).join(', ');
         if (st.t === 'visit') { const n = NPCS[st.npc]; return `Keresd fel ${n.acc} (${n.place}), legalább ${fmtKm(st.dist)}-re innen`; }
         if (st.kind === 'move') return `${KIND_TXT.move} ${fmtKm(st.n)}-t${st.night ? ' sötétben' : ''}`;
-        return `${KIND_TXT[st.kind] || st.kind} ${st.n} ${KIND_UNIT[st.kind] || ''}`.trim();
+        return `${KIND_TXT[st.kind] || st.kind} ${st.n} ${st.what || KIND_UNIT[st.kind] || ''}`.trim(); // what: szűrt lépésnél pontosan mit (v0.1.119)
     }
 
     const api = { RANGE, REPEAT_HOURS, WANDER, NPCS, FIXED, WANDERERS, STORY, REPEAT, questOf, atPlace, npcsAt, stepText, fmtKm };

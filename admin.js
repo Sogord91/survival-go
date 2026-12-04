@@ -433,7 +433,8 @@ function setup(c) {
             enemies, online,
             server: {
                 uptimeSec: Math.round((now - startedAt) / 1000), node: process.version, rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576),
-                errors: errorCount, recentErrors: errorLog.slice(0, 20), lastBackup, counts, dbState: mongoose.connection ? mongoose.connection.readyState : null
+                errors: errorCount, recentErrors: errorLog.slice(0, 20), lastBackup, counts, dbState: mongoose.connection ? mongoose.connection.readyState : null,
+                perf: c.perfStats ? c.perfStats() : null // v0.1.119: válaszidők (ms)
             },
             settings: activeSettings(), savedSettings: settings
         };

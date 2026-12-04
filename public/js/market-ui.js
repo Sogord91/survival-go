@@ -347,7 +347,7 @@
         side.items.forEach(o => cells.push(`<div class="tw-slot full" onclick="${mine ? `mkUnpick(${Number(o.idx)})` : `mkTradeInfo('${J(o.key)}')`}" title="${E(o.name)}">${tile(o.key, o.icon)}${o.count > 1 ? `<span class="tile-count">${o.count}</span>` : ''}${o.kg ? `<span class="mk-kg">${kgTxt(o.kg)}</span>` : ''}</div>`));
         while (cells.length < TRADE_SLOTS) cells.push('<div class="tw-slot"></div>');
         const money = mine
-            ? `<input id="mk-tmoney" type="number" inputmode="numeric" min="0" step="100" value="${E(typedMoney !== null ? typedMoney : (side.money ? M().toFt(side.money) : ''))}" placeholder="0" oninput="mkMoneyInput(this.value)" onkeydown="if(event.key==='Enter'){this.blur();mkTradeSend()}" onblur="mkTradeSend()">`
+            ? `<input id="mk-tmoney" type="number" inputmode="numeric" min="0" step="100" value="${E(typedMoney !== null ? typedMoney : (side.money ? M().toFt(side.money) : ''))}" placeholder="0" oninput="mkMoneyInput(this.value)" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onblur="mkTradeSend()">`
             : `<div class="tw-mval">${side.money ? M().toFt(side.money).toLocaleString('hu-HU') : '0'}</div>`;
         return `<div class="tw-side${side.ready ? ' ready' : ''}">
             <div class="tw-h"><b>${mine ? 'TE ADOD' : E(side.name).toUpperCase()}</b><i class="tw-lamp" title="${side.ready ? 'Jóváhagyta' : 'Még nem hagyta jóvá'}"></i></div>
@@ -361,7 +361,8 @@
     function moneyBox(units) { return units > 0 ? `${cashHtml(units)}<b>${ft(units)}</b>` : ''; }
     function renderTrade() {
         if (!trade) return;
-        const focused = document.activeElement && document.activeElement.id === 'mk-tmoney';
+        // v0.1.118: gépelés közben a pénzmezőt nem rajzoljuk újra (a régi mező marad a helyén: nem ugrik a billentyűzet, nem vész el a fókusz)
+        const oldIn = document.getElementById('mk-tmoney'), focused = !!(oldIn && document.activeElement === oldIn);
         // v0.1.117: frissítéskor ne ugorjon vissza a hátizsák (és az ablak) a tetejére
         const keep = ['.mk-pick', '#mk-body', '.mk-card'].map(q => { const el = document.querySelector('#mk-modal ' + q) || (q === '#mk-body' ? document.getElementById('mk-body') : null); return [q, el ? el.scrollTop : 0]; });
         const inv = (typeof player !== 'undefined' && player.inventory) || [];
@@ -382,7 +383,7 @@
             <div class="mk-sub">A HÁTIZSÁKOD <small>koppints arra, amit odaadnál (többször: több darab)</small></div>
             <div class="sg-pv-grid mk-pick">${grid || '<span class="sg-pv-empty">Üres a hátizsákod.</span>'}</div>`);
         keep.forEach(([q, top]) => { if (!top) return; const el = q === '#mk-body' ? document.getElementById('mk-body') : document.querySelector('#mk-modal ' + q); if (el) el.scrollTop = top; });
-        if (focused) { const el = document.getElementById('mk-tmoney'); if (el) { el.focus(); try { const v = el.value; el.value = ''; el.value = v; } catch (e) { /* */ } } }
+        if (focused) { const el = document.getElementById('mk-tmoney'); if (el && el !== oldIn) el.replaceWith(oldIn); }
     }
     // v0.1.66: a beírt összeg nem vész el, ha közben frissül az ablak, és rövid szünet után magától elmegy
     let typedMoney = null, moneyTimer = null;
@@ -392,8 +393,7 @@
         const box = document.getElementById('mk-my-money');
         const units = Math.min(M().toUnits(Number(String(v).replace(/\s/g, '')) || 0), Math.floor((player && player.money) || 0));
         if (box) box.textContent = '';
-        clearTimeout(moneyTimer);
-        moneyTimer = setTimeout(() => mkTradeSend(), 800);
+        clearTimeout(moneyTimer); // v0.1.118: gépelés közben nem küldjük el (csak ha kilépsz a mezőből, vagy a billentyűzeten Kész/Enter)
     };
     window.mkPick = function (i) {
         const inv = (player && player.inventory) || [], s = inv[i]; if (!s) return;

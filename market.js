@@ -205,7 +205,7 @@ function setup(ctx) {
     }
     function closeTrade(t, msg) {
         trades.delete(t.id); tradeOf.delete(t.a); tradeOf.delete(t.b);
-        clearTimeout(t.timer);
+        clearTimeout(t.timer); clearTimeout(t.drop);
         [t.a, t.b].forEach(n => emitTo(n, 'trade_closed', { message: msg || 'A csere lezárult.' }));
     }
     function touch(t) { clearTimeout(t.timer); t.timer = setTimeout(() => closeTrade(t, 'A csere tétlenség miatt bezárult.'), M.TRADE_IDLE_MS); }
@@ -300,6 +300,13 @@ function setup(ctx) {
     function attach(socket, username) {
         const res = (ev, r) => socket.emit(ev, r);
         const guard = (fn) => (d) => { Promise.resolve(fn(d || {})).catch(err => { console.error('market hiba:', err); }); };
+        // v0.1.118: ha a kapcsolat csak rövid időre szakadt meg, a csere megvárja (1 perc), és újracsatlakozáskor folytatódik
+        const back = trades.get(tradeOf.get(username));
+        if (back && back.drop) {
+            clearTimeout(back.drop); back.drop = null;
+            const other = back.a === username ? back.b : back.a;
+            setTimeout(() => { if (trades.get(back.id)) { tradeState(back); emitTo(other, 'trade_closed', { info: true, message: `${username} visszajött, folytathatjátok a cserét.` }); } }, 600);
+        }
 
         // --- BANK ---
         socket.on('bank_open', guard(async (d) => {
@@ -683,7 +690,15 @@ function setup(ctx) {
         }));
         socket.on('disconnect', () => {
             const t = trades.get(tradeOf.get(username));
-            if (t && !t.busy) closeTrade(t, `${username} kilépett, a csere elmaradt.`);
+            if (!t || t.busy) return;
+            const e = activePlayers[username];
+            if (e && e.socketId && e.socketId !== socket.id) return; // már új kapcsolattal van bent
+            t.ready.a = t.ready.b = false;
+            clearTimeout(t.drop);
+            t.drop = setTimeout(() => closeTrade(t, `${username} kilépett, a csere elmaradt.`), 60000);
+            const other = t.a === username ? t.b : t.a;
+            emitTo(other, 'trade_closed', { info: true, message: `${username} kapcsolata megszakadt. Egy percig várunk rá, utána a csere elmarad.` });
+            tradeState(t);
         });
     }
 

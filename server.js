@@ -798,10 +798,22 @@ function publicPlayerData(p) {
 // fn(p) a friss adatokon dolgozik; ha { save: false }-t ad vissza, semmi nem mentődik.
 // Visszatérés: { p, result } (vagy null, ha nincs ilyen játékos).
 const playerQueues = new Map();
+// v0.1.119: válaszidő-mérés (admin → Szerver): az utolsó 300 mérés fajtánként
+const perfLog = { load: [], save: [], wait: [], total: [] };
+function perfNote(kind, ms) { const a = perfLog[kind]; if (!a) return; a.push(ms); if (a.length > 300) a.shift(); }
+function perfStats() {
+    const out = {};
+    Object.entries(perfLog).forEach(([k, a]) => { if (!a.length) { out[k] = null; return; } const s = [...a].sort((x, y) => x - y); out[k] = { n: s.length, avg: Math.round(s.reduce((x, y) => x + y, 0) / s.length), p90: s[Math.floor(s.length * 0.9)], max: s[s.length - 1] }; });
+    return out;
+}
 function withPlayer(username, fn) {
     const prev = playerQueues.get(username) || Promise.resolve();
+    const queuedAt = Date.now();
     const run = prev.then(async () => {
-        const user = await PlayerModel.findOne({ username });
+        const t0 = Date.now();
+        // v0.1.119: csak a playerData kell, nyers objektumként (gyorsabb, mint a teljes mongoose-dokumentum)
+        const user = await PlayerModel.findOne({ username }, { playerData: 1 }).lean();
+        const t1 = Date.now();
         if (!user) return null;
         const raw = user.playerData && typeof user.playerData.toObject === 'function'
             ? user.playerData.toObject()
@@ -821,10 +833,13 @@ function withPlayer(username, fn) {
             finalizePlayer(p);
             const update = { playerData: p };
             if (result.extraUpdate) Object.assign(update, result.extraUpdate);
+            const t2 = Date.now();
             await PlayerModel.findOneAndUpdate({ username }, update);
+            perfNote('save', Date.now() - t2);
             Admin.onPlayerSaved(username, before, p);
             if (premiumHooks) premiumHooks.onPlayerSaved(username, before, p);
         }
+        perfNote('load', t1 - t0); perfNote('wait', t0 - queuedAt); perfNote('total', Date.now() - queuedAt);
         return { p, result };
     });
     const tail = run.catch(() => {});
@@ -2440,7 +2455,7 @@ async function lockBuilding(id, username, now, until) {
 }
 
 async function currentLock(id) {
-    const doc = await BuildingModel.findOne({ _id: id });
+    const doc = await BuildingModel.findOne({ _id: id }, { lockedUntil: 1 }).lean(); // v0.1.119: csak a zár kell
     return doc && typeof doc.lockedUntil === 'number' ? doc.lockedUntil : 0;
 }
 
@@ -3207,7 +3222,15 @@ io.on('connection', (socket) => {
         const xp = Math.floor(entry.xpMeters / config.MOVE_XP_METERS);
         entry.xpMeters -= xp * config.MOVE_XP_METERS;
 
+        // v0.1.119: ha már vár egy mozgás-mentés a sorban, csak hozzáadjuk (nem állítunk sorba újabbat, így a kutatás nem vár rájuk)
+        const pend = entry.pendMove || (entry.pendMove = { moved: 0, xp: 0, here: null, queued: false });
+        pend.moved += moved; pend.xp += xp; pend.here = here;
+        if (pend.queued) return;
+        pend.queued = true;
+        const job = pend.job = {};
         withPlayer(username, aliveOnly((p) => {
+            const moved = pend.moved, xp = pend.xp, here = pend.here;
+            pend.moved = 0; pend.xp = 0; pend.queued = false;
             addFatigue(p, moved * config.FATIGUE_PER_METER);
             bumpStat(p, 'walkedMeters', moved);
             if (!p.lifeStartedAt) p.lifeStartedAt = Date.now();
@@ -3235,7 +3258,7 @@ io.on('connection', (socket) => {
             if (!r) return;
             (r.result.notices || []).forEach(message => io.to(socket.id).emit('player_notice', { message }));
             sendPlayerState(username, r.p, { leveledUp: !!r.result.leveledUp });
-        }).catch(logError("Hiba a mozgás feldolgozásakor:"));
+        }).catch(logError("Hiba a mozgás feldolgozásakor:")).finally(() => { if (pend.job === job) pend.queued = false; });
     });
 
     // a recepthez / alkatrész beépítéséhez kellő munkahely (menedék, csapatbázis vagy a térképen lévő épület); hiba esetén a szöveg
@@ -3461,11 +3484,14 @@ io.on('connection', (socket) => {
     socket.on('search_start', (data) => {
         if (!data || !SurvivalBuildings.parseBuildingId(data.buildingId)) return;
         const buildingId = data.buildingId;
+        // v0.1.119: az épületet és a zárat már a sorban állás alatt, párhuzamosan lekérjük
+        getBuilding(buildingId).catch(() => null);
+        const lockP = currentLock(buildingId).catch(() => 0);
         withPlayer(username, freeOnly(async (p) => {
             const check = await lootPrecheck(p, buildingId);
             if (check.error) return { save: false, error: check.error, payload: { buildingId } };
             const isPartner = check.building.type === 'Partnerhely';
-            const until = isPartner ? partnerHooks.userLock(username, buildingId) : await currentLock(buildingId);
+            const until = isPartner ? partnerHooks.userLock(username, buildingId) : await lockP;
             if (until > check.now) {
                 const minutes = Math.max(1, Math.ceil((until - check.now) / 60000));
                 const msg = isPartner ? `Ezt a helyet nemrég átkutattad. Gyere vissza később! (kb. ${minutes} perc)` : `Ezt az épületet nemrég kifosztották. Gyere vissza később! (kb. ${minutes} perc)`;
@@ -5250,6 +5276,7 @@ io.on('connection', (socket) => {
             }));
             if (!r || r.result.error) return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' });
             const put = await socialHooks.teams.stashPut(id, moved);
+            if (!put.error) Admin.logEvent('team_stash_put', username, { key: moved.key, count: moved.count || 1 }); // v0.1.119: napló
             if (put.error) { await withPlayer(username, (p) => { if (moved.kg || moved.dur != null) p.inventory.push(moved); else pushItem(p, moved.key, moved.count, moved.dur, moved.exp ? { exp: moved.exp } : undefined); return {}; }).then(x => x && sendPlayerState(username, x.p)); return io.to(socket.id).emit('team_stash', { error: put.error }); }
             sendPlayerState(username, r.p);
             await teamStashSend();
@@ -5271,6 +5298,7 @@ io.on('connection', (socket) => {
                 return { message: `Kivetted a közös raktárból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)}.` };
             });
             if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
+            Admin.logEvent('team_stash_take', username, { key: s.key, count: s.count || 1 }); // v0.1.119: napló
             sendPlayerState(username, r.p);
             await teamStashSend();
         })().catch(logError('Közös raktár hiba:'));
@@ -5405,7 +5433,7 @@ const nlHooks = require('./newsletter').setup({ app, PlayerModel, config, log: (
 // ===== ADMIN (v0.1.13) =====
 adminHooks = Admin.setup({
     app, io, PlayerModel, config, authToken, activePlayers, itemDatabase, bcrypt, enemies: Combat.ENEMIES,
-    withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells, newsletter: () => nlHooks,
+    withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells, newsletter: () => nlHooks, perfStats,
     adminTreesLoad: async (lat, lng) => (await treesNear(lat, lng)).length, // karácsonyfák betöltése egy körzetben (v0.1.107)
     push: {
         notifyUser: (user, msg) => (pushHooks ? pushHooks.notifyUser(user, msg) : Promise.resolve(0)),

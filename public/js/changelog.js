@@ -2,6 +2,13 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.119', date: '2026-12-05', title: 'Gyorsabb játék, javítások a cserében', items: [
+            'Javítva: a csereablakban az összeg beírása közben a mező újra és újra kiürült, és a billentyűzetet is nehéz volt bezárni. Mostantól nyugodtan beírhatod az összeget: akkor küldi el, ha a billentyűzeten a Kész gombra nyomsz, vagy máshova koppintasz.',
+            'Ha csere közben valakinek rövid időre megszakad a kapcsolata (rossz térerő, képernyő lezárása), a csere egy percig megvárja, és visszatéréskor folytatható. Eddig azonnal bezárult.',
+            'Gyorsabb lett a szerver válasza: séta közben a játék nem torlaszolja el a többi műveletet, így a kutatás és a többi gomb hamarabb reagál.',
+            'Javítva: a menedékben építés közben a berendezés lapja másodpercenként újra felugrott. Mostantól nyugodtan nyitva marad, csak az idő számol vissza.',
+            'Pontosabbak a megbízások leírásai: ahol csak bizonyos helyek vagy ellenfelek számítanak, most a feladat meg is mondja, melyek (például Fehérholló Irmánál csak gyógyszertár, kórház vagy pláza számít, raktár és ház nem).'
+        ] },
         { v: '0.1.118', date: '2026-12-05', title: 'Javítások: csereablak és menedék', items: [
             'Javítva: csere közben, amikor a másik fél berakott vagy kivett valamit, a hátizsákod visszaugrott a tetejére, így nem lehetett nyugodtan keresgélni. Mostantól ott marad, ahol épp nézed.',
             'Javítva: a menedék raktárában telefonon nem lehetett görgetni, és a hátizsák alja nem látszott. Mostantól az egész ablak görgethető, a csempék nagyobbak (6 oszlop), és nem kell végiggörgetni a sok üres helyet.',

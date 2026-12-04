@@ -735,6 +735,7 @@
         .tbs-sheet-veil { position: fixed; inset: 0; z-index: 4000; background: rgba(0,0,0,.45); }
         .tbs-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4001; max-width: 560px; margin: 0 auto; max-height: 82vh; display: flex; flex-direction: column; background: linear-gradient(180deg, #2c3322, #191d12); border: 1.5px solid rgba(217,197,138,.5); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.6); animation: tbsUp .22s ease-out; }
         @keyframes tbsUp { from { transform: translateY(40%); opacity: .3; } }
+        .tbs-sheet.tbs-noanim, .tbs-sheet-veil.tbs-noanim { animation: none !important; } /* v0.1.119: a visszaszámlálás alatt nem ugrik fel újra */
         .tbs-sheet-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px 8px; border-bottom: 1px solid rgba(217,197,138,.2); }
         .tbs-sheet-art { width: 64px; flex: 0 0 64px; } .tbs-sheet-art .tbs-ph { width: 56px; }
         .tbs-sheet-head b { display: block; font: 900 17px var(--sg-font); letter-spacing: .12em; color: #f0e6c4; text-transform: uppercase; } .tbs-sheet-head small { font: 700 12px var(--sg-font); color: #e8c35a; letter-spacing: .08em; }

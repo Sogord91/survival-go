@@ -391,7 +391,8 @@ function shelterSheetHtml(sh, near, k) {
     const def = SurvivalShelter.STRUCTURES[k]; if (!def) return '';
     const extra = k === 'stash' ? `<button class="bg-emerald-800 tb-wide" onclick="shSheet=null;setShelterTab('stash')">RAKTÁR MEGNYITÁSA<small>${sh.stash.length} / ${SurvivalShelter.stashSlots(sh)} hely</small></button>`
         : (k === 'garden' || k === 'greenhouse') ? gardenHtml(sh, near) : '';
-    return `<div class="tbs-sheet-veil" onclick="shClose()"></div><div class="tbs-sheet"><div class="tbs-sheet-head"><span class="tbs-sheet-art"><img class="tbs-img" src="/images/shelter/s-${k}.webp" alt=""></span><div><b>${escapeAttr(def.name)}</b><small>A menedékedben</small></div><button class="tbs-x" onclick="shClose()">✕</button></div>
+    const still = shSheetShown === k ? ' tbs-noanim' : '';
+    return `<div class="tbs-sheet-veil${still}" onclick="shClose()"></div><div class="tbs-sheet${still}"><div class="tbs-sheet-head"><span class="tbs-sheet-art"><img class="tbs-img" src="/images/shelter/s-${k}.webp" alt=""></span><div><b>${escapeAttr(def.name)}</b><small>A menedékedben</small></div><button class="tbs-x" onclick="shClose()">✕</button></div>
         <div class="tbs-sheet-body">${shelterStructureCard(k, sh, near)}${extra}</div></div>`;
 }
 function renderShelterModal() {
@@ -476,7 +477,9 @@ function renderShelterModal() {
     html += `<button class="sg-sh-link" onclick="startShelterClaim()">Költözés másik épületbe</button>`;
     if (shelterTab === 'home' && shSheet) html += shelterSheetHtml(sh, near, shSheet);
     body.innerHTML = html;
+    shSheetShown = shelterTab === 'home' && shSheet ? shSheet : null; // v0.1.119: a már nyitott lap frissítéskor nem ugrik be újra
 }
+let shSheetShown = null;
 
 // ---------- Műveletek (a szerver dönt) ----------
 function shelterDeposit(index) { socket.emit('shelter_deposit', { index }); }
