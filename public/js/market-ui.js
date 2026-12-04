@@ -362,6 +362,8 @@
     function renderTrade() {
         if (!trade) return;
         const focused = document.activeElement && document.activeElement.id === 'mk-tmoney';
+        // v0.1.117: frissítéskor ne ugorjon vissza a hátizsák (és az ablak) a tetejére
+        const keep = ['.mk-pick', '#mk-body', '.mk-card'].map(q => { const el = document.querySelector('#mk-modal ' + q) || (q === '#mk-body' ? document.getElementById('mk-body') : null); return [q, el ? el.scrollTop : 0]; });
         const inv = (typeof player !== 'undefined' && player.inventory) || [];
         const mine = trade.me, other = trade.other;
         const grid = inv.map((s, i) => {
@@ -379,6 +381,7 @@
             </div>
             <div class="mk-sub">A HÁTIZSÁKOD <small>koppints arra, amit odaadnál (többször: több darab)</small></div>
             <div class="sg-pv-grid mk-pick">${grid || '<span class="sg-pv-empty">Üres a hátizsákod.</span>'}</div>`);
+        keep.forEach(([q, top]) => { if (!top) return; const el = q === '#mk-body' ? document.getElementById('mk-body') : document.querySelector('#mk-modal ' + q); if (el) el.scrollTop = top; });
         if (focused) { const el = document.getElementById('mk-tmoney'); if (el) { el.focus(); try { const v = el.value; el.value = ''; el.value = v; } catch (e) { /* */ } } }
     }
     // v0.1.66: a beírt összeg nem vész el, ha közben frissül az ablak, és rövid szünet után magától elmegy

@@ -436,7 +436,7 @@ function renderShelterModal() {
     if (shelterTab === 'stash') {
         const cap = SurvivalShelter.stashSlots(sh);
         // a teli helyek, kiegészítve egy teljes sorra üresekkel (a 70-120 üres hely nem fér ki egyben)
-        const shown = Math.min(cap, Math.max(16, Math.ceil((sh.stash.length + 1) / 8) * 8));
+        const shown = Math.min(cap, Math.max(12, Math.ceil((sh.stash.length + 1) / 6) * 6)); // 6 oszlop (v0.1.118)
         let grid = '';
         for (let i = 0; i < shown; i++) {
             const slot = sh.stash[i];
@@ -446,21 +446,22 @@ function renderShelterModal() {
         }
         let bag = '';
         const inv = player.inventory || [];
-        for (let i = 0; i < Math.max(player.maxInv || 10, inv.length); i++) {
+        const bagShown = Math.max(inv.length, Math.min(player.maxInv || 10, Math.max(12, Math.ceil((inv.length + 1) / 6) * 6))); // v0.1.118: nem kell 100+ üres hely
+        for (let i = 0; i < bagShown; i++) {
             const slot = inv[i];
             if (!slot) { bag += '<div class="inv-tile empty"></div>'; continue; }
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
             bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
-            <div class="sg-sh-sect"><span>RAKTÁR · halál után is megmarad</span><span class="mono">${sh.stash.length} / ${cap}</span></div>
+            <div class="sg-sh-sect"><span>RAKTÁR · halál után is megmarad</span><span class="mono">${sh.stash.length > 1 ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_sort')" title="Rendezés típus és név szerint">⇅ RENDEZ</button> ` : ''}${sh.stash.length} / ${cap}</span></div>
             <div class="sg-sh-hint">Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba.</div>
             <div class="sg-sh-grid" data-drop="stash">${grid}</div>
             <div class="sg-sh-free">+ még ${cap - sh.stash.length} szabad hely${SurvivalShelter.spacePrice(sh) && near ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
             ${shelterStructureCard('stash', sh, near)}
-            <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${inv.length} / ${player.maxInv || 10}</span></div>
+            <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${inv.length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory()" title="Rendezés típus és név szerint">⇅ RENDEZ</button> ` : ''}${inv.length} / ${player.maxInv || 10}</span></div>
             <div class="sg-sh-hint">Koppints egy tárgyra, vagy húzd fel a raktárba.</div>
-            <div class="sg-sh-grid" data-drop="bag">${bag}</div>`;
+            <div class="sg-sh-grid" data-drop="bag">${bag}</div>${(player.maxInv || 10) > bagShown ? `<div class="sg-sh-free">+ még ${(player.maxInv || 10) - inv.length} szabad hely</div>` : ''}`;
     } else if (shelterTab === 'home') {
         html += shelterSceneHtml(sh, near);
     } else if (shelterTab === 'stations') {
@@ -489,7 +490,7 @@ function shelterTileClick(src, index) {
 if (window.SurvivalDrag) SurvivalDrag.bind({
     tiles: '#shelter-body .inv-tile[data-src]',
     zones: '#shelter-body [data-drop]',
-    scrollers: () => [document.getElementById('shelter-body')],
+    scrollers: () => [document.getElementById('shelter-modal')], // v0.1.118: az egész ablak görög
     onDrop: (tile, zone) => {
         const src = tile.dataset.src, index = Number(tile.dataset.index);
         if (!zone.dataset.drop || zone.dataset.drop === src) return;
@@ -499,6 +500,10 @@ if (window.SurvivalDrag) SurvivalDrag.bind({
 function shelterWithdraw(index) { socket.emit('shelter_withdraw', { index }); }
 function buildShelter(key) { socket.emit('shelter_build', { key }); }
 
+socket.on('sort_result', () => { // v0.1.118: rendezés után a menedék ablaka is frissül
+    const m = document.getElementById('shelter-modal');
+    if (m && !m.classList.contains('hidden')) setTimeout(renderShelterModal, 60);
+});
 socket.on('shelter_result', (data) => {
     if (data.message) logMessage((data.success ? '🏚 ' : '') + data.message);
     if (!data.success) playSound('hit');

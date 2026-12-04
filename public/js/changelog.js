@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.118', date: '2026-12-05', title: 'Javítások: csereablak és menedék', items: [
+            'Javítva: csere közben, amikor a másik fél berakott vagy kivett valamit, a hátizsákod visszaugrott a tetejére, így nem lehetett nyugodtan keresgélni. Mostantól ott marad, ahol épp nézed.',
+            'Javítva: a menedék raktárában telefonon nem lehetett görgetni, és a hátizsák alja nem látszott. Mostantól az egész ablak görgethető, a csempék nagyobbak (6 oszlop), és nem kell végiggörgetni a sok üres helyet.',
+            'Új: a menedék raktárában RENDEZ gomb a raktárnál és a hátizsáknál is: típus és név szerint sorba rakja a tárgyakat.'
+        ] },
         { v: '0.1.117', date: '2026-12-05', title: 'Csendesebb Zóna', items: [
             'Ritkábban szólnak a háttérhangok: az utcai zajok (szél, nyikorgás, kutyaugatás, varjú) nagyjából 1–2 percenként, a közeli állatok és kóborlók is ritkábban, és két hang között mindig van egy kis csend.'
         ] },

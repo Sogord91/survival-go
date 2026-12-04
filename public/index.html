@@ -1736,17 +1736,21 @@
         .sg-sh-sect { display: flex; justify-content: space-between; margin-top: 12px; font: 800 10px var(--sg-font); letter-spacing: .2em; color: var(--sg-muted); text-transform: uppercase; }
         .sg-sh-sect .mono { font-family: var(--sg-mono); letter-spacing: 0; }
         .sg-sh-hint { font: 500 11px var(--sg-font); color: #8f8a7a; margin: 2px 0 6px; }
-        .sg-sh-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+        .sg-sh-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; } /* v0.1.118: 8 helyett 6 oszlop, nagyobb csempék */
         #shelter-modal, #shelter-claim-modal, #shelter-info-modal { position: fixed; inset: 0; z-index: 3000; }
         #shelter-claim-modal { z-index: 3100; }
-        #shelter-modal > .hud-panel { max-height: 90vh; display: flex; flex-direction: column; }
-        #shelter-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+        /* v0.1.118: az egész ablak görög (telefonon a belső görgetősáv nem mindig mozdult), nincs kis belső ablak */
+        #shelter-modal { align-items: flex-start !important; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+        #shelter-modal > .hud-panel { max-height: none !important; display: flex; flex-direction: column; margin: auto 0; flex: none; }
+        #shelter-body { overflow: visible !important; flex: none !important; }
         .sg-drag-ghost { position: fixed; left: 0; top: 0; z-index: 9999; width: 56px; height: 56px; pointer-events: none; display: flex; align-items: center; justify-content: center;
             background: var(--sg-pocket); border: 2px solid var(--sg-gold); box-shadow: 0 8px 18px rgba(0,0,0,.7); font-size: 26px; opacity: .95; }
         .sg-drag-ghost img { width: 44px; height: 44px; object-fit: contain; }
         #shelter-body .inv-tile[data-src] { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
         .inv-tile.sg-dragging { opacity: .35; }
         .sg-sh-grid.sg-drop-hot { outline: 2px dashed var(--sg-gold); outline-offset: 3px; background: rgba(217,197,138,.08); }
+        .sg-sh-sect .mono { white-space: nowrap; flex: none; }
+        .sg-sh-sort { font: 700 10px var(--sg-font); letter-spacing: .08em; color: var(--sg-thread); background: rgba(21,23,15,.55); border: 1px solid rgba(217,197,138,.45); padding: 2px 7px; margin-right: 6px; cursor: pointer; } /* v0.1.118 */
         .sg-sh-free { font: 600 10.5px var(--sg-font); color: #8f8a7a; margin-top: 4px; text-align: right; }
         .sg-sh-grid .inv-tile { aspect-ratio: 1; min-width: 0; }
         .sg-sh-card { display: flex; gap: 9px; align-items: flex-start; margin-top: 8px; padding: 8px 9px; background: rgba(21,23,15,.42); border: 1px solid rgba(21,23,15,.85); }

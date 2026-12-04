@@ -3143,6 +3143,13 @@ io.on('connection', (socket) => {
             return { message: 'Leltár rendezve.' };
         })).then(reply('sort_result')).catch(logError("Hiba a leltár rendezése során:"));
     });
+    socket.on('shelter_sort', () => { // v0.1.118: a menedék raktárának rendezése (bárhonnan, csak a sorrend változik)
+        withPlayer(username, freeOnly((p) => {
+            if (!p.shelter || !Array.isArray(p.shelter.stash)) return { save: false, error: 'Nincs menedéked.' };
+            p.shelter.stash = sortInventory(p.shelter.stash);
+            return { message: 'Raktár rendezve.' };
+        })).then(reply('sort_result')).catch(logError("Hiba a raktár rendezése során:"));
+    });
 
     // --- POZÍCIÓ SZINKRON + MOZGÁS (fáradtság, XP) ---
     socket.on('update_position', (data) => {
