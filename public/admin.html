@@ -477,7 +477,7 @@ body.embed header h1 { font-size: 15px; }
   <!-- NAPLÓ -->
   <section class="tab" id="t-log">
     <div class="row" style="margin-bottom:8px">
-      <select id="log-type" onchange="loadLog()"><option value="">minden esemény</option><option value="register">regisztráció</option><option value="login">belépés</option><option value="level_up">szintlépés</option><option value="death">halál</option><option value="combat_won">győzelem</option><option value="loot">átkutatás</option><option value="craft">barkács</option><option value="respawn">újrakezdés</option><option value="admin">admin műveletek</option></select>
+      <select id="log-type" onchange="loadLog()"><option value="">minden esemény</option><option value="register">regisztráció</option><option value="login">belépés</option><option value="level_up">szintlépés</option><option value="death">halál</option><option value="combat_won">győzelem</option><option value="loot">átkutatás</option><option value="craft">barkács</option><option value="respawn">újrakezdés</option><option value="admin">admin műveletek</option><option value="trade">csere játékosok között</option><option value="transfer">utalás</option><option value="crate">láda nyitás</option></select>
       <input id="log-user" placeholder="játékos neve" oninput="clearTimeout(window._lt); window._lt = setTimeout(loadLog, 500)">
     </div>
     <div class="card" id="log-list"></div>
@@ -537,7 +537,7 @@ function applyPerms() {
   $('me-role').textContent = `${ME.username} · ${r ? r.name : ''}`; $('me-role').style.borderColor = r ? r.color : ''; $('me-role').style.color = r ? r.color : '';
 }
 const SLOT_HU = { weapon: 'Elsődleges fegyver', secondary: 'Másodlagos fegyver', melee: 'Közelharci', helmet: 'Sisak', torso: 'Felső', armor: 'Mellény', legs: 'Nadrág', shoes: 'Cipő', backpack: 'Hátizsák' };
-const EV_NAMES = { register: '🆕 regisztrált', login: '🔌 belépett', level_up: '⬆️ szintet lépett', death: '💀 meghalt', combat_won: '⚔️ harcot nyert', loot: '🏚 átkutatott egy épületet', craft: '🔧 barkácsolt', respawn: '♻️ újrakezdte', admin: '🛠️ admin', transfer: '🏦 utalt', transfer_in: '🏦 utalást kapott', trade: '🤝 cserélt'};
+const EV_NAMES = { register: '🆕 regisztrált', login: '🔌 belépett', level_up: '⬆️ szintet lépett', death: '💀 meghalt', combat_won: '⚔️ harcot nyert', loot: '🏚 átkutatott egy épületet', craft: '🔧 barkácsolt', respawn: '♻️ újrakezdte', admin: '🛠️ admin', transfer: '🏦 utalt', transfer_in: '🏦 utalást kapott', trade: '🤝 cserélt', crate: '📦 ládát nyitott'};
 
 function toast(text, err) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (err ? ' err' : ''); clearTimeout(m._t); m._t = setTimeout(() => m.classList.add('hidden'), 5000); }
 async function api(url, opts) {
@@ -975,6 +975,8 @@ function evLine(e) {
   else if (e.type === 'register' && d.early) extra = '★ korai túlélő';
   else if (e.type === 'transfer') extra = `${ftx(d.amount || 0)} → ${d.to || '?'} (díj ${ftx(d.fee || 0)})`;
   else if (e.type === 'transfer_in') extra = `${ftx(d.amount || 0)} ← ${d.from || '?'}`;
+  else if (e.type === 'crate') extra = `${(typeof itemDatabase !== 'undefined' && itemDatabase[d.crate] ? itemDatabase[d.crate].name : d.crate) || ''} → ${(typeof itemDatabase !== 'undefined' && itemDatabase[d.item] ? itemDatabase[d.item].name : d.item) || '?'}`;
+  else if (e.type === 'trade') return `<div class="ev"><span class="muted">${dt(e.t)}</span> · 🤝 <b>${esc(e.user || '')}</b> ⇄ <b>${esc(d.with || '?')}</b><br><span class="muted" style="margin-left:14px">${esc(e.user || '')} adta: </span>${esc(d.gave || 'semmit')}<br><span class="muted" style="margin-left:14px">${esc(d.with || '?')} adta: </span>${esc(d.got || 'semmit')}</div>`;
   return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || '')}</b> ${EV_NAMES[e.type] || esc(e.type)} <span class="muted">${esc(extra)}</span></div>`;
 }
 async function loadLog() {

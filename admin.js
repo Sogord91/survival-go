@@ -788,7 +788,7 @@ function setup(c) {
     route('get', '/api/admin/events', async (req, res) => {
         const q = {};
         if (req.query.type) q.type = String(req.query.type);
-        if (req.query.user) q.user = String(req.query.user);
+        if (req.query.user) { const u = String(req.query.user); q.$or = [{ user: u }, { type: 'trade', 'data.with': u }]; } // a cserénél a másik fél is (v0.1.115)
         const limit = Math.min(1000, Math.max(10, num(req.query.limit, 200)));
         res.json({ success: true, events: await EventModel.find(q).sort({ t: -1 }).limit(limit).lean() });
     });
