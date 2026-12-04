@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.117', date: '2026-12-05', title: 'Csendesebb Zóna', items: [
+            'Ritkábban szólnak a háttérhangok: az utcai zajok (szél, nyikorgás, kutyaugatás, varjú) nagyjából 1–2 percenként, a közeli állatok és kóborlók is ritkábban, és két hang között mindig van egy kis csend.'
+        ] },
         { v: '0.1.115', date: '2026-12-05', title: 'Javítások: menü és csereablak', items: [
             'Javítva: kisebb képernyőn a Menü alja (Értesítések, Kijelentkezés) nem fért ki, és nem lehetett lejjebb görgetni. Mostantól a menü görgethető.',
             'Javítva: a csereablakban sok tárgynál a hátizsák csempéi laposra nyomódtak, és alig látszottak a tárgyak. Mostantól rendes négyzetek.'

@@ -16,6 +16,7 @@
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
 
     let ctx = null, master = null, bus = {}, verb = null, started = false, mode = 'calm', timer = null;
+    let voiceGap = 0; // közös csend a hangok között (v0.1.117)
     let combatGain = null, ambLp = null, synthGain = null, nextBar = 0, barIdx = 0, evNext = 0, melDeg = 4;
     let weather = { rain: 0, snow: false, storm: false, wind: 10, snowDepth: 0, at: 0 };
     const R = (a, b) => a + Math.random() * (b - a);
@@ -156,21 +157,21 @@
 
     // ---------- UTCAI HANGOK: ritkán, 1, néha 2 egyszerre ----------
     function streetEvent(now) {
-        if (cfg.amb <= 0 || now < evNext || window.__sgNoStreet) return;
+        if (cfg.amb <= 0 || now < evNext || now < voiceGap || window.__sgNoStreet) return; // ne szóljon rá egy állathangra
         const night = mode === 'night', w = weather.wind || 0;
         const pool = (night
             ? [['wind_gust', 1 + w / 15], ['creak', 1.5], ['shutter_bang', 0.5 + w / 30], ['dog_distant', 1.2], ['owl', 1.5], ['wolf_howl', 0.8], ['metal_clank', 0.6]]
             : [['wind_gust', 1 + w / 15], ['creak', 1.5], ['shutter_bang', 0.6 + w / 30], ['tarp_flap', 0.6 + w / 25], ['dog_distant', 1.5], ['crow', 1.8], ['metal_clank', 0.8]])
             .concat(weather.storm ? [['thunder', 2]] : []).filter(([n]) => has(n));
-        evNext = now + R(night ? 22 : 18, night ? 45 : 40);
+        evNext = now + R(night ? 50 : 45, night ? 120 : 110); // v0.1.117: ritkábban (túl sűrű volt)
         if (!pool.length) return;
-        const n = Math.random() < 0.25 ? 2 : 1;
+        const n = Math.random() < 0.1 ? 2 : 1;
         for (let i = 0; i < n; i++) play(pickW(pool), now + 0.2 + i * R(0.8, 3), R(0.35, 0.6), R(-0.9, 0.9), R(0.3, 0.7));
+        voiceGap = Math.max(voiceGap, now + R(10, 20)); // utána egy darabig az állatok is csendben
     }
 
     // ---------- A TÉRKÉPEN LÉVŐ ÁLLATOK ÉS KÓBORLÓK: mindegyik a saját hangján (fájlnév = a kulcsa, pl. pig.mp3, mutant.mp3) ----------
     const MAX_D = 500, voiceNext = new Map();
-    let voiceGap = 0;
     function entities(now) {
         if (cfg.amb <= 0) return;
         const pm = typeof playerMarker !== 'undefined' && playerMarker ? playerMarker.getLatLng() : null;
@@ -185,12 +186,12 @@
             const d = SurvivalBuildings.haversine(pm.lat, pm.lng, e.lat, e.lng);
             if (d > MAX_D) return;
             const far = d / MAX_D;
-            if (!voiceNext.has(e.id)) { voiceNext.set(e.id, now + R(2, 9)); return; } // most került a térképre: hamarosan megszólal
+            if (!voiceNext.has(e.id)) { voiceNext.set(e.id, now + R(5, 20)); return; } // most került a térképre: hamarosan megszólal
             if (now < voiceNext.get(e.id) || now < voiceGap) return;
             const pan = Math.max(-1, Math.min(1, ((e.lng - pm.lng) * 111320 * Math.cos(pm.lat * Math.PI / 180)) / 120));
             play(e.k, now + 0.1, 0.8 * (1 - 0.85 * far), pan, far);
-            voiceNext.set(e.id, now + R(14, 32) * (1 + far));
-            voiceGap = now + R(2.5, 5);
+            voiceNext.set(e.id, now + R(40, 90) * (1 + far)); // v0.1.117: ritkábban szólnak
+            voiceGap = now + R(12, 25);                      // két állathang között legalább ennyi csend
         });
         voiceNext.forEach((_, id) => { if (!seen.has(id)) voiceNext.delete(id); });
     }
