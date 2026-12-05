@@ -48,7 +48,7 @@
 </div>
 <script>
 const STAGE = ['üres fa', 'félig díszítve', 'teljesen feldíszítve'];
-const PLACE = { city: 'város', town: 'város', village: 'falu', suburb: 'városrész', hamlet: 'település' };
+const PLACE = { city: 'város', town: 'város', village: 'falu', suburb: 'városrész', district: 'budapesti kerület', hamlet: 'település' };
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 fetch('/api/public/trees').then(r => r.json()).then(d => {
   if (!d || !d.success) throw new Error();

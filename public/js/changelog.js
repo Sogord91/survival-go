@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.121', date: '2026-12-06', title: 'Egy település, egy karácsonyfa', items: [
+            'A Fagyos Csend karácsonyfái: minden településen (városban, faluban) pontosan egy közös fa áll, a polgármesteri hivatal előtt, vagy ha az nincs a térképen, a főtéren. A városrészeknek nincs külön fája, így egy-egy város túlélői együtt díszítik a sajátjukat.',
+            'Budapesten kerületenként áll egy fa, a kerületi polgármesteri hivatal előtt. Melyik kerület díszít a legszebben?'
+        ] },
         { v: '0.1.120', date: '2026-12-05', title: 'Csirkés ételek és rendezett Barkács', items: [
             'Új csirkés ételek: Paprikás Csirke, Csirkepörkölt, Tyúkhúsleves, Rántott Csirke, Rácson Sült Csirke és Füstölt Csirke. A Sült Csirke mostantól egy csirkéből készül, és saját étel lett.',
             'Rendet raktunk a Barkácsban: minden étel a Konyhán van, alcsoportokban (Tűzön sütve, Rácson és füstölve, Fazékban, Bográcsban, Tészták és sütemények, Tartósítás, Konyhai eszközök). A vízforralás és -szűrés az Ivóvíz csoportba került, a fegyverkészítés, a füvek és a vadászat receptjei is alcsoportokat kaptak, a műhely és az olvasztó receptjei pedig a helyükre kerültek.',

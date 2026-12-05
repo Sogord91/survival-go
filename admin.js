@@ -814,7 +814,7 @@ function setup(c) {
         let trees = { total: 0, decorated: 0, top: [], hung: 0 };
         try {
             const TM = (mongoose.models && mongoose.models.SurvivalTree) || mongoose.model('SurvivalTree');
-            const all = (await TM.find({}).lean()).filter(t => num(t.points) > 0);
+            const all = (await TM.find({ place: { $in: ['city', 'town', 'village', 'district'] } }).lean()).filter(t => num(t.points) > 0);
             trees = { total: all.length, hung: all.reduce((a, t) => a + num(t.hung), 0), top: all.sort((a, b) => b.points - a.points).slice(0, 15).map(t => ({ name: t.name, place: t.place, points: t.points, hung: t.hung || 0, people: Object.keys(t.contributors || {}).length })) };
         } catch (e) { /* még nincs fa */ }
         const hangs = await ev('tree_hang');
@@ -937,7 +937,8 @@ function setup(c) {
     route('get', '/api/admin/trees', async (req, res) => {
         const W = require('./public/js/winter.js');
         let all = [];
-        try { const TM = (mongoose.models && mongoose.models.SurvivalTree) || mongoose.model('SurvivalTree'); all = await TM.find({}).lean(); } catch (e) { all = []; }
+        try { const TM = (mongoose.models && mongoose.models.SurvivalTree) || mongoose.model('SurvivalTree'); all = await TM.find({ place: { $in: W.TREE_TYPES } }).lean(); } catch (e) { all = []; }
+        if (all.filter(t => t.place === 'district').length >= 20) all = all.filter(t => !(t.place === 'city' && /^budapest$/i.test(String(t.name || '').trim()))); // v0.1.121: a kerületi fák helyett
         res.json({ success: true, trees: all.filter(t => Number.isFinite(t.lat) && Number.isFinite(t.lng)).map(t => {
             const contrib = Object.entries(t.contributors || {}).sort((a, b) => b[1] - a[1]);
             return { id: t._id, name: t.name, place: t.place, lat: t.lat, lng: t.lng, hall: t.hall || null, square: !!t.square,

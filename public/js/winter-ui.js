@@ -14,7 +14,7 @@ socket.on('winter_config', (d) => {
     if (typeof updateQuestBadge === 'function') updateQuestBadge();
 });
 
-const TREE_PLACE = { city: 'város', town: 'város', village: 'falu', suburb: 'városrész' };
+const TREE_PLACE = { city: 'város', town: 'város', village: 'falu', suburb: 'városrész', district: 'a kerület' };
 const TREE_STAGE = ['Üres fa', 'Félig díszített', 'Teljesen feldíszítve'];
 function treeImg(stage, cls) {
     return `<img class="${cls || ''}" src="/images/winter/tree_${stage}.webp" alt="" onerror="this.outerHTML='<span class=&quot;${cls || ''} sg-tree-emoji st${stage}&quot;>🎄</span>'">`;

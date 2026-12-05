@@ -1,6 +1,7 @@
 // winter.js
 // FAGYOS CSEND – karácsonyfák minden településen, díszek, szerencsekerék (v0.1.19). Közös a kliensnek és a szervernek.
-// - Dec. 6. és jan. 6. között minden településen (OSM place: város, falu, városrész) áll egy közös karácsonyfa.
+// - Dec. 6. és jan. 6. között minden településen (OSM place: város, falu) áll EGY közös karácsonyfa (v0.1.121: városrészenként már nincs külön fa),
+//   Budapesten pedig kerületenként egy (a kerületi polgármesteri hivatal előtt), a közös „Budapest” fa helyett.
 // - A díszeket a fára akasztod (a fa 60 m-es körzetében). A pontok a település fáját díszítik, és minden dísz egy pörgetést ad.
 // - A díszeket átkutatással találod (az esemény alatt), barkácsolod, vagy az adventi naptárból / a kerékről kapod.
 (function (root) {
@@ -9,9 +10,11 @@
     const END = '2027-01-06';          // ezen a napon még tart
     const RANGE_METERS = 60;           // ilyen közel kell lenni a fához
     const NEAR_KM = 12;                // ekkora körzetben látod a fákat a térképen
-    const PLACE_TYPES = ['city', 'town', 'village', 'suburb'];
+    const PLACE_TYPES = ['city', 'town', 'village', 'suburb']; // ezeket tölti le a szerver (a városrész a település-küldetéshez és a PvP-hez kell)
+    const TREE_TYPES = ['city', 'town', 'village', 'district']; // ezeken áll karácsonyfa: településenként egy, Budapesten kerületenként egy (v0.1.121)
+    const isTree = (placeType) => TREE_TYPES.includes(placeType);
     // Mennyi pont kell a "félig díszített" és a "kész" állapothoz (a nagyobb település több díszt kíván)
-    const STAGES = { village: [15, 50], suburb: [25, 80], town: [40, 140], city: [80, 300] };
+    const STAGES = { village: [15, 50], suburb: [25, 80], town: [40, 140], district: [40, 140], city: [80, 300] };
     const LOOT_CHANCE = 0.12;          // sikeres átkutatáskor ennyi eséllyel dísz is akad (az esemény alatt)
     const LOOT_ORNAMENTS = [           // melyik dísz milyen súllyal jön átkutatásból
         { key: 'orn_capstar', w: 26 }, { key: 'orn_canball', w: 26 }, { key: 'orn_bell', w: 26 },
@@ -48,7 +51,7 @@
         return { today, usedToday, free, bank, available: Math.min(left, free + bank), capReached: left === 0 };
     }
 
-    const api = { TIME_ZONE, START, END, RANGE_METERS, NEAR_KM, PLACE_TYPES, STAGES, LOOT_CHANCE, LOOT_ORNAMENTS, dayKey, active, stageOf, nextGoal, rollLootOrnament, spinStatus };
+    const api = { TIME_ZONE, START, END, RANGE_METERS, NEAR_KM, PLACE_TYPES, TREE_TYPES, isTree, STAGES, LOOT_CHANCE, LOOT_ORNAMENTS, dayKey, active, stageOf, nextGoal, rollLootOrnament, spinStatus };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalWinter = api;
 })(this);

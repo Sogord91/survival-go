@@ -1626,7 +1626,7 @@ async function loadTreeMap(fit) {
   if (!d || !d.success) return;
   if (treeLayer) treeMap.removeLayer(treeLayer);
   treeLayer = L.layerGroup().addTo(treeMap);
-  const PL = { city: 'város', town: 'kisváros', village: 'falu', suburb: 'városrész' };
+  const PL = { city: 'város', town: 'kisváros', village: 'falu', suburb: 'városrész', district: 'budapesti kerület' };
   const ST = ['még dísztelen', 'félig díszített', 'kész'], COL = ['#8a8a8a', '#e9c45a', '#5fd47a'];
   const iname = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] ? itemDatabase[k].name : k);
   d.trees.forEach(t => {

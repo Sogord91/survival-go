@@ -1892,7 +1892,8 @@ async function treeCellLoad(cell) {
                 let best = null, bd = Infinity;
                 for (const h of list) {
                     const d = SurvivalBuildings.haversine(el.lat, el.lon, h.lat, h.lng); if (d > r) continue;
-                    const closer = places.some(o => o !== el && SurvivalBuildings.haversine(o.lat, o.lon, h.lat, h.lng) < d);
+                    // v0.1.121: egy település fáját csak egy másik település (nem a saját városrésze) viheti el
+                    const closer = places.some(o => o !== el && (!SurvivalWinter.isTree(el.tags.place) || SurvivalWinter.isTree(o.tags.place)) && SurvivalBuildings.haversine(o.lat, o.lon, h.lat, h.lng) < d);
                     const score = d - (rank ? rank(h) : 0);
                     if (!closer && score < bd) { best = h; bd = score; }
                 }
@@ -1921,15 +1922,69 @@ async function treeCellLoad(cell) {
     treeCells.set(cell, { at: Date.now(), pending: run });
     await run;
 }
-async function treesNear(lat, lng) {
+async function treesNear(lat, lng, withSuburbs) { // withSuburbs: a városrészek is (település-küldetés); különben csak a fák
+
     const km = SurvivalWinter.NEAR_KM, dLat = km / 111, dLng = km / (111 * Math.cos(lat * Math.PI / 180));
     const cells = new Set();
     for (const y of [lat - dLat, lat, lat + dLat]) for (const x of [lng - dLng, lng, lng + dLng]) cells.add(treeCellOf(y, x));
     await Promise.all([...cells].map(treeCellLoad));
     const list = [];
     for (const cell of cells) list.push(...await TreeModel.find({ cell }).lean());
-    return list.filter(t => SurvivalBuildings.distanceToBuilding({ lat, lng }, t) <= km * 1000);
+    return list.filter(t => (withSuburbs ? t.place !== 'district' : treeOk(t)) && SurvivalBuildings.distanceToBuilding({ lat, lng }, t) <= km * 1000);
 }
+// ===== BUDAPESTI KERÜLETI FÁK (v0.1.121): a 23 kerület mindegyikében egy fa a kerületi polgármesteri hivatal előtt =====
+// A kerülethatárokat és a hivatalokat az OSM-ből kérdezzük le (indításkor; hiba esetén óránként újra). Amíg nincs meg legalább 20 kerület,
+// a közös „Budapest” fa marad, utána az rejtve van (bpSplit).
+const BP_NICK = { I: 'Budavár', III: 'Óbuda-Békásmegyer', IV: 'Újpest', V: 'Belváros-Lipótváros', VI: 'Terézváros', VII: 'Erzsébetváros', VIII: 'Józsefváros',
+    IX: 'Ferencváros', X: 'Kőbánya', XI: 'Újbuda', XII: 'Hegyvidék', XIV: 'Zugló', XVII: 'Rákosmente', XVIII: 'Pestszentlőrinc-Pestszentimre', XIX: 'Kispest',
+    XX: 'Pesterzsébet', XXI: 'Csepel', XXII: 'Budafok-Tétény', XXIII: 'Soroksár' };
+const BP_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII'];
+let bpSplit = false;
+const isBudapestCityTree = (t) => t && t.place === 'city' && /^budapest$/i.test(String(t.name || '').trim());
+// karácsonyfa-e (a városrész nem; a közös Budapest fa sem, ha már megvannak a kerületi fák)
+const treeOk = (t) => !!t && SurvivalWinter.isTree(t.place) && !(bpSplit && isBudapestCityTree(t));
+async function bpDistrictsLoad() {
+    try {
+        const json = await overpassQuery(`[out:json][timeout:120];rel[boundary=administrative][admin_level=9][name~"kerület"](47.30,18.90,47.65,19.35);foreach(out center tags;map_to_area->.a;nwr(area.a)[amenity=townhall];out center tags;);`, 130000);
+        const els = (json && json.elements) || [];
+        const districts = []; let cur = null;
+        const ll = (el) => ({ lat: el.lat !== undefined ? el.lat : el.center && el.center.lat, lng: el.lon !== undefined ? el.lon : el.center && el.center.lon });
+        for (const el of els) {
+            if (el.type === 'relation') {
+                const m = /\b([IVXL]+)\.\s*ker[üu]let/i.exec((el.tags && el.tags.name) || '');
+                const roman = m && m[1].toUpperCase();
+                cur = roman && BP_ROMAN.includes(roman) ? { roman, ...ll(el), halls: [] } : null;
+                if (cur && isFinite(cur.lat) && isFinite(cur.lng) && !districts.some(d => d.roman === roman)) districts.push(cur); else cur = null;
+            } else if (cur && el.tags && el.tags.amenity === 'townhall') {
+                const h = { ...ll(el), name: el.tags.name || '' };
+                if (isFinite(h.lat) && isFinite(h.lng) && !/rendőr|bíróság|kormányablak|okmány|kormányhivatal/i.test(h.name)) cur.halls.push(h);
+            }
+        }
+        if (districts.length < 20) throw new Error('csak ' + districts.length + ' kerület');
+        const ops = districts.map(d => {
+            const score = (h) => (new RegExp('\\b' + d.roman + '\\.\\s*ker', 'i').test(h.name) ? 4 : 0) + (/polgármesteri|önkormányzat|városháza/i.test(h.name) ? 2 : 0)
+                - (/főpolgármester/i.test(h.name) ? 3 : 0) - SurvivalBuildings.haversine(d.lat, d.lng, h.lat, h.lng) / 5000;
+            const hall = d.halls.sort((a, b) => score(b) - score(a))[0];
+            let lat = d.lat, lng = d.lng;
+            if (hall) { const dd = SurvivalBuildings.haversine(hall.lat, hall.lng, d.lat, d.lng), k = dd > 1 ? Math.min(1, 15 / dd) : 0; lat = hall.lat + (d.lat - hall.lat) * k; lng = hall.lng + (d.lng - hall.lng) * k; }
+            const name = `${d.roman}. kerület` + (BP_NICK[d.roman] ? ` – ${BP_NICK[d.roman]}` : '');
+            return { updateOne: { filter: { _id: 'bpker_' + d.roman },
+                update: { $set: { name, place: 'district', lat, lng, hall: hall ? (String(hall.name).slice(0, 80) || 'Polgármesteri Hivatal') : null, square: false, cell: treeCellOf(lat, lng) },
+                    $setOnInsert: { points: 0, hung: 0, ornaments: {}, contributors: {}, updatedAt: Date.now() } }, upsert: true } };
+        });
+        await TreeModel.bulkWrite(ops);
+        bpSplit = true;
+        console.log(`🎄 Budapesti kerületi fák betöltve: ${districts.length} kerület`);
+    } catch (e) {
+        bpSplit = (await TreeModel.countDocuments({ place: 'district' }).catch(() => 0)) >= 20; // a korábban betöltöttek megmaradnak
+        console.error('Kerületi fák betöltése sikertelen (egy óra múlva újra):', e.message);
+        setTimeout(bpDistrictsLoad, 3600000);
+    }
+}
+mongoose.connection.once('open', async () => {
+    bpSplit = (await TreeModel.countDocuments({ place: 'district' }).catch(() => 0)) >= 20;
+    setTimeout(bpDistrictsLoad, 20000);
+});
 // PvP: a település főtere (a karácsonyfa helye, OSM place pont) r méteren belül? – biztonságos zóna (v0.1.26.3)
 async function pvpSquareAt(pos, r) {
     const dLat = r / 111320, dLng = r / (111320 * Math.cos(pos.lat * Math.PI / 180));
@@ -4310,7 +4365,7 @@ io.on('connection', (socket) => {
         if (townBusy) return;
         townBusy = true;
         (async () => {
-            const places = await treesNear(here.lat, here.lng);
+            const places = await treesNear(here.lat, here.lng, true);
             let best = null, bestD = Infinity;
             places.forEach(t => { const d = SurvivalQuests.dist(here, t); if (d < bestD) { bestD = d; best = t; } });
             if (!best || bestD > 4000) return;
@@ -4550,10 +4605,10 @@ io.on('connection', (socket) => {
     socket.on('tree_info', async (data) => {
         const id = data && typeof data.treeId === 'string' ? data.treeId : '';
         const t = id && await TreeModel.findById(id).lean();
-        if (t) socket.emit('tree_info', treePublic(t, username));
+        if (treeOk(t)) socket.emit('tree_info', treePublic(t, username));
     });
     socket.on('tree_top', async () => {
-        const all = await TreeModel.find({ points: { $gt: 0 } }).lean();
+        const all = (await TreeModel.find({ points: { $gt: 0 }, place: { $in: SurvivalWinter.TREE_TYPES } }).lean()).filter(treeOk);
         socket.emit('tree_top', all.sort((a, b) => b.points - a.points).slice(0, 10).map(t => ({ id: t._id, name: t.name, points: t.points, hung: t.hung || 0, stage: SurvivalWinter.stageOf(t.points, t.place) })));
     });
 
@@ -4567,7 +4622,7 @@ io.on('connection', (socket) => {
         const def = itemDatabase[key];
         if (!def || !def.ornament) return fail('Ez nem karácsonyfadísz.');
         const tree = id && await TreeModel.findById(id).lean();
-        if (!tree) return fail('Nincs ilyen fa.');
+        if (!treeOk(tree)) return fail('Nincs ilyen fa.');
         const e = freshPos();
         if (!e) return fail('Várd meg a friss GPS pozíciót!');
         const dist = SurvivalBuildings.distanceToBuilding(e, tree);
@@ -5582,7 +5637,7 @@ if (process.env.SG_TEST) global.__npcHooks = npcHooks;
 // Nyilvános fa-lista (bejelentkezés nélkül, megosztható): a stáb díszei nem számítanak bele
 app.get('/api/public/trees', async (req, res) => {
     try {
-        const all = await TreeModel.find({ points: { $gt: 0 } }).lean();
+        const all = (await TreeModel.find({ points: { $gt: 0 }, place: { $in: SurvivalWinter.TREE_TYPES } }).lean()).filter(treeOk);
         const rows = all.map(t => {
             const pts = Object.entries(t.contributors || {}).filter(([n]) => !Admin.isStaffName(n)).reduce((a, [, v]) => a + (Number(v) || 0), 0);
             const people = Object.keys(t.contributors || {}).filter(n => !Admin.isStaffName(n)).length;
