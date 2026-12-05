@@ -392,11 +392,13 @@ function attack(p, combat, itemDatabase, random, slot) {
     return { events, outcome: p.hp <= 0 ? 'lost' : null, recovered };
 }
 
-// Gyógyítás harc közben: SZABAD lépés (nem vesz el kört, az ellenség nem üt utána)
+// Gyógyítás harc közben: nem vesz el kört (utána még támadhatsz), de KÖRÖNKÉNT CSAK EGYSZER (v0.1.122).
+// Így nincs „végtelen élet” a kötszerhalommal, és a nagyobb gyógyszernek is értelme van.
 function heal(p, combat, itemDatabase, itemKey, random) {
     random = random || Math.random;
     const item = itemDatabase[itemKey];
     if (!item || !item.effects || !(item.effects.hp > 0)) return { error: 'Ezzel nem tudsz gyógyulni.' };
+    if (combat.healedRound === combat.round) return { error: 'Ebben a körben már gyógyultál. Támadj vagy menekülj, a következő körben újra gyógyulhatsz.' };
     const slot = p.inventory.find(s => s.key === itemKey && s.count > 0);
     if (!slot) return { error: 'Nincs ilyen tárgy a leltáradban!' };
 
@@ -406,6 +408,7 @@ function heal(p, combat, itemDatabase, itemKey, random) {
     const changes = SurvivalStats.applyEffects(p, effects, maxHp);
     slot.count -= 1;
     if (slot.count <= 0) p.inventory = p.inventory.filter(s => s !== slot);
+    combat.healedRound = combat.round;
 
     return { events: [{ actor: 'player', type: 'heal', amount: Math.round(changes.hp || 0), item: item.name, hpAfter: Math.round(p.hp) }], outcome: null };
 }

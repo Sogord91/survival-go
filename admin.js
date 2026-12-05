@@ -43,7 +43,7 @@ const reportSchema = new mongoose.Schema({ t: Number, user: String, text: String
 const ReportModel = mongoose.models.SurvivalReport || mongoose.model('SurvivalReport', reportSchema);
 // csevegés a stábbal (v0.1.14): játékosonként egy beszélgetés
 const supportSchema = new mongoose.Schema({ t: { type: Number, index: true }, user: { type: String, index: true }, from: String, staff: String, staffRole: String, text: String,
-    readByStaff: { type: Boolean, default: false }, readByPlayer: { type: Boolean, default: false }, at: { type: Date, expires: 365 * 86400 } });
+    readByStaff: { type: Boolean, default: false }, readByPlayer: { type: Boolean, default: false }, edited: Number, at: { type: Date, expires: 365 * 86400 } });
 const SupportModel = mongoose.models.SurvivalSupport || mongoose.model('SurvivalSupport', supportSchema);
 
 // ---------------- élő beállítások (eventek) ----------------
@@ -706,6 +706,31 @@ function setup(c) {
         res.json({ success: true, message: a ? 'Elküldve (online, azonnal látja).' : pushed ? 'Elküldve, és értesítést kapott a telefonjára.' : 'Elküldve (a következő belépéskor látja; értesítést nem kapcsolt be).' });
     }, 'support');
 
+    // v0.1.122: üzenet szerkesztése / törlése a csevegésben (⋮ menü). A stáb üzenetét a küldője (vagy a tulajdonos) szerkesztheti és törölheti,
+    // a játékos üzenetét bármelyik ügyfélszolgálatos törölheti (pl. kéretlen, dupla). A játékosnál azonnal frissül, ha bent van.
+    const supportMine = (req, m) => m.from === 'staff' && (m.staff === req.admin || Roles.can(req.role, 'roles'));
+    const supportNotify = (user) => { const a = activePlayers[user]; if (a) io.to(a.socketId).emit('support_changed'); };
+    route('post', '/api/admin/support/:user/:id/edit', async (req, res) => {
+        const text = String((req.body && req.body.text) || '').trim().slice(0, 1000);
+        if (!text) return res.status(400).json({ success: false, message: 'Üres üzenet.' });
+        const m = await SupportModel.findOne({ _id: req.params.id, user: req.params.user }).lean().catch(() => null);
+        if (!m) return res.status(404).json({ success: false, message: 'Nincs ilyen üzenet.' });
+        if (!supportMine(req, m)) return res.status(400).json({ success: false, message: 'Csak a saját üzenetedet szerkesztheted.' });
+        await SupportModel.updateOne({ _id: m._id }, { $set: { text, edited: Date.now() } });
+        audit(req, 'support_edit', req.params.user, { old: String(m.text).slice(0, 200), text: text.slice(0, 200) });
+        supportNotify(req.params.user);
+        res.json({ success: true, message: 'Üzenet módosítva.' });
+    }, 'support');
+    route('post', '/api/admin/support/:user/:id/delete', async (req, res) => {
+        const m = await SupportModel.findOne({ _id: req.params.id, user: req.params.user }).lean().catch(() => null);
+        if (!m) return res.status(404).json({ success: false, message: 'Nincs ilyen üzenet.' });
+        if (m.from === 'staff' && !supportMine(req, m)) return res.status(400).json({ success: false, message: 'Más stábtag üzenetét nem törölheted.' });
+        await SupportModel.deleteOne({ _id: m._id });
+        audit(req, 'support_delete', req.params.user, { from: m.from, text: String(m.text).slice(0, 200) });
+        supportNotify(req.params.user);
+        res.json({ success: true, message: 'Üzenet törölve.' });
+    }, 'support');
+
     // ---- csapatok (v0.1.22): lista, részletek (tagok aktivitása, küldetések, csevegés, napló), moderálás ----
     const teamsApi = () => (ctx.teams ? ctx.teams() : null);
     route('get', '/api/admin/teams', async (req, res) => {
@@ -998,7 +1023,7 @@ function setup(c) {
     // ---------------- játékos oldali socket események ----------------
     function publicSupport(m) {
         const r = Roles.info(m.staffRole);
-        return { id: String(m._id), t: m.t, from: m.from, staff: m.from === 'staff' ? m.staff : null, staffRole: m.from === 'staff' ? (m.staffRole || '') : null, staffRoleName: r ? r.name : null, text: m.text };
+        return { id: String(m._id), t: m.t, from: m.from, staff: m.from === 'staff' ? m.staff : null, staffRole: m.from === 'staff' ? (m.staffRole || '') : null, staffRoleName: r ? r.name : null, text: m.text, edited: m.edited || undefined };
     }
     function publicAnn(a) { return { id: String(a._id), title: a.title, body: a.body, createdAt: a.createdAt }; }
     return {

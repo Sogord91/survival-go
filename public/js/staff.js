@@ -60,6 +60,7 @@ function renderSupport() {
         if (r) div.style.setProperty('--role-c', r.color);
         const small = document.createElement('small');
         small.textContent = (m.from === 'staff' ? `${m.staff || 'Stáb'}${m.staffRoleName ? ' · ' + m.staffRoleName : ''}` : 'Te') + ' · ' + supportTime(m.t);
+        if (m.edited) small.textContent += ' · szerkesztve';
         div.appendChild(small);
         div.appendChild(document.createTextNode(m.text));
         box.appendChild(div);
@@ -89,6 +90,8 @@ function sendSupport() {
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.id === 'support-text') { e.preventDefault(); sendSupport(); }
 });
+// v0.1.122: a stáb szerkesztett vagy törölt egy üzenetet: újratöltjük a beszélgetést
+socket.on('support_changed', () => { if (supportOpen()) socket.emit('support_history'); else supportMessages = []; });
 socket.on('support_history', (data) => { supportMessages = (data && Array.isArray(data.messages)) ? data.messages : []; renderSupport(); });
 socket.on('support_msg', (data) => {
     const m = data && data.message;

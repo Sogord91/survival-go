@@ -1127,6 +1127,8 @@ function updateUI() {
     const combatHealList = document.getElementById('combat-heal-list');
     if (combatHealList) {
         combatHealList.innerHTML = '';
+        const healedNow = !!(player.combat && player.combat.healedRound !== undefined && player.combat.healedRound === player.combat.round); // v0.1.122: körönként egy gyógyítás
+        if (healedNow) combatHealList.innerHTML += `<div class="text-[11px] text-amber-300 text-center py-1">Ebben a körben már gyógyultál. Támadás után újra vehetsz be gyógyszert.</div>`;
         player.inventory.forEach((slot, index) => {
             const item = itemDatabase[slot.key];
             if (item && item.type === 'medicine' && SurvivalStats.isConsumable(item)) {
@@ -1139,7 +1141,7 @@ function updateUI() {
                                 <div class="text-[10px] text-emerald-400">${item.desc}</div>
                             </div>
                         </div>
-                        <button onclick="useCombatMedicine(${index})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded text-[10px] font-bold">Bevesz</button>
+                        <button onclick="useCombatMedicine(${index})" ${healedNow ? 'disabled style="opacity:.4"' : ''} class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded text-[10px] font-bold">Bevesz</button>
                     </div>
                 `;
             }

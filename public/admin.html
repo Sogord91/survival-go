@@ -65,7 +65,15 @@ tr.click:hover td { background: #2a2f20; cursor: pointer; }
 .conv b { color: var(--text); } .conv .muted { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cm { max-width: 78%; margin: 6px 0; padding: 7px 10px; white-space: pre-wrap; word-wrap: break-word; }
 .cm.player { background: #2b3021; } .cm.staff { margin-left: auto; background: #4a5427; }
-.cm small { display: block; color: var(--muted); font: 11px var(--mono); margin-bottom: 2px; }
+.cm small { display: block; color: var(--muted); font: 11px var(--mono); margin-bottom: 2px; padding-right: 26px; }
+.cm { position: relative; }
+.cm .cm-dots { position: absolute; top: 2px; right: 2px; width: 26px; height: 24px; background: none; border: 0; color: var(--muted); font: 700 18px/1 var(--font); cursor: pointer; border-radius: 4px; }
+.cm .cm-dots:hover, .cm .cm-dots.on { background: rgba(0,0,0,.3); color: var(--gold); }
+.cm-menu { position: absolute; top: 28px; right: 2px; z-index: 50; background: var(--panel2); border: 1px solid var(--gold); box-shadow: 0 6px 18px rgba(0,0,0,.6); min-width: 150px; white-space: normal; }
+.cm-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: 600 15px var(--font); padding: 10px 12px; cursor: pointer; }
+.cm-menu button:last-child { border-bottom: 0; } .cm-menu button:hover { background: rgba(255,255,255,.06); } .cm-menu button.del { color: #e07a6a; }
+.cm textarea.cm-edit { width: 100%; min-height: 70px; margin-top: 4px; }
+.cm .cm-edrow { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
 body.embed header h1 { font-size: 15px; }
 /* mobilon (v0.1.19): a rácselemek ne lógjanak ki; a csevegésben vagy a lista, vagy a beszélgetés látszik */
 .grid > *, .card, .row > * { min-width: 0; }
@@ -1184,10 +1192,49 @@ async function openChat(user) {
   $('chat-open-p').classList.remove('hidden');
   const box = $('chat-thread');
   const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
-  box.innerHTML = d.messages.map(m => `<div class="cm ${m.from}"><small>${m.from === 'staff' ? esc(m.staff) + ' (stáb)' : esc(m.user)} · ${dt(m.t)}</small>${esc(m.text)}</div>`).join('') || '<p class="muted">Még nincs üzenet. Írj neki elsőként!</p>';
+  if (chatBusy && box.dataset.user === user) return; // épp nyitva a ⋮ menü vagy a szerkesztés: nem rajzoljuk újra
+  CHAT_MSGS = d.messages;
+  box.innerHTML = d.messages.map(m => `<div class="cm ${m.from}" data-id="${esc(String(m._id))}"><button class="cm-dots" title="Műveletek" onclick="chatMenu(event,'${esc(String(m._id))}')">⋮</button><small>${m.from === 'staff' ? esc(m.staff) + ' (stáb)' : esc(m.user)} · ${dt(m.t)}${m.edited ? ' · szerkesztve' : ''}</small><span class="cm-t">${esc(m.text)}</span></div>`).join('') || '<p class="muted">Még nincs üzenet. Írj neki elsőként!</p>';
   if (atBottom || box.dataset.user !== user) box.scrollTop = box.scrollHeight;
   box.dataset.user = user;
   loadConvs();
+}
+// ---- ⋮ menü a csevegés üzenetein (v0.1.122): másolás, szerkesztés, törlés ----
+let chatBusy = false, CHAT_MSGS = [];
+const chatMine = (m) => m.from === 'staff' && (m.staff === ME.username || can('roles'));
+function chatMenuClose() { document.querySelectorAll('.cm-menu').forEach(x => x.remove()); document.querySelectorAll('.cm-dots.on').forEach(x => x.classList.remove('on')); if (!document.querySelector('.cm-edit')) chatBusy = false; }
+function chatMenu(ev, id) {
+  ev.stopPropagation();
+  const was = document.querySelector(`.cm[data-id="${id}"] .cm-menu`);
+  chatMenuClose(); if (was) return;
+  const m = CHAT_MSGS.find(x => String(x._id) === id); if (!m) return;
+  const el = document.querySelector(`.cm[data-id="${id}"]`);
+  const menu = document.createElement('div'); menu.className = 'cm-menu';
+  menu.innerHTML = `<button data-a="copy">Másolás</button>${chatMine(m) ? '<button data-a="edit">Szerkesztés</button>' : ''}${m.from === 'player' || chatMine(m) ? '<button data-a="del" class="del">Törlés</button>' : ''}`;
+  menu.onclick = (e) => { e.stopPropagation(); const a = e.target.dataset.a; if (!a) return; chatMenuClose(); if (a === 'copy') chatCopy(m); if (a === 'edit') chatEdit(m, el); if (a === 'del') chatDel(m); };
+  el.appendChild(menu); el.querySelector('.cm-dots').classList.add('on'); chatBusy = true;
+}
+document.addEventListener('click', (e) => { if (!e.target.closest('.cm-menu')) chatMenuClose(); });
+function chatCopy(m) { try { navigator.clipboard.writeText(m.text).then(() => toast('Szöveg kimásolva.')); } catch (e) { toast('Nem sikerült másolni.'); } }
+function chatEdit(m, el) {
+  chatBusy = true;
+  const t = el.querySelector('.cm-t');
+  t.innerHTML = `<textarea class="cm-edit">${esc(m.text)}</textarea><div class="cm-edrow"><button class="btn ghost" data-a="no">MÉGSE</button><button class="btn" data-a="ok">MENTÉS</button></div>`;
+  const ta = t.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const done = () => { chatBusy = false; $('chat-thread').dataset.user = chatUser; openChat(chatUser); };
+  t.querySelector('[data-a="no"]').onclick = done;
+  t.querySelector('[data-a="ok"]').onclick = async () => {
+    const text = ta.value.trim(); if (!text) return toast('Üres üzenet.');
+    if (text === m.text) return done();
+    try { const d = await api(`/api/admin/support/${encodeURIComponent(chatUser)}/${m._id}/edit`, { method: 'POST', body: { text } }); toast(d.message); } catch (e) { }
+    done();
+  };
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); t.querySelector('[data-a="ok"]').click(); } });
+}
+async function chatDel(m) {
+  if (!confirm(`Törlöd ezt az üzenetet?${m.from === 'player' ? ' (A játékos üzenete.)' : ' A játékosnál is eltűnik.'}\n\n${m.text.slice(0, 200)}`)) { chatBusy = false; return; }
+  try { const d = await api(`/api/admin/support/${encodeURIComponent(chatUser)}/${m._id}/delete`, { method: 'POST' }); toast(d.message); } catch (e) { }
+  chatBusy = false; $('chat-thread').dataset.user = chatUser; openChat(chatUser);
 }
 async function sendChat() {
   const t = $('chat-text').value.trim();

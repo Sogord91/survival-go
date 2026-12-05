@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.122', date: '2026-12-06', title: 'Nagyobb kereskedői keret · gyógyítás harcban', items: [
+            'A kereskedő napi kerete 25 000 Ft-ról 40 000 Ft-ra nőtt. A kincset (ékszer, trófea, relikvia) továbbra is korlátlanul megveszi.',
+            'Harc: a gyógyszer továbbra sem vesz el kört, de körönként csak egyet vehetsz be. A kötszerhalom már nem ad végtelen életet, a jobb gyógyszernek viszont nagyobb értéke lett. Köszönjük az ötletet!',
+            'Gyógyszerek átsorolva: a gyakori kötszerek és tabletták kicsit kevesebbet gyógyítanak és ritkábbak lettek (Steril Kötszer +40, Ibuprofen +20, Gézlap +20, Antibiotikum +25, Nyomókötés +50, Vérzéscsillapító Géz +55), a ritka nagyok (morfium, elsősegélycsomag) maradtak. Így a jobb gyógyszert érdemes megbecsülni.'
+        ] },
         { v: '0.1.121', date: '2026-12-06', title: 'Egy település, egy karácsonyfa · rádiójelzés', items: [
             'A Fagyos Csend karácsonyfái: minden településen (városban, faluban) pontosan egy közös fa áll, a polgármesteri hivatal előtt, vagy ha az nincs a térképen, a főtéren. A városrészeknek nincs külön fája, így egy-egy város túlélői együtt díszítik a sajátjukat.',
             'Budapesten kerületenként áll egy fa, a kerületi polgármesteri hivatal előtt. Melyik kerület díszít a legszebben?',

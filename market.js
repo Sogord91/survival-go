@@ -14,7 +14,7 @@ const M = {
     TRANSFER_FEE: 0.02,         // banki átutalás díja: 2%, legalább 100 Ft (v0.1.66)
     TRANSFER_MAX: 100000,       // egy átutalás legfeljebb 10 000 000 Ft
     SERVICE_RANGE: 45,          // ennyire kell megközelíteni a bankot / kereskedőt (m)
-    TRADER_DAILY: 250,          // a kereskedő naponta ennyiért vásárol fel egy játékostól (25 000 Ft; a kincs nem számít bele, v0.1.58)
+    TRADER_DAILY: 400,          // a kereskedő naponta ennyiért vásárol fel egy játékostól (40 000 Ft, v0.1.122; a kincs nem számít bele, v0.1.58)
     TRADE_RANGE: 50,            // csere: ennyire lehet a másik túlélő (m)
     INVITE_MS: 60 * 1000,       // a csereajánlat ennyi ideig él
     TRADE_IDLE_MS: 5 * 60 * 1000 // a nyitott csere ennyi tétlenség után bezárul
