@@ -1267,12 +1267,26 @@ function sheltersAround(lat, lng, radius, viewer) {
 }
 
 // Milyen messze van a játékos (friss GPS-pozíció) a saját menedékétől? { distance } vagy { error }
+// v0.1.120: a menedéknél (épületen belül ugráló GPS) az utolsó 3 perc jelzéseinek mediánját is elfogadjuk
+const FIX_WINDOW_MS = 3 * 60000;
+function medianFix(entry) {
+    const now = Date.now();
+    const list = (entry && entry.fixes || []).filter(f => now - f.t <= FIX_WINDOW_MS);
+    if (list.length < 3) return null;
+    const med = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+    return { lat: med(list.map(f => f.lat)), lng: med(list.map(f => f.lng)), n: list.length };
+}
+function homeDistance(entry, building) {
+    const d = SurvivalBuildings.distanceToBuilding(entry, building);
+    const m = medianFix(entry);
+    return m ? Math.min(d, SurvivalBuildings.distanceToBuilding(m, building)) : d;
+}
 function shelterDistance(entry, shelter) {
     if (!shelter) return { error: 'Még nincs menedéked.' };
     if (!entry || entry.lat === null || !entry.positionAt || Date.now() - entry.positionAt > config.POSITION_MAX_AGE_SECONDS * 1000) {
         return { error: 'Várd meg a friss GPS pozíciót!' };
     }
-    return { distance: SurvivalBuildings.distanceToBuilding(entry, shelter) };
+    return { distance: homeDistance(entry, shelter) };
 }
 function atShelter(entry, shelter) {
     const d = shelterDistance(entry, shelter);
@@ -1369,6 +1383,7 @@ function countItem(p, key) {
 
 // A kopó tárgyakból mindig a legjobban elhasznált darab megy előbb, bárhol van a hátizsákban (v0.1.19.1).
 // A teljes (még nem kopott, dur nélküli) darab számít a legépebbnek.
+const expOf = (s) => (Number(s && s.exp) > 0 ? Number(s.exp) : Infinity);
 function wornness(s) {
     const item = itemDatabase[s.key];
     const max = item && Number(item.durability);
@@ -1386,7 +1401,7 @@ function removeItem(p, key, count) {
     let left = count;
     // a legkopottabb darabok fogynak el előbb (egyforma kopásnál a hátizsák végéről, mint eddig)
     const order = p.inventory.map((s, i) => i).filter(i => p.inventory[i].key === key)
-        .sort((a, b) => (wornness(p.inventory[a]) - wornness(p.inventory[b])) || (b - a));
+        .sort((a, b) => (wornness(p.inventory[a]) - wornness(p.inventory[b])) || (expOf(p.inventory[a]) - expOf(p.inventory[b])) || (b - a)); // v0.1.120: a hamarabb romló étel fogy előbb
     for (const i of order) {
         if (left <= 0) break;
         const slot = p.inventory[i];
@@ -1785,7 +1800,7 @@ setInterval(() => {
                 // a menedék fekhelye mellett gyorsabban (v0.1.12)
                 // (pihenéskor a telefon gyakran nem küld friss GPS-t, ezért az utolsó ismert hely számít)
                 const onBed = SurvivalShelter.level(p.shelter, 'bed') >= 1 && entry.lat !== null
-                    && SurvivalBuildings.distanceToBuilding(entry, p.shelter) <= SurvivalShelter.RANGE_METERS;
+                    && homeDistance(entry, p.shelter) <= SurvivalShelter.RANGE_METERS;
                 const gen = onBed && SurvivalShelter.level(p.shelter, 'generator') >= 1;
                 const bag = !onBed && hasItem(p, 'sleeping_bag') ? 1.5 : 1; // hálózsák a szabadban (v0.1.35)
                 restFatigue(p, dt * (gen ? SurvivalShelter.GENERATOR_REST_MULTIPLIER : onBed ? SurvivalShelter.BED_REST_MULTIPLIER : bag));
@@ -2897,7 +2912,11 @@ io.on('connection', (socket) => {
             const changes = SurvivalStats.applyEffects(p, effects, playerStats(p).maxHp);
             if (Object.keys(changes).length === 0 && !(itemConfig.buff && itemConfig.buff.min) && !(itemConfig.herb && itemConfig.herb.min > 1) && !itemConfig.cure && !itemConfig.clearSide) return { save: false, error: 'Most nincs rá szükséged.' };
 
-            if (fishIdx !== null) takeKgSlot(p, data.itemKey, fishIdx); else removeItem(p, data.itemKey, 1);
+            // v0.1.120: ha egy konkrét darabra koppintott (pl. a hamarabb romló teára), abból fogy
+            const pick = Number.isInteger(data.index) && p.inventory[data.index] && p.inventory[data.index].key === data.itemKey ? p.inventory[data.index] : null;
+            if (fishIdx !== null) takeKgSlot(p, data.itemKey, fishIdx);
+            else if (pick && !pick.kg) { pick.count -= 1; p.inventory = p.inventory.filter(x => x.count > 0); }
+            else removeItem(p, data.itemKey, 1);
             // ételhatás (v0.1.92): az újabb felülírja a régit; evőeszközzel, bögrével tovább tart
             let buffNote = '';
             if (itemConfig.buff && itemConfig.buff.min) {
@@ -3197,6 +3216,9 @@ io.on('connection', (socket) => {
         entry.lat = data.lat;
         entry.lng = data.lng;
         entry.positionAt = now;
+        // v0.1.120: az utolsó jelzések a menedékhez (mediánhoz); a nagyon pontatlanokat (200 m felett) kihagyjuk
+        const acc0 = typeof data.accuracy === 'number' && Number.isFinite(data.accuracy) ? data.accuracy : 999;
+        if (acc0 <= 200) { (entry.fixes || (entry.fixes = [])).push({ lat: data.lat, lng: data.lng, t: now }); if (entry.fixes.length > 40) entry.fixes.shift(); }
         // Csak a közelben lévők kapnak értesítést (a régi és az új hely körül), és a mozgó játékos is a saját listáját
         sendNearby(username);
         notifyAround([previousPosition, { lat: data.lat, lng: data.lng }], username);
@@ -5139,8 +5161,8 @@ io.on('connection', (socket) => {
             if (partnerHooks && (building.type === 'Partnerhely' || partnerHooks.isHidden(building) || partnerHooks.zoneAt(building))) {
                 return { save: false, error: 'Egy partnerhely biztonságos zónájában nem lehet menedéked.' };
             }
-            const distance = SurvivalBuildings.distanceToBuilding(entry, building);
-            if (distance > SurvivalShelter.RANGE_METERS) return { save: false, error: `Menj közelebb az épülethez! (${Math.round(distance)} m)` };
+            const distance = homeDistance(entry, building); // v0.1.120: ugráló GPS-nél az utolsó percek mediánja is számít
+            if (distance > SurvivalShelter.RANGE_METERS) return { save: false, error: `Menj közelebb az épülethez! (${Math.round(distance)} m). Ha épületen belül vagy, és a GPS ugrál, állj meg 1-2 percre (ablak mellett a legjobb), és próbáld újra.` };
             // Az elfoglaláshoz kell egy Menedékalapító Csomag (elfogy)
             if (countItem(p, SurvivalShelter.CLAIM_ITEM) < 1) return { save: false, error: `Ehhez kell egy ${itemDatabase[SurvivalShelter.CLAIM_ITEM].name} a hátizsákodban.` };
             let paidNote = '';

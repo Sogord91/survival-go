@@ -1369,10 +1369,18 @@ function renderCraftList() {
         const open = q || onlyReady || crOpen(cat);
         html += `<details class="cr-cat"${open ? ' open' : ''} data-cat="${escapeAttr(cat)}" ontoggle="crRemember(this.dataset.cat, this.open)">
             <summary>${escapeAttr(cat)}<span class="cr-cnt">${nReady ? `<b>${nReady} kész</b> · ` : ''}${group.length} recept</span></summary>
-            <div class="cr-body">${group.map(recipeHtml).join('')}</div></details>`;
+            <div class="cr-body">${crSubHtml(group, recipeHtml)}</div></details>`;
     });
     if (!shown) html += `<div class="cr-empty">${q ? 'Nincs ilyen recept.' : onlyReady ? 'Most nincs olyan recept, amihez minden megvan.' : 'Nincs recept.'}</div>`;
     craftList.innerHTML = html;
+}
+
+// v0.1.120: alcsoportok (pl. Konyha → Tűzön sütve, Fazékban…) a recept listában; az alcsoport a recept első előfordulásának sorrendjében
+function crSubHtml(group, recipeHtml) {
+    if (!group.some(r => r.sub)) return group.map(recipeHtml).join('');
+    const ord = (s) => { const r = group.find(g => (g.sub || '') === s); return r && r.subOrder !== undefined ? r.subOrder : 1000; };
+    const subs = [...new Set(group.map(r => r.sub || ''))].sort((a, b) => ord(a) - ord(b));
+    return subs.map(s => { const g = group.filter(r => (r.sub || '') === s); return g.length ? `<div class="cr-sub">${escapeAttr(s || 'Egyéb')}</div>${g.map(recipeHtml).join('')}` : ''; }).join('');
 }
 
 function triggerGameOver() {

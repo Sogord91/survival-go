@@ -100,7 +100,7 @@ const itemDatabase = {
     'pipe_pistol': { name: 'Házi Készítésű Csőfegyver', type: 'weapon', slot: 'secondary', tier: 2, icon: '🔫', img: 'weapon_pipe_pistol', desc: 'Tier 2 - Egyszerű lőfegyver (+30 Sebzés)', dmg: 30, reqAmmo: 'ammo_9mm', weight: 1.8, stackable: false, loot: { household: 0.3, scrap: 0.5 } },
     'revolver_nagant': { name: 'Nagant M1895 Revolver', type: 'weapon', slot: 'secondary', tier: 2, icon: '🔫', img: 'weapon_revolver_nagant', desc: 'Tier 2 - Régi katonai revolver (+35 Sebzés)', dmg: 35, reqAmmo: 'ammo_9mm', weight: 1, stackable: false, loot: { police: 1, valuables: 0.3 } },
     'double_barrel': { name: 'Duplacsövű Vadászpuska', type: 'weapon', slot: 'weapon', tier: 2, icon: '💥', img: 'weapon_double_barrel', desc: 'Tier 2 - Rövid csövű klasszikus (+65 Sebzés)', dmg: 65, reqAmmo: 'ammo_buckshot', weight: 3, stackable: false, loot: { farm: 1, police: 0.5 } },
-    'spear': { name: 'Barkácsolott Lándzsa', type: 'weapon', slot: 'melee', tier: 2, icon: '🗡️', img: 'SURV-1635_leaf_blade_spear', desc: 'Tier 2 - Távoltartó eszköz (+18 Sebzés)', dmg: 18, weight: 1.6, stackable: false, loot: { farm: 0.5 } },
+    'spear': { name: 'Barkácsolt Lándzsa', type: 'weapon', slot: 'melee', tier: 2, icon: '🗡️', img: 'SURV-1635_leaf_blade_spear', desc: 'Tier 2 - Távoltartó eszköz (+18 Sebzés)', dmg: 18, weight: 1.6, stackable: false, loot: { farm: 0.5 } },
     'axe': { name: 'Tűzoltó Balta', type: 'weapon', slot: 'melee', tier: 3, icon: '🪓', img: 'SURV-1001_felling_axe', desc: 'Tier 3 - Vágófegyver (+25 Sebzés)', dmg: 25, weight: 3, stackable: false, loot: { fire: 6, tools: 1, farm: 1 } },
     'makarov': { name: 'Makarov PM Pisztoly', type: 'weapon', slot: 'secondary', tier: 3, icon: '🔫', img: 'weapon_makarov', desc: 'Tier 3 - Megbízható pisztoly (+40 Sebzés)', dmg: 40, reqAmmo: 'ammo_9mm', weight: 1.2, stackable: false, loot: { police: 3, military: 2 } },
     'shotgun': { name: 'TOZ Sörétes Puska', type: 'weapon', slot: 'weapon', tier: 3, icon: '💥', img: 'weapon_shotgun', desc: 'Tier 3 - Sörétes puska (+75 Sebzés)', dmg: 75, reqAmmo: 'ammo_buckshot', weight: 3.2, stackable: false, loot: { police: 1.5, farm: 0.5 } },
@@ -410,7 +410,7 @@ const itemDatabase = {
     'lifeguard_tube': { name: 'Mentőbója', type: 'curio', icon: '🏊', img: 'new/lifeguard_tube', desc: 'Piros-fehér mentőbója kötéllel. Szétszedve kötél', weight: 1, stackable: false, loot: { beach: 1.2 } },
     // ===== v0.1.41: FARM ÉS KONYHA (nyers hús, a vadászat alapjai) =====
     'raw_pork': { name: 'Nyers Disznóhús', type: 'food', icon: '🥩', img: 'new/raw_pork', desc: '+8 Éhség, -4 Élet nyersen. Süsd meg! (Barkács)', effects: { hunger: 8, hp: -4 }, weight: 0.6, stackable: true, loot: { farm: 2, kitchen: 1 } },
-    'raw_chicken': { name: 'Nyers Csirke', type: 'food', icon: '🍖', img: 'new/raw_chicken', desc: '+6 Éhség, -5 Élet nyersen. Süsd meg! (Barkács)', effects: { hunger: 6, hp: -5 }, weight: 0.5, stackable: true, loot: { farm: 2.5, kitchen: 1 } },
+    'raw_chicken': { name: 'Nyers Csirke', type: 'food', icon: '🍖', img: 'new/raw_chicken', desc: '+6 Éhség, -5 Élet nyersen. Süsd meg, vagy főzz belőle paprikást, pörköltet, levest (Barkács → Konyha)', effects: { hunger: 6, hp: -5 }, weight: 0.5, stackable: true, loot: { farm: 2.5, kitchen: 1 } },
     'raw_mutant_meat': { name: 'Nyers Mutánshús', type: 'food', icon: '🥩', img: 'new/raw_mutant_meat', desc: '+5 Éhség, -8 Élet nyersen. Megsütve már jobb', effects: { hunger: 5, hp: -8 }, weight: 0.7, stackable: true, loot: { farm: 1.5 } },
     'eggs': { name: 'Tojás', type: 'food', icon: '🥫', img: 'new/eggs', desc: '+5 Éhség nyersen. Sütve sokkal jobb', effects: { hunger: 5 }, weight: 0.1, stackable: true, lootCount: [2, 6], loot: { farm: 3, kitchen: 0.8 } },
     'fresh_milk': { name: 'Kanna Tej', type: 'drink', icon: '🫙', img: 'new/fresh_milk', desc: '+20 Szomjúság, +8 Éhség', effects: { thirst: 20, hunger: 8 }, weight: 1, stackable: true, loot: { farm: 2 } },
@@ -937,6 +937,14 @@ Object.keys(itemDatabase).forEach(key => {
     DISH('fustolt_kolbasz', 'Füstölt Kolbász', '+40 Éhség. Füstölve: nem romlik meg.', { hunger: 40 }, null, undefined);
     DISH('szilvalekvar', 'Szilvalekvár', '+20 Éhség, +5 Szomjúság, -10 Fáradtság. Nem romlik meg, az üveg megmarad.', { hunger: 20, thirst: 5, fatigue: -10 }, null, undefined);
     itemDatabase.szilvalekvar.leaves = 'empty_jar';
+    // v0.1.120: csirkés ételek
+    DISH('paprikas_csirke', 'Paprikás Csirke', '+55 Éhség, +5 Szomjúság.', { hunger: 55, thirst: 5 }, { min: 60, maxHp: 0.08 }, 48);
+    DISH('csirkeporkolt', 'Csirkepörkölt', '+50 Éhség.', { hunger: 50 }, { min: 45, dmg: 0.04 }, 48);
+    DISH('tyukhusleves', 'Tyúkhúsleves', '+35 Éhség, +30 Szomjúság.', { hunger: 35, thirst: 30 }, { min: 60, regen: 0.12 }, 48);
+    DISH('rantott_csirke', 'Rántott Csirke', '+50 Éhség.', { hunger: 50 }, { min: 30, regen: 0.05 }, 24);
+    add('sult_csirke', { name: 'Sült Csirke', type: 'food', icon: '🍗', img: 'new/sult_csirke', desc: '+35 Éhség. Tűzön sütött csirke', effects: { hunger: 35 }, weight: 0.4, stackable: true, shelfH: 48 });
+    add('grilled_chicken', { name: 'Rácson Sült Csirke', type: 'food', icon: '🍗', img: 'new/grilled_chicken', desc: '+40 Éhség. Rácson sütve, ropogós bőrrel', effects: { hunger: 40 }, weight: 0.4, stackable: true, shelfH: 48 });
+    add('smoked_chicken', { name: 'Füstölt Csirke', type: 'food', icon: '🍗', img: 'new/smoked_chicken', desc: '+30 Éhség. Füstölve: nem romlik meg', effects: { hunger: 30 }, weight: 0.3, stackable: true });
     // a bolti / tanyai helyeken a kész étel is ritkán előfordul
     [['lebbencs_soup', { kitchen: 0.3 }], ['fustolt_kolbasz', { farm: 0.6, kitchen: 0.3 }], ['szilvalekvar', { farm: 0.5, household: 0.3 }], ['palacsinta', { kitchen: 0.3 }]]
         .forEach(([k, l]) => { itemDatabase[k].loot = l; });

@@ -96,7 +96,7 @@ const craftingRecipes = [
     { key: 'scrap_old_boot', cat: 'Szétszerelés', result: 'leather', count: 1, name: 'Ócska Csizma Szétvágása', desc: 'Bőr', req: { old_boot: 1 }, tools: [['hunting_knife', 'knife', 'multitool']] },
     // --- v0.1.41: hússütés és tartósítás (tűz kell) ---
     { key: 'roast_pork', cat: 'Víz és étel', name: 'Sült Hús', desc: 'Nyers disznóhús vagy csirke tűzön, egy kis zsíron', req: { raw_pork: 1, lard: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
-    { key: 'roast_chicken', result: 'roast_pork', cat: 'Víz és étel', name: 'Sült Csirke', desc: 'Nyers csirke tűzön', req: { raw_chicken: 2 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
+    { key: 'roast_chicken', result: 'sult_csirke', cat: 'Víz és étel', name: 'Sült Csirke', desc: 'Nyers csirke tűzön', req: { raw_chicken: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] }, // v0.1.120: saját étel, 1 csirkéből
     { key: 'roast_mutant', result: 'mutant_steak', cat: 'Víz és étel', name: 'Mutánshús Sütése', desc: 'Jól át kell sütni!', req: { raw_mutant_meat: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
     { key: 'fried_eggs', cat: 'Víz és étel', name: 'Rántotta', desc: 'Három tojás egy kis zsíron', req: { eggs: 3, lard: 1 }, fire: true, tools: [['empty_can', 'cast_iron_pot']] },
     { key: 'cured_meat', cat: 'Víz és étel', count: 2, name: 'Sózott Szárított Hús', desc: 'Besózva és megszárítva tovább eláll (2 adag)', req: { raw_pork: 2, salt: 1 }, fire: true },
@@ -435,6 +435,13 @@ const craftingRecipes = [
     C('langos', 'Lángos', 'Kelt tészta zsírban sütve, fokhagymával, tejföllel (2 db)', { flour: 1, yeast: 1, lard: 1, sour_cream: 1, garlic: 1 }, { count: 2, tools: [POT], bp: 'cook:langos' });
     C('almas_retes', 'Almás Rétes', 'Tepsiben sütve (4 szelet)', { flour: 1, apple: 2, sugar: 1, butter: 1 }, { count: 4, tools: ['baking_tray'], bp: 'cook:almas_retes' });
     C('fustolt_kolbasz', 'Füstölt Kolbász', 'Darált disznóhús fűszerekkel, füstölve (3 db)', { raw_pork: 2, salt: 1, ground_paprika: 1, garlic: 1 }, { count: 3, tools: ['smoker_box', 'meat_grinder'], bp: 'cook:fustolt_kolbasz' });
+    // v0.1.120: csirkés ételek
+    C('paprikas_csirke', 'Paprikás Csirke', 'Csirke hagymával, pirospaprikával, tejföllel (3 adag)', { raw_chicken: 3, onion: 1, ground_paprika: 1, lard: 1, sour_cream: 1 }, { water: 1, count: 3, tools: [POT] });
+    C('csirkeporkolt', 'Csirkepörkölt', 'Csirke hagymán, paprikán, tejföl nélkül (2 adag)', { raw_chicken: 2, onion: 1, ground_paprika: 1, lard: 1 }, { water: 1, count: 2, tools: [POT] });
+    C('tyukhusleves', 'Tyúkhúsleves', 'Csirke répával, krumplival, sóval: a betegnek is jót tesz (3 adag)', { raw_chicken: 2, carrot: 2, potato: 1, salt: 1 }, { water: 2, count: 3, tools: [POT] });
+    C('rantott_csirke', 'Rántott Csirke', 'Lisztbe, tojásba forgatva, zsírban kisütve', { raw_chicken: 1, flour: 1, eggs: 1, lard: 1 }, { tools: [['empty_can', POT]] });
+    craftingRecipes.push({ key: 'grill_chicken', result: 'grilled_chicken', cat: 'Vadászat', name: 'Rácson Sült Csirke', desc: 'Rácson, tűz fölött', req: { raw_chicken: 1 }, fire: true, tools: ['grill_grate'] });
+    craftingRecipes.push({ key: 'smoke_chicken', result: 'smoked_chicken', count: 2, cat: 'Vadászat', name: 'Füstölt Csirke', desc: 'Sóval, füstölőládában: nem romlik meg (2 adag)', req: { raw_chicken: 2, salt: 1 }, fire: true, tools: ['smoker_box'] });
     // kellékek
     craftingRecipes.push({ key: 'campfire_kit', cat: 'Konyha', name: 'Tűzrakás', desc: 'Kövekből és ágakból, a bográcsos főzéshez', req: { stone: 3, stick: 4 } });
     craftingRecipes.push({ key: 'tripod', cat: 'Konyha', name: 'Bográcsállvány', desc: 'Három betonvas és egy lánc', req: { rebar: 3, iron_chain: 1 }, tools: ['claw_hammer'] });
@@ -555,6 +562,50 @@ const craftingRecipes = [
 const COOK_BOOK = craftingRecipes.filter(r => r.bp && r.bp.startsWith('cook:')).map(r => r.bp);
 
 // Böngésző támogatás (ha még nem létezett, rátesszük a window-ra)
+// --- RENDRAKÁS (v0.1.120): minden recept a helyén, a Konyhán és a Fegyverkészítésen belül alcsoportokkal ---
+// cat: csoport, sub: alcsoport a csoporton belül (a craft ablakban kis fejléc)
+(function () {
+    const G = {}, SUBS = [];
+    const put = (cat, sub, keys) => { if (sub && !SUBS.includes(sub)) SUBS.push(sub); keys.split(/\s+/).filter(Boolean).forEach(k => { G[k] = { cat, sub }; }); };
+    put('Ivóvíz', null, 'filter_water boil_water distill_water');
+    put('Konyha', 'Tűzön sütve', 'roast_pork roast_chicken roast_mutant roast_game roast_beef_plain rantott_csirke fried_eggs fish_and_chips chili_pot grill_fish grill_carp grill_pike grill_catfish');
+    put('Konyha', 'Rácson és füstölve', 'grill_steak grill_pork grill_game grill_chicken smoke_game smoke_beef smoke_pork smoke_chicken fustolt_kolbasz');
+    put('Konyha', 'Fazékban', 'paprikas_csirke csirkeporkolt tyukhusleves roast_beef lebbencs_soup bab_gulyas kordon_babgulyas lencsefozelek lecso paprikas_krumpli gombapaprikas');
+    put('Konyha', 'Bográcsban', 'bogracs_gulyas mutans_gulyas halaszle vadporkolt');
+    put('Konyha', 'Tészták és sütemények', 'pogacsa_bake palacsinta langos almas_retes rakott_krumpli toltott_kaposzta');
+    put('Konyha', 'Tartósítás', 'cured_meat szilvalekvar');
+    put('Konyha', 'Konyhai eszközök', 'campfire_kit tripod wooden_board grill_grate smoker_box');
+    put('Vadászat', 'Csapdák és horgászat', 'rabbit_snare fish_trap fishing_rod hook_wire hook_bone line_cord');
+    put('Vadászat', 'Bőrök', 'tan_rabbit tan_fox tan_deer tan_boar tan_hound tan_leather');
+    put('Lőszer', null, 'bone_arrows gunpowder cast_shot');
+    put('Fegyverek', null, 'pipe_pistol');
+    put('Fegyverkészítés', 'Öntés és szerszámok', 'sand_mold cast_steel cast_alu file_set');
+    put('Fegyverkészítés', 'Alkatrészek', 'gun_barrel_short gun_barrel_long gun_barrel_shotgun gun_bolt gun_receiver gun_trigger gun_spring gun_mag gun_stock gun_cylinder');
+    put('Fegyverkészítés', 'Kiegészítők', 'silencer rifle_scope ext_mag weapon_light foregrip bipod red_dot laser_sight compensator shotgun_choke speed_loader drum_mag');
+    put('Fegyverkészítés', 'Fejlesztések', 'gun_barrel_precise gun_trigger_match gun_stock_light gun_barrel_polygonal gun_buffer gun_spring_hard gun_bcg_nitride gun_receiver_polymer');
+    put('Füvek és szerek', 'Szárítás', 'dry_chamomile dry_silent dry_rust dry_wave rack_chamomile rack_silent rack_rust rack_wave');
+    put('Füvek és szerek', 'Teák és főzetek', 'chamomile_tea chamomile_tea_fresh nettle_brew silent_tea poppy_syrup bone_tonic');
+    put('Füvek és szerek', 'Kivonatok és szerek', 'silent_incense rust_powder wave_extract wave_extract_alc wave_extract_moon bitter_elixir fog_drop iron_will k7_injection lily_balm');
+    put('Füvek és szerek', 'Komposzt és eszközök', 'compost_scraps compost_bones drying_net mortar_pestle');
+    put('Ruha és táska', null, 'plated_vest kevlar_vest');
+    put('Menedék', null, 'build_generator build_generator_coil watering_can');
+    put('Alapanyag', null, 'moonshine cast_ceramic');
+    put('Fémmegmunkálás', null, 'roll_iron_sheet forge_nails forge_heavy_nails wind_spring braid_cable wind_copper_coil roll_alu forge_sheet steel_plate');
+    // pontosabb nevek, ahol a név mást ígért, mint ami készül
+    const NAME = { rebar_club: ['Csőbunkó Betonacélból', 'Betonacélból, ragasztószalaggal'], tan_rabbit: ['Bőr Nyúlprémből', 'Két nyúlprémből egy kikezeletlen bőr'], cast_alu: ['Öntvény Alumíniumból', 'Alumíniumból is önthető fegyveralkatrész'],
+        roast_game: ['Sült Vadhús', 'Nyers vadhús tűzön (Sült Hús lesz belőle)'], roast_beef_plain: ['Sült Marhahús', 'Nyers marhahús tűzön (Sült Hús lesz belőle)'] };
+    craftingRecipes.forEach(r => {
+        if (r.cat === 'Szétszerelés') return;
+        const g = G[r.key];
+        if (g) { r.cat = g.cat; if (g.sub) { r.sub = g.sub; r.subOrder = SUBS.indexOf(g.sub); } else delete r.sub; }
+        else if (/^gs_/.test(r.key) && r.cat === 'Fegyverkészítés') { r.sub = 'Összeszerelés'; r.subOrder = 99; }
+        else if (!r.cat && r.station === 'smelter') r.cat = 'Olvasztás';
+        if (NAME[r.key]) { r.name = NAME[r.key][0]; r.desc = NAME[r.key][1]; }
+    });
+    CRAFT_CATEGORIES.splice(0, CRAFT_CATEGORIES.length, 'Elsősegély', 'Ivóvíz', 'Konyha', 'Füvek és szerek', 'Vadászat', 'Fegyverek', 'Fegyverkészítés', 'Lőszer', 'Harci eszközök',
+        'Eszközök és fény', 'Ruha és táska', 'Menedék', 'Alapanyag', 'Fémmegmunkálás', 'Olvasztás', 'Karácsony', 'Szilveszter', 'Szétszerelés');
+})();
+
 if (typeof window !== 'undefined') {
     if (!window.craftingRecipes) {
         window.craftingRecipes = craftingRecipes;

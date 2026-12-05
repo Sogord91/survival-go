@@ -2,6 +2,13 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.120', date: '2026-12-05', title: 'Csirkés ételek és rendezett Barkács', items: [
+            'Új csirkés ételek: Paprikás Csirke, Csirkepörkölt, Tyúkhúsleves, Rántott Csirke, Rácson Sült Csirke és Füstölt Csirke. A Sült Csirke mostantól egy csirkéből készül, és saját étel lett.',
+            'Rendet raktunk a Barkácsban: minden étel a Konyhán van, alcsoportokban (Tűzön sütve, Rácson és füstölve, Fazékban, Bográcsban, Tészták és sütemények, Tartósítás, Konyhai eszközök). A vízforralás és -szűrés az Ivóvíz csoportba került, a fegyverkészítés, a füvek és a vadászat receptjei is alcsoportokat kaptak, a műhely és az olvasztó receptjei pedig a helyükre kerültek.',
+            'Néhány recept nevét pontosítottuk, hogy azt ígérje, ami készül belőle (pl. Csőbunkó Betonacélból, Bőr Nyúlprémből).',
+            'Menedék: ha otthon, épületen belül ugrál a GPS, a játék mostantól az utolsó néhány perc helyzetének közepét is figyelembe veszi. Így a menedék foglalása és használata (raktár, építés, pihenés) akkor is megy, ha egy-egy jel elugrik. Tipp: állj meg 1-2 percre, lehetőleg ablak mellett.',
+            'Javítva: ha több, eltérő frissességű adag volt ugyanabból az ételből vagy italból (pl. egy hamarosan romló és két friss tea), a használat nem abból vont le, amelyikre koppintottál. Mostantól pontosan az fogy, amelyiket kiválasztod. Ha máshonnan fogy (pl. főzésnél), mindig a hamarabb romló adag megy el először.'
+        ] },
         { v: '0.1.119', date: '2026-12-05', title: 'Gyorsabb játék, javítások a cserében', items: [
             'Javítva: a csereablakban az összeg beírása közben a mező újra és újra kiürült, és a billentyűzetet is nehéz volt bezárni. Mostantól nyugodtan beírhatod az összeget: akkor küldi el, ha a billentyűzeten a Kész gombra nyomsz, vagy máshova koppintasz.',
             'Ha csere közben valakinek rövid időre megszakad a kapcsolata (rossz térerő, képernyő lezárása), a csere egy percig megvárja, és visszatéréskor folytatható. Eddig azonnal bezárult.',
