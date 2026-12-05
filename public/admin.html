@@ -83,6 +83,35 @@ body.embed header h1 { font-size: 15px; }
   #chat-who { font-size: 16px !important; }
 }
 .hidden { display: none !important; }
+/* v0.1.121: csoportosított fülek, teendők, összecsukható kártyák */
+#navwrap { position: sticky; top: 52px; z-index: 999; background: #0e100b; border-bottom: 1px solid var(--line); }
+#navwrap nav { position: static; border-bottom: 0; }
+#groups { display: flex; gap: 4px; padding: 6px 12px 0; overflow-x: auto; }
+#groups button { position: relative; flex: 1 0 auto; background: var(--panel); border: 1px solid var(--line); border-bottom: 0; color: var(--muted); font: 800 15px var(--font); letter-spacing: .12em; padding: 10px 14px; cursor: pointer; white-space: nowrap; }
+#groups button.on { background: var(--panel2); color: var(--gold); border-color: var(--gold); }
+#groups button .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 12px; letter-spacing: 0; }
+#tabs { background: var(--panel2); border-top: 1px solid var(--gold); }
+#tabs.solo { display: none; }
+#todo { margin-bottom: 12px; }
+#todo .td { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #2f2a18; border: 1px solid var(--gold); color: var(--text); font: 600 16px var(--font); padding: 10px 12px; margin-top: 6px; cursor: pointer; }
+#todo .td b { min-width: 30px; text-align: center; background: var(--red); color: #fff; border-radius: 12px; padding: 1px 7px; font-size: 14px; }
+#todo .td span { flex: 1; } #todo .td i { font-style: normal; color: var(--gold); }
+#todo .none { color: var(--green); }
+.card.fold > h3:first-child { cursor: pointer; user-select: none; margin: 0; padding: 2px 0; }
+.card.fold > h3:first-child::before { content: '▾ '; color: var(--gold); }
+.card.fold:not(.shut) > h3:first-child { margin-bottom: 8px; }
+.card.fold.shut > h3:first-child::before { content: '▸ '; }
+.card.fold.shut > :not(h3:first-child) { display: none !important; }
+.fold-all { margin: 0 0 8px; }
+.sm-only { display: none; }
+@media (max-width: 700px) {
+  .lg-only { display: none; } .sm-only { display: inline; }
+  header { gap: 8px; padding: 8px 10px; } header h1 { font-size: 16px; }
+  header .btn { padding: 8px 11px; font-size: 15px; }
+  #navwrap { position: static; }
+  #groups { padding: 6px 6px 0; flex-wrap: wrap; overflow: visible; } #groups button { flex: 1 1 30%; padding: 11px 6px; font-size: 14px; border-bottom: 1px solid var(--line); }
+  nav button { padding: 12px 12px; font-size: 15px; }
+}
 @media (max-width: 600px) { .two { grid-template-columns: 1fr; } main { padding: 10px; } header { position: static; } nav { top: 0; } }
 .gp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:320px;overflow-y:auto;margin:8px 0;padding:2px}
 .gp-it{display:flex;align-items:center;gap:6px;text-align:left;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px;color:inherit;cursor:pointer;font:inherit;min-width:0}
@@ -113,10 +142,12 @@ body.embed header h1 { font-size: 15px; }
   <span id="me-role" class="pill"></span>
   <span class="upd" id="upd"></span>
   <span class="sp"></span>
-  <label class="upd" style="margin:0;text-transform:none;letter-spacing:0"><input type="checkbox" id="auto" checked> automatikus frissítés</label>
-  <button class="btn ghost" onclick="refreshAll()">↻ FRISSÍTÉS</button>
-  <button class="btn gold" id="btn-excel" data-perm="export" onclick="downloadExcel()">⬇ LETÖLTÉS EXCELBE</button>
+  <label class="upd" style="margin:0;text-transform:none;letter-spacing:0" title="automatikus frissítés 20 másodpercenként"><input type="checkbox" id="auto" checked> <span class="lg-only">automatikus frissítés</span><span class="sm-only">auto</span></label>
+  <button class="btn ghost" onclick="refreshAll()" title="Frissítés">↻<span class="lg-only"> FRISSÍTÉS</span></button>
+  <button class="btn gold" id="btn-excel" data-perm="export" onclick="downloadExcel()" title="Letöltés Excelbe">⬇<span class="lg-only"> LETÖLTÉS EXCELBE</span><span class="sm-only"> XLS</span></button>
 </header>
+<div id="navwrap">
+<nav id="groups"></nav>
 <nav id="tabs">
   <button data-t="ov" class="on">ÁTTEKINTÉS</button>
   <button data-t="map">TÉRKÉP</button>
@@ -139,9 +170,11 @@ body.embed header h1 { font-size: 15px; }
   <button data-t="srv" data-perm="server">SZERVER</button>
   <button data-t="staff">STÁB</button>
 </nav>
+</div>
 <main>
   <!-- ÁTTEKINTÉS -->
   <section class="tab on" id="t-ov">
+    <div class="card" id="todo"><h3>Teendők</h3><div id="todo-list"><span class="muted">Betöltés…</span></div></div>
     <div class="grid cards" id="kpis"></div>
     <div class="grid two" style="margin-top:12px">
       <div class="card"><h3>Napi regisztráció és aktív játékos (30 nap)</h3><div id="ch-daily"></div><div class="muted mono" style="font-size:12px">■ <span style="color:var(--gold)">regisztráció</span> &nbsp; ■ <span style="color:var(--green)">aktív</span></div></div>
@@ -589,6 +622,8 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.t));
   curTab = b.dataset.t;
+  try { localStorage.setItem('sg-admin-tab', curTab); } catch (e) { }
+  syncGroups();
   if (curTab === 'map') { initMap(); setTimeout(() => map && map.invalidateSize(), 50); }
   if (curTab === 'msg') { loadAnn(); loadNl(); }
   if (curTab === 'rep') loadReports();
@@ -607,6 +642,91 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'ana') loadAna();
 });
 function showTab(t) { const b = document.querySelector(`#tabs button[data-t="${t}"]`); if (b && !b.classList.contains('hidden')) b.click(); }
+
+// ---------- csoportok (v0.1.121): felül 6 nagy gomb, alatta csak a csoport fülei ----------
+const GROUPS = [
+  { key: 'ma', name: 'MA', tabs: ['ov', 'map'] },
+  { key: 'pl', name: 'JÁTÉKOSOK', tabs: ['pl', 'chat', 'rep', 'teams', 'ref'] },
+  { key: 'msg', name: 'ÜZENETEK', tabs: ['msg'] },
+  { key: 'game', name: 'JÁTÉK', tabs: ['evt', 'win', 'prog', 'pvp', 'qr', 'part'] },
+  { key: 'num', name: 'SZÁMOK', tabs: ['ana', 'eco', 'prem', 'log'] },
+  { key: 'srv', name: 'SZERVER', tabs: ['srv', 'staff'] }
+];
+const groupOf = (t) => GROUPS.find(g => g.tabs.includes(t)) || GROUPS[0];
+const tabBtn = (t) => document.querySelector(`#tabs button[data-t="${t}"]`);
+const tabOk = (t) => { const b = tabBtn(t); return b && !b.classList.contains('hidden'); };
+const groupLast = {};
+function buildGroups() {
+  GROUPS.forEach(g => g.tabs.forEach(t => { const b = tabBtn(t); if (b) $('tabs').appendChild(b); })); // a fülek a csoportok sorrendjében
+  $('groups').innerHTML = GROUPS.map(g => `<button data-g="${g.key}">${g.name}<span class="badge hidden"></span></button>`).join('');
+  document.querySelectorAll('#groups button').forEach(b => b.onclick = () => {
+    const g = GROUPS.find(x => x.key === b.dataset.g);
+    const t = groupLast[g.key] && tabOk(groupLast[g.key]) ? groupLast[g.key] : g.tabs.find(tabOk);
+    if (t) showTab(t);
+  });
+  syncGroups();
+}
+function syncGroups() {
+  const g = groupOf(curTab); groupLast[g.key] = curTab;
+  document.querySelectorAll('#groups button').forEach(b => {
+    const gg = GROUPS.find(x => x.key === b.dataset.g);
+    b.classList.toggle('on', gg === g);
+    b.classList.toggle('hidden', !gg.tabs.some(tabOk));
+  });
+  document.querySelectorAll('#tabs button').forEach(b => b.style.display = g.tabs.includes(b.dataset.t) ? '' : 'none');
+  $('tabs').classList.toggle('solo', g.tabs.filter(tabOk).length < 2);
+  groupBadges();
+}
+// a fülek piros jelvényei a csoport gombján is (összeadva)
+function groupBadges() {
+  document.querySelectorAll('#groups button').forEach(b => {
+    const gg = GROUPS.find(x => x.key === b.dataset.g);
+    const n = gg.tabs.reduce((a, t) => { const x = tabBtn(t); const bd = x && !x.classList.contains('hidden') && x.querySelector('.badge:not(.hidden)'); return a + (bd ? Number(bd.textContent) || 0 : 0); }, 0);
+    const bd = b.querySelector('.badge'); bd.textContent = n; bd.classList.toggle('hidden', !n);
+  });
+  renderTodo();
+}
+setInterval(groupBadges, 2000);
+
+// ---------- teendők az Áttekintés tetején (v0.1.121) ----------
+function renderTodo() {
+  const el = $('todo-list'); if (!el) return;
+  const num = (id) => { const b = $(id); return b && !b.classList.contains('hidden') ? Number(b.textContent) || 0 : 0; };
+  const items = [];
+  if (can('support') && num('chat-badge')) items.push([num('chat-badge'), 'olvasatlan üzenet a játékosoktól', 'chat']);
+  if (num('rep-badge')) items.push([num('rep-badge'), 'nyitott hibajelentés', 'rep']);
+  if (can('premium') && num('prem-badge')) items.push([num('prem-badge'), 'prémium rendelés vár utalásra / jóváírásra', 'prem']);
+  const html = items.length ? items.map(([n, label, t]) => `<button class="td" onclick="showTab('${t}')"><b>${n}</b><span>${label}</span><i>MEGNYIT ›</i></button>`).join('')
+    : '<span class="none">Nincs teendő. Minden üzenet megválaszolva, nincs nyitott hibajelentés.</span>';
+  if (el._h !== html) { el.innerHTML = html; el._h = html; }
+}
+
+// ---------- összecsukható kártyák a hosszú oldalakon (v0.1.121) ----------
+const FOLD_TABS = ['t-ana', 't-eco', 't-prog', 't-win', 't-ref', 't-pvp', 't-qr', 't-evt', 't-srv'];
+let FOLD = {}; try { FOLD = JSON.parse(localStorage.getItem('sg-admin-fold') || '{}') || {}; } catch (e) { FOLD = {}; }
+function setupFolds() {
+  FOLD_TABS.forEach(id => {
+    const sec = $(id); if (!sec) return;
+    const cards = [...sec.querySelectorAll('.card')].filter(c => !c.classList.contains('kpi') && c.firstElementChild && c.firstElementChild.tagName === 'H3');
+    if (cards.length < 2) return;
+    cards.forEach(c => {
+      const k = id + ':' + c.firstElementChild.textContent.trim().slice(0, 60);
+      const def = c.querySelector('#tree-map, #ana-heat') ? 1 : 0; // a térképes kártyák alapból nyitva
+      c.classList.add('fold'); c.classList.toggle('shut', (k in FOLD ? FOLD[k] : def) !== 1);
+      c.firstElementChild.onclick = () => {
+        const shut = c.classList.toggle('shut'); FOLD[k] = shut ? 0 : 1;
+        try { localStorage.setItem('sg-admin-fold', JSON.stringify(FOLD)); } catch (e) { }
+        if (!shut) setTimeout(() => window.dispatchEvent(new Event('resize')), 30); // a benne lévő térkép újrarajzolása
+      };
+    });
+    const bar = document.createElement('div'); bar.className = 'row fold-all';
+    bar.innerHTML = `<button class="btn ghost">▾ MIND KINYIT</button><button class="btn ghost">▸ MIND BECSUK</button>`;
+    const [op, cl] = bar.querySelectorAll('button');
+    const all = (open) => { cards.forEach(c => { if (c.classList.contains('shut') === open) c.firstElementChild.onclick(); }); };
+    op.onclick = () => all(true); cl.onclick = () => all(false);
+    sec.insertBefore(bar, sec.firstChild);
+  });
+}
 
 // ---------- áttekintés ----------
 let OV = null;
@@ -1153,8 +1273,10 @@ async function start() {
   try { ME = await api('/api/admin/me', { quiet: true }); } catch (e) { return; }
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   applyPerms();
+  buildGroups(); setupFolds();
   await loadOverview(); loadPlayers(); loadConvs().catch(() => { }); loadPrem().catch(() => { });
-  if (location.hash === '#chat') showTab('chat');
+  let last = 'ov'; try { last = localStorage.getItem('sg-admin-tab') || 'ov'; } catch (e) { }
+  if (location.hash === '#chat') showTab('chat'); else if (last !== 'ov' && tabOk(last)) showTab(last);
 }
 setInterval(() => { if ($('auto').checked && !$('app').classList.contains('hidden') && document.visibilityState === 'visible') refreshAll().catch(() => { }); }, 20000);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });

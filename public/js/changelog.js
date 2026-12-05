@@ -2,9 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
-        { v: '0.1.121', date: '2026-12-06', title: 'Egy település, egy karácsonyfa', items: [
+        { v: '0.1.121', date: '2026-12-06', title: 'Egy település, egy karácsonyfa · rádiójelzés', items: [
             'A Fagyos Csend karácsonyfái: minden településen (városban, faluban) pontosan egy közös fa áll, a polgármesteri hivatal előtt, vagy ha az nincs a térképen, a főtéren. A városrészeknek nincs külön fája, így egy-egy város túlélői együtt díszítik a sajátjukat.',
-            'Budapesten kerületenként áll egy fa, a kerületi polgármesteri hivatal előtt. Melyik kerület díszít a legszebben?'
+            'Budapesten kerületenként áll egy fa, a kerületi polgármesteri hivatal előtt. Melyik kerület díszít a legszebben?',
+            'Rádió: ha új adás jön a csatornádon, a rádió gombja a térképen számmal jelzi és pulzál. Mostantól azt is mutatja, ha amíg nem voltál a játékban írt valaki.'
         ] },
         { v: '0.1.120', date: '2026-12-05', title: 'Csirkés ételek és rendezett Barkács', items: [
             'Új csirkés ételek: Paprikás Csirke, Csirkepörkölt, Tyúkhúsleves, Rántott Csirke, Rácson Sült Csirke és Füstölt Csirke. A Sült Csirke mostantól egy csirkéből készül, és saját étel lett.',

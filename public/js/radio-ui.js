@@ -8,6 +8,23 @@ const radioHas = () => !!(player && window.SurvivalStats && SurvivalStats.beltHa
 const radioOpen = () => { const m = document.getElementById('radio-modal'); return m && !m.classList.contains('hidden'); };
 const pad2 = (n) => String(n).padStart(2, '0');
 
+// v0.1.121: olvasatlan adások akkor is, ha közben nem voltál a játékban (csatornánként megjegyezzük, meddig olvastad)
+const radioSeenKey = () => 'sg-radio-seen-' + radioCh;
+function radioSeenGet() { try { return Number(localStorage.getItem(radioSeenKey())) || 0; } catch (e) { return 0; } }
+function radioMarkSeen() {
+    const last = radioList.length ? Number(radioList[radioList.length - 1].t) || 0 : 0;
+    const v = Math.max(last, radioSeenGet(), radioList.length ? 0 : Date.now());
+    try { localStorage.setItem(radioSeenKey(), String(v)); } catch (e) { /* */ }
+    radioUnread = 0; radioButton();
+}
+function radioCountUnread() {
+    const seen = radioSeenGet();
+    if (!seen) { radioMarkSeen(); return; } // első alkalom: a régi adások nem számítanak újnak
+    const me = player && player.username, blocks = new Set((radioInfo && radioInfo.blocks) || []);
+    radioUnread = radioList.filter(m => Number(m.t) > seen && m.from !== me && !blocks.has(m.from)).length;
+    radioButton();
+}
+
 // a lebegő gomb a térképen: csak ha van nálad rádió
 function radioButton() {
     let b = document.getElementById('btn-radio');
@@ -21,6 +38,7 @@ function radioButton() {
     b.classList.toggle('hidden', !radioHas());
     const bd = document.getElementById('radio-badge');
     if (bd) { bd.textContent = radioUnread > 9 ? '9+' : radioUnread; bd.classList.toggle('hidden', !radioUnread); }
+    b.classList.toggle('unread', !!radioUnread); // v0.1.121: pulzáló gomb, ha új adás jött
     return b;
 }
 setInterval(() => { if (typeof player !== 'undefined' && player) radioButton(); }, 3000);
@@ -30,11 +48,11 @@ function openRadio() {
     let m = document.getElementById('radio-modal');
     if (!m) { m = document.createElement('div'); m.id = 'radio-modal'; m.className = 'hidden'; document.body.appendChild(m); }
     m.classList.remove('hidden');
-    radioUnread = 0; radioButton();
+    radioMarkSeen();
     radioRender();
     socket.emit('radio_tune', { ch: radioCh });
 }
-function closeRadio() { const m = document.getElementById('radio-modal'); if (m) m.classList.add('hidden'); radioPopHide(); }
+function closeRadio() { const m = document.getElementById('radio-modal'); if (m && !m.classList.contains('hidden')) radioMarkSeen(); if (m) m.classList.add('hidden'); radioPopHide(); }
 function radioTune(ch) {
     ch = ((ch - 1 + 40) % 40) + 1;
     radioCh = ch; radioList = []; radioInfo = null;
@@ -117,7 +135,7 @@ socket.on('radio_state', (d) => {
     if (d.noRadio) { radioInfo = null; closeRadio(); radioButton(); return; }
     if (d.ch !== radioCh) return;
     radioInfo = d; radioList = d.list || []; radioMore = !!d.more; radioBusy = false;
-    if (radioOpen()) radioRender();
+    if (radioOpen()) { radioRender(); radioMarkSeen(); } else radioCountUnread();
 });
 socket.on('radio_msg', (d) => {
     if (!d || d.ch !== radioCh) return;
@@ -128,6 +146,7 @@ socket.on('radio_msg', (d) => {
         const c = document.getElementById('radio-screen');
         const atBottom = !c || c.scrollHeight - c.scrollTop - c.clientHeight < 60;
         if (c) { c.innerHTML = radioListHtml(); if (atBottom || d.msg.from === (player && player.username)) radioScroll(); }
+        radioMarkSeen();
     } else if (!(radioInfo && (radioInfo.blocks || []).includes(d.msg.from)) && d.msg.from !== (player && player.username)) { radioUnread++; radioButton(); }
 });
 socket.on('radio_older', (d) => {
