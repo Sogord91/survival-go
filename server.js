@@ -2931,7 +2931,13 @@ io.on('connection', (socket) => {
             if (p.blueprints.includes(it.learn)) return { save: false, error: 'Ezt már ismered. A tervrajzot eladhatod vagy odaadhatod másnak.' };
             removeItem(p, data.key, 1);
             p.blueprints.push(it.learn);
-            const what = it.learn.startsWith('shelter:') ? 'Mostantól megépítheted a menedékedben.' : 'Mostantól barkácsolhatod (Barkács).';
+            const STATION_IN = { workshop: ['műhelyben', 'műhelyt'], smelter: ['olvasztóban', 'olvasztót'], dryer: ['szárítóban', 'szárítót'], compost: ['komposztálóban', 'komposztálót'], distiller: ['lepárlóban', 'lepárlót'], lab: ['laborban', 'labort'] };
+            // v0.1.131: ha a recept épülethez kötött (pl. műhely), azt is megmondjuk, hol készíthető
+            const lrec = craftingRecipes.find(r => r.bp === it.learn), st = lrec && lrec.station;
+            const where = st ? SurvivalBuildings.stationTypes(st).map(t => t.split(' / ')[0].toLowerCase()).slice(0, 4).join(', ') : '';
+            const what = it.learn.startsWith('shelter:') ? 'Mostantól megépítheted a menedékedben.'
+                : st ? `Mostantól barkácsolhatod, de csak ${(STATION_IN[st] || ['műhelyben'])[0]}: menj egy ilyen épülethez (${where}), vagy építs ${(STATION_IN[st] || [0, 'műhelyt'])[1]} a menedékedben${st === 'workshop' || st === 'smelter' ? ' (a csapatbázisotok ' + (st === 'workshop' ? 'barkácsasztala' : 'kohója') + ' is jó)' : ''}, és ott a Barkácsban megtalálod.`
+                : 'Mostantól barkácsolhatod (Barkács).';
             return { message: `📜 Megtanultad: ${it.name.replace('Tervrajz: ', '')}. ${what}` };
         })).then(reply('gear_result')).catch(logError('Hiba (kiegészítő / tervrajz):'));
     });

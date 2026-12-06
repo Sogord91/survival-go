@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.131', date: '2026-12-07', title: 'Pontosabb tervrajzok', items: [
+            'Ha egy tervrajzból műhelyhez (vagy más épülethez) kötött receptet tanulsz, mint a villanógránát, a játék most megmondja, hol barkácsolhatod: egy ilyen épületnél, a menedékedben épített műhelyben, vagy a csapatbázisotok barkácsasztalánál.'
+        ] },
         { v: '0.1.130', date: '2026-12-07', title: 'Fagyos szett', items: [
             'Megérkezett a Fagyos szett: tíz jégkék, deres darab (sisak, parka, mellény, nadrág, bakancs, kesztyű, hátizsák, pisztoly, karabély, csákány). Átkutatással nem található, a szerencsekerék legritkább nyereményei mostantól ezek a darabok.',
             'A Fagyos festékek utalványok lettek: a Gyűjteményben a Beváltom gombbal választhatsz érte egy Fagyos szett darabot.'
