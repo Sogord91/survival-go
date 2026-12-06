@@ -42,6 +42,7 @@ function wheelPrizeArt(p, cx, cy) {
     if (p.kind === 'xp') return txt('+' + p.amount, -4, 13, '#9fd8ff') + txt('XP', 10, 10, '#9fd8ff');
     if (p.kind === 'money') return img('/images/premium/coins.webp', 32) + txt('+' + ftx(p.amount), 19, 9.5, '#ffe39a');
     if (p.kind === 'credits') return img('/images/premium/gem.webp', 36, 'filter="url(#wg-glow)"') + txt('100', 18, 11, '#fff') ;
+    if (p.kind === 'frost') { const href = item(p.show); return (href ? img(href, 40) : txt(p.icon, 0, 26)) + txt('❄', -16, 11, '#dff4ff'); }
     if (p.kind === 'paint') {
         const href = item(p.paint === 'paint_frost_weapon' ? 'ak47' : 'parka');
         return (href ? img(href, 40, 'filter="url(#wg-frost)"') : '') + txt('❄', -14, 11, '#dff4ff');

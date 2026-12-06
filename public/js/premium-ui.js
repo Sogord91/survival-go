@@ -9,28 +9,26 @@ const GEM = '<img class="sg-gem" src="/images/premium/gem.webp" alt="credit">';
 const priceHtml = (credits) => `${GEM}${credits} <span style="opacity:.7">(≈ ${PS().fmtHuf(PS().huf(credits))})</span>`;
 const pImg = (name) => `/images/premium/${name}.webp`;
 
-// FESTÉKEK (v0.1.31): a festék egy tárgyfajtára kerül (pl. minden AK-47-ed rozsdás lesz); halálkor sem vész el
+// FESTÉKEK (v0.1.129): a festék utalvány – beváltva a választott Fagyos (később Rozsdás) szettdarab a hátizsákba kerül
 let paintSel = null;
 function paintsHtml(paints) {
-    const S = window.SurvivalShop, skins = premium.skins || {};
-    const painted = Object.keys(skins);
-    if (!paints.length && !painted.length) return '';
-    let h = `<div class="sg-prem-h">FESTÉKEK ÉS SKINEK</div>`;
-    h += paints.map(k => { const p = S.BY_KEY[k]; return `<div class="sg-found-row" style="--tc:${p.style === 'rust' ? '#c0622a' : '#8fd0ee'}"><img src="${pImg(p.img)}" alt=""><div><b>${pEsc(p.name)} ×${premium.keys[k]}</b><small>${pEsc(p.desc || '')}</small></div>
-        <button class="sg-pill" onclick="paintPick('${k}')">FELFESTEM</button></div>`; }).join('');
+    const S = window.SurvivalShop;
+    if (!paints.length) return '';
+    let h = `<div class="sg-prem-h">FESTÉKEK</div>`;
+    h += paints.map(k => { const p = S.BY_KEY[k], can = (p.redeem || []).length > 0;
+        return `<div class="sg-found-row" style="--tc:${p.style === 'rust' ? '#c0622a' : '#8fd0ee'}"><img src="${pImg(p.img)}" alt=""><div><b>${pEsc(p.name)} ×${premium.keys[k]}</b><small>${can ? 'Beváltható egy Fagyos szett darabra. A festék addig a Gyűjteményedben vár, halálkor sem vész el.' : 'A Rozsdás szett megjelenésekor váltható be egy szettdarabra. Addig itt vár, halálkor sem vész el.'}</small></div>
+        ${can ? `<button class="sg-pill" onclick="paintPick('${k}')">BEVÁLTOM</button>` : ''}</div>`; }).join('');
     if (paintSel) {
         const p = S.BY_KEY[paintSel];
-        // választható tárgyak: minden fajta, ami ráfér (a fiókra kerül, nem egy példányra)
-        const list = Object.entries(itemDatabase).filter(([key, it]) => S.paintFits(p, it));
-        h += `<div class="sg-prem-h">MIRE KERÜLJÖN? <small>(${pEsc(p.name)})</small></div><p class="sg-ann-from">A festés a tárgy minden példányára érvényes a fiókodban, és halálkor sem vész el. A festék elfogy.</p>
-            <div class="sg-paint-grid">${list.map(([key, it]) => `<button class="inv-tile${skins[key] === p.style ? ' selected' : ''}" title="${pEsc(it.name)}" onclick="paintApply('${paintSel}','${key}')">${tileIconHtml(Object.assign({}, it, { _key: key, _style: p.style }))}</button>`).join('')}</div>
+        const list = (p.redeem || []).filter(key => itemDatabase[key]);
+        h += `<div class="sg-prem-h">MIT KÉRSZ? <small>(${pEsc(p.name)})</small></div><p class="sg-ann-from">A választott tárgy a hátizsákodba kerül. Onnantól olyan, mint bármelyik tárgyad: halálkor a hullazsákba kerül. A festék elfogy.</p>
+            <div class="sg-paint-grid">${list.map(key => `<button class="inv-tile" title="${pEsc(itemDatabase[key].name)}" onclick="paintRedeem('${paintSel}','${key}')">${tileIconHtml(Object.assign({}, itemDatabase[key], { _key: key }))}</button>`).join('')}</div>
             <button class="sg-pill" style="margin-top:6px" onclick="paintPick(null)">MÉGSE</button>`;
     }
-    if (painted.length) h += `<div class="sg-prem-h">FESTETT TÁRGYAID (${painted.length})</div><div class="sg-paint-grid">${painted.filter(k => itemDatabase[k]).map(k => `<button class="inv-tile" title="${pEsc(itemDatabase[k].name)} – koppints a levételhez" onclick="if(confirm('Leveszed a festést erről: ${pEsc(itemDatabase[k].name).replace(/'/g, '')}? A festék nem jár vissza.'))socket.emit('paint_remove',{item:'${k}'})">${tileIconHtml(Object.assign({}, itemDatabase[k], { _key: k }))}</button>`).join('')}</div>`;
     return h;
 }
 function paintPick(k) { paintSel = k; renderPremium(); }
-function paintApply(paint, item) { paintSel = null; socket.emit('paint_apply', { paint, item }); }
+function paintRedeem(paint, item) { const it = itemDatabase[item]; if (!confirm(`Beváltod erre: ${it ? it.name : item}?`)) return; paintSel = null; socket.emit('paint_redeem', { paint, item }); }
 
 socket.on('premium_state', (data) => {
     premium = Object.assign({ owned: [], crates: {}, keys: {}, orders: [], skins: {} }, data || {});

@@ -21,8 +21,9 @@
         { key: 'f_storm',  kind: 'cosmetic', cosmetic: 'frame_blizzard26', chance: 0.03,  label: '„Hóvihar” keret',   color: '#5aa0e0', icon: '❄️', rare: 'rare' },
         { key: 't_helper', kind: 'cosmetic', cosmetic: 'title_elf26',      chance: 0.015, label: '„Télapó segédje”', color: '#b06ad8', icon: '🎅', rare: 'epic' },
         { key: 'f_heart',  kind: 'cosmetic', cosmetic: 'frame_iceheart26', chance: 0.005, label: '„Jégszív” keret',  color: '#e8b84a', icon: '💠', rare: 'legendary' },
-        { key: 'p_weapon', kind: 'paint', paint: 'paint_frost_weapon', chance: 0.003, label: 'Fagyos festés – fegyver', color: '#9fd8f0', icon: '🔫', rare: 'legendary' },
-        { key: 'p_jacket', kind: 'paint', paint: 'paint_frost_jacket', chance: 0.002, label: 'Fagyos festés – kabát',   color: '#bfe8ff', icon: '🧥', rare: 'legendary' },
+        // v0.1.129: festék helyett egy kész Fagyos szett darab (véletlenszerű) a hátizsákba
+        { key: 'p_weapon', kind: 'frost', pool: ['fz_pistol', 'fz_carbine', 'fz_iceaxe'], show: 'fz_carbine', chance: 0.003, label: 'Fagyos fegyver', color: '#9fd8f0', icon: '🔫', rare: 'legendary' },
+        { key: 'p_jacket', kind: 'frost', pool: ['fz_helmet', 'fz_parka', 'fz_vest', 'fz_pants', 'fz_boots', 'fz_gloves', 'fz_backpack'], show: 'fz_parka', chance: 0.002, label: 'Fagyos felszerelés', color: '#bfe8ff', icon: '🧥', rare: 'legendary' },
         { key: 'jackpot',  kind: 'credits', amount: 100,               chance: 0.001, label: 'JACKPOT: 100 kristály', color: '#ffd24a', icon: '💎', rare: 'jackpot' }
     ];
     const BY_KEY = {};

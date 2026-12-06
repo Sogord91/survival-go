@@ -67,7 +67,7 @@ function baseValue(itemDb, key, seen) {
         if (it.type === 'medicine') v += Math.round(((it.effects && it.effects.hp) || 0) / 10);
         const lw = it.loot ? Object.values(it.loot).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
         if (it.loot && lw > 0 && !TREASURE.includes(it.type)) v *= lw >= 10 ? 0.7 : lw >= 4 ? 0.9 : lw >= 2 ? 1 : 1.4;
-        if (it.crateOnly) v *= 1.5; // csak ládából szerezhető: ritka
+        if (it.crateOnly || it.frost) v *= 1.5; // csak ládából szerezhető: ritka
         // megmunkált anyag: a legolcsóbb receptje alapanyagainak 1,2-szerese
         if (it.type === 'material') {
             let best = Infinity;

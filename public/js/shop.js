@@ -84,15 +84,23 @@
     ];
     // Festékek (Fagyos Csend, v0.1.19): a fiókhoz tartoznak (halálkor nem vesznek el), a skinrendszerrel egy tárgyra festhetők
     const PAINTS = [
-        { key: 'paint_rust_weapon', name: 'Rozsdás festék – fegyver', paint: true, style: 'rust', slotKind: 'weapon', rarity: 'legendary', img: 'rust_paint', desc: 'Szezonjutalom (a havi ranglista első 3 helyezettje): rozsdás, kopott vas festés egy fegyveredre.' },
-        { key: 'paint_frost_weapon', name: 'Fagyos festék – fegyver', paint: true, style: 'frost', slotKind: 'weapon', rarity: 'legendary', img: 'frost_paint', desc: 'Jégkék, deres festés egy fegyveredre. A skinrendszerrel festheted rá (december közepétől).' },
-        { key: 'paint_frost_jacket', name: 'Fagyos festék – kabát',   paint: true, style: 'frost', slotKind: 'torso',  rarity: 'legendary', img: 'frost_paint', desc: 'Jégkék, deres festés egy kabátodra. A skinrendszerrel festheted rá (december közepétől).' }
+        { key: 'paint_rust_weapon', name: 'Rozsdás festék – fegyver', paint: true, style: 'rust', slotKind: 'weapon', rarity: 'legendary', img: 'rust_paint', desc: 'Szezonjutalom (a havi ranglista első 3 helyezettje): utalvány egy Rozsdás szett fegyverre, a szett megjelenésekor váltható be.' },
+        { key: 'paint_frost_weapon', name: 'Fagyos festék – fegyver', paint: true, style: 'frost', slotKind: 'weapon', rarity: 'legendary', img: 'frost_paint', desc: 'Utalvány: beváltva egy Fagyos szett fegyvert kapsz (pisztoly, karabély vagy csákány).' },
+        { key: 'paint_frost_jacket', name: 'Fagyos festék – kabát',   paint: true, style: 'frost', slotKind: 'torso',  rarity: 'legendary', img: 'frost_paint', desc: 'Utalvány: beváltva a Fagyos Parkát kapod.' }
     ];
     // SKINEK (v0.1.31): a festék egy tárgyfajtára kerül a fiókodban (pl. minden AK-47-ed rozsdás lesz), halálkor sem vész el.
     // Képek: /images/items/skin_<stílus>/<tárgy>.webp – ha egy tárgyhoz még nincs kép, a játék színezéssel jelzi.
     PAINTS.push(
-        { key: 'paint_rust_gear', name: 'Rozsdás festék – felszerelés', paint: true, style: 'rust', slotKind: 'gear', rarity: 'legendary', img: 'rust_paint', desc: 'Rozsdás festés egy ruhadarabodra, sisakodra, páncélodra, cipődre vagy hátizsákodra.' },
-        { key: 'paint_frost_gear', name: 'Fagyos festék – felszerelés', paint: true, style: 'frost', slotKind: 'gear', rarity: 'legendary', img: 'frost_paint', desc: 'Jégkék, deres festés egy ruhadarabodra, sisakodra, páncélodra, cipődre vagy hátizsákodra.' });
+        { key: 'paint_rust_gear', name: 'Rozsdás festék – felszerelés', paint: true, style: 'rust', slotKind: 'gear', rarity: 'legendary', img: 'rust_paint', desc: 'Utalvány egy Rozsdás szett felszerelésre, a szett megjelenésekor váltható be.' },
+        { key: 'paint_frost_gear', name: 'Fagyos festék – felszerelés', paint: true, style: 'frost', slotKind: 'gear', rarity: 'legendary', img: 'frost_paint', desc: 'Utalvány: beváltva egy Fagyos szett felszerelést kapsz (sisak, mellény, nadrág, bakancs, kesztyű vagy hátizsák).' });
+    // v0.1.129: a festék egy utalvány: beváltva a választott szettdarab kerül a hátizsákba (a Rozsdás szett a januári jutalommal érkezik)
+    const REDEEM = {
+        paint_frost_jacket: ['fz_parka'],
+        paint_frost_weapon: ['fz_pistol', 'fz_carbine', 'fz_iceaxe'],
+        paint_frost_gear: ['fz_helmet', 'fz_vest', 'fz_pants', 'fz_boots', 'fz_gloves', 'fz_backpack'],
+        paint_rust_weapon: [], paint_rust_gear: []
+    };
+    PAINTS.forEach(p => { p.redeem = REDEEM[p.key] || []; });
     const GEAR_TYPES = ['helmet', 'armor', 'torso', 'legs', 'shoes', 'backpack'];
     const SKIN_STYLES = { rust: 'Rozsdás', frost: 'Fagyos' };
     // ráfér-e ez a festék erre a tárgyra (a tárgy leírása az items.js-ből)

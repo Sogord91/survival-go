@@ -5347,12 +5347,17 @@ io.on('connection', (socket) => {
             if (st.free) w.freeDay = st.today; else w.bank = Math.max(0, (w.bank || 0) - 1);
             p.winter = w;
             let note = '';
-            if (prize.kind === 'item') {
-                const where = giveItem(p, prize.item, prize.count, 'Szerencsekerék');
-                if (where === 'rescue') note = ' (nem fért el nálad, a vésztárolóba került)';
+            let won = null; // v0.1.129: Fagyos szett darab (véletlen a listából)
+            if (prize.kind === 'frost') won = prize.pool[Math.floor(Math.random() * prize.pool.length)];
+            if (prize.kind === 'item' || won) {
+                const pk = won || prize.item, pc = won ? 1 : prize.count;
+                if (won) note = `: ${itemDatabase[won].name}`;
+                const where = giveItem(p, pk, pc, 'Szerencsekerék');
+                if (where === 'rescue') note += ' (nem fért el nálad, a vésztárolóba került)';
                 else if (!where) {
-                    if (p.shelter && p.shelter.stash.length < SurvivalShelter.stashSlots(p.shelter)) { pushItem({ inventory: p.shelter.stash }, prize.item, prize.count); note = ' (nem fért el nálad, a menedéked raktárába került)'; }
-                    else { p.money += 50; note = ' (nem fért el, helyette +5 000 Ft)'; }
+                    if (p.shelter && p.shelter.stash.length < SurvivalShelter.stashSlots(p.shelter)) { pushItem({ inventory: p.shelter.stash }, pk, pc); note += ' (nem fért el nálad, a menedéked raktárába került)'; }
+                    else if (won) { p.money += 500; note += ' (nem fért el sehol, helyette +50 000 Ft)'; }
+                    else { p.money += 50; note = ' (nem fért el, helyette +5 000 Ft)'; }
                 }
             } else if (prize.kind === 'xp') { grantXp(p, prize.amount); }
             else if (prize.kind === 'money') { p.money += prize.amount; }
@@ -5857,7 +5862,15 @@ app.get('/fak', (req, res) => res.sendFile(path.join(__dirname, 'public', 'fak.h
 
 premiumHooks = Premium.setup({
     app, io, PlayerModel, activePlayers, adminHooks, withPlayer, sendPlayerState,
-    usernameValid: (n) => USERNAME_RE.test(n), lootMultiplier: Admin.lootMultiplier
+    usernameValid: (n) => USERNAME_RE.test(n), lootMultiplier: Admin.lootMultiplier,
+    // v0.1.129: festék-utalvány beváltása – a tárgy a hátizsákba (ha nem fér el, a vésztárolóba)
+    giveItemTo: async (name, key, from) => {
+        const r = await withPlayer(name, (p) => { if (p.dead) return { save: false, error: 'Halottként nem válthatsz be semmit.' }; const where = giveItem(p, key, 1, from, name); if (!where) return { save: false, error: 'Nincs hely se nálad, se a vésztárolóban.' }; return { where }; });
+        if (!r) return { error: 'Most nem sikerült.' };
+        if (r.result && r.result.error) return { error: r.result.error };
+        sendPlayerState(name, r.p);
+        return { where: r.result.where };
+    }
 });
 
 // Szezonzárás: indulás után és óránként megnézi, ki kell-e osztani az előző hónap jutalmait

@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.130', date: '2026-12-07', title: 'Fagyos szett', items: [
+            'Megérkezett a Fagyos szett: tíz jégkék, deres darab (sisak, parka, mellény, nadrág, bakancs, kesztyű, hátizsák, pisztoly, karabély, csákány). Átkutatással nem található, a szerencsekerék legritkább nyereményei mostantól ezek a darabok.',
+            'A Fagyos festékek utalványok lettek: a Gyűjteményben a Beváltom gombbal választhatsz érte egy Fagyos szett darabot.'
+        ] },
         { v: '0.1.129', date: '2026-12-07', title: 'Hullazsák és áldás · bizalom a szereplőkkel · karácsonyfák a ranglistán', items: [
             'Hullazsák: ha meghalsz, a holmid már nem vész el azonnal. Minden, ami nálad volt, egy hullazsákba kerül 1–2 km-re onnan, ahol elestél. 5 órád van érte menni, és csak te látod a térképen. A viselt tárgyaid megkopnak, és a zsákot az őrzi, aki megölt: győzd le, és a holmid újra a tiéd.',
             'Szilvánusz atya áldása: ha nála eléred a 10. bizalmi szintet, megáld. Áldással a hullazsák közelebb marad (0,5–1 km), semmi nem kopik, és senki nem őrzi. A halállal az áldás is elfogy.',

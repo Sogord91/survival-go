@@ -838,6 +838,23 @@ Object.assign(itemDatabase, {
     add('zx_patko', { ...X, name: 'Szerencsepatkó', type: 'trophy', passive: true, icon: '🍀', img: 'new/zx_patko', desc: 'Csak ládából: ha nálad van, ritkábban üres az épület (mint a nyúláb, de a kettő nem adódik össze)', weight: 0.3 });
 })();
 
+// --- FAGYOS SZETT (v0.1.129): különleges kinézetű darabok, nem találhatók; kristályért, eventen, a szerencsekeréken és festék-utalványért járnak.
+// Erősségük a 3-as tier szintje (a hátizsák a 4-esé), szettbónusz nincs: amit adnak, az a kinézet. Halálkor ugyanúgy a hullazsákba kerülnek.
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    const F = { frost: true, stackable: false };
+    add('fz_helmet', { ...F, name: 'Fagyos Rohamsisak', type: 'helmet', tier: 3, icon: '🪖', img: 'new/fz_helmet', desc: 'Fagyos szett: deres rohamsisak bundás állszíjjal (+7 Véd., +11 élet). Különleges darab, nem található.', def: 7, hpBonus: 11, weight: 1.1 });
+    add('fz_parka', { ...F, name: 'Fagyos Parka', type: 'torso', tier: 3, icon: '🧥', img: 'new/fz_parka', desc: 'Fagyos szett: jégcsapos, prémes kapucnis parka (+11 Véd., +18 élet, +18 hely). Különleges darab, nem található.', def: 11, hpBonus: 18, bonusSlots: 18, weight: 1.5 });
+    add('fz_vest', { ...F, name: 'Fagyos Harcmellény', type: 'armor', tier: 3, icon: '🦺', img: 'new/fz_vest', desc: 'Fagyos szett: zúzmarás lemezes harcmellény (+12 Véd., +16 élet, +22 hely). Különleges darab, nem található.', def: 12, hpBonus: 16, bonusSlots: 22, weight: 2.4 });
+    add('fz_pants', { ...F, name: 'Fagyos Terepnadrág', type: 'legs', tier: 3, icon: '👖', img: 'new/fz_pants', desc: 'Fagyos szett: bélelt, deres terepnadrág (+7 Véd., +13 élet, +15 hely). Különleges darab, nem található.', def: 7, hpBonus: 13, bonusSlots: 15, weight: 0.9 });
+    add('fz_boots', { ...F, name: 'Fagyos Bakancs', type: 'shoes', tier: 3, icon: '🥾', img: 'new/fz_boots', desc: 'Fagyos szett: prémes szárú téli bakancs (+5 Véd., +8 élet, 15%-kal lassabb fáradás). Különleges darab, nem található.', def: 5, hpBonus: 8, fatigueRate: 0.85, bonusSlots: 1, weight: 1.1 });
+    add('fz_gloves', { ...F, name: 'Fagyos Kesztyű', type: 'gloves', tier: 3, icon: '🧤', img: 'new/fz_gloves', desc: 'Fagyos szett: bélelt taktikai kesztyű (+5 Véd., +8 élet, 6%-kal gyorsabb kutatás). Különleges darab, nem található.', def: 5, hpBonus: 8, searchFast: 0.06, weight: 0.22 });
+    add('fz_backpack', { ...F, name: 'Fagyos Hátizsák', type: 'backpack', tier: 4, icon: '🎒', img: 'new/fz_backpack', desc: 'Fagyos szett: jégcsapos katonai hátizsák (+90 hely, +63 kg). Különleges darab, nem található.', bonusSlots: 90, maxWeightBonus: 63, weight: 1.6 });
+    add('fz_pistol', { ...F, name: '„Dér” Pisztoly', type: 'weapon', slot: 'secondary', tier: 3, icon: '🔫', img: 'new/fz_pistol', desc: 'Fagyos szett: deres félautomata pisztoly, 9 mm-es lőszerrel (+40 Sebzés). Különleges darab, nem található.', dmg: 40, reqAmmo: 'ammo_9mm', weight: 0.9 });
+    add('fz_carbine', { ...F, name: '„Zúzmara” Karabély', type: 'weapon', slot: 'weapon', tier: 3, icon: '🎯', img: 'new/fz_carbine', desc: 'Fagyos szett: zúzmarás tusú karabély, 7,62-es lőszerrel (+80 Sebzés). Különleges darab, nem található.', dmg: 80, reqAmmo: 'ammo_762', weight: 2.8 });
+    add('fz_iceaxe', { ...F, name: 'Jégvágó Csákány', type: 'weapon', slot: 'melee', tier: 3, icon: '⛏️', img: 'new/fz_iceaxe', desc: 'Fagyos szett: jeges acélfejű csákány (+24 Sebzés). Különleges darab, nem található.', dmg: 24, weight: 1.6 });
+})();
+
 // --- FELSZERELÉS KOPÁSA ---
 // Minden felvehető tárgy (fegyver, ruha, páncél, cipő, táska) tartósságot kap a ritkasága (tier) szerint,
 // ha nincs megadva külön "durability". Kopás: fegyver támadásonként 1, védőfelszerelés és táska minden kapott

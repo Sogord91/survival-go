@@ -37,9 +37,14 @@ function normalizePremium(x) {
     const frame = owned.includes(x.frame) && Shop.BY_KEY[x.frame].kind === 'frame' ? x.frame : '';
     const title = owned.includes(x.title) && Shop.BY_KEY[x.title].kind === 'title' ? x.title : '';
     // skinek: tárgyfajta -> festés stílusa (v0.1.31)
-    const skins = {};
-    Object.entries(x.skins && typeof x.skins === 'object' ? x.skins : {}).forEach(([k, v]) => { if (Items[k] && Shop.SKIN_STYLES[v]) skins[k] = v; });
-    return { credits: Math.max(0, Math.floor(num(x.credits))), owned, crates: counts(x.crates), keys: counts(x.keys), frame, title, skins, slotsBought: Math.max(0, Math.floor(num(x.slotsBought))) };
+    // v0.1.129: a tárgyfajtára felvitt festés megszűnt – a festék visszajár utalványként (a szettdarabra váltható be)
+    const keys = counts(x.keys), skins = {};
+    Object.entries(x.skins && typeof x.skins === 'object' ? x.skins : {}).forEach(([k, v]) => {
+        const it = Items[k]; if (!it || !Shop.SKIN_STYLES[v]) return;
+        const back = it.type === 'weapon' ? `paint_${v}_weapon` : (v === 'frost' && it.type === 'torso' ? 'paint_frost_jacket' : `paint_${v}_gear`);
+        if (Shop.BY_KEY[back]) keys[back] = (keys[back] || 0) + 1;
+    });
+    return { credits: Math.max(0, Math.floor(num(x.credits))), owned, crates: counts(x.crates), keys, frame, title, skins, slotsBought: Math.max(0, Math.floor(num(x.slotsBought))) };
 }
 const cosmeticOf = (pr) => ({ frame: pr.frame || '', title: pr.title || '', skins: pr.skins || {} });
 
@@ -250,21 +255,18 @@ function setup(ctx) {
             return { message: key ? `Felvéve: ${Shop.BY_KEY[key].name}` : (kind === 'frame' ? 'Keret levéve.' : 'Cím levéve.') };
         })); });
 
-        // festék felvitele egy tárgyfajtára (a festék elfogy, a skin a fiókhoz tartozik)
-        socket.on('paint_apply', (data) => { data = data || {}; done(withPremium(username, (pr) => {
-            const paint = Shop.BY_KEY[String(data.paint || '')], item = Items[String(data.item || '')];
+        // v0.1.129: a festék utalvány – beváltva a választott szettdarab a hátizsákba kerül (onnantól sima tárgy: halálkor a hullazsákba)
+        socket.on('paint_redeem', (data) => { data = data || {}; done(withPremium(username, async (pr) => {
+            const paint = Shop.BY_KEY[String(data.paint || '')], key = String(data.item || '');
             if (!paint || !paint.paint) return { error: 'Ismeretlen festék.' };
             if (!(pr.keys[paint.key] > 0)) return { error: 'Ebből a festékből nincs több.' };
-            if (!item || !Shop.paintFits(paint, item)) return { error: 'Ez a festék erre a tárgyra nem kerülhet.' };
-            if (pr.skins[data.item] === paint.style) return { error: 'Ez már így van festve.' };
+            if (!(paint.redeem || []).length) return { error: 'Ez a festék a Rozsdás szett megjelenésekor lesz beváltható.' };
+            if (!paint.redeem.includes(key) || !Items[key]) return { error: 'Erre a tárgyra nem váltható be.' };
+            const g = ctx.giveItemTo ? await ctx.giveItemTo(username, key, `Beváltott festék (${paint.name})`) : { error: 'Most nem sikerült.' };
+            if (!g || g.error) return { error: (g && g.error) || 'Most nem sikerült.' };
             pr.keys[paint.key]--; if (!pr.keys[paint.key]) delete pr.keys[paint.key];
-            pr.skins[data.item] = paint.style;
-            return { message: `${Shop.SKIN_STYLES[paint.style]} festés felkerült: ${item.name}.` };
-        })); });
-        // skin levétele (a festék nem jár vissza)
-        socket.on('paint_remove', (data) => { data = data || {}; done(withPremium(username, (pr) => {
-            const k = String(data.item || ''); if (!pr.skins[k]) return { error: 'Ezen nincs festés.' };
-            delete pr.skins[k]; return { message: 'Festés levéve (a festék nem jár vissza).' };
+            if (adminHooks && adminHooks.logEvent) try { adminHooks.logEvent('paint_redeem', username, { paint: paint.key, item: key }); } catch (e) { /* */ }
+            return { message: `Beváltva: ${Items[key].name}${g.where === 'rescue' ? ' (nem fért el, a vésztárolóba került)' : ' – a hátizsákodba került'}.` };
         })); });
         socket.on('premium_open_crate', guard((data) => done(withPremium(username, (pr, u, txs) => {
             const ck = Shop.CRATE_ALIASES[data.key] || String(data.key);
