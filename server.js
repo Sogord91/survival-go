@@ -1982,7 +1982,7 @@ const BP_NICK = { I: 'Budavár', III: 'Óbuda-Békásmegyer', IV: 'Újpest', V: 
     IX: 'Ferencváros', X: 'Kőbánya', XI: 'Újbuda', XII: 'Hegyvidék', XIV: 'Zugló', XVII: 'Rákosmente', XVIII: 'Pestszentlőrinc-Pestszentimre', XIX: 'Kispest',
     XX: 'Pesterzsébet', XXI: 'Csepel', XXII: 'Budafok-Tétény', XXIII: 'Soroksár' };
 const BP_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII'];
-let bpSplit = false;
+let bpSplit = false, bpTries = 0;
 const isBudapestCityTree = (t) => t && t.place === 'city' && /^budapest$/i.test(String(t.name || '').trim());
 // karácsonyfa-e (a városrész nem; a közös Budapest fa sem, ha már megvannak a kerületi fák)
 const treeOk = (t) => !!t && SurvivalWinter.isTree(t.place) && !(bpSplit && isBudapestCityTree(t));
@@ -2032,8 +2032,9 @@ async function bpDistrictsLoad() {
         console.log(`🎄 Budapesti kerületi fák betöltve: ${districts.length} kerület`);
     } catch (e) {
         bpSplit = (await TreeModel.countDocuments({ place: 'district' }).catch(() => 0)) >= 20; // a korábban betöltöttek megmaradnak
-        console.error('Kerületi fák betöltése sikertelen (egy óra múlva újra):', e.message, e.message === 'OSM_UNAVAILABLE' ? '(' + overpassLastFail + ')' : '');
-        setTimeout(bpDistrictsLoad, 3600000);
+        console.error('Kerületi fák betöltése sikertelen (később újra):', e.message, e.message === 'OSM_UNAVAILABLE' ? '(' + overpassLastFail + ')' : '');
+        bpTries = (bpTries || 0) + 1;
+        setTimeout(bpDistrictsLoad, bpTries < 4 ? 15 * 60000 : 3600000); // v0.1.127: az első pár próbálkozás 15 percenként
     }
 }
 mongoose.connection.once('open', async () => {
@@ -2215,7 +2216,9 @@ async function overpassQuery(query, timeoutMs) {
                 signal: controller.signal
             });
             if (!res.ok) { fails.push(`${host} ${res.status}`); continue; }
-            const json = await res.json();
+            const txt = await res.text();
+            let json = null;
+            try { json = JSON.parse(txt); } catch (e) { const m = /<p><strong[^>]*>([\s\S]{0,160}?)<\/strong>|<remark>([\s\S]{0,160}?)<\/remark>|<title>([\s\S]{0,80}?)<\/title>/i.exec(txt); fails.push(`${host} nem JSON: ${((m && (m[1] || m[2] || m[3])) || txt.slice(0, 120)).replace(/\s+/g, ' ').trim()}`); continue; }
             if (!json || !Array.isArray(json.elements)) { fails.push(`${host} rossz válasz`); continue; }
             if (typeof json.remark === 'string' && /error|timed out|out of memory/i.test(json.remark)) { fails.push(`${host} ${json.remark.slice(0, 60)}`); continue; }
             return json;

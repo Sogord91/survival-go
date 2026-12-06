@@ -128,8 +128,17 @@
     function tierOf(level) { return level >= 25 ? 2 : level >= 10 ? 1 : 0; }
 
     // --- naptár (magyar idő) ---
+    // v0.1.127: a formázó egyszer készül, és óránként megjegyezzük az eredményt (minden játékos-műveletnél fut, a régi lassú volt)
+    let DTF_DAY = null; const dayCache = new Map();
     function dayKey(ms) {
-        return new Intl.DateTimeFormat('sv-SE', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+        const b = Math.floor(Number(ms) / 3600000);
+        if (!Number.isFinite(b)) return 'Invalid Date';
+        let v = dayCache.get(b);
+        if (v === undefined) {
+            if (!DTF_DAY) DTF_DAY = new Intl.DateTimeFormat('sv-SE', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+            v = DTF_DAY.format(new Date(b * 3600000)); if (dayCache.size > 5000) dayCache.clear(); dayCache.set(b, v);
+        }
+        return v;
     }
     function weekKey(ms) { // a hét hétfője, 'ÉÉÉÉ-HH-NN'
         const [y, m, d] = dayKey(ms).split('-').map(Number);
