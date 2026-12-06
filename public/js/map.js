@@ -966,6 +966,7 @@ if (typeof socket !== 'undefined' && socket) {
             playSound('hit');
             return;
         }
+        try { if (lootPending && lootPending.at) socket.emit('perf_tap', { ms: Date.now() - lootPending.at }); } catch (e) { } // v0.1.124: mérés az admin panelnek
         startSearchProgress(data);
     });
 
@@ -1008,3 +1009,13 @@ function initBuildingSyncListener() {
         refreshMapMarkers();
     });
 }
+// v0.1.124: a telefon (böngésző) akadásának mérése az admin panelnek. 250 ms-onként megnézzük, mennyit késett az időzítő;
+// percenként az átlagot és a legnagyobbat elküldjük. Ha ez magas, a lassúság a telefonon van (pl. sok térképjelölő rajzolása).
+(function () {
+    let last = Date.now(), sum = 0, n = 0, max = 0;
+    setInterval(() => { const now = Date.now(), lag = Math.max(0, now - last - 250); last = now; if (document.hidden) return; sum += lag; n++; if (lag > max) max = lag; }, 250);
+    setInterval(() => {
+        if (n && typeof socket !== 'undefined' && socket && socket.connected) socket.emit('perf_phone', { avg: Math.round(sum / n), max });
+        sum = 0; n = 0; max = 0;
+    }, 60000);
+})();

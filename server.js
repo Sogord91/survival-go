@@ -801,11 +801,27 @@ function publicPlayerData(p) {
 // Visszatérés: { p, result } (vagy null, ha nincs ilyen játékos).
 const playerQueues = new Map();
 // v0.1.119: válaszidő-mérés (admin → Szerver): az utolsó 300 mérés fajtánként
-const perfLog = { load: [], save: [], wait: [], total: [] };
+const perfLog = { load: [], save: [], wait: [], total: [], size: [], tap: [], lag: [], phone: [], phoneMax: [] };
+// v0.1.124: eseményhurok-késés (ha a szerver valami nehéz munkával van elfoglalva, minden kérés vár) – 500 ms-onként mérve
+{ let last = Date.now(); setInterval(() => { const now = Date.now(); perfNote('lag', Math.max(0, now - last - 500)); last = now; }, 500).unref(); }
+// v0.1.124: mekkora egy játékos mentett adata (KB), és mely mezők a legnagyobbak (minden 10. mentésből mintázva)
+const perfFields = {}; let perfSaveN = 0;
+function perfSample(p) {
+    if ((perfSaveN++ % 10) !== 0) return;
+    try {
+        let total = 0;
+        Object.keys(p).forEach(k => { const n = JSON.stringify(p[k] === undefined ? null : p[k]).length; total += n; perfFields[k] = Math.round(((perfFields[k] || n) * 0.8 + n * 0.2)); });
+        perfNote('size', Math.round(total / 1024));
+    } catch (e) { /* */ }
+}
+function perfBigFields() { return Object.entries(perfFields).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({ k, kb: Math.round(v / 102.4) / 10 })); }
 function perfNote(kind, ms) { const a = perfLog[kind]; if (!a) return; a.push(ms); if (a.length > 300) a.shift(); }
 function perfStats() {
     const out = {};
     Object.entries(perfLog).forEach(([k, a]) => { if (!a.length) { out[k] = null; return; } const s = [...a].sort((x, y) => x - y); out[k] = { n: s.length, avg: Math.round(s.reduce((x, y) => x + y, 0) / s.length), p90: s[Math.floor(s.length * 0.9)], max: s[s.length - 1] }; });
+    out.fields = perfBigFields();
+    // v0.1.124: milyen kapcsolaton vannak a játékosok (websocket = gyors; polling = lassú, ha a proxy nem engedi a websocketet)
+    try { const t = { websocket: 0, polling: 0 }; io.of('/').sockets.forEach(sk => { const n = sk.conn && sk.conn.transport && sk.conn.transport.name; if (n === 'websocket') t.websocket++; else t.polling++; }); out.transports = t; } catch (e) { /* */ }
     return out;
 }
 function withPlayer(username, fn) {
@@ -833,6 +849,7 @@ function withPlayer(username, fn) {
         try { sqChanged = checkShelterQuest(p, username); } catch (err) { console.error('Hiba a menedék küldetésnél:', err); }
         if (result.save !== false || spoiled.length || walletGift || sqChanged) {
             finalizePlayer(p);
+            perfSample(p);
             const update = { playerData: p };
             if (result.extraUpdate) Object.assign(update, result.extraUpdate);
             const t2 = Date.now();
@@ -1947,21 +1964,33 @@ const isBudapestCityTree = (t) => t && t.place === 'city' && /^budapest$/i.test(
 const treeOk = (t) => !!t && SurvivalWinter.isTree(t.place) && !(bpSplit && isBudapestCityTree(t));
 async function bpDistrictsLoad() {
     try {
-        const json = await overpassQuery(`[out:json][timeout:120];rel[boundary=administrative][admin_level=9][name~"kerület"](47.30,18.90,47.65,19.35);foreach(out center tags;map_to_area->.a;nwr(area.a)[amenity=townhall];out center tags;);`, 130000);
+        // v0.1.124: egyszerűbb, könnyű lekérdezés (a területenkénti foreach/map_to_area a térképszervereken időtúllépésbe futott):
+        // a kerületek középpontja + az összes városháza Budapesten; a hivatal a nevében lévő kerületszám, vagy a legközelebbi kerület szerint kerül a helyére
+        const json = await overpassQuery(`[out:json][timeout:60];rel[boundary=administrative][admin_level=9][name~"kerület"](47.30,18.90,47.65,19.35);out center tags;nwr[amenity=townhall](47.34,18.92,47.62,19.34);out center tags;`, 70000);
         const els = (json && json.elements) || [];
-        const districts = []; let cur = null;
+        const districts = [], halls = [];
         const ll = (el) => ({ lat: el.lat !== undefined ? el.lat : el.center && el.center.lat, lng: el.lon !== undefined ? el.lon : el.center && el.center.lon });
         for (const el of els) {
             if (el.type === 'relation') {
                 const m = /\b([IVXL]+)\.\s*ker[üu]let/i.exec((el.tags && el.tags.name) || '');
                 const roman = m && m[1].toUpperCase();
-                cur = roman && BP_ROMAN.includes(roman) ? { roman, ...ll(el), halls: [] } : null;
-                if (cur && isFinite(cur.lat) && isFinite(cur.lng) && !districts.some(d => d.roman === roman)) districts.push(cur); else cur = null;
-            } else if (cur && el.tags && el.tags.amenity === 'townhall') {
+                const d = roman && BP_ROMAN.includes(roman) ? { roman, ...ll(el), halls: [] } : null;
+                if (d && isFinite(d.lat) && isFinite(d.lng) && !districts.some(x => x.roman === roman)) districts.push(d);
+            } else if (el.tags && el.tags.amenity === 'townhall') {
                 const h = { ...ll(el), name: el.tags.name || '' };
-                if (isFinite(h.lat) && isFinite(h.lng) && !/rendőr|bíróság|kormányablak|okmány|kormányhivatal/i.test(h.name)) cur.halls.push(h);
+                if (isFinite(h.lat) && isFinite(h.lng) && !/rendőr|bíróság|kormányablak|okmány|kormányhivatal/i.test(h.name)) halls.push(h);
             }
         }
+        halls.forEach(h => {
+            const m = /\b([IVXL]+)\.\s*ker/i.exec(h.name);
+            let d = m && districts.find(x => x.roman === m[1].toUpperCase());
+            if (!d) { // név alapján nem megy: a legközelebbi kerületközéppont, ha 3 km-en belül
+                let best = null, bd = 3000;
+                districts.forEach(x => { const dist = SurvivalBuildings.haversine(x.lat, x.lng, h.lat, h.lng); if (dist < bd) { bd = dist; best = x; } });
+                d = best;
+            }
+            if (d) d.halls.push(h);
+        });
         if (districts.length < 20) throw new Error('csak ' + districts.length + ' kerület');
         const ops = districts.map(d => {
             const score = (h) => (new RegExp('\\b' + d.roman + '\\.\\s*ker', 'i').test(h.name) ? 4 : 0) + (/polgármesteri|önkormányzat|városháza/i.test(h.name) ? 2 : 0)
@@ -3593,6 +3622,10 @@ io.on('connection', (socket) => {
     });
 
     socket.on('search_cancel', () => { activeSearch = null; });
+    // v0.1.124: a játékos telefonján mért idő a koppintástól a visszaszámlálás indulásáig (hálózat + szerver együtt)
+    // v0.1.124: a telefon akadása (ha a böngésző sokat dolgozik, pl. térképrajzolás, a koppintás is késik): percenként átlag és csúcs
+    socket.on('perf_phone', (d) => { const a = Number(d && d.avg), m = Number(d && d.max); if (isFinite(a) && a >= 0 && a < 60000) perfNote('phone', Math.round(a)); if (isFinite(m) && m >= 0 && m < 60000) perfNote('phoneMax', Math.round(m)); });
+    socket.on('perf_tap', (d) => { const ms = Number(d && d.ms); if (isFinite(ms) && ms >= 0 && ms < 60000) perfNote('tap', Math.round(ms)); });
 
     // --- PARTNERHELY: ami nem fért el (v0.1.51) ---
     // A helyszínen vehető el (ugyanaz a távolság, mint a kutatásnál), annyi, amennyi befér; a többi tovább vár.
