@@ -52,6 +52,7 @@ const SurvivalSkills = require('./public/js/skills'); // képességfa (v0.1.20)
 const SurvivalBooks = require('./public/js/books'); // könyvek (v0.1.97)
 const SurvivalGunsmith = require('./public/js/gunsmith'); // fegyverkészítés, alkatrészek, kiegészítők (v0.1.100)
 const SurvivalSeason = require('./public/js/season'); // ranglista, havi szezon (v0.1.20)
+const SurvivalPass = require('./public/js/seasonpass'); // szezonbérlet (v0.1.132)
 const SurvivalAdvent = require('./public/js/advent'); // adventi naptár – Fagyos Csend (v0.1.18)
 const SurvivalShop = require('./public/js/shop'); // a kinézetek nevei az adventi üzenethez
 const SurvivalWinter = require('./public/js/winter'); // karácsonyfák, díszek (v0.1.19)
@@ -231,6 +232,7 @@ const userSchema = new mongoose.Schema({
         herbQuest: { type: mongoose.Schema.Types.Mixed, default: null }, // Az első gyűjtés küldetéssor (v0.1.93)  // ételhatás: { key, name, until, maxHp, regen, fatigue, needs, dmg, night } (v0.1.92)                     // hányszor cserélt avatart (az első ingyenes, v0.1.91)                             // vésztároló: [{ key, count, until, from }] legfeljebb 5, 12 óráig (v0.1.91)
         quests: { type: mongoose.Schema.Types.Mixed, default: null },
         skills: { type: mongoose.Schema.Types.Mixed, default: null },
+        pass: { type: mongoose.Schema.Types.Mixed, default: null },       // szezonbérlet: { m, f, p } felvett szintek (v0.1.132; halálkor megmarad)
         season: { type: mongoose.Schema.Types.Mixed, default: null },     // havi szezon számlálói: { month, xp, meters, cells, quests } (v0.1.20; halálkor megmarad)     // képességfa: { ranks, freeUsed, respecs } (v0.1.20; halálkor elveszik)     // napi és heti küldetések, bejárt területek (v0.1.20)
         daily: { type: mongoose.Schema.Types.Mixed, default: null },      // napi bónusz: { lastDay: 'ÉÉÉÉ-HH-NN', streak }
         advent: { type: mongoose.Schema.Types.Mixed, default: null },     // adventi naptár: { opened: [napok], catchupDay, test } (v0.1.82: eddig hiányzott a sémából, ezért nem mentődött)
@@ -687,6 +689,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         daily: normalizeDaily(p.daily),
         quests: normalizeQuests(p.quests),
         season: normalizeSeason(p.season),
+        pass: p.pass && typeof p.pass === 'object' ? SurvivalPass.fresh(p.pass, String(p.pass.m || '')) : null,
         skills: SurvivalSkills.fit(SurvivalSkills.normalize(p.skills), Math.max(1, Math.floor(num(p.level, 1)))),
         advent: normalizeAdvent(p.advent),
         winter: normalizeWinter(p.winter),
@@ -4933,6 +4936,55 @@ io.on('connection', (socket) => {
             return { message: `Rátámadtál: ${p.combat.enemy.name}!`, payload: { started: true, id } };
         })).then(reply('roamer_result')).catch(logError('Hiba a kóborló megtámadásakor:'));
     });
+    // ===== SZEZONBÉRLET (v0.1.132) =====
+    const passMonth = () => SurvivalSeason.monthKey(Date.now());
+    // kapcsoló: SEASON_PASS=off|staff|on (alapból staff: csak a stáb látja, amíg élesíteni nem akarjuk)
+    const passOn = () => { const m = String(process.env.SEASON_PASS || 'staff').toLowerCase(); return m === 'on' || (m === 'staff' && Admin.isStaffName(username)); };
+    async function passState(p) {
+        const month = passMonth(), st = SurvivalPass.fresh(p && p.pass, month), xp = SurvivalSeason.fresh(p && p.season, Date.now()).xp || 0;
+        let owned = false, shop = false;
+        try { if (premiumHooks) { owned = await premiumHooks.passOwned(username, month); shop = premiumHooks.enabledFor(socket.data.role); } } catch (e) { /* */ }
+        return { enabled: passOn(), month, xp, level: SurvivalPass.levelOf(xp), f: st.f, p: st.p, premium: owned, shop, price: SurvivalPass.PREMIUM_PRICE, endsInMs: SurvivalSeason.msLeft ? SurvivalSeason.msLeft(Date.now()) : null };
+    }
+    socket.on('pass_state', async () => {
+        try { const r = await withPlayer(username, () => ({ save: false })); socket.emit('pass_state', await passState(r && r.p)); } catch (e) { logError('Szezonbérlet hiba:')(e); }
+    });
+    socket.on('pass_claim', async (data) => {
+        if (!passOn()) return socket.emit('pass_result', { success: false, message: 'A szezonbérlet hamarosan érkezik.' });
+        const track = data && data.track === 'p' ? 'p' : 'f', lvl = Math.floor(num(data && data.level, 0)), month = passMonth();
+        let owned = false;
+        if (track === 'p') { try { owned = premiumHooks ? await premiumHooks.passOwned(username, month) : false; } catch (e) { owned = false; } }
+        const r = await withPlayer(username, aliveOnly((p) => {
+            const reward = (track === 'p' ? SurvivalPass.PREMIUM : SurvivalPass.FREE)[lvl];
+            if (!reward) return { save: false, error: 'Ezen a szinten nincs jutalom.' };
+            if (track === 'p' && !owned) return { save: false, error: 'A prémium sáv még nincs megnyitva.' };
+            const st = SurvivalPass.fresh(p.pass, month), xp = SurvivalSeason.fresh(p.season, Date.now()).xp || 0;
+            if (SurvivalPass.levelOf(xp) < lvl) return { save: false, error: 'Ezt a szintet még nem érted el.' };
+            if (st[track].includes(lvl)) return { save: false, error: 'Ezt a jutalmat már felvetted.' };
+            const got = [];
+            const list = (reward.items || []).filter(([k]) => itemDatabase[k]).map(([k, n]) => [k, n]);
+            if (reward.frost) { const fk = SurvivalPass.FROST_POOL[Math.floor(Math.random() * SurvivalPass.FROST_POOL.length)]; if (itemDatabase[fk]) list.unshift([fk, 1]); }
+            for (const [k, n] of list) {
+                const where = giveItem(p, k, n, 'Szezonbérlet', username);
+                if (!where) return { save: false, error: 'Nincs elég hely se nálad, se a vésztárolóban. Csinálj helyet, és vedd fel újra!' };
+                got.push(`${n > 1 ? n + ' ' : ''}${itemDatabase[k].name}${where === 'rescue' ? ' (vésztároló)' : ''}`);
+            }
+            if (reward.money) { p.money = Math.floor(num(p.money, 0)) + reward.money; got.push(ftx(reward.money)); }
+            let levels = 0;
+            if (reward.xp) { levels = grantXp(p, reward.xp); got.push(`+${reward.xp} XP`); }
+            st[track].push(lvl); p.pass = st;
+            Admin.logEvent('pass_claim', username, { track, lvl });
+            return { leveledUp: levels > 0, message: `Szezonbérlet, ${lvl}. szint${track === 'p' ? ' (prémium)' : ''}: ${got.join(', ')}.` };
+        })).catch(e => { logError('Szezonbérlet hiba:')(e); return null; });
+        reply('pass_result')(r);
+        if (r && r.p) socket.emit('pass_state', await passState(r.p));
+    });
+    socket.on('pass_buy', async () => {
+        if (!premiumHooks || !premiumHooks.passBuy || !passOn()) return;
+        const res = await premiumHooks.passBuy(username, socket.data.role, passMonth()).catch(() => ({ error: 'Most nem sikerült.' }));
+        socket.emit('pass_result', res && res.error ? { success: false, message: res.error } : { success: true, message: 'Megnyitottad a prémium sávot! Az eddig elért szintek jutalmait is felveheted.' });
+        try { const r = await withPlayer(username, () => ({ save: false })); socket.emit('pass_state', await passState(r && r.p)); } catch (e) { /* */ }
+    });
     // ===== HULLAZSÁK ŐRE (v0.1.129): aki megölt, ott vár a zsákodnál – annyi élettel, amennyi a harc végén maradt neki =====
     socket.on('corpse_fight', async (data) => {
         const id = data && typeof data.id === 'string' ? data.id : '';
@@ -5657,6 +5709,7 @@ io.on('connection', (socket) => {
             const keepDaily = p.daily;
             const keepQuests = p.quests;     // a küldetések is (a halál nem nullázza a napi haladást)
             const keepSeason = p.season;     // a szezonpont is (a ranglista a hónapot méri, nem az életet)
+            const keepPass = p.pass || null; // a szezonbérlet felvett jutalmai is (v0.1.132)
             const keepAdvent = p.advent;     // az adventi naptár ablakai is
             const keepWinter = p.winter;     // a téli pörgetések is
             const keepSlots = p.premiumSlots; // a megvett prémium hátizsák-hely is
@@ -5676,7 +5729,7 @@ io.on('connection', (socket) => {
             const keepCollections = p.collections || null; // a gyűjtőlapok megmaradnak (v0.1.75)
             const keepIns = { gymPass: num(p.gymPass, 0), insuredUntil: num(p.insuredUntil, 0), keep: p.insuredKeep || null }; // bérlet, biztosítás (v0.1.60)
             const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
-            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
+            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, pass: keepPass, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
             if (keepIns.keep && itemDatabase[keepIns.keep.key]) pushItem(p, keepIns.keep.key, 1, keepIns.keep.dur); // a biztosított tárgy visszajár
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }

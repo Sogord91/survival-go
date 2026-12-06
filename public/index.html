@@ -1886,6 +1886,25 @@
         .npc-qt { font: 800 12px var(--sg-font); letter-spacing: .08em; color: #e9c45a; margin: 4px 0 6px; text-transform: uppercase; } .npc-qt small { color: #a8b48a; text-transform: none; letter-spacing: 0; }
         .npc-st { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #d6ccb2; margin: 4px 0; } .npc-st > span { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1px solid #6b6a4a; display: flex; align-items: center; justify-content: center; font: 700 10px var(--sg-font); }
         .npc-st.done { color: #8a9a6a; } .npc-st.done > span { background: #5c7a2e; border-color: #5c7a2e; color: #fff; } .npc-st.now > span { border-color: #e9c45a; color: #e9c45a; } .npc-st > div { flex: 1; min-width: 0; }
+        .sp-nav-badge { position: absolute; top: 2px; right: 8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #c0392b; color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #1b1d16; }
+        .sp-bar { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(90deg, rgba(122,90,23,.55), rgba(40,36,20,.6)); border: 1px solid #c9a961; color: #f3e7c4; text-align: left; }
+        .sp-bar b { font-size: 13px; letter-spacing: .1em; color: #e9c45a; } .sp-bar small { display: block; font-size: 10.5px; color: #d8cfa8; } .sp-bar .sp-bar-n { margin-left: auto; background: #c0392b; color: #fff; border-radius: 9px; padding: 1px 7px; font-size: 11px; font-weight: 800; }
+        .sp-box { max-height: 92vh; display: flex; flex-direction: column; } .sp-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+        .sp-head b { display: block; font-size: 18px; letter-spacing: .14em; color: #e9c45a; } .sp-head small { color: #b9b29a; font-size: 12px; }
+        .sp-prog { background: rgba(0,0,0,.28); border: 1px solid rgba(201,169,97,.35); border-radius: 8px; padding: 8px; margin-bottom: 8px; } .sp-prog small { display: block; font-size: 10.5px; color: #b9b29a; margin-top: 4px; }
+        .sp-lvl { font-size: 16px; font-weight: 800; color: #efe6cf; margin-bottom: 4px; } .sp-lvl small { color: #9c947c; font-size: 12px; }
+        .sp-buy { width: 100%; background: linear-gradient(#a8812c, #7a5a17); border: 1px solid #e9c45a; color: #fff6dc; font-weight: 800; letter-spacing: .06em; font-size: 12px; padding: 9px; border-radius: 10px; }
+        .sp-prem { font-size: 11.5px; color: #d8cfa8; text-align: center; padding: 6px; border: 1px dashed rgba(201,169,97,.45); border-radius: 8px; } .sp-prem.on { color: #e9c45a; font-weight: 700; border-style: solid; }
+        .sp-note { font-size: 10.5px; color: #b9b29a; text-align: center; margin: 5px 0; }
+        .sp-cols { display: grid; grid-template-columns: 30px 1fr 1fr; gap: 6px; font-size: 10px; letter-spacing: .12em; color: #9c947c; margin: 8px 0 4px; text-align: center; }
+        .sp-list { overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+        .sp-row { display: grid; grid-template-columns: 30px 1fr 1fr; gap: 6px; align-items: stretch; opacity: .62; } .sp-row.on { opacity: 1; }
+        .sp-lv { display: flex; align-items: center; justify-content: center; font-weight: 800; color: #e9c45a; font-size: 14px; background: rgba(0,0,0,.3); border-radius: 6px; }
+        .sp-cell { display: flex; align-items: center; gap: 6px; padding: 5px; background: rgba(0,0,0,.25); border: 1px solid rgba(110,130,80,.35); border-radius: 8px; min-height: 52px; position: relative; padding-bottom: 17px; }
+        .sp-cell.empty { background: transparent; border-color: transparent; } .sp-cell.ready { border-color: #e9c45a; box-shadow: 0 0 0 1px rgba(233,196,90,.3) inset; } .sp-cell.got { opacity: .55; } .sp-cell.locked .sp-ic { filter: grayscale(.8) brightness(.7); }
+        .sp-ic { width: 38px !important; height: 38px; flex-shrink: 0; } .sp-txt { font-size: 10px; line-height: 1.2; color: #d8cfa8; flex: 1; min-width: 0; }
+        .sp-claim { position: absolute; right: 4px; bottom: 4px; background: #5d7a2a; border: 1px solid #a9c46a; color: #fff; font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 6px; }
+        .sp-got, .sp-lock { position: absolute; right: 5px; bottom: 4px; font-size: 8.5px; font-weight: 800; letter-spacing: .08em; color: #8fa24a; } .sp-lock { color: #c9a961; }
         .npc-bless { margin-top: 5px; font-size: 11px; color: #b9b29a; font-style: italic; } .npc-bless.on { color: #e9c45a; font-style: normal; font-weight: 600; } .npc-trust { margin: 6px 0 8px; padding: 6px 8px; background: rgba(0,0,0,.25); border: 1px solid rgba(201,169,97,.35); border-radius: 8px; } .npc-trust-h { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #d8cfa8; } .npc-trust-h b { color: #e9c45a; } .npc-trust small { display: block; margin-top: 4px; font-size: 10.5px; color: #a8a088; line-height: 1.3; }
         .npc-bar { position: relative; height: 14px; background: rgba(0,0,0,.4); border-radius: 4px; overflow: hidden; margin-top: 4px; } .npc-bar i { position: absolute; inset: 0 auto 0 0; background: #7c9a3a; } .npc-bar span { position: relative; display: block; text-align: center; font: 700 10px/14px var(--sg-font); color: #fff; }
         .npc-have { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .npc-have span { font-size: 10px; background: rgba(216,64,46,.2); border: 1px solid rgba(216,64,46,.5); border-radius: 4px; padding: 1px 5px; } .npc-have span.ok { background: rgba(124,154,58,.25); border-color: #7c9a3a; }
@@ -2490,7 +2509,7 @@
             <button id="btn-open-crafting" class="nav-btn"><img src="/images/ui/icon-craft.webp" alt=""><span>Barkács</span></button>
             <!-- v0.1.27.4: a Készlet nagy, kerek gomb középen -->
             <button id="btn-open-inv" class="nav-btn sg-nav-orb" onclick="hubOpen('inv')"><i class="sg-orb"><img src="/images/ui/icon-backpack.webp" alt=""></i><span>Készlet</span></button>
-            <button id="btn-open-leaderboard" class="nav-btn"><img src="/images/ui/icon-trophy.webp" alt=""><span>Ranglista</span></button>
+            <button id="btn-open-leaderboard" class="nav-btn" style="position:relative"><img src="/images/ui/icon-trophy.webp" alt=""><span>Ranglista</span><b id="pass-nav-badge" class="sp-nav-badge hidden">0</b></button>
             <button id="btn-open-quests" class="nav-btn"><img src="/images/ui/icon-quests.webp" alt=""><span>Küldetés</span><b id="nav-quest-badge" class="nav-badge hidden">0</b></button>
         </nav>
 
@@ -2923,6 +2942,8 @@
     <script src="js/roamers-ui.js"></script>
     <script src="js/npcs.js"></script>
     <script src="js/npcs-ui.js"></script>
+    <script src="js/seasonpass.js"></script>
+    <script src="js/seasonpass-ui.js"></script>
     <script src="js/newsletter-ui.js"></script>
     <script src="js/sound.js"></script>
     <script src="js/notices.js"></script>

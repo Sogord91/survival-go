@@ -44,7 +44,10 @@ function normalizePremium(x) {
         const back = it.type === 'weapon' ? `paint_${v}_weapon` : (v === 'frost' && it.type === 'torso' ? 'paint_frost_jacket' : `paint_${v}_gear`);
         if (Shop.BY_KEY[back]) keys[back] = (keys[back] || 0) + 1;
     });
-    return { credits: Math.max(0, Math.floor(num(x.credits))), owned, crates: counts(x.crates), keys, frame, title, skins, slotsBought: Math.max(0, Math.floor(num(x.slotsBought))) };
+    // v0.1.132: megnyitott szezonbérletek (hónap -> 1); a fiókhoz tartoznak, halálkor sem vesznek el
+    const passes = {};
+    Object.keys(x.passes && typeof x.passes === 'object' ? x.passes : {}).filter(m => /^\d{4}-\d{2}$/.test(m)).slice(-24).forEach(m => { passes[m] = 1; });
+    return { credits: Math.max(0, Math.floor(num(x.credits))), owned, crates: counts(x.crates), keys, frame, title, skins, passes, slotsBought: Math.max(0, Math.floor(num(x.slotsBought))) };
 }
 const cosmeticOf = (pr) => ({ frame: pr.frame || '', title: pr.title || '', skins: pr.skins || {} });
 
@@ -396,7 +399,24 @@ function setup(ctx) {
         });
     }
 
-    return { onConnect, onPlayerSaved, onRename, enabledFor, grantCosmetic, grantCredits, grantKey, spendCredits };
+    // v0.1.132: szezonbérlet prémium sávja
+    async function passOwned(username, month) {
+        const u = await PlayerModel.findOne({ username }, { premium: 1 }).lean();
+        return !!(u && u.premium && u.premium.passes && u.premium.passes[month]);
+    }
+    function passBuy(username, role, month) {
+        if (!enabledFor(role)) return Promise.resolve({ error: 'A prémium sáv még nem érhető el.' });
+        const price = require('./public/js/seasonpass').PREMIUM_PRICE;
+        return withPremium(username, (pr, u, txs) => {
+            if (pr.passes[month]) return { error: 'Ebben a hónapban már megnyitottad.' };
+            if (pr.credits < price) return { error: `Ehhez ${price} kristály kell, neked ${pr.credits} van.` };
+            pr.credits -= price; pr.passes[month] = 1;
+            txs.push({ reason: 'spend', delta: -price, note: `Szezonbérlet ${month}` });
+            if (adminHooks && adminHooks.logEvent) try { adminHooks.logEvent('pass_buy', username, { month, price }); } catch (e) { /* */ }
+            return { message: 'ok' };
+        });
+    }
+    return { onConnect, onPlayerSaved, onRename, enabledFor, grantCosmetic, grantCredits, grantKey, spendCredits, passOwned, passBuy };
 }
 
 module.exports = { setup, normalizePremium, mode, enabledFor, models: { TxModel, OrderModel } };

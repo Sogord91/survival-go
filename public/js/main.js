@@ -1231,6 +1231,18 @@ function openStation(b, station) {
     if (modal) modal.classList.remove('hidden');
     renderCraftList();
 }
+// a csapatbázis műhelye / kohója (v0.1.133)
+function openTeamStation(base, list) {
+    craftStation = { team: true, base: { lat: base.lat, lng: base.lng }, list };
+    const modal = document.getElementById('crafting-modal');
+    if (modal) modal.classList.remove('hidden');
+    renderCraftList();
+}
+const teamStationNear = () => {
+    if (!craftStation || !craftStation.team || typeof playerMarker === 'undefined' || !playerMarker) return false;
+    const ll = playerMarker.getLatLng();
+    return SurvivalBuildings.haversine(ll.lat, ll.lng, craftStation.base.lat, craftStation.base.lng) <= 50;
+};
 // a menedék saját barkácsasztala / olvasztókemencéje (v0.1.48)
 function openHomeStation(station) {
     craftStation = { home: true, list: ['workshop', 'smelter', 'dryer', 'compost', 'distiller', 'lab'].filter(s => SurvivalShelter.level(player.shelter, SurvivalShelter.STATIONS[s]) >= 1) };
@@ -1313,12 +1325,13 @@ function renderCraftList() {
     const atStation = (r) => {
         if (!r.station || !window.SurvivalShelter) return true;
         if (at && SurvivalBuildings.stationsAt(at).includes(r.station)) return true; // városi műhely / olvasztó
+        if (craftStation && craftStation.team && craftStation.list.includes(r.station) && teamStationNear()) return true; // csapatbázis (v0.1.133)
         const sh = player.shelter;
         if (!sh || SurvivalShelter.level(sh, SurvivalShelter.STATIONS[r.station]) < 1) return false;
         const d = typeof shelterDistanceToMe === 'function' ? shelterDistanceToMe(sh) : null;
         return d !== null && d !== undefined && d <= SurvivalShelter.RANGE_METERS;
     };
-    if (craftStation && !craftStation.home && !at) craftStation = null; // elmentél onnan: újra a kézi receptek látszanak
+    if (craftStation && !craftStation.home && !craftStation.team && !at) craftStation = null; // elmentél onnan: újra a kézi receptek látszanak
     const stationList = craftStation ? craftStation.list : null;
     const eventOn = (r) => !r.event || (r.event === 'newyear' ? (typeof newYearActive !== 'undefined' && newYearActive) : (typeof winterActive !== 'undefined' && winterActive));
     const recipes = craftingRecipes.filter(recipe => recipe.cat !== SCRAP_CAT && eventOn(recipe)
@@ -1361,7 +1374,7 @@ function renderCraftList() {
     };
 
     let html = '';
-    if (stationList) html += `<div class="cr-note st">${stationList.map(s => SurvivalBuildings.STATION_LABELS[s]).join(' és ')}: <b>${escapeAttr(craftStation.home ? 'a menedékedben' : (at.name || ''))}</b>. Itt a nagyobb, jobb holmik készülnek, és itt kétszer olyan jól javítasz. <button class="underline" onclick="craftStation=null;renderCraftList()">Kézi receptek</button></div>`;
+    if (stationList) html += `<div class="cr-note st">${stationList.map(s => SurvivalBuildings.STATION_LABELS[s]).join(' és ')}: <b>${escapeAttr(craftStation.home ? 'a menedékedben' : craftStation.team ? 'a csapatbázison' : ((at && at.name) || ''))}</b>. Itt a nagyobb, jobb holmik készülnek, és itt kétszer olyan jól javítasz. <button class="underline" onclick="craftStation=null;renderCraftList()">Kézi receptek</button></div>`;
     else html += `<div class="cr-note">Itt a kézzel készíthető dolgok vannak. A nagyobb holmik <b>műhelyben</b> és <b>olvasztóban</b> készülnek (a térképen kalapács vagy láng jelzi őket). Zöld keret: megvan, piros: hiányzik.</div>`;
     let shown = 0;
     categories.forEach(cat => {

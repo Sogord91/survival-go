@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.132', date: '2026-12-07', title: 'Keményebb Zóna · csapatműhely', items: [
+            'Javítva: a csapatbázis műhelyében és kohójában eddig nem lehetett barkácsolni, mert hiányzott hozzá a gomb. Most a bázison a Csapatműhelyre (vagy a Kohóra) koppintva a BARKÁCSOLÁS ITT gombbal megnyílnak a műhelyes receptek, például a lőszer-újratöltés.',
+            'A Zóna veszélyesebb lett: a felszerelés kevésbé véd a találatok ellen, nehezebb elmenekülni, és a tapasztalt túlélőkre hamarabb vadásznak az erősebb ellenfelek. Mindig legyen nálad kötszer, és gondold meg, mibe kezdesz bele!',
+        ] },
         { v: '0.1.131', date: '2026-12-07', title: 'Pontosabb tervrajzok', items: [
             'Ha egy tervrajzból műhelyhez (vagy más épülethez) kötött receptet tanulsz, mint a villanógránát, a játék most megmondja, hol barkácsolhatod: egy ilyen épületnél, a menedékedben épített műhelyben, vagy a csapatbázisotok barkácsasztalánál.'
         ] },

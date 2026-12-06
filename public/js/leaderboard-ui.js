@@ -111,7 +111,7 @@ function lbRender(loading) {
     if (!body || typeof SurvivalSeason === 'undefined') return;
     const S = SurvivalSeason, d = lbData && lbData.board === lbBoard && (lbData.period || 'month') === lbPeriod ? lbData : null;
     const b = lbBoards().find(x => x.key === lbBoard);
-    let html = `<div class="sg-lb-period"><button class="${lbPeriod === 'month' ? 'on' : ''}" onclick="lbSetPeriod('month')">📅 E HÓNAP</button><button class="${lbPeriod === 'all' ? 'on' : ''}" onclick="lbSetPeriod('all')">♾️ ÖSSZESÍTETT</button></div>`;
+    let html = (lbPeriod === 'month' && typeof passBarHtml === 'function' ? passBarHtml() : '') + `<div class="sg-lb-period"><button class="${lbPeriod === 'month' ? 'on' : ''}" onclick="lbSetPeriod('month')">📅 E HÓNAP</button><button class="${lbPeriod === 'all' ? 'on' : ''}" onclick="lbSetPeriod('all')">♾️ ÖSSZESÍTETT</button></div>`;
     html += `<div class="sg-lb-tabs">${lbBoards().map(x => `<button class="${x.key === lbBoard ? 'on' : ''}" onclick="lbLoad('${x.key}')">${x.icon}<span>${x.name}</span></button>`).join('')}</div>`;
     if (lbBoard === 'trees') { body.innerHTML = html + `<div class="sg-lb-desc">${escapeAttr(LB_TREES.desc)}</div>` + lbTreesHtml(); return; } // v0.1.129
     if (d && lbPeriod === 'all') html += `<div class="sg-lb-season"><div><b>ÖSSZESÍTETT</b> · a játék kezdete óta</div><div>${d.me && !d.me.shadow ? `<button class="sg-lb-me" onclick="lbJumpMe()">📍 ${d.me.rank}. vagy</button>` : ''}</div></div>`;

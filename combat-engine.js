@@ -149,9 +149,9 @@ const RULES = {
     CRIT_CHANCE: 0.10,
     CRIT_MULT: 1.5,
     ENEMY_VARIANCE: 0.2,     // az ellenség ütése ±20%
-    DEFENSE_PER_POINT: 0.015, // 1 védelem = 1,5% sebzéscsökkentés
-    DEFENSE_CAP: 0.75,        // legfeljebb 75%
-    FLEE_CHANCE: 0.85,
+    DEFENSE_PER_POINT: 0.01,  // 1 védelem = 1% sebzéscsökkentés (v0.1.133: 1,5% volt)
+    DEFENSE_CAP: 0.60,        // legfeljebb 60% (v0.1.133: 75% volt)
+    FLEE_CHANCE: 0.70,        // v0.1.133: 85% volt
     DROP_CHANCE: 0.4,
     CASING_CHANCE: 0.6      // lövés után ekkora eséllyel kapsz vissza üres hüvelyt
 };
@@ -194,7 +194,7 @@ function createHunt(animal) {
 // ===== FENYEGETETTSÉG (v0.1.91, titkos) =====
 // A játékos valódi ereje: a szint, a legerősebb használható fegyvere és a védelme együtt. Ebből dől el, milyen
 // erős ellenség jön. A kezdőknek (6. szintig) a szint dönt, utána a szint lassabban számít, a felszerelés egyre jobban.
-const THREAT = { LEVEL_W: 0.55, WEAPON_W: 0.30, DEF_W: 0.15, DMG_PER_TIER: 12, DEF_PER_TIER: 4, MAX: 30, SAFE: 6, HP_STEP: 0.25, DMG_STEP: 0.12 };
+const THREAT = { LEVEL_W: 0.55, WEAPON_W: 0.30, DEF_W: 0.15, DMG_PER_TIER: 12, DEF_PER_TIER: 4, MAX: 30, SAFE: 4, HP_STEP: 0.25, DMG_STEP: 0.15 }; // v0.1.133: SAFE 6 → 4, DMG_STEP 0,12 → 0,15
 function threatOf(p, itemDatabase) {
     const level = Math.max(1, Math.floor(Number(p && p.level) || 1));
     const tierL = Math.min(level, 6) + Math.max(0, level - 6) / 4;

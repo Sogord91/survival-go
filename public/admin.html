@@ -475,6 +475,7 @@ body.embed header h1 { font-size: 15px; }
       <b style="letter-spacing:.12em">IDŐSZAK:</b>
       <button class="btn ana-d" data-d="1">1 nap</button><button class="btn ana-d on" data-d="7">7 nap</button><button class="btn ana-d" data-d="30">30 nap</button>
       <span class="muted" id="ana-gen"></span>
+      <button class="btn" id="btn-ana-export" style="margin-left:auto" onclick="anaExport()">LETÖLTÉS ELEMZÉSHEZ</button>
     </div>
     <div class="grid cards" id="ana-kpis" style="margin-bottom:12px"></div>
     <div class="grid two">
@@ -789,6 +790,51 @@ function barChart(labels, series, classes) {
 }
 
 
+// ---------- ELEMZÉSI EXPORT (v0.1.132): minden statisztika egy fájlban, nevek és e-mailek nélkül (J1, J2… álnevekkel) ----------
+async function anaExport() {
+  const btn = $('btn-ana-export'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'GYŰJTÉS…';
+  try {
+    const get = async (u) => { try { return await api(u, { quiet: true }); } catch (e) { return { error: String(e && e.message || e) }; } };
+    const parts = {
+      overview: await get('/api/admin/overview'),
+      analytics_1d: await get('/api/admin/analytics?days=1'), analytics_7d: await get('/api/admin/analytics?days=7'), analytics_30d: await get('/api/admin/analytics?days=30'),
+      weekly: await get('/api/admin/weekly'), progress: await get('/api/admin/progress'), season: await get('/api/admin/season'),
+      players: await get('/api/admin/players'), teams: await get('/api/admin/teams'), pvp: await get('/api/admin/pvp'), winter: await get('/api/admin/winter'),
+      trees: await get('/api/admin/trees'), referrals: await get('/api/admin/referrals'), premium: await get('/api/admin/premium'),
+      reports: await get('/api/admin/reports'), settings: await get('/api/admin/settings'), gamePrices: await get('/api/admin/game-prices'), skillPrices: await get('/api/admin/skill-prices'),
+      qr: await get('/api/admin/qr'), partners: await get('/api/admin/partners'), announcements: await get('/api/admin/announcements'), push: await get('/api/admin/push'), newsletter: await get('/api/admin/newsletter')
+    };
+    // napló: minden eseménytípusból a legutóbbi 1000 (a lenyíló lista típusai + a játék belső eseményei)
+    btn.textContent = 'NAPLÓ…';
+    const types = new Set([...document.querySelectorAll('#log-type option')].map(o => o.value).filter(Boolean)
+      .concat(['fight', 'search', 'money', 'npc_done', 'npc_trust', 'npc_gift', 'npc_blessing', 'wheel_spin', 'corpse_bag', 'corpse_guard', 'paint_redeem', 'pass_claim', 'pass_buy', 'pvp_kill', 'pvp_flee', 'pvp_surrender', 'pvp_loot', 'roam', 'death', 'respawn', 'level_up', 'quest', 'daily', 'spin', 'tree_hang', 'gift_open', 'advent', 'shelter', 'garden', 'cook', 'hunt', 'fish', 'book', 'drug', 'trade', 'market', 'trader', 'skill', 'team', 'feedback', 'client_error']));
+    parts.events = {};
+    for (const t of types) { const d = await get('/api/admin/events?limit=1000&type=' + encodeURIComponent(t)); if (d && d.events && d.events.length) parts.events[t] = d.events; }
+    parts.events._latest = (await get('/api/admin/events?limit=1000')).events || [];
+    // játékosonként részletek: az elmúlt 30 napban aktívak (legfeljebb 150)
+    const recent = ((parts.players && parts.players.players) || []).filter(r => r.lastSeen && Date.now() - r.lastSeen < 30 * 86400000).sort((a, b) => b.lastSeen - a.lastSeen).slice(0, 150);
+    parts.playerDetails = {};
+    let i = 0;
+    for (const r of recent) { btn.textContent = `JÁTÉKOSOK ${++i}/${recent.length}…`; parts.playerDetails[r.name] = await get('/api/admin/player/' + encodeURIComponent(r.name)); }
+    // álnevek: minden ismert felhasználónév helyett J1, J2…; e-mail, IP, számlázási adat ki
+    const names = new Map(); let n = 0;
+    ((parts.players && parts.players.players) || []).forEach(r => { const u = r && (r.username || r.name); if (u && !names.has(u)) names.set(u, 'J' + (++n)); });
+    const DROP = /^(email|e_mail|ip|ips|token|password|pass|hash|phone|billing|address|account|taxno|iban|invoiceNo|consents)$/i;
+    const alias = (v) => (typeof v === 'string' && names.has(v) ? names.get(v) : v);
+    const clean = (x, depth) => {
+      if (depth > 12) return null;
+      if (Array.isArray(x)) return x.slice(0, 5000).map(v => clean(v, depth + 1));
+      if (x && typeof x === 'object') { const o = {}; Object.entries(x).forEach(([k, v]) => { if (DROP.test(k)) return; o[alias(k)] = clean(v, depth + 1); }); return o; }
+      if (typeof x === 'string') { let t = alias(x); if (t === x && names.size) { /* szövegben szereplő nevek is (pl. napló) */ names.forEach((a, nm) => { if (nm.length >= 3 && t.includes(nm)) t = t.split(nm).join(a); }); } return t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]'); }
+      return x;
+    };
+    const out = { generated: new Date().toISOString(), note: 'Survival GO elemzési export – nevek álnévvel (J1, J2…), e-mailek nélkül.', data: clean(parts, 0) };
+    const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'survivalgo-elemzes-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('Kész: a fájl letöltődött.');
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
 // ---------- ELEMZÉS (v0.1.98) ----------
 let anaDays = 7, anaMap = null, anaLayer = null;
 document.querySelectorAll('.ana-d').forEach(b => b.onclick = () => { anaDays = Number(b.dataset.d); document.querySelectorAll('.ana-d').forEach(x => x.classList.toggle('on', x === b)); loadAna(); });

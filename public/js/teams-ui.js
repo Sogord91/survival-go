@@ -222,6 +222,15 @@ const TBS_SPOTS = { // a háttérkép telkeinek közepe (%)
     smelter:   { x: 69.6, y: 72.5, short: 'Kohó', name: 'Csapatkohó', ic: 'flame' }
 };
 let tbSheet = null, tbSkillSel = null;
+function tbCraft(k) {
+    const t = (typeof socialState !== 'undefined' && socialState && socialState.team) || null, b = t && t.base;
+    if (!b || typeof playerMarker === 'undefined' || !playerMarker) return;
+    const ll = playerMarker.getLatLng(), R = window.SurvivalTeamBase.RANGE || 40;
+    const d = SurvivalBuildings.haversine(ll.lat, ll.lng, b.lat, b.lng);
+    if (d > R + 10) { if (typeof showToast === 'function') showToast(`Menj a csapatbázishoz! (${Math.round(d)} m)`); return; }
+    const lv = (s) => ((b.levels || {})[s] || 0) >= 1;
+    if (typeof openTeamStation === 'function') openTeamStation(b, ['workshop'].concat(lv('smelter') ? ['smelter'] : []));
+}
 function tbOpen(k) { tbSheet = k; if (k === 'training' && !tbSkillSel) tbSkillSel = Object.keys(window.SurvivalTeamBase.SKILLS)[0]; renderSocial(); }
 function tbClose() { tbSheet = null; renderSocial(); }
 function tbSprite(k) {
@@ -297,6 +306,8 @@ function tbStructBody(t, k) {
         h += lead ? `<button class="bg-amber-600 tb-wide" ${x.can ? '' : 'disabled'} onclick="if(confirm('Megépítitek: ${tE(s.name)}? Az anyag a közös raktárból fogy, ${ftx(next.price)} a kasszából.'))socket.emit('team_base_build',{key:'${k}'})">${x.lvl ? 'FEJLESZTÉS' : 'ÉPÍTÉS'}<small>${ftx(next.price)} a kasszából · kassza: ${ftx(t.bank || 0)}</small></button>`
             : `<div class="tb-note">${ftx(next.price)} a kasszából. Építeni a vezető vagy a helyettes tud, de az anyagot bárki beteheti a közös raktárba.</div>`;
     } else h += `<div class="tbs-max">KÉSZ, ELÉRTÉTEK A LEGMAGASABB SZINTET</div>`;
+    // v0.1.133: a csapatműhely / kohó barkácsablaka (eddig nem volt gomb hozzá, csak a szerver fogadta el)
+    if ((k === 'workbench' || k === 'smelter') && x.lvl >= 1) h += `<button class="bg-emerald-800 tb-wide" onclick="tbCraft('${k}')">BARKÁCSOLÁS ITT<small>${k === 'workbench' ? 'műhelyes receptek: lőszer-újratöltés, fegyverek, alkatrészek…' : 'olvasztós és műhelyes receptek'} · a bázison kell állnod</small></button>`;
     if (k === 'storage' && t.stashSlots) h += `<button class="bg-emerald-800 tb-wide" onclick="tbClose();socket.emit('team_stash_open')">KÖZÖS RAKTÁR MEGNYITÁSA<small>${t.stashCount || 0} / ${t.stashSlots} hely</small></button>`;
     return h;
 }

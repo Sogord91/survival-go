@@ -110,6 +110,7 @@ ol li, ul li { margin: 4px 0; }
 <script src="/js/quests.js"></script>
 <script src="/js/skills.js"></script>
 <script src="/js/season.js"></script>
+<script src="/js/seasonpass.js"></script>
 <script>
 // =====================================================================================
 // A wiki a játék saját adatfájljaiból áll össze (tárgyak, receptek, épületek, napi bónusz, rangok),
@@ -573,6 +574,12 @@ const GUIDES = [
     const E = window.SurvivalSeason;
     return `<h1>🏆 Ranglista és havi szezon</h1>
     <p class="lead">A ranglista minden hónapban tiszta lappal indul. A <b>szezonpont</b> a hónapban szerzett XP-d: séta, kutatás, harc, küldetések. A halál nem nullázza.</p>
+    ${window.SurvivalPass && window.SG_PASS_WIKI ? (() => { const SP = window.SurvivalPass, nm = (k) => (ITEMS[k] ? ITEMS[k].name : k), mo = (u) => ftx(u);
+      return `<h2>Szezonbérlet</h2>
+    <p>A szezonpontod a <b>szezonbérletben</b> is visz előre (a Ranglista ablak tetején). ${SP.LEVELS} szintje van: az első szint ${SP.pointsFor(1)} pont, utána minden szint egy kicsit többet kér, a ${SP.LEVELS}. szinthez összesen ${SP.TOTAL_POINTS.toLocaleString('hu-HU')} szezonpont kell. Minden hónapban újraindul, a halál nem nullázza. A jutalmakat a bérlet ablakában kell felvenni; ha nincs hely, a vésztárolóba kerülnek.</p>
+    <ul><li><b>Ingyenes sáv:</b> minden 3. szinten jutalom, mindenkinek jár.</li>
+      </ul>
+    <div class="tbl"><table><tr><th>Szint</th><th>Jutalom (ingyenes sáv)</th></tr>${Object.keys(SP.FREE).map(Number).map(l => `<tr><td class="n">${l}.</td><td>${esc(SP.rewardText(SP.FREE[l], nm, mo))}</td></tr>`).join('')}</table></div>`; })() : ''}
     <h2>📅 E hónap és ♾️ összesített</h2>
     <ul><li>A ranglista tetején válthatsz: <b>E hónap</b> (a havi szezon, ez dönti el a jutalmat) vagy <b>Összesített</b> (a játék kezdete óta).</li>
       <li>Az összesített fülek: összes XP, megtett út, felfedezés, kutatás, győzelmek, szint.</li>
