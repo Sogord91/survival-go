@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.123', date: '2026-12-07', title: 'Hiányzó épületek javítása', items: [
+            'Ha a térképszolgáltató egyszer hiányos adatot küldött, egy-egy utcában napokig nem látszottak az épületek. Mostantól az ilyen helyeket a játék fél napon belül magától újra lekéri.'
+        ] },
         { v: '0.1.122', date: '2026-12-06', title: 'Nagyobb kereskedői keret · gyógyítás harcban', items: [
             'A kereskedő napi kerete 25 000 Ft-ról 40 000 Ft-ra nőtt. A kincset (ékszer, trófea, relikvia) továbbra is korlátlanul megveszi.',
             'Harc: a gyógyszer továbbra sem vesz el kört, de körönként csak egyet vehetsz be. A kötszerhalom már nem ad végtelen életet, a jobb gyógyszernek viszont nagyobb értéke lett. Köszönjük az ötletet!',

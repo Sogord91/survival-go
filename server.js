@@ -90,7 +90,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.set('trust proxy', 1);
 
 // MongoDB Kapcsolat
-mongoose.connect(config.MONGO_URI, {}).then(() => {
+// v0.1.123: tömörített forgalom az adatbázissal (zlib, a driverbe épített). A távoli Atlas felé a nagy játékosdokumentumok
+// így töredék méretben utaznak; ha a szerver nem támogatja, a driver tömörítés nélkül folytatja.
+mongoose.connect(config.MONGO_URI, { compressors: ['zlib'], zlibCompressionLevel: 3 }).then(() => {
     console.log("🔥 MongoDB sikeresen csatlakoztatva!");
     loadTraderSpots(); // v0.1.86
 }).catch(err => {
@@ -834,7 +836,7 @@ function withPlayer(username, fn) {
             const update = { playerData: p };
             if (result.extraUpdate) Object.assign(update, result.extraUpdate);
             const t2 = Date.now();
-            await PlayerModel.findOneAndUpdate({ username }, update);
+            await PlayerModel.updateOne({ username }, update); // v0.1.123: updateOne, nem findOneAndUpdate (az a teljes régi dokumentumot is visszaküldte a hálózaton)
             perfNote('save', Date.now() - t2);
             Admin.onPlayerSaved(username, before, p);
             if (premiumHooks) premiumHooks.onPlayerSaved(username, before, p);
@@ -2271,9 +2273,13 @@ const CELL_FETCH_CHUNK = 9;    // egy Overpass lekérdezésben legfeljebb ennyi 
 
 // Ha az épületek besorolása változik (pl. új bolttípusok), ezt emeljük: a régebbi cellákat újra lekérdezzük.
 const CELL_CLASSIFY_VERSION = 4; // 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
-function cellIsFresh(fetchedAt, now, v) {
+// v0.1.123: az ÜRES cella csak 12 óráig friss. Ha a térképszerver épp hiányos választ adott, egy lakott utca
+// ne maradjon napokig épület nélkül (Veresegyház-eset); a valóban üres mező/erdő 12 óránként egy olcsó újrakérdezés.
+const EMPTY_CELL_TTL_MS = 12 * 60 * 60 * 1000;
+function cellIsFresh(fetchedAt, now, v, empty) {
     if (v !== undefined && v !== CELL_CLASSIFY_VERSION) return false;
-    return typeof fetchedAt === 'number' && now - fetchedAt < config.AREA_CELL_TTL_DAYS * 24 * 60 * 60 * 1000;
+    const ttl = empty ? EMPTY_CELL_TTL_MS : config.AREA_CELL_TTL_DAYS * 24 * 60 * 60 * 1000;
+    return typeof fetchedAt === 'number' && now - fetchedAt < ttl;
 }
 
 // ===== KERESKEDŐK KIJELÖLÉSE (v0.1.86) =====
@@ -2380,7 +2386,7 @@ async function getCells(cellIds) {
 
     cellIds.forEach(id => {
         const c = cellCache.get(id);
-        if (c && cellIsFresh(c.fetchedAt, now)) cells.set(id, c.buildings);
+        if (c && cellIsFresh(c.fetchedAt, now, undefined, !c.buildings.length)) cells.set(id, c.buildings);
         else { if (c) stale.set(id, c.buildings); missing.push(id); }
     });
 
@@ -2394,7 +2400,7 @@ async function getCells(cellIds) {
             }]));
             docs.forEach(d => {
                 const list = (d.ids || []).map(id => byId.get(id)).filter(b => b && typeof b.lat === 'number' && typeof b.name === 'string');
-                if (cellIsFresh(d.fetchedAt, now, d.v || 1)) {
+                if (cellIsFresh(d.fetchedAt, now, d.v || 1, !(d.ids || []).length)) {
                     rememberCell(d._id, list, d.fetchedAt);
                     cells.set(d._id, list);
                 } else {
@@ -2465,7 +2471,7 @@ function withBuilding(id, fn) {
 }
 
 async function setBuildingCache(id, cache) {
-    await BuildingModel.findOneAndUpdate({ _id: id }, { $set: { cache } }, { returnDocument: 'after' });
+    await BuildingModel.updateOne({ _id: id }, { $set: { cache } }); // v0.1.123: nem kell visszaküldeni a dokumentumot
 }
 
 // A kliensnek küldött zsákmánylista (a tárgyak és a lejárat; a látogatók listája nem)
