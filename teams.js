@@ -121,7 +121,7 @@ function setup(ctx) {
             perkCache.set(String(id), perkRaw(t));
             return { t, out: out && (out.__nosave || out.__delete) ? out.value : out };
         });
-        locks.set(id, run.finally(() => { if (locks.get(id) === run) locks.delete(id); }));
+        locks.set(id, run.finally(() => { if (locks.get(id) === run) locks.delete(id); }).catch(() => { })); // v0.1.129: a kezeletlen hiba eddig leállította a szervert (502)
         return run;
     }
     const nosave = (value) => ({ __nosave: true, value });
@@ -663,7 +663,7 @@ function setup(ctx) {
         socket.on('team_upgrade', guard(async (d) => {
             const kind = UPG_KINDS.includes(d.kind) ? d.kind : 'stash';
             const EFFECT = { stash: (s) => `${s.slots} hely a közös raktárban`, bonus: (s) => `+${s.pct}% jutalom a csapatküldetésekből`, xp: (s) => `+${s.pct}% XP minden tagnak`,
-                loot: (s) => `${s.pct}%-kal kevesebb üres épület minden tagnak`, discount: (s) => `${s.pct}% kedvezmény a szolgáltatásokból minden tagnak` };
+                loot: (s) => `${s.pct}%-kal kevesebb üres épület minden tagnak`, discount: (s) => `${s.pct}% kedvezmény a szolgáltatásokból minden tagnak`, members: (s) => `legfeljebb ${s.max} tag` };
             const r = await asLeader((t) => {
                 const lvl = t.upgrades[kind], step = UPG[kind][lvl];
                 if (!step) return nosave({ error: 'Ez már a legmagasabb szint.' });

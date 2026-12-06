@@ -4,7 +4,7 @@
     const N = () => window.SurvivalNpcs;
     const E = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const iname = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] ? itemDatabase[k].name : k);
-    const st = () => (player && player.npc) || { a: {}, story: {}, rep: {}, rc: {} };
+    const st = () => (player && player.npc) || { a: {}, story: {}, rep: {}, rc: {}, tr: {} };
     const portrait = (k, cls) => `<img class="${cls}" src="/images/npcs/${k}.webp" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} emo',textContent:'${N().NPCS[k].icon}'}))">`;
     let cur = null; // { npc, where: { buildingId } | { wid } }
 
@@ -13,13 +13,29 @@
         const S = st(), story = N().STORY[k] || [], si = (S.story && S.story[k]) || 0;
         if (S.a && S.a[k]) return null;
         if (si < story.length) return (player.level || 1) >= (story[si].lvl || 1) ? { ref: { r: 0, i: si } } : { lvl: story[si].lvl };
-        const rep = N().REPEAT[k] || [];
-        if (!rep.length) return null;
+        if (!N().WISH[k] && !(N().REPEAT[k] || []).length) return null;
         const at = (S.rep && S.rep[k]) || 0;
         if (Date.now() < at) return { wait: at - Date.now() };
-        return { ref: { r: 1, i: ((S.rc && S.rc[k]) || 0) % rep.length } };
+        const dc = (S.dc && S.dc[k]) || {}, today = N().dayKey(Date.now()), done = dc.d === today ? dc.n : 0;
+        const kk = N().trustLevel((S.tr && S.tr[k]) || 0), ref = { r: 1, g: 1, i: (S.rc && S.rc[k]) || 0, d: done };
+        if (kk) ref.k = kk;
+        return { ref };
     }
-    const cnt = (k) => (player.inventory || []).reduce((n, s) => n + (s.key === k ? s.count : 0), 0);
+    // v0.1.129: Szilvánusz atya áldása (a legmagasabb bizalmi szinten)
+    function blessHtml(k) {
+        const B = N().BLESS; if (!B || k !== B.npc) return '';
+        if (player && player.blessing > 0) return '<div class="npc-bless on">Áldás rajtad: ha meghalsz, a holmid 0,5–1 km-re marad, nem kopik, és senki nem őrzi.</div>';
+        return `<div class="npc-bless">A ${B.level}. bizalmi szinten megáld: ha meghalsz, a holmid közelebb marad, nem kopik, és senki nem őrzi.</div>`;
+    }
+    // v0.1.129: bizalmi sáv a párbeszéd tetején (csak az állandó szereplőknél)
+    function trustHtml(k) {
+        if (!N().trustInfo) return '';
+        const t = N().trustInfo((st().tr || {})[k] || 0);
+        const pct = t.next ? Math.round((t.pts - t.min) / (t.next - t.min) * 100) : 100;
+        const T = N().TRUST, g = T.gift(t.k);
+        return `<div class="npc-trust"><div class="npc-trust-h"><b>Bizalom: ${E(t.name)}</b><span>${t.next ? `${t.pts - t.min} / ${t.next - t.min} pont` : 'legmagasabb szint'}</span></div><div class="npc-bar"><i style="width:${pct}%"></i></div><small>Minden teljesített megbízás +${T.PER} bizalmi pont. Szintlépés után nagyobb megbízásokat ad, és többet is fizet${g ? `; ajándék esélye: ${Math.round(g * 100)}%` : ''}.</small>${blessHtml(k)}</div>`;
+    }
+    const cnt = (k) => (player.inventory || []).reduce((n, s) => n + ((k.slice(0, 4) === 'any:' ? (typeof itemDatabase !== 'undefined' && itemDatabase[s.key] && itemDatabase[s.key].type === k.slice(4)) : s.key === k) ? s.count : 0), 0);
     const hrs = (ms) => { const h = Math.ceil(ms / 3600000); return h <= 1 ? 'egy óra múlva' : `${h} óra múlva`; };
 
     function rewardHtml(q) {
@@ -27,14 +43,15 @@
         if (R.xp) parts.push(`+${R.xp} XP`);
         if (R.money) parts.push(window.SurvivalMoney ? SurvivalMoney.ftx(R.money) : R.money * 100 + ' Ft');
         Object.entries(R.items || {}).forEach(([k, n]) => parts.push(`${n > 1 ? n + ' ' : ''}${iname(k)}`));
-        return `<div class="npc-rw"><b>JUTALOM</b> ${E(parts.join(' · '))}</div>`;
+        const dn = q.daily !== undefined && q.daily < 1 ? `<div class="npc-note">Ma már sokat segítettél neki: ez a megbízás ${Math.round(q.daily * 100)}%-os XP-t és pénzt ér (a bizalom teljes).</div>` : '';
+        return `<div class="npc-rw"><b>JUTALOM</b> ${E(parts.join(' · '))}</div>${dn}`;
     }
     function stepsHtml(k, q, a) {
         return q.steps.map((s, i) => {
             const done = a && i < a.s, now = a && i === a.s;
             let extra = '';
             if (now && s.t === 'ev') { const p = Math.min(s.n, a.n || 0); extra = `<div class="npc-bar"><i style="width:${Math.round(p / s.n * 100)}%"></i><span>${s.kind === 'move' ? `${(p / 1000).toFixed(1)} / ${(s.n / 1000).toFixed(1)} km` : `${p} / ${s.n}`}</span></div>`; }
-            if (now && s.t === 'bring') extra = `<div class="npc-have">${Object.entries(s.items).map(([key, n]) => `<span class="${cnt(key) >= n ? 'ok' : ''}">${E(iname(key))}: ${Math.min(n, cnt(key))} / ${n}</span>`).join('')}</div>`;
+            if (now && s.t === 'bring') extra = `<div class="npc-have">${Object.entries(s.items).map(([key, n]) => `<span class="${cnt(key) >= n ? 'ok' : ''}">${E(N().anyName(key) || iname(key))}: ${Math.min(n, cnt(key))} / ${n}</span>`).join('')}</div>`;
             return `<div class="npc-st${done ? ' done' : ''}${now ? ' now' : ''}"><span>${done ? '✓' : i + 1}</span><div>${E(N().stepText(s, iname))}${extra}</div></div>`;
         }).join('');
     }
@@ -56,10 +73,10 @@
             if (off && off.ref) {
                 const q = N().questOf(k, off.ref);
                 say = q.say;
-                body = `<div class="npc-qt">${E(q.title)}${off.ref.r ? ' <small>(ismétlődő)</small>' : ''}</div>${stepsHtml(k, q, null)}${rewardHtml(q)}`;
+                body = `<div class="npc-qt">${E(q.title)}${off.ref.r ? ' <small>(ismétlődő)</small>' : ''}</div>${stepsHtml(k, q, null)}${rewardHtml(q)}${off.ref.r && N().TRUST.gift(off.ref.k || 0) ? `<div class="npc-note">Bizalmi ajándék esélye: ${Math.round(N().TRUST.gift(off.ref.k) * 100)}%</div>` : ''}`;
                 btns += go('npc_accept', 'Elvállalom', 'main');
             } else if (off && off.lvl) say = `${n.hello} ...Bár te még elég zöldfülűnek tűnsz. Gyere vissza, ha megedződtél. (${off.lvl}. szinttől)`;
-            else if (off && off.wait) say = `Most nincs több dolgom neked. Gyere vissza ${hrs(off.wait)}.`;
+            else if (off && off.wait) say = off.daily ? 'Mára ennyi volt, köszönöm a sok segítséget. Holnap gyere vissza!' : `Most nincs több dolgom neked. Gyere vissza ${hrs(off.wait)}.`;
             else say = n.wander ? 'Köszönök mindent. Talán még összefutunk.' : 'Most nincs dolgom neked.';
         }
         // máshonnan ide küldött megbízások
@@ -69,7 +86,7 @@
         if (!m) { m = document.createElement('div'); m.id = 'npc-modal'; m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3500]'; document.body.appendChild(m); }
         m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-4 shadow-2xl clipped-panel border-amber-500/70 npc-box">
             <div class="npc-head">${portrait(k, 'npc-pic')}<div><div class="npc-name">${E(n.name)}</div><div class="npc-role">${E(n.role)}</div></div><button class="npc-x" onclick="npcClose()">✕</button></div>
-            <div class="npc-say">${E(say)}</div>${sent}${body}
+            ${trustHtml(k)}<div class="npc-say">${E(say)}</div>${sent}${body}
             <div class="npc-btns">${btns}${go('', 'Viszlát', 'ghost').replace("npcSend('')", 'npcClose()')}</div></div>`;
         m.classList.remove('hidden');
     }

@@ -59,6 +59,8 @@ socket.on('respawn_result', (data) => {
     }
     logMessage(data.message);
     playSound('win');
+    // v0.1.129: a hullazsák helye a térképen (csak te látod)
+    if (data.corpse) { if (typeof showToast === 'function') showToast('A hullazsákod a térképen jelölve. 5 órád van felvenni.'); setTimeout(() => socket.emit('pvp_bags'), 800); }
 });
 
 // --- BIZTONSÁGOS CRAFT EREDMÉNY FOGADÁSA A SZERVERTŐL ---

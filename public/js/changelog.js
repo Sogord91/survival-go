@@ -2,6 +2,16 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.129', date: '2026-12-07', title: 'Hullazsák és áldás · bizalom a szereplőkkel · karácsonyfák a ranglistán', items: [
+            'Hullazsák: ha meghalsz, a holmid már nem vész el azonnal. Minden, ami nálad volt, egy hullazsákba kerül 1–2 km-re onnan, ahol elestél. 5 órád van érte menni, és csak te látod a térképen. A viselt tárgyaid megkopnak, és a zsákot az őrzi, aki megölt: győzd le, és a holmid újra a tiéd.',
+            'Szilvánusz atya áldása: ha nála eléred a 10. bizalmi szintet, megáld. Áldással a hullazsák közelebb marad (0,5–1 km), semmi nem kopik, és senki nem őrzi. A halállal az áldás is elfogy.',
+            'Javítva: a csapat Tábori létszám fejlesztése hibát írt, és közben a szerver is leállhatott egy pillanatra.',
+            'A ranglistán (E HÓNAP) új fül: Karácsonyfák. Itt látod a 10 legszebben díszített fát az országban. Budapesten kerületenként áll egy fa, melyik kerület nyer?',
+            'Bizalom a szereplőkkel: minden teljesített megbízás bizalmi pontot ad (Vendelnél, Irmánál, Tódornál, Ambrusnál, Szilvánusznál és a vándoroknál is). A bizalom 0-tól 10. szintig nő.',
+            'Minden szintlépés után a szereplő nagyobb megbízásokat ad: többet kér, de többet is fizet érte (10. szinten tízszer annyit kér, és kb. négyszer annyi XP-t és pénzt ad). 5. szinttől néha egy jobb tárgyat is ad ajándékba.',
+            'Az ismétlődő megbízások változatosak lettek: a szereplők mindig mást kérnek (élelmet, kötszert, fémet, régi ruhát, bármilyen cipőt…), vagy feladatot adnak. Folyamatosan jönnek, nincs napi korlát: aki ráér, egy szereplőnél pár nap alatt is elérheti a 10. bizalmi szintet (kb. 85 megbízás). A nap sokadik megbízása kevesebb XP-t és pénzt ér, a bizalom viszont mindig teljes.',
+            'A vándorok (Kincső, Barnabás, a Hamuvándor) a történetük után is visszatérnek egy-egy kéréssel. A bizalmad a beszélgetőablak tetején látszik.'
+        ] },
         { v: '0.1.126', date: '2026-12-06', title: 'Gyorsabb szerver', items: [
             'Megtaláltuk és kijavítottuk, ami miatt a szerver időnként több másodpercre megakadt: ilyenkor a kutatás, a csere és minden gomb csak késve reagált. Az adatbázis is a saját szerverünkre költözött, így a játék most jóval gyorsabban válaszol.'
         ] },

@@ -241,7 +241,7 @@ const GUIDES = [
     <p>Ha van nálad <b>pénztárca</b>, az összes pénzed belefér, csak a tárca 1 helyét foglalja, és még extra helyet is ad: a ${pills(['wallet_cloth'])} +1, a ${pills(['wallet_leather'])} +2 helyet. Megtalálhatod épületekben, vagy megvarrhatod (Barkács, Ruha és táska: rongyból vagy cserzett bőrből, zsinórral, varrókészlettel).</p>
     <h2>🏦 Bank</h2>
     <p>A térképen a valódi bankfiókok a bankok. Koppints rájuk, válaszd a <b>Bank</b> gombot (45 m-en belül kell lenned), és fizess be vagy vegyél fel pénzt, 100 Ft-os lépésekben. A befizetés ingyenes, a <b>pénzfelvétel díja 1%</b> (legalább 100 Ft), amit a számládról von le a bank. <b>Átutalás:</b> a bankban bárkinek küldhetsz pénzt a számládról az ő számlájára, akkor is, ha messze van; a díja 2% (legalább 100 Ft). A címzett értesítést kap.</p>
-    <div class="box">A <b>bankban tartott pénz halál után is megmarad</b>. A zsebedben lévő készpénz viszont halálkor <b>zsákban marad ott, ahol elestél</b>, és bárki felveheti.</div>
+    <div class="box">A <b>bankban tartott pénz halál után is megmarad</b>. A zsebedben lévő készpénz viszont halálkor a <b>hullazsákodba</b> kerül a többi holmiddal (lásd: <a href="#/oldal/halal">Halál és újrakezdés</a>).</div>
     <h2>💰 Kereskedő</h2>
     <p>Kereskedőt minden piacon és vásárcsarnokban találsz, a városházák nagy részén, és néhány pályaudvaron, plázában, áruházban, motelben, benzinkúton, barkácsáruházban és boltban is (kis érme jelzi a térképen). A kereskedőnek eladhatod a fölösleget. Az ár a tárgy fajtájától, ritkaságától és kopottságától függ; a halat kilóra veszi, a hervadó ételt olcsóbban. Ünnepi tárgyat és romlott ételt nem vesz. Naponta legfeljebb 40 000 Ft értékben vásárol tőled, de a <b>kincs</b> (értéktárgy, trófea, relikvia) ebbe nem számít bele: azt korlátlanul megveszi, és jól fizet érte (egy aranygyűrű 8 000 Ft, egy luxus karóra 25 000 Ft, egy relikvia 40 000 Ft). A vadtetemet a belőle nyerhető hús, bőr és csont szerint, a megmunkált anyagot az alapanyagai szerint árazza.</p>
     <h2>🛒 Vásárlás a kereskedőnél</h2>
@@ -375,6 +375,8 @@ const GUIDES = [
     <li>A lépések: tárgyakat hozol, valamit csinálsz a Zónában (kutatás, harc, vadászat, séta...), vagy elmész egy másik szereplőhöz, messzebbre.</li>
     <li>Az állandó szereplőhöz a jutalomért vissza kell menni (bármelyik olyan helyre, ahol áll). A vándor a végén magától megkeres.</li>
     <li>Minden szereplőnek van egy történetszála. Az állandók utána ${S.REPEAT_HOURS} óránként ismétlődő megbízást is adnak.</li>
+    <li><b>Ismétlődő megbízások:</b> a történetszál után minden szereplő (a vándorok is) változatos kéréseket ad: mindig mást kér (élelmet, kötszert, fémet, ruhát, bármilyen nadrágot vagy cipőt…), vagy egy feladatot (vadássz, kutass át, gyalogolj). Ezek folyamatosan jönnek, egy perc szünettel, nincs napi korlát. A bizalom minden megbízásért ugyanannyi; az XP és a pénz a nap ${S.DAILY.TIERS.slice(1).map(([n, m]) => `${n + 1}. megbízásától ${Math.round(m * 100)}%`).join(', ')}.</li>
+    <li><b>Bizalom:</b> minden teljesített megbízás +${S.TRUST.PER} bizalmi pontot ad. A bizalom 0-tól ${S.TRUST.MAX}. szintig nő (a 10. szinthez kb. 85 megbízás kell: aki ráér, néhány nap alatt is elérheti). Amíg nem lépsz szintet, ugyanakkora megbízásokat kapsz; szintlépés után a szereplő többet kér, de többet is fizet (10. szinten tízszer annyit kér, és kb. négyszer annyi XP-t és pénzt ad). 5. szinttől néha egy jobb tárgyat is ad ajándékba. Halál után a szereplők nem ismernek, a bizalom elölről kezdődik.</li>
     <li>Ha meghalsz, az új túlélőt a szereplők még nem ismerik: elölről kezdődik minden.</li></ul>
     <h2>Szereplők</h2><div class="tbl"><table><tr><th>Ki</th><th>Megbízások</th></tr>${Object.keys(S.NPCS).map(row).join('')}</table></div>`; } },
   { slug: 'koborlok', title: 'Kóborló ellenségek', group: 'Útmutatók', render: () => `<h1>Kóborló ellenségek</h1>
@@ -497,10 +499,20 @@ const GUIDES = [
     <h1>Halál és újrakezdés</h1>
     <div class="paper">Ha az életed 0-ra csökken – harcban, éhezéstől vagy szomjúságtól –, a karaktered meghal.</div>
     <ul><li>Új túlélőként kezdesz: 1. szint, a kezdőcsomaggal (${R().starterKit.map(s => itemLink(s.key, s.count)).join('')}).</li>
-      <li>A tárgyaid, a felszerelésed és a pénzed <b>elveszik</b>.</li>
+      <li>A tárgyaid, a felszerelésed és a zsebedben lévő pénzed egy <b>hullazsákba</b> kerülnek (lásd lent).</li>
       <li>A <b>képességeid is elvesznek</b>: az új túlélő elölről kezdi, és az ingyenes újraosztás is újra jár.</li>
       <li>A <b>tudásod is elvész</b>: a tervrajzokból, szakácskönyv-lapokból és könyvekből tanultak (új életben újra meg kell találnod és el kell olvasnod őket).</li>
       <li><b>Megmarad:</b> az életre szóló statisztikád, az Első lépések, a napi bónusz sorozatod, a napi és heti küldetéseid, a havi szezonpontod és a Korai túlélő jelvény.</li></ul>
+    <h2>Hullazsák</h2>
+    <p>Amikor meghalsz, a holmid nem tűnik el azonnal. Minden, ami nálad volt (a viselt felszerelés, a hátizsák tartalma és a zsebedben lévő pénz), egy <b>hullazsákba</b> kerül <b>1–2 km-re</b> attól a helytól, ahol elestél, valahol gyalog elérhető helyen. Új túlélőként odamehetsz érte.</p>
+    <ul><li>A hullazsákot <b>csak te látod</b> a térképen, és csak te veheted fel. <b>5 óráig</b> marad meg, utána eltűnik.</li>
+      <li>A <b>viselt tárgyaid megkopnak</b>: minél több élete maradt annak, aki megölt, annál jobban. Éhhalálnál és szomjhalálnál is kopnak. A hátizsákod tartalma épen marad.</li>
+      <li><b>Az őrzi a zsákot, aki megölt</b>, annyi élettel, amennyi a harc végén maradt neki. Az ütései az új, gyengébb karakteredhez igazodnak, de le kell győznöd, mielőtt hozzáférsz a holmidhoz. Ha elmenekülsz, ott marad. Éhhalálnál nincs őr.</li>
+      <li>Ha útközben újra meghalsz, a régi zsák a helyén marad, amíg le nem jár, az új zsákba pedig csak az kerül, ami akkor nálad volt.</li></ul>
+    <h2>Szilvánusz atya áldása</h2>
+    <p>Ha Harangos Szilvánusz atyánál (templomokban és kolostorokban) eléred a <b>10. bizalmi szintet</b>, megáld. Egyszerre egy áldás lehet rajtad, nem adható el és nem cserélhető. Ha áldással halsz meg:</p>
+    <ul><li>a hullazsák csak <b>500–1000 m-re</b> kerül,</li><li>a tárgyaid <b>nem kopnak</b>,</li><li><b>senki nem őrzi</b> a zsákot.</li></ul>
+    <p class="muted">A szinted, a képességeid, a tudásod és a bizalom áldással is elveszik, és az áldás is elfogy a halállal.</p>
     <div class="box tip">💡 Mindig legyen nálad víz, étel és kötszer, és ne menj sérülten veszélyes épületbe!</div>` },
   { slug: 'szintek-es-rangok', title: 'Szintek és rangok', group: 'Útmutatók', render: () => `
     <h1>Szintek és rangok</h1>

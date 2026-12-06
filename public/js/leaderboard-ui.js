@@ -3,7 +3,24 @@
 let lbBoard = 'xp';
 let lbData = null;
 let lbPeriod = 'month'; // 'month' = e havi szezon, 'all' = összesített (a játék kezdete óta, v0.1.24)
-const lbBoards = () => (lbPeriod === 'all' ? SurvivalSeason.ALL_BOARDS : SurvivalSeason.BOARDS);
+// v0.1.129: a Fagyos Csend alatt a havi ranglistán a 10 legszebben díszített karácsonyfa is szerepel
+const LB_TREES = { key: 'trees', name: 'Karácsonyfák', icon: '🎄', desc: 'A 10 legszebben díszített karácsonyfa az országban. Minden felakasztott dísz pontot ad a településednek (Budapesten a kerületednek).' };
+const lbTreesOn = () => lbPeriod === 'month' && typeof SurvivalWinter !== 'undefined' && SurvivalWinter.active(Date.now());
+const lbBoards = () => (lbPeriod === 'all' ? SurvivalSeason.ALL_BOARDS : SurvivalSeason.BOARDS.concat(lbTreesOn() ? [LB_TREES] : []));
+let lbTrees = null;
+socket.on('tree_top_lb', (list) => { lbTrees = list || []; if (lbBoard === 'trees') lbRender(false); });
+function lbTreesHtml() {
+    if (!lbTrees) return '<div class="sg-lb-empty">Betöltés…</div>';
+    if (!lbTrees.length) return '<div class="sg-lb-empty">Még egyik fát sem díszítették. Akassz fel egy díszt elsőként!</div>';
+    const stage = ['dísztelen', 'félig díszített', 'feldíszítve'];
+    return lbTrees.map((t, i) => {
+        const r = i + 1, rank = r <= 3 ? `<img src="/images/icons/${['podium-winner', 'podium-second', 'podium-third'][r - 1]}.webp" alt="">` : `<b>${r}</b>`;
+        return `<div class="lb-row${r <= 3 ? ` p${r}` : ''}"><span class="lb-rank">${rank}</span>
+            <span class="lb-av"><img src="/images/winter/tree_${Math.max(0, Math.min(2, t.stage || 0))}.webp" alt="" style="width:42px;height:42px;object-fit:contain"></span>
+            <span class="lb-nm"><b>${escapeAttr(t.name)}</b><small>${stage[t.stage || 0]} · ${t.hung} dísz</small></span>
+            <span class="lb-v">${Number(t.points).toLocaleString('hu-HU')} pont</span></div>`;
+    }).join('');
+}
 function lbSetPeriod(p) {
     lbPeriod = p;
     if (!lbBoards().some(b => b.key === lbBoard)) lbBoard = 'xp';
@@ -18,6 +35,7 @@ function openLeaderboard() {
 function closeLeaderboard() { document.getElementById('lb-modal').classList.add('hidden'); }
 function lbLoad(board) {
     lbBoard = board;
+    if (board === 'trees') { lbTrees = null; lbRender(true); socket.emit('tree_top', { lb: true }); return; }
     lbRender(true);
     socket.emit('leaderboard', { board, period: lbPeriod });
 }
@@ -95,6 +113,7 @@ function lbRender(loading) {
     const b = lbBoards().find(x => x.key === lbBoard);
     let html = `<div class="sg-lb-period"><button class="${lbPeriod === 'month' ? 'on' : ''}" onclick="lbSetPeriod('month')">📅 E HÓNAP</button><button class="${lbPeriod === 'all' ? 'on' : ''}" onclick="lbSetPeriod('all')">♾️ ÖSSZESÍTETT</button></div>`;
     html += `<div class="sg-lb-tabs">${lbBoards().map(x => `<button class="${x.key === lbBoard ? 'on' : ''}" onclick="lbLoad('${x.key}')">${x.icon}<span>${x.name}</span></button>`).join('')}</div>`;
+    if (lbBoard === 'trees') { body.innerHTML = html + `<div class="sg-lb-desc">${escapeAttr(LB_TREES.desc)}</div>` + lbTreesHtml(); return; } // v0.1.129
     if (d && lbPeriod === 'all') html += `<div class="sg-lb-season"><div><b>ÖSSZESÍTETT</b> · a játék kezdete óta</div><div>${d.me && !d.me.shadow ? `<button class="sg-lb-me" onclick="lbJumpMe()">📍 ${d.me.rank}. vagy</button>` : ''}</div></div>`;
     else if (d) {
         html += `<div class="sg-lb-season"><div><b>${d.monthName.toUpperCase()}</b> · ${d.rewarded ? 'SZEZON' : 'PRÓBASZEZON'}</div><div>${lbLeft(d.msLeft)}${d.me && !d.me.shadow && lbBoard !== 'teams' ? ` <button class="sg-lb-me" onclick="lbJumpMe()">📍 ${d.me.rank}.</button>` : ''}</div></div>`;

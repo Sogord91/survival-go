@@ -4,6 +4,7 @@
 //   story: { npc: n }                            – hányadik történet-megbízásnál tart
 //   rep:   { npc: időpont }                       – mikortól kérhet újra ismétlődő megbízást
 //   rc:    { npc: n }                             – az ismétlődő megbízások sorszáma (körbe jár)
+//   tr:    { npc: pont }                          – bizalom (v0.1.129); az a[npc].k: a bizalmi szint az elvállaláskor
 // A halál után új túlélő indul: a szereplők nem ismerik (az állapot nem öröklődik).
 const N = require('./public/js/npcs');
 
@@ -19,20 +20,28 @@ function setup(ctx) {
 
     function normalize(raw) {
         const r = raw && typeof raw === 'object' ? raw : {};
-        const out = { a: {}, story: {}, rep: {}, rc: {} };
+        const out = { a: {}, story: {}, rep: {}, rc: {}, tr: {} };
         Object.keys(N.NPCS).forEach(k => {
             const q = r.a && r.a[k];
-            if (q && typeof q === 'object' && N.questOf(k, { r: q.r ? 1 : 0, i: Math.floor(num(q.i, -1)) })) {
+            if (q && typeof q === 'object' && N.questOf(k, { r: q.r ? 1 : 0, i: Math.floor(num(q.i, -1)), g: q.g ? 1 : 0 })) {
                 out.a[k] = { r: q.r ? 1 : 0, i: Math.floor(num(q.i, 0)), s: Math.max(0, Math.floor(num(q.s, 0))), n: Math.max(0, num(q.n, 0)), t: num(q.t, now()),
                     lat: Number.isFinite(q.lat) ? q.lat : null, lng: Number.isFinite(q.lng) ? q.lng : null };
+                const kk = Math.max(0, Math.min(N.TRUST.MAX, Math.floor(num(q.k, 0)))); if (kk && out.a[k].r) out.a[k].k = kk;
+                if (q.g && out.a[k].r) { out.a[k].g = 1; out.a[k].d = Math.max(0, Math.min(999, Math.floor(num(q.d, 0)))); }
             }
+            if (r.tr && r.tr[k]) out.tr[k] = Math.max(0, Math.floor(num(r.tr[k], 0)));
             if (r.story && r.story[k]) out.story[k] = Math.max(0, Math.floor(num(r.story[k], 0)));
             if (r.rep && r.rep[k]) out.rep[k] = num(r.rep[k], 0);
             if (r.rc && r.rc[k]) out.rc[k] = Math.max(0, Math.floor(num(r.rc[k], 0)));
+            if (r.dc && r.dc[k] && typeof r.dc[k].d === 'string') (out.dc = out.dc || {})[k] = { d: r.dc[k].d, n: Math.max(0, Math.floor(num(r.dc[k].n, 0))) };
         });
         return out;
     }
     const state = (p) => { if (!p.npc || !p.npc.a) p.npc = normalize(p.npc); return p.npc; };
+    // v0.1.129: "any:<típus>" = bármilyen ilyen típusú tárgy a hátizsákból (a festett/skines darabot nem adjuk oda)
+    const anyKeys = (p, k) => { const t = k.slice(4); return [...new Set((p.inventory || []).filter(sl => sl && !sl.skin && itemDatabase[sl.key] && itemDatabase[sl.key].type === t).map(sl => sl.key))]; };
+    const cnt = (p, k) => k.slice(0, 4) === 'any:' ? anyKeys(p, k).reduce((a, key) => a + (p.inventory || []).filter(sl => sl && sl.key === key && !sl.skin).reduce((b, sl) => b + (sl.count || 1), 0), 0) : countItem(p, k);
+    const rem = (p, k, n) => { if (k.slice(0, 4) !== 'any:') return removeItem(p, k, n); for (const key of anyKeys(p, k)) { if (n <= 0) break; const have = (p.inventory || []).filter(sl => sl && sl.key === key && !sl.skin).reduce((b, sl) => b + (sl.count || 1), 0); const take = Math.min(have, n); if (take) { removeItem(p, key, take); n -= take; } } };
 
     // Mit ajánl most a szereplő? { ref } vagy { wait: ms } vagy { lvl } vagy null
     function offerFor(p, npc) {
@@ -40,10 +49,13 @@ function setup(ctx) {
         if (st.a[npc]) return null;
         const si = st.story[npc] || 0, story = N.STORY[npc] || [];
         if (si < story.length) return (p.level || 1) >= (story[si].lvl || 1) ? { ref: { r: 0, i: si } } : { lvl: story[si].lvl };
-        const rep = N.REPEAT[npc] || [];
-        if (!rep.length) return null;
+        if (!N.WISH[npc] && !(N.REPEAT[npc] || []).length) return null;
         if (now() < (st.rep[npc] || 0)) return { wait: st.rep[npc] - now() };
-        return { ref: { r: 1, i: (st.rc[npc] || 0) % rep.length } };
+        // v0.1.129: folyamatosan jönnek a változatos megbízások, a bizalmi szinthez méretezve; a nap sokadik kevesebb XP-t és pénzt ér
+        const dc = (st.dc && st.dc[npc]) || {}, today = N.dayKey(now()), done = dc.d === today ? dc.n : 0;
+        const k = N.trustLevel(st.tr[npc] || 0), ref = { r: 1, g: 1, i: st.rc[npc] || 0, d: done };
+        if (k) ref.k = k;
+        return { ref };
     }
 
     // Jelen van-e a szereplő: állandónál egy hozzá illő épület mellett állsz, vándornál a vándor mellett
@@ -79,10 +91,28 @@ function setup(ctx) {
         items.forEach(([k, n]) => { const w = giveItem(p, k, n, N.NPCS[npc].name, username); got.push(`${n > 1 ? n + ' ' : ''}${nameOf(k)}${w === 'rescue' ? ' (a földön, mert nem fért el)' : ''}`); });
         const levels = R.xp ? grantXp(p, R.xp) : 0;
         if (R.xp) got.unshift(`+${R.xp} XP`);
-        if (q.r) { st.rep[npc] = now() + N.REPEAT_HOURS * 3600000; st.rc[npc] = (st.rc[npc] || 0) + 1; } else st.story[npc] = (st.story[npc] || 0) + 1;
+        // v0.1.129: bizalom (csak az állandó szereplőknél) és magasabb szinten ajándék
+        let trustTxt = '';
+        {
+            const before = N.trustLevel(st.tr[npc] || 0), k = q.r ? (q.k || 0) : before;
+            if (q.r && (q.d || 0) < 5 && N.TRUST.gift(k) && Math.random() < N.TRUST.gift(k)) {
+                const pool = (N.GIFTS[npc] || []).filter(g => g[2] <= k && itemDatabase[g[0]]);
+                if (pool.length) { const g = pool[Math.floor(Math.random() * pool.length)]; const w = giveItem(p, g[0], g[1], N.NPCS[npc].name, username); got.push(`ajándékba: ${g[1] > 1 ? g[1] + ' ' : ''}${nameOf(g[0])}${w === 'rescue' ? ' (a földön, mert nem fért el)' : ''}`); log('npc_gift', username, { npc, item: g[0], n: g[1] }); }
+            }
+            st.tr[npc] = (st.tr[npc] || 0) + N.TRUST.PER; // a bizalom mindig ugyanannyi (v0.1.129)
+            const after = N.trustLevel(st.tr[npc]);
+            if (after > before) { trustTxt = ` Bizalom: ${N.TRUST.TITLES[after].toLowerCase()} (${after}. szint)! ${N.NPCS[npc].name} ezután nagyobb megbízásokat ad, és többet is fizet értük.`; log('npc_trust', username, { npc, level: after }); }
+            // v0.1.129: Szilvánusz atya áldása a legmagasabb bizalmi szinten (egyszerre egy; a halállal elfogy)
+            if (npc === N.BLESS.npc && after >= N.BLESS.level && !(p.blessing > 0)) { p.blessing = 1; trustTxt += ` ${N.NPCS[npc].name} megáldott: ha meghalsz, a holmid közelebb marad, nem kopik, és senki nem őrzi.`; log('npc_blessing', username, { npc }); }
+        }
+        if (q.r && q.g) { // v0.1.129: napi számláló, rövid szünet a következőig
+            const today = N.dayKey(now()); st.dc = st.dc || {};
+            const dc = st.dc[npc] && st.dc[npc].d === today ? st.dc[npc] : { d: today, n: 0 }; dc.n++; st.dc[npc] = dc;
+            st.rep[npc] = now() + N.DAILY.GAP_MIN * 60000; st.rc[npc] = (st.rc[npc] || 0) + 1;
+        } else if (q.r) { st.rep[npc] = now() + N.TRUST.WAIT_H * 3600000; st.rc[npc] = (st.rc[npc] || 0) + 1; } else st.story[npc] = (st.story[npc] || 0) + 1;
         delete st.a[npc];
         log('npc_done', username, { npc, q: quest.key, r: q.r });
-        return { levels, text: `${N.NPCS[npc].name}: „${quest.done}” Kaptál: ${got.join(', ')}.` };
+        return { levels, text: `${N.NPCS[npc].name}: „${quest.done}” Kaptál: ${got.join(', ')}.${trustTxt}` };
     }
 
     // Lépés kész: tovább a következőre; ha mind kész, állandónál "vissza a megbízóhoz", vándornál azonnal jutalom
@@ -174,6 +204,8 @@ function setup(ctx) {
                 if (!off || !off.ref) return { save: false, error: off && off.lvl ? `Ehhez legalább ${off.lvl}. szint kell.` : 'Most nincs megbízás.' };
                 const quest = N.questOf(d.npc, off.ref);
                 state(p).a[d.npc] = { r: off.ref.r, i: off.ref.i, s: 0, n: 0, t: now(), lat: pr.e.lat, lng: pr.e.lng };
+                if (off.ref.k) state(p).a[d.npc].k = off.ref.k; // v0.1.129: a megbízás mérete rögzül az elvállaláskor
+                if (off.ref.g) { state(p).a[d.npc].g = 1; state(p).a[d.npc].d = off.ref.d || 0; }
                 log('npc_take', username, { npc: d.npc, q: quest.key, r: off.ref.r });
                 return { message: `Új megbízás: ${quest.title}. ${N.stepText(quest.steps[0], nameOf)}.`, npc: d.npc };
             });
@@ -189,9 +221,9 @@ function setup(ctx) {
                 const notes = [];
                 const step = quest.steps[q.s];
                 if (step && step.t === 'bring') {
-                    const miss = Object.entries(step.items).filter(([k, n]) => countItem(p, k) < n);
-                    if (miss.length) return { save: false, error: 'Még hiányzik: ' + miss.map(([k, n]) => `${n - countItem(p, k)} ${nameOf(k)}`).join(', ') + '.' };
-                    Object.entries(step.items).forEach(([k, n]) => removeItem(p, k, n));
+                    const miss = Object.entries(step.items).filter(([k, n]) => cnt(p, k) < n);
+                    if (miss.length) return { save: false, error: 'Még hiányzik: ' + miss.map(([k, n]) => `${n - cnt(p, k)} ${N.anyName(k) || nameOf(k)}`).join(', ') + '.' };
+                    Object.entries(step.items).forEach(([k, n]) => rem(p, k, n));
                     advance(p, username, d.npc, notes, true);
                     if (N.NPCS[d.npc].wander) { const w = wanderers.get(username); if (w && w.w && !st.a[d.npc]) w.w.until = Math.min(w.w.until, now() + 3 * 60000); }
                 } else if (!ready(p, d.npc)) return { save: false, error: 'Ezzel még nem végeztél: ' + N.stepText(step, nameOf) + '.' };
@@ -211,9 +243,10 @@ function setup(ctx) {
                 const st = state(p), q = st.a[d.npc], quest = q && N.questOf(d.npc, q);
                 if (!quest) return { save: false, error: 'Nincs tőle megbízásod.' };
                 delete st.a[d.npc];
-                if (q.r) st.rep[d.npc] = now() + 2 * 3600000; // ismétlődőnél 2 óra múlva kérhetsz újat
+                if (q.r && q.g) { st.rep[d.npc] = now() + 10 * 60000; st.rc[d.npc] = (st.rc[d.npc] || 0) + 1; } // v0.1.129: 10 perc múlva egy MÁSIK megbízást ad
+                else if (q.r) st.rep[d.npc] = now() + 2 * 3600000; // ismétlődőnél 2 óra múlva kérhetsz újat
                 log('npc_drop', username, { npc: d.npc, q: quest.key });
-                return { message: `Feladtad: ${quest.title}.${q.r ? '' : ' Később újra elvállalhatod.'}`, npc: d.npc };
+                return { message: `Feladtad: ${quest.title}.${q.r && q.g ? ' 10 perc múlva valami mást kér tőled.' : q.r ? '' : ' Később újra elvállalhatod.'}`, npc: d.npc };
             });
         }));
 

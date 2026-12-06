@@ -167,7 +167,7 @@ function setup(ctx) {
     }
     const slotPub = (s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, name: name(s.key), icon: (itemDatabase[s.key] || {}).icon || '' });
     const hideLocks = new Map();
-    const locked = (id, fn) => { const prev = hideLocks.get(id) || Promise.resolve(); const run = prev.catch(() => { }).then(fn); hideLocks.set(id, run.finally(() => { if (hideLocks.get(id) === run) hideLocks.delete(id); })); return run; };
+    const locked = (id, fn) => { const prev = hideLocks.get(id) || Promise.resolve(); const run = prev.catch(() => { }).then(fn); hideLocks.set(id, run.finally(() => { if (hideLocks.get(id) === run) hideLocks.delete(id); }).catch(() => { })); return run; };
 
     // ---------- csapdák (v0.1.61) ----------
     const trapPub = (t) => { const def = S.TRAPS[t.kind] || {}; return { id: t._id, kind: t.kind, lat: t.lat, lng: t.lng, ready: now() >= t.t + (def.readyMs || 0), readyAt: t.t + (def.readyMs || 0), uses: t.uses }; };

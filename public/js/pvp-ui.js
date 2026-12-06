@@ -94,6 +94,7 @@ function pvpRefuse() { if (confirm('Nem kegyelmezel? Tovább lőhetsz, de még t
 
 // ---------- zsákok ----------
 function pvpBagIcon(b) {
+    if (b.kind === 'corpse') return L.divIcon({ className: 'custom-icon', html: `<div class="sg-bag-mk corpse${b.guard ? ' guarded' : ''}" title="A hullazsákod"><img src="/images/ui/nav-backpack.svg" alt=""><i>${b.n}</i></div>`, iconSize: [40, 40], iconAnchor: [20, 20] });
     return L.divIcon({ className: 'custom-icon', html: `<div class="sg-bag-mk" title="${vE(b.owner)} zsákja"><img src="/images/ui/nav-backpack.svg" alt=""><i>${b.n}</i></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
 }
 function pvpShowBags(d) {
@@ -117,13 +118,14 @@ function pvpBagRender() {
     if (!g) { m.classList.add('hidden'); return; }
     // v0.1.55: ugyanolyan ablak, mint a Zsákmány (épület átkutatása)
     const left = Math.max(0, Math.ceil((g.until - Date.now()) / 60000));
-    const sub = g.kind === 'hunt' ? 'Itt hagyott vadzsákmány' : g.kind === 'drop' ? `${vE(g.owner)} holmija` : `${vE(g.owner)} zsákja${g.killer ? ` · ${vE(g.killer)} győzte le` : ''}`;
+    const corpse = g.kind === 'corpse', guarded = corpse && g.guard;
+    const sub = corpse ? (g.blessed ? 'A hullazsákod · áldás óvta' : 'A hullazsákod') : g.kind === 'hunt' ? 'Itt hagyott vadzsákmány' : g.kind === 'drop' ? `${vE(g.owner)} holmija` : `${vE(g.owner)} zsákja${g.killer ? ` · ${vE(g.killer)} győzte le` : ''}`;
     const weight = Math.round((player.weight || 0) * 10) / 10;
     const row = (icon, name, info, btn) => `<div class="flex items-center gap-3 p-2 rounded-xl bg-black/30 border border-emerald-800/60">
             <div class="inv-tile shrink-0" style="width:2.75rem">${icon}</div>
             <div class="flex-1 min-w-0"><div class="text-xs font-bold text-white truncate">${name}</div><div class="text-[10px] text-emerald-400/80 truncate">${info}</div></div>
             ${btn}</div>`;
-    const take = (idx, label) => `<button onclick="socket.emit('bag_take',{id:'${vJ(g.id)}',idx:${idx}})" class="shrink-0 bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold">${label || 'Elteszem'}</button>`;
+    const take = (idx, label) => guarded ? '' : `<button onclick="socket.emit('bag_take',{id:'${vJ(g.id)}',idx:${idx}})" class="shrink-0 bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold">${label || 'Elteszem'}</button>`;
     const rows = [];
     if (g.money) rows.push(row(`<img src="/images/money/${SurvivalMoney.noteFor(g.money)}.webp" alt="" style="width:100%;height:100%;object-fit:contain">`, 'Készpénz', ftx(g.money), take(-1)));
     g.items.forEach(it => {
@@ -135,14 +137,15 @@ function pvpBagRender() {
             carcass ? `<div class="flex flex-col gap-1 shrink-0"><button onclick="socket.emit('bag_butcher',{id:'${vJ(g.id)}',idx:${it.idx}})" class="bg-amber-700 hover:bg-amber-600 border border-amber-400/60 text-amber-50 px-3 py-1.5 rounded-lg text-[11px] font-bold">Feldarabolom</button>${take(it.idx)}</div>` : take(it.idx)));
     });
     b.innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
-            <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">🎒 ZSÁKMÁNY</h2><div class="text-[11px] text-emerald-300/80 truncate">${sub}</div></div>
+            <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${corpse ? 'HULLAZSÁK' : '🎒 ZSÁKMÁNY'}</h2><div class="text-[11px] text-emerald-300/80 truncate">${sub}</div></div>
             <button onclick="pvpBagView=null;pvpBagRender()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button>
         </div>
         <div class="text-[10px] text-emerald-400/80 font-mono mb-2">Hely: ${player.usedInv ?? player.inventory.length}/${player.maxInv || 10} · Súly: ${weight}/${player.maxWeight || 30} kg</div>
+        ${guarded ? `<div class="sg-corpse-guard"><img src="/images/enemies/${vE(g.guard.key)}.webp" alt="" onerror="this.style.display='none'"><div><b>${vE(g.guard.name)} őrzi a zsákod</b><small>Ő végzett veled. Élete: ${Math.round(g.guard.hp)} / ${Math.round(g.guard.maxHp)}. Győzd le, és a holmid újra a tiéd.</small></div></div>` : ''}
         <div class="flex flex-col gap-2 overflow-y-auto pr-1">${rows.join('') || '<div class="text-xs text-emerald-400/70">Üres.</div>'}</div>
-        <div class="text-[10px] text-amber-300/80 mt-2 text-center">Még kb. ${left} percig marad itt, de bárki elviheti!</div>
+        <div class="text-[10px] text-amber-300/80 mt-2 text-center">${corpse ? `Még kb. ${left >= 90 ? Math.round(left / 6) / 10 + ' óráig' : left + ' percig'} marad itt. Csak te veheted fel.` : `Még kb. ${left} percig marad itt, de bárki elviheti!`}</div>
         <div class="flex gap-2 mt-3">
-            <button onclick="socket.emit('bag_take',{id:'${vJ(g.id)}',idx:'all'})" class="flex-1 bg-emerald-700 hover:bg-emerald-600 text-white py-2.5 rounded-lg text-xs font-bold">Mindet elteszem</button>
+            ${guarded ? `<button onclick="socket.emit('corpse_fight',{id:'${vJ(g.id)}'});pvpBagView=null;pvpBagRender()" class="flex-1 bg-red-800 hover:bg-red-700 border border-red-500/60 text-white py-2.5 rounded-lg text-xs font-bold">Megküzdök vele</button>` : `<button onclick="socket.emit('bag_take',{id:'${vJ(g.id)}',idx:'all'})" class="flex-1 bg-emerald-700 hover:bg-emerald-600 text-white py-2.5 rounded-lg text-xs font-bold">Mindet elteszem</button>`}
             <button onclick="pvpBagView=null;pvpBagRender()" class="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-200 py-2.5 rounded-lg text-xs font-bold">Otthagyom</button>
         </div>`;
     m.classList.remove('hidden');

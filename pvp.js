@@ -28,7 +28,7 @@ const R = {
 function makeModels() {
     const mongoose = require('mongoose');
     const Mixed = mongoose.Schema.Types.Mixed;
-    const bag = new mongoose.Schema({ _id: String, lat: Number, lng: Number, owner: String, killer: String, kind: String, items: Mixed, money: Number, t: Number, until: Number });
+    const bag = new mongoose.Schema({ _id: String, lat: Number, lng: Number, owner: String, killer: String, kind: String, items: Mixed, money: Number, t: Number, until: Number, guard: Mixed, blessed: Boolean });
     const log = new mongoose.Schema({ _id: String, t: Number, a: String, d: String, result: String, winner: String, rounds: Number, lat: Number, lng: Number, items: Number });
     return {
         BagModel: mongoose.models.SurvivalBag || mongoose.model('SurvivalBag', bag),
@@ -447,13 +447,23 @@ function setup(ctx) {
         p.inventory = []; Object.keys(p.equipment || {}).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {}; p.money = 0;
         f.drop = { items, money, victim, killer };
     }
-    async function makeBag(owner, killer, items, money, pos, kind) {
+    async function makeBag(owner, killer, items, money, pos, kind, opts) {
         if (!items.length && !money) return null;
         const id = 'b' + crypto.randomBytes(5).toString('hex');
-        const b = { _id: id, lat: pos.lat, lng: pos.lng, owner, killer, kind: kind || 'pvp', items, money: money || 0, t: now(), until: now() + R.BAG_MS };
+        const b = { _id: id, lat: pos.lat, lng: pos.lng, owner, killer, kind: kind || 'pvp', items, money: money || 0, t: now(), until: now() + ((opts && opts.ms) || R.BAG_MS) };
+        if (opts && opts.guard) b.guard = opts.guard;
+        if (opts && opts.blessed) b.blessed = true;
         await BagModel.create(b);
+        if (b.kind === 'corpse') { if (activePlayers[owner]) emitTo(owner, 'pvp_bags', await bagsNear(owner)); return b; }
         for (const name in activePlayers) { const e = activePlayers[name]; if (freshPos(e) && haversine(e.lat, e.lng, b.lat, b.lng) <= 300) emitTo(name, 'pvp_bags', await bagsNear(name)); }
         return b;
+    }
+    // v0.1.129: hullazsák – halál után a holmi 0,5–2 km-re kerül, csak a gazdája láthatja és veheti fel; az őr az, aki megölte
+    async function bagGuard(id, hp) {
+        const b = await BagModel.findById(String(id || '')).lean(); if (!b || !b.guard) return;
+        if (hp === null || hp <= 0) await BagModel.updateOne({ _id: b._id }, { $unset: { guard: 1 } });
+        else await BagModel.updateOne({ _id: b._id }, { $set: { 'guard.hp': Math.max(1, Math.round(hp)) } });
+        if (activePlayers[b.owner]) emitTo(b.owner, 'pvp_bags', await bagsNear(b.owner));
     }
 
     // ---------- a harc vége ----------
@@ -510,15 +520,17 @@ function setup(ctx) {
     async function bagsNear(name) {
         const e = activePlayers[name]; if (!freshPos(e)) return { bags: [] };
         const all = (await BagModel.find({}).lean()).filter(b => b.until > now());
-        return { bags: all.filter(b => haversine(e.lat, e.lng, b.lat, b.lng) <= 300).map(b => ({ id: b._id, lat: b.lat, lng: b.lng, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', n: b.items.length + (b.money ? 1 : 0), until: b.until, dist: Math.round(haversine(e.lat, e.lng, b.lat, b.lng)) })) };
+        const vis = (b) => (b.kind === 'corpse' ? b.owner === name : haversine(e.lat, e.lng, b.lat, b.lng) <= 300); // a hullazsákot csak a gazdája látja, bármilyen messze
+        return { bags: all.filter(vis).map(b => ({ id: b._id, lat: b.lat, lng: b.lng, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', n: b.items.length + (b.money ? 1 : 0), until: b.until, dist: Math.round(haversine(e.lat, e.lng, b.lat, b.lng)), guard: b.guard ? { name: b.guard.name, key: b.guard.key, hp: b.guard.hp, maxHp: b.guard.maxHp } : null })) };
     }
     async function bagOpen(name, id) {
         const b = await BagModel.findById(String(id || '')).lean();
         if (!b || b.until <= now()) return { error: 'Ez a zsák már eltűnt.' };
+        if (b.kind === 'corpse' && b.owner !== name) return { error: 'Ez nem a te zsákod.' };
         const e = activePlayers[name]; if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
         const dist = haversine(e.lat, e.lng, b.lat, b.lng);
         if (dist > R.BAG_RANGE) return { error: `Menj közelebb a zsákhoz! (${Math.round(dist)} m)` };
-        return { ok: true, bag: { id: b._id, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', money: b.money || 0, until: b.until, items: b.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, name: (itemDatabase[s.key] || {}).name || s.key, icon: (itemDatabase[s.key] || {}).icon || '📦', img: (itemDatabase[s.key] || {}).img || null })) } };
+        return { ok: true, bag: { id: b._id, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', money: b.money || 0, until: b.until, guard: b.guard || null, blessed: !!b.blessed, items: b.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, name: (itemDatabase[s.key] || {}).name || s.key, icon: (itemDatabase[s.key] || {}).icon || '📦', img: (itemDatabase[s.key] || {}).img || null })) } };
     }
     // tárgy a zsákból a hátizsákba: a romlandó étel lejárata és a hal súlya megmarad (v0.1.55)
     function putSlot(p, s) {
@@ -530,6 +542,7 @@ function setup(ctx) {
         const prev = bagLocks.get(id) || Promise.resolve();
         const run = prev.catch(() => { }).then(async () => {
             const o = await bagOpen(name, id); if (o.error) return o;
+            if (o.bag.guard) return { error: `Előbb le kell győznöd az őrt: ${o.bag.guard.name}.` };
             const b = await BagModel.findById(id).lean();
             const want = idx === 'all' ? b.items.map((_, i) => i) : [Number(idx)];
             const got = [], keep = b.items.slice();
@@ -560,7 +573,7 @@ function setup(ctx) {
             if (got.length || money) Admin.logEvent('pvp_loot', name, { bag: id, owner: b.owner, items: got.length, money });
             return { ok: true, got: got.map(s => `${(itemDatabase[s.key] || {}).name || s.key}${s.count > 1 ? ` ×${s.count}` : ''}`), money, full, empty: !left.length && !leftMoney };
         });
-        bagLocks.set(id, run.finally(() => { if (bagLocks.get(id) === run) bagLocks.delete(id); }));
+        bagLocks.set(id, run.finally(() => { if (bagLocks.get(id) === run) bagLocks.delete(id); }).catch(() => { })); // a hiba a hívóhoz megy, itt ne döntse le a szervert
         return run;
     }
     // tetem feldarabolása a földön (v0.1.55): a tetem helyére a hús, a bőr, a csont (és talán trófea) kerül a zsákba
@@ -568,6 +581,7 @@ function setup(ctx) {
         const prev = bagLocks.get(id) || Promise.resolve();
         const run = prev.catch(() => { }).then(async () => {
             const o = await bagOpen(name, id); if (o.error) return o;
+            if (o.bag.guard) return { error: `Előbb le kell győznöd az őrt: ${o.bag.guard.name}.` };
             const b = await BagModel.findById(id).lean();
             const s = b.items[idx];
             if (!s || !ctx.butcher) return { error: 'Ez már nincs a zsákban.' };
@@ -581,7 +595,7 @@ function setup(ctx) {
             await BagModel.updateOne({ _id: id }, { $set: { items } });
             return { ok: true, got: parts.map(x => `${x.count > 1 ? x.count + ' ' : ''}${(itemDatabase[x.key] || {}).name || x.key}`), trophy: !!r.result.trophy, note: r.result.wearNote || '' };
         });
-        bagLocks.set(id, run.finally(() => { if (bagLocks.get(id) === run) bagLocks.delete(id); }));
+        bagLocks.set(id, run.finally(() => { if (bagLocks.get(id) === run) bagLocks.delete(id); }).catch(() => { })); // a hiba a hívóhoz megy, itt ne döntse le a szervert
         return run;
     }
     if (!process.env.SG_NO_TIMERS) setInterval(() => { BagModel.find({}).lean().then(all => all.filter(b => b.until <= now()).forEach(b => BagModel.deleteOne({ _id: b._id }).catch(() => { }))).catch(() => { }); }, 5 * 60000);
@@ -653,7 +667,7 @@ function setup(ctx) {
         return { message: `PvP beállítások mentve (${settings.enabled ? 'bekapcsolva' : 'KIKAPCSOLVA'}, ${settings.safeZones.length} biztonságos zóna${settings.squares.on ? `, főterek ${settings.squares.r} m-es körben védettek` : ', főterek NEM védettek'}).` };
     }
 
-    return { attach, start, act, pickDone, dropBag: (owner, money, pos, items, kind) => makeBag(owner, null, items || [], money, pos, kind || 'drop'), bagTake, bagOpen, bagsNear, inFight: (n) => fightOf.has(n), banditUntil, adminState, adminSave, R, _fights: fights, settings: () => settings };
+    return { attach, start, act, pickDone, dropBag: (owner, money, pos, items, kind) => makeBag(owner, null, items || [], money, pos, kind || 'drop'), corpseBag: (owner, items, money, pos, opts) => makeBag(owner, null, items, money, pos, 'corpse', opts), bagGuard, bagTake, bagOpen, bagsNear, inFight: (n) => fightOf.has(n), banditUntil, adminState, adminSave, R, _fights: fights, settings: () => settings };
 }
 
 module.exports = { setup, R };

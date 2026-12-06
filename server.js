@@ -209,6 +209,8 @@ const userSchema = new mongoose.Schema({
         intel: { type: mongoose.Schema.Types.Mixed, default: null },      // hírszerző tippje: { buildingId, name, lat, lng, until }
         insuredUntil: { type: Number, default: 0 },                       // biztosítás eddig
         insuredKeep: { type: mongoose.Schema.Types.Mixed, default: null },// a biztosítás által megtartott tárgy (újrakezdéskor visszajár)       // bankszéf: { slots, items } – halál után is megmarad (v0.1.57)                        // ennyi pénz van a pénztárcában (egységben, v0.1.53)
+        blessing: { type: Number, default: 0 },                            // v0.1.129: Szilvánusz atya áldása (a 10. bizalmi szinten; a halállal elfogy)
+        deathInfo: { type: mongoose.Schema.Types.Mixed, default: null },  // v0.1.129: ki ölt meg (a hullazsák őre) és hol
         traderDay: { type: mongoose.Schema.Types.Mixed, default: null },  // kereskedő: { day, sold } a napi felvásárlási kerethez (v0.1.53)
         dangerUntil: { type: mongoose.Schema.Types.Mixed, default: {} },  // személyes zárak menekülés után: { épület-azonosító: lejárat }
         stats: { type: mongoose.Schema.Types.Mixed, default: {} },        // életre szóló statisztika (a halál után is megmarad; v0.1.10)
@@ -258,6 +260,8 @@ function newPlayerData(earlyKit) {
         wearVersion: WEAR_VERSION,
         lastSeen: null,
         dead: false,
+        blessing: 0,
+        deathInfo: null,
         combat: null,
         dangerUntil: {}
     };
@@ -705,6 +709,8 @@ function normalizePlayerFields(p, equipment, inventory) {
         gunmods: SurvivalGunsmith.normalize(p.gunmods),
         intel: p.intel && typeof p.intel === 'object' && num(p.intel.until, 0) > Date.now() ? p.intel : null,
         insuredKeep: p.insuredKeep && typeof p.insuredKeep === 'object' && itemDatabase[p.insuredKeep.key] ? p.insuredKeep : null,
+        blessing: num(p.blessing, 0) > 0 ? 1 : 0,
+        deathInfo: p.deathInfo && typeof p.deathInfo === 'object' ? p.deathInfo : null,
         safe: { slots: clamp(Math.floor(num(p.safe && p.safe.slots, 0)), 0, 20), items: normalizeItemList(p.safe && p.safe.items) },
         traderDay: p.traderDay && typeof p.traderDay === 'object' ? { day: String(p.traderDay.day || ''), sold: Math.max(0, num(p.traderDay.sold, 0)), bought: p.traderDay.bought && typeof p.traderDay.bought === 'object' ? p.traderDay.bought : {} } : null,
         lifeStartedAt: (p.lifeStartedAt === null || p.lifeStartedAt === undefined) ? null : num(p.lifeStartedAt, null)
@@ -807,6 +813,11 @@ function finalizePlayer(p) {
             if (p.lifeStartedAt) p.stats.longestLifeMs = Math.max(p.stats.longestLifeMs, Date.now() - p.lifeStartedAt);
         }
         if (!p.dead && servicesHooks) servicesHooks.insuranceOnDeath(p); // biztosítás: a legértékesebb felvett tárgy megmarad (v0.1.60)
+        if (!p.dead) { // v0.1.129: ki ölt meg – ő őrzi majd a hullazsákot (éhhalálnál nincs őr)
+            const c = p.combat, en = c && c.enemy;
+            p.deathInfo = { at: Date.now(), pos: (c && c.deathPos) || null,
+                enemy: en && en.key && Combat.ENEMIES[en.key] ? { key: en.key, name: en.name, avatar: en.avatar, lvl: en.lvl, hp: Math.max(1, Math.round(num(en.hp, 1))), maxHp: Math.max(1, Math.round(num(en.maxHp, 1))), dmg: Math.round(num(c.baseDmg, en.dmg)) } : null };
+        }
         p.dead = true; p.combat = null;
     }
     return stats;
@@ -823,6 +834,8 @@ function publicPlayerData(p) {
 // így nem írhatják felül egymás eredményét, és a gyors dupla kattintás sem duplikál tárgyat.
 // fn(p) a friss adatokon dolgozik; ha { save: false }-t ad vissza, semmi nem mentődik.
 // Visszatérés: { p, result } (vagy null, ha nincs ilyen játékos).
+// v0.1.129: egy elfelejtett hibakezelés ne állítsa le az egész szervert (502 mindenkinek) – naplózzuk és megy tovább
+process.on('unhandledRejection', (err) => { console.error('Kezeletlen hiba (unhandledRejection):', err && err.stack || err); try { if (adminHooks && adminHooks.logError) adminHooks.logError('unhandled', String(err && err.message || err)); } catch (e) { /* */ } });
 const playerQueues = new Map();
 // v0.1.119: válaszidő-mérés (admin → Szerver): az utolsó 300 mérés fajtánként
 const perfLog = { load: [], save: [], wait: [], total: [], size: [], tap: [], lag: [], phone: [], phoneMax: [] };
@@ -2034,6 +2047,7 @@ async function bpDistrictsLoad() {
         console.log(`🎄 Budapesti kerületi fák betöltve: ${districts.length} kerület`);
     } catch (e) {
         bpSplit = (await TreeModel.countDocuments({ place: 'district' }).catch(() => 0)) >= 20; // a korábban betöltöttek megmaradnak
+        if (bpSplit) return; // v0.1.129: a kerületi fák már megvannak az adatbázisban, nincs mit újrapróbálni (és ne kerüljön a hibák közé)
         console.error('Kerületi fák betöltése sikertelen (később újra):', e.message, e.message === 'OSM_UNAVAILABLE' ? '(' + overpassLastFail + ')' : '');
         bpTries = (bpTries || 0) + 1;
         setTimeout(bpDistrictsLoad, bpTries < 4 ? 15 * 60000 : 3600000); // v0.1.127: az első pár próbálkozás 15 percenként
@@ -2041,7 +2055,7 @@ async function bpDistrictsLoad() {
 }
 mongoose.connection.once('open', async () => {
     bpSplit = (await TreeModel.countDocuments({ place: 'district' }).catch(() => 0)) >= 20;
-    setTimeout(bpDistrictsLoad, 20000);
+    if (!bpSplit) setTimeout(bpDistrictsLoad, 20000); // v0.1.129: ha egyszer már betöltődtek, újraindításkor nem kérdezzük le újra (a kerülethatárok nem változnak)
 });
 // PvP: a település főtere (a karácsonyfa helye, OSM place pont) r méteren belül? – biztonságos zóna (v0.1.26.3)
 async function pvpSquareAt(pos, r) {
@@ -2177,6 +2191,55 @@ function createRoamCombat(p, r, night) {
     return { buildingId: 'roam:' + r.id, buildingName: 'az utcán', buildingType: 'Utca', roam: true, roamId: r.id,
         enemy: { key: r.key, name: sc.name, avatar: base.avatar, lvl: sc.lvl, hp: sc.hp, maxHp: sc.hp, dmg: sc.dmg, rank: sc.rank || undefined },
         round: 1, startedAt: Date.now() };
+}
+// ===== HULLAZSÁK (v0.1.129) =====
+// Halál után a holmid (viselt és hátizsák) egy zsákba kerül 1–2 km-re (áldással 0,5–1 km), 5 óráig csak te veheted fel.
+// A viselt tárgyak kopnak: 20% + 60% × (a gyilkosod maradék élete / max élete); éhhalálnál fix 30%; áldással semmi.
+// A zsákot az az ellenfél őrzi, amelyik megölt (áldással nincs őr).
+const CORPSE = { MS: 5 * 3600000, MIN: 1000, MAX: 2000, BLESS_MIN: 500, BLESS_MAX: 1000, WEAR_BASE: 0.2, WEAR_ENEMY: 0.6, WEAR_NO_ENEMY: 0.3, GUARD_DMG_MIN: 0.35, BIG_BUILDING_M: 60 };
+const DIRS_TO = ['északra', 'északkeletre', 'keletre', 'délkeletre', 'délre', 'délnyugatra', 'nyugatra', 'északnyugatra'];
+function dirTo(from, to) {
+    const y = to.lng - from.lng, x = (to.lat - from.lat) / Math.cos(from.lat * Math.PI / 180);
+    const deg = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    return DIRS_TO[Math.round(deg / 45) % 8];
+}
+// gyalog elérhető hely: egy (nem túl nagy) épület mellé, a kívánt távolságban; ha a környék nem tölthető be, a sima pont
+async function corpseSpot(pos, min, max) {
+    let fallback = null;
+    for (let t = 0; t < 3; t++) {
+        const ang = Math.random() * 2 * Math.PI, d = min + Math.random() * (max - min);
+        const [lat, lng] = offsetPoint(pos.lat, pos.lng, d, ang);
+        if (!fallback) fallback = { lat, lng };
+        try {
+            const r = await Promise.race([getCells(SurvivalBuildings.cellsAround(lat, lng, 1)), new Promise(res => setTimeout(() => res(null), 6000))]);
+            if (!r || !r.cells) continue;
+            let best = null, bd = Infinity;
+            r.cells.forEach(list => (list || []).forEach(b => {
+                if (!b || typeof b.lat !== 'number' || b.type === 'Partnerhely') return;
+                if (b.bounds && distanceMeters({ lat: b.bounds.minlat, lng: b.bounds.minlon }, { lat: b.bounds.maxlat, lng: b.bounds.maxlon }) > CORPSE.BIG_BUILDING_M) return;
+                const dd = distanceMeters(pos, b); if (dd < min * 0.9 || dd > max * 1.1) return;
+                if (partnerHooks && partnerHooks.zoneAt && partnerHooks.zoneAt(b)) return;
+                const k = distanceMeters({ lat, lng }, b); if (k < bd) { bd = k; best = b; }
+            }));
+            if (best) return { lat: best.lat, lng: best.lng };
+        } catch (e) { /* a következő irányt próbáljuk */ }
+    }
+    return fallback;
+}
+// a halott karakter teljes holmija (a pvp.js dropAll mintájára); a viselt tárgyak kopásával
+function corpseItems(p, wear) {
+    const items = [];
+    (p.inventory || []).forEach(s => items.push({ key: s.key, count: s.count, ...(s.dur !== undefined ? { dur: s.dur } : {}), ...(s.exp ? { exp: s.exp } : {}), ...(s.kg ? { kg: s.kg } : {}) }));
+    Object.entries(p.equipment || {}).forEach(([slot, key]) => {
+        if (!key || !itemDatabase[key]) return;
+        let dur = p.equipmentDur && p.equipmentDur[slot];
+        const max = Number(itemDatabase[key].durability) || 0;
+        if (max && wear > 0) dur = Math.max(0, Math.floor(num(dur, max) * (1 - wear)));
+        items.push({ key, count: 1, ...(dur !== undefined && dur !== null ? { dur } : {}) });
+    });
+    SurvivalGunsmith.allAttachments(p).forEach(key => { if (itemDatabase[key]) items.push({ key, count: 1 }); });
+    SurvivalStats.beltList(p).forEach(s => { if (itemDatabase[s.key]) items.push({ key: s.key, count: 1, ...(s.dur !== undefined ? { dur: s.dur } : {}) }); });
+    return items.filter(s => itemDatabase[s.key] && s.count > 0);
 }
 const herbSpots = new Map(); // játékos -> { list: [{ id, kind, lat, lng, expiresAt }], next } (v0.1.93)
 let herbSeq = 0;
@@ -4003,6 +4066,7 @@ io.on('connection', (socket) => {
         if (data.action === 'attack' && data.slot !== undefined && !Combat.WEAPON_SLOTS.includes(data.slot)) return;
         let release = null;
         let cacheNotice = null; // győzelem után: a térképen 📦 jelzi az otthagyható zsákmányt
+        let guardSet = null;    // v0.1.129: a hullazsák őrének új élete (null: legyőzve)
 
         withPlayer(username, aliveOnly(async (p) => {
             const combat = p.combat;
@@ -4048,6 +4112,38 @@ io.on('connection', (socket) => {
             if (step.outcome) Admin.logEvent('fight', username, { e: combat.enemy && combat.enemy.key, o: step.outcome, dmg: Math.round(combat.dmgTaken), r: combat.round || 0, lvl: p.level, hunt: !!combat.hunt, bt: combat.buildingType || null });
             const building = { id: combat.buildingId, name: combat.buildingName, type: combat.buildingType };
 
+            if (combat.guard && step.outcome) { // v0.1.129: a hullazsákot őrző ellenfél
+                const ePos = activePlayers[username];
+                if (step.outcome === 'won') {
+                    p.combat = null;
+                    bumpStat(p, 'combatsWon'); bumpStat(p, 'killsTotal');
+                    questEvent(p, username, 'win', { enemy: combat.enemy.key }, qFlags());
+                    p.stats.kills[combat.enemy.key] = (p.stats.kills[combat.enemy.key] || 0) + 1;
+                    addFatigue(p, config.FATIGUE_COMBAT);
+                    const reward = Combat.rewards(combat);
+                    p.money += reward.money;
+                    const levels = grantXp(p, reward.xp);
+                    guardSet = { id: combat.guard, hp: null };
+                    Admin.logEvent('corpse_guard', username, { e: combat.enemy.key, o: 'won' });
+                    Object.assign(payload, { items: [], xp: reward.xp, money: reward.money, buildingName: 'a hullazsákodnál', cache: null, roam: true, corpse: combat.guard });
+                    return { leveledUp: levels > 0, message: `Legyőzted: ${combat.enemy.name}! +${reward.xp} XP, +${ftx(reward.money)}. A hullazsákod most már szabad, vedd fel a holmidat!`, payload };
+                }
+                if (step.outcome === 'fled') {
+                    p.combat = null;
+                    addFatigue(p, config.FATIGUE_COMBAT);
+                    guardSet = { id: combat.guard, hp: combat.enemy.hp };
+                    return { message: `Elmenekültél. ${combat.enemy.name} ott maradt a zsákodnál (élete: ${Math.round(combat.enemy.hp)}/${combat.enemy.maxHp}).`, payload };
+                }
+                if (step.outcome === 'lost') {
+                    guardSet = { id: combat.guard, hp: combat.enemy.hp };
+                    if (ePos && ePos.lat !== null && ePos.lat !== undefined) combat.deathPos = { lat: ePos.lat, lng: ePos.lng };
+                    return { message: `${combat.enemy.name} legyőzött. Meghaltál a Zónában. A régi zsákod a helyén marad, amíg le nem jár.`, payload };
+                }
+            }
+            if (step.outcome === 'lost') { // v0.1.129: hol estél el (a hullazsák ettől 0,5–2 km-re kerül)
+                const ePos = activePlayers[username];
+                if (ePos && ePos.lat !== null && ePos.lat !== undefined) combat.deathPos = { lat: ePos.lat, lng: ePos.lng };
+            }
             if (step.outcome === 'won' && combat.hunt) { // vadászat: a tetem a hátizsákba (v0.1.42)
                 p.combat = null;
                 bumpStat(p, 'combatsWon');
@@ -4170,6 +4266,7 @@ io.on('connection', (socket) => {
             return { payload };
         })).then(async (r) => {
             reply('combat_result')(r);
+            if (guardSet && pvpHooks && pvpHooks.bagGuard) await pvpHooks.bagGuard(guardSet.id, guardSet.hp).catch(() => { });
             if (cacheNotice) io.emit('building_looted_update', { id: cacheNotice.id, looted: true, lockedUntil: cacheNotice.lockedUntil, cacheUntil: cacheNotice.cacheUntil });
             if (release && await releaseBuildingLock(release.id, username, release.lockedUntil)) {
                 io.emit('building_looted_update', { id: release.id, looted: false, lockedUntil: 0 });
@@ -4681,9 +4778,9 @@ io.on('connection', (socket) => {
         const t = id && await TreeModel.findById(id).lean();
         if (treeOk(t)) socket.emit('tree_info', treePublic(t, username));
     });
-    socket.on('tree_top', async () => {
+    socket.on('tree_top', async (d) => {
         const all = (await TreeModel.find({ points: { $gt: 0 }, place: { $in: SurvivalWinter.TREE_TYPES } }).lean()).filter(treeOk);
-        socket.emit('tree_top', all.sort((a, b) => b.points - a.points).slice(0, 10).map(t => ({ id: t._id, name: t.name, points: t.points, hung: t.hung || 0, stage: SurvivalWinter.stageOf(t.points, t.place) })));
+        socket.emit(d && d.lb ? 'tree_top_lb' : 'tree_top', all.sort((a, b) => b.points - a.points).slice(0, 10).map(t => ({ id: t._id, name: t.name, points: t.points, hung: t.hung || 0, stage: SurvivalWinter.stageOf(t.points, t.place) })));
     });
 
     // Díszek felakasztása: a fa 60 m-es körzetében; pontot ad a fának, pörgetést neked
@@ -4829,6 +4926,26 @@ io.on('connection', (socket) => {
             Admin.logEvent('roam', username, { e: r.key });
             return { message: `Rátámadtál: ${p.combat.enemy.name}!`, payload: { started: true, id } };
         })).then(reply('roamer_result')).catch(logError('Hiba a kóborló megtámadásakor:'));
+    });
+    // ===== HULLAZSÁK ŐRE (v0.1.129): aki megölt, ott vár a zsákodnál – annyi élettel, amennyi a harc végén maradt neki =====
+    socket.on('corpse_fight', async (data) => {
+        const id = data && typeof data.id === 'string' ? data.id : '';
+        const fail = (message) => socket.emit('roamer_result', { success: false, message });
+        if (!pvpHooks || !pvpHooks.bagOpen) return;
+        let o; try { o = await pvpHooks.bagOpen(username, id); } catch (e) { return fail('Hiba történt.'); }
+        if (o.error) return fail(o.error);
+        const g = o.bag.guard;
+        if (!g || o.bag.kind !== 'corpse') return fail('Ezt a zsákot már senki nem őrzi.');
+        withPlayer(username, freeOnly((p) => {
+            // a sebzése az új (gyengébb) karakteredhez igazodik, az élete nem
+            const threat = Combat.threatOf(p, itemDatabase);
+            const f = Math.max(CORPSE.GUARD_DMG_MIN, Math.min(1, threat / Math.max(1, num(g.lvl, 1))));
+            p.combat = { buildingId: 'corpse:' + id, buildingName: 'a hullazsákodnál', buildingType: 'Hulla', guard: id, baseDmg: g.dmg,
+                enemy: { key: g.key, name: g.name, avatar: g.avatar, lvl: g.lvl, hp: g.hp, maxHp: g.maxHp, dmg: Math.max(1, Math.round(num(g.dmg, 1) * f)) },
+                round: 1, startedAt: Date.now() };
+            Admin.logEvent('corpse_guard', username, { e: g.key, o: 'start', hp: g.hp });
+            return { message: `Rátámadtál a zsákodat őrző ellenfélre: ${g.name}!`, payload: { started: true } };
+        })).then(reply('roamer_result')).catch(logError('Hiba a hullazsák őrénél:'));
     });
     // ===== GYŰJTÉS (v0.1.93): növényfoltok a térképen, csak neked =====
     socket.on('herbs_near', async () => {
@@ -5537,8 +5654,12 @@ io.on('connection', (socket) => {
             const keepNewyear = p.newyear;       // a szilveszteri csomag halál után nem jár újra
             const keepBank = Math.max(0, Math.floor(num(p.bank, 0))); // a bankban tartott pénz megmarad (v0.1.53)
             const deadAt = activePlayers[username];
-            const cash = { money: Math.max(0, Math.floor(num(p.money, 0))), pos: deadAt && deadAt.lat !== null && deadAt.lat !== undefined ? { lat: deadAt.lat, lng: deadAt.lng } : null };
-            if (!cash.pos) cash.money = 0;
+            // v0.1.129: a holmi hullazsákba kerül 1–2 km-re (áldással 0,5–1 km, kopás és őr nélkül)
+            const di = p.deathInfo || {}, blessed = num(p.blessing, 0) > 0, enemy = !blessed && di.enemy && Combat.ENEMIES[di.enemy.key] ? di.enemy : null;
+            const wear = blessed ? 0 : enemy ? CORPSE.WEAR_BASE + CORPSE.WEAR_ENEMY * Math.min(1, num(enemy.hp, 0) / Math.max(1, num(enemy.maxHp, 1))) : CORPSE.WEAR_NO_ENEMY;
+            const herePos = deadAt && deadAt.lat !== null && deadAt.lat !== undefined ? { lat: deadAt.lat, lng: deadAt.lng } : null;
+            const cash = { money: Math.max(0, Math.floor(num(p.money, 0))), pos: (di.pos && typeof di.pos.lat === 'number') ? di.pos : herePos, items: corpseItems(p, wear), blessed, enemy, wear };
+            if (!cash.pos) { cash.money = 0; cash.items = []; }
             const keepTraderDay = p.traderDay || null;
             const keepSafe = p.safe || null; // a bankszéf tartalma megmarad (v0.1.57)
             const keepCollections = p.collections || null; // a gyűjtőlapok megmaradnak (v0.1.75)
@@ -5553,8 +5674,20 @@ io.on('connection', (socket) => {
         }).then(async (r) => {
             // a zsebben lévő készpénz zsákban marad ott, ahol elestél (v0.1.53)
             const res = r && r.result;
-            if (res && res._cash && res._cash.money > 0 && pvpHooks && pvpHooks.dropBag) {
-                try { await pvpHooks.dropBag(username, res._cash.money, res._cash.pos); } catch (e) { console.error('Készpénz-zsák hiba:', e.message); }
+            const c = res && res._cash;
+            if (c && (c.money > 0 || c.items.length) && pvpHooks && pvpHooks.corpseBag) {
+                try {
+                    const spot = await corpseSpot(c.pos, c.blessed ? CORPSE.BLESS_MIN : CORPSE.MIN, c.blessed ? CORPSE.BLESS_MAX : CORPSE.MAX);
+                    const guard = c.enemy ? { key: c.enemy.key, name: c.enemy.name, avatar: c.enemy.avatar, lvl: c.enemy.lvl, hp: c.enemy.hp, maxHp: c.enemy.maxHp, dmg: c.enemy.dmg } : null;
+                    const b = spot && await pvpHooks.corpseBag(username, c.items, c.money, spot, { ms: CORPSE.MS, guard, blessed: c.blessed });
+                    if (b) {
+                        const dist = distanceMeters(c.pos, spot), km = (Math.round(dist / 100) / 10).toLocaleString('hu-HU');
+                        res.message += ` A holmid egy hullazsákban van, kb. ${km} km-re ${dirTo(c.pos, spot)} attól a helytől, ahol elestél. 5 órád van felvenni (a térképen jelölve).`
+                            + (c.blessed ? ' Szilvánusz atya áldása megóvta: semmi nem kopott, és senki nem őrzi.' : guard ? ` Vigyázz: ${guard.name} őrzi, aki végzett veled. A viselt cuccaid megkoptak.` : ' A viselt cuccaid megkoptak.');
+                        res.payload = Object.assign(res.payload || {}, { corpse: { id: b._id, lat: spot.lat, lng: spot.lng } });
+                        Admin.logEvent('corpse_bag', username, { items: c.items.length, money: c.money, blessed: c.blessed, guard: guard ? guard.key : null, wear: Math.round(c.wear * 100), dist: Math.round(dist) });
+                    }
+                } catch (e) { console.error('Hullazsák hiba:', e.message); }
             }
             if (res) delete res._cash;
             return r;
