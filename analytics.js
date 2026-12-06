@@ -7,8 +7,7 @@ const Quests = require('./public/js/quests');
 
 const DAY = 86400000;
 const TZ = 'Europe/Budapest';
-const dayKey = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: TZ });
-const hourOf = (ms) => Number(new Date(ms).toLocaleString('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false })) % 24;
+const { dayKey, hourOf } = require('./tz'); // v0.1.126: gyorsítótárazott
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const pct = (a, b) => (b ? Math.round(a / b * 1000) / 10 : 0);
 const median = (arr) => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };

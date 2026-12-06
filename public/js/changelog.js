@@ -2,7 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
-        { v: '0.1.125', date: '2026-12-07', title: 'Barkácsolás: körbebarkácsolás ellen', items: [
+        { v: '0.1.126', date: '2026-12-06', title: 'Gyorsabb szerver', items: [
+            'Megtaláltuk és kijavítottuk, ami miatt a szerver időnként több másodpercre megakadt: ilyenkor a kutatás, a csere és minden gomb csak késve reagált. Az adatbázis is a saját szerverünkre költözött, így a játék most jóval gyorsabban válaszol.'
+        ] },
+        { v: '0.1.125', date: '2026-12-06', title: 'Barkácsolás: körbebarkácsolás ellen', items: [
             'A Bőkezű kéz, a Feltaláló és a Takarékos képesség már nem működik szétszedésnél, és azoknál a tárgyaknál sem, amelyeket össze lehet rakni és szét lehet szedni (pl. fegyver és alkatrészei, ruha és rongy). Így ezekkel nem lehet a semmiből anyagot termelni. A többi barkácsolásnál (étel, gyógyszer, lőszer, eszközök) minden ugyanúgy működik.'
         ] },
         { v: '0.1.123', date: '2026-12-06', title: 'Hiányzó épületek javítása', items: [

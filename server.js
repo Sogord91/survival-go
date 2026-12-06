@@ -1990,7 +1990,7 @@ async function bpDistrictsLoad() {
     try {
         // v0.1.124: egyszerűbb, könnyű lekérdezés (a területenkénti foreach/map_to_area a térképszervereken időtúllépésbe futott):
         // a kerületek középpontja + az összes városháza Budapesten; a hivatal a nevében lévő kerületszám, vagy a legközelebbi kerület szerint kerül a helyére
-        const json = await overpassQuery(`[out:json][timeout:60];rel[boundary=administrative][admin_level=9][name~"kerület"](47.30,18.90,47.65,19.35);out center tags;nwr[amenity=townhall](47.34,18.92,47.62,19.34);out center tags;`, 70000);
+        const json = await overpassQuery(`[out:json][timeout:40];rel[boundary=administrative][admin_level=9](47.33,18.92,47.62,19.34);out center tags;nwr[amenity=townhall](47.34,18.92,47.62,19.34);out center tags;`, 45000); // v0.1.126: névszűrő (regex) nélkül, a kerületszámot a kód olvassa ki a névből
         const els = (json && json.elements) || [];
         const districts = [], halls = [];
         const ll = (el) => ({ lat: el.lat !== undefined ? el.lat : el.center && el.center.lat, lng: el.lon !== undefined ? el.lon : el.center && el.center.lon });
@@ -2032,7 +2032,7 @@ async function bpDistrictsLoad() {
         console.log(`🎄 Budapesti kerületi fák betöltve: ${districts.length} kerület`);
     } catch (e) {
         bpSplit = (await TreeModel.countDocuments({ place: 'district' }).catch(() => 0)) >= 20; // a korábban betöltöttek megmaradnak
-        console.error('Kerületi fák betöltése sikertelen (egy óra múlva újra):', e.message);
+        console.error('Kerületi fák betöltése sikertelen (egy óra múlva újra):', e.message, e.message === 'OSM_UNAVAILABLE' ? '(' + overpassLastFail + ')' : '');
         setTimeout(bpDistrictsLoad, 3600000);
     }
 }
@@ -2200,8 +2200,11 @@ function rememberBuilding(building) {
 
 // Egy Overpass lekérdezés a tartalék szerverekkel. Ha egy szerver nem válaszol OVERPASS_TIMEOUT_MS alatt,
 // hibát ad, vagy félbeszakadt választ küld ("remark": időtúllépés, memória), a következőt kérdezzük.
+let overpassLastFail = ''; // v0.1.126: miért nem sikerült utoljára (a hibanaplóhoz)
 async function overpassQuery(query, timeoutMs) {
+    const fails = [];
     for (const url of config.OVERPASS_URLS) {
+        const host = url.replace(/^https?:\/\/([^/]+).*$/, '$1');
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs || config.OVERPASS_TIMEOUT_MS);
         try {
@@ -2211,17 +2214,19 @@ async function overpassQuery(query, timeoutMs) {
                 body: 'data=' + encodeURIComponent(query),
                 signal: controller.signal
             });
-            if (!res.ok) continue;
+            if (!res.ok) { fails.push(`${host} ${res.status}`); continue; }
             const json = await res.json();
-            if (!json || !Array.isArray(json.elements)) continue;
-            if (typeof json.remark === 'string' && /error|timed out|out of memory/i.test(json.remark)) continue;
+            if (!json || !Array.isArray(json.elements)) { fails.push(`${host} rossz válasz`); continue; }
+            if (typeof json.remark === 'string' && /error|timed out|out of memory/i.test(json.remark)) { fails.push(`${host} ${json.remark.slice(0, 60)}`); continue; }
             return json;
         } catch (err) {
             // hálózati hiba / időtúllépés / hibás válasz: jöhet a következő szerver
+            fails.push(`${host} ${err && err.name === 'AbortError' ? 'időtúllépés' : (err && err.message || 'hiba').slice(0, 40)}`);
         } finally {
             clearTimeout(timer);
         }
     }
+    overpassLastFail = fails.join('; ');
     throw osmError('OSM_UNAVAILABLE');
 }
 

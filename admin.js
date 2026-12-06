@@ -12,8 +12,7 @@ const Roles = require('./public/js/roles');
 
 const DAY = 86400000;
 const TZ = 'Europe/Budapest';
-const dayKey = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: TZ });
-const hourOf = (ms) => Number(new Date(ms).toLocaleString('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false })) % 24;
+const { dayKey, hourOf } = require('./tz'); // v0.1.126: gyorsítótárazott (a régi minden hívásnál új formázót épített, ettől akadt a szerver)
 const localTime = (ms) => ms ? new Date(ms).toLocaleString('sv-SE', { timeZone: TZ }).slice(0, 16) : '';
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
@@ -228,7 +227,7 @@ function setup(c) {
     let overviewCache = null;
     if (process.env.SG_TEST) global.__buildOverview = () => buildOverview();
     route('get', '/api/admin/overview', async (req, res) => {
-        if (overviewCache && Date.now() - overviewCache.t < 8000) return res.json(redact(overviewCache.data, req.role));
+        if (overviewCache && Date.now() - overviewCache.t < 25000) return res.json(redact(overviewCache.data, req.role));
         const data = await buildOverview();
         overviewCache = { t: Date.now(), data };
         res.json(redact(data, req.role));

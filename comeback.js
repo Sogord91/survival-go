@@ -37,7 +37,7 @@ function pushText(days) {
 function setup(ctx) {
     const { PlayerModel, push, logEvent, noTimers } = ctx;
     const hm = (now) => { const s = new Date(now).toLocaleTimeString('en-GB', { timeZone: TZ, hour12: false }); return { h: Number(s.slice(0, 2)), m: Number(s.slice(3, 5)) }; };
-    const dayKey = (now) => new Date(now).toLocaleDateString('sv-SE', { timeZone: TZ });
+    const dayKey = require('./tz').dayKey; // v0.1.126
     let lastRun = '';
     // a régóta nem látott játékosok értesítése (naponta egyszer, fél hatkor)
     async function run(force, nowArg) {
