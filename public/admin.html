@@ -531,6 +531,11 @@ body.embed header h1 { font-size: 15px; }
       <div class="card"><h3>Mentés</h3><div id="srv-backup"></div><div style="margin-top:8px"><button class="btn" id="btn-backup" onclick="backupNow()">MENTÉS MOST</button></div></div>
       <div class="card"><h3>Legutóbbi szerverhibák</h3><div id="srv-err"></div></div>
     </div>
+    <div class="card" style="margin-top:12px"><h3>Teljesítmény-vizsgálat</h3>
+      <p class="muted" style="margin:4px 0 8px">20 másodpercig figyeli, mivel foglalkozik a szerver, és kilistázza, mi viszi a legtöbb időt. Akkor futtasd, amikor játékosok is bent vannak (a játékot nem zavarja).</p>
+      <button class="btn" id="btn-prof" onclick="runProfile()">VIZSGÁLAT INDÍTÁSA</button>
+      <div id="prof-out" style="margin-top:8px"></div>
+    </div>
     <div class="card" style="margin-top:12px"><h3>Térképadatok egy helyen</h3>
       <p class="muted" style="margin:4px 0 8px">Ha egy játékosnál nem jelennek meg az épületek. Google Térképen nyomj hosszan a helyre, és másold be a koordinátát (pl. 47.6852, 19.2834).</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
@@ -1238,6 +1243,14 @@ async function chatDel(m) {
   if (!confirm(`Törlöd ezt az üzenetet?${m.from === 'player' ? ' (A játékos üzenete.)' : ' A játékosnál is eltűnik.'}\n\n${m.text.slice(0, 200)}`)) { chatBusy = false; return; }
   try { const d = await api(`/api/admin/support/${encodeURIComponent(chatUser)}/${m._id}/delete`, { method: 'POST' }); toast(d.message); } catch (e) { }
   chatBusy = false; $('chat-thread').dataset.user = chatUser; openChat(chatUser);
+}
+async function runProfile() {
+  const b = $('btn-prof'), out = $('prof-out'); b.disabled = true; out.innerHTML = '<span class="muted">Figyelem a szervert 20 másodpercig…</span>';
+  try {
+    const d = await api('/api/admin/profile', { method: 'POST', body: { secs: 20 } });
+    out.innerHTML = `<p>A szerver az idő <b>${d.busyPct}%</b>-ában dolgozott (szemétgyűjtés: ${d.gcMs} ms).</p><table class="tbl"><tr><th>Függvény · fájl:sor</th><th>ms</th><th>%</th></tr>${d.top.map(t => `<tr><td style="word-break:break-all">${esc(t.fn)}</td><td>${t.ms}</td><td>${t.pct}</td></tr>`).join('')}</table>`;
+  } catch (e) { out.innerHTML = '<span class="muted">Nem sikerült a vizsgálat.</span>'; }
+  b.disabled = false;
 }
 async function sendChat() {
   const t = $('chat-text').value.trim();

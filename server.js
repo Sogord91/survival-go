@@ -10,6 +10,30 @@ const config = require('./config');
 const authToken = require('./auth-token');
 const craftingRecipes = require('./public/js/recipes');
 const { RecipeTools } = craftingRecipes;
+// v0.1.125: KÖRBEBARKÁCSOLÁS ELLENI VÉDELEM. Ha egy recept terméke (legfeljebb 3 lépésben) visszaalakítható a saját
+// alapanyagaivá (pl. összerak–szétszed: fegyver ↔ alkatrészek, ruha ↔ rongy), akkor arra a receptre NEM jár a
+// Bőkezű kéz dupla adagja és a Takarékos visszajáró alapanyaga, különben a kettő körbe-körbe végtelen anyagot termelne.
+// A szétszedés és az olvasztás maga sem kap ilyen bónuszt.
+const NO_CRAFT_BONUS = (() => {
+    const byInput = new Map(); // tárgy -> receptek, amik felhasználják
+    craftingRecipes.forEach(r => Object.keys(r.req || {}).forEach(k => { if (!byInput.has(k)) byInput.set(k, []); byInput.get(k).push(r); }));
+    const outs = (r) => [r.result || r.key].concat(Object.keys(r.extra || {}));
+    const set = new Set();
+    craftingRecipes.forEach(r => {
+        if (r.cat === 'Szétszerelés' || r.cat === 'Olvasztás') { set.add(r.key); return; }
+        const inputs = new Set(Object.keys(r.req || {}));
+        let frontier = outs(r), seen = new Set(frontier);
+        for (let depth = 0; depth < 3 && frontier.length; depth++) {
+            const next = [];
+            for (const item of frontier) for (const r2 of (byInput.get(item) || [])) for (const o of outs(r2)) {
+                if (inputs.has(o)) { set.add(r.key); return; }
+                if (!seen.has(o)) { seen.add(o); next.push(o); }
+            }
+            frontier = next;
+        }
+    });
+    return set;
+})();
 const itemDatabase = require('./public/js/items');
 const SurvivalStats = require('./public/js/stats'); // közös számítások (a kliens is ezt használja)
 const SurvivalBuildings = require('./public/js/buildings'); // közös épülettípusok és loot-sorsolás
@@ -3495,14 +3519,15 @@ io.on('connection', (socket) => {
             const cfx = skillFx(p);
             // Takarékos (Mesterember): eséllyel 1 alapanyag visszajár (nem a szétszedett tárgy)
             let thrift = '';
-            if (chance(cfx.matSave)) {
+            const bonusOk = !NO_CRAFT_BONUS.has(recipe.key); // v0.1.125: körbebarkácsolható receptre nincs dupla / visszajáró
+            if (bonusOk && chance(cfx.matSave)) {
                 const mats = Object.keys(recipe.req).filter(k => !(chosen && chosen.key === k) && itemDatabase[k] && !itemDatabase[k].durability);
                 const back = mats[Math.floor(Math.random() * mats.length)];
                 if (back && addItem(p, back, 1).ok) thrift = ` ♻️ Visszajárt: 1 ${itemName(back)}.`;
             }
             // Bőkezű kéz / Feltaláló: dupla adag (ha elfér)
-            if (chance(cfx.craftDouble) && addItem(p, result, count).ok) count *= 2;
-            else if (recipe.brew && chance(cfx.brewDouble) && addItem(p, result, count).ok) count *= 2; // Kotyvasztó (v0.1.96)
+            if (bonusOk && chance(cfx.craftDouble) && addItem(p, result, count).ok) count *= 2;
+            else if (bonusOk && recipe.brew && chance(cfx.brewDouble) && addItem(p, result, count).ok) count *= 2; // Kotyvasztó (v0.1.96)
             // Óvatos kéz (v0.1.96): a laborban eséllyel nem fogy a fiola / fecskendő
             if (recipe.station === 'lab' && cfx.vialSave) ['glass_vial', 'syringe'].forEach(k => { if (recipe.req[k] && chance(cfx.vialSave)) giveItem(p, k, recipe.req[k], 'Labor', username); });
 

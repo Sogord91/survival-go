@@ -989,6 +989,43 @@ function setup(c) {
         if (b.refresh) audit(req, 'area_refresh', `${lat.toFixed(4)},${lng.toFixed(4)}`, { km: b.km });
         res.json({ success: true, ...r });
     }, 'server');
+    // v0.1.125: TELJESÍTMÉNY-VIZSGÁLAT. 20 másodpercig figyeli, mivel tölti az idejét a szerver (CPU-profil),
+    // és visszaadja a legtöbb időt vivő függvényeket. Így kiderül, mi okozza a szerver akadását.
+    let profiling = false;
+    route('post', '/api/admin/profile', async (req, res) => {
+        if (profiling) return res.status(400).json({ success: false, message: 'Már fut egy vizsgálat.' });
+        profiling = true;
+        const inspector = require('inspector');
+        const session = new inspector.Session();
+        const post = (m, p) => new Promise((ok, bad) => session.post(m, p || {}, (e, r) => e ? bad(e) : ok(r)));
+        try {
+            session.connect();
+            await post('Profiler.enable'); await post('Profiler.setSamplingInterval', { interval: 1000 }); await post('Profiler.start');
+            const secs = Math.max(5, Math.min(60, Number(req.body && req.body.secs) || 20));
+            await new Promise(r => setTimeout(r, secs * 1000));
+            const { profile } = await post('Profiler.stop');
+            const total = (profile.endTime - profile.startTime) / 1000; // ms
+            const per = profile.samples && profile.samples.length ? total / profile.samples.length : 1;
+            const agg = new Map(); let idle = 0, gc = 0;
+            profile.nodes.forEach(n => {
+                const f = n.callFrame, ms = (n.hitCount || 0) * per;
+                if (!ms) return;
+                if (f.functionName === '(idle)') { idle += ms; return; }
+                if (f.functionName === '(garbage collector)') gc += ms;
+                const key = `${f.functionName || '(névtelen)'} · ${(f.url || '').split(/[\\/]/).slice(-2).join('/') || 'node'}:${f.lineNumber + 1}`;
+                agg.set(key, (agg.get(key) || 0) + ms);
+            });
+            const busy = Math.max(1, total - idle);
+            const top = [...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, ms]) => ({ fn: k, ms: Math.round(ms), pct: Math.round(ms / busy * 1000) / 10 }));
+            audit(req, 'profile', null, { secs });
+            res.json({ success: true, secs, busyPct: Math.round(busy / total * 1000) / 10, gcMs: Math.round(gc), top });
+        } catch (e) {
+            res.status(500).json({ success: false, message: 'Vizsgálati hiba: ' + e.message });
+        } finally {
+            try { session.disconnect(); } catch (e) { /* */ }
+            profiling = false;
+        }
+    }, 'server');
     route('post', '/api/admin/backup', async (req, res) => {
         execFile(process.execPath, [path.join(__dirname, 'scripts', 'mentes.js')], { env: process.env, timeout: 120000 }, (err, stdout, stderr) => {
             audit(req, 'backup');

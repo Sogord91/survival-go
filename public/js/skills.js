@@ -61,14 +61,14 @@
         // --- MESTEREMBER ---
         { key: 'm_tools', branch: 'mester', tier: 0, col: 'a', max: 5, per: 0.1, fx: 'toolSave', icon: '🔨', name: 'Szerszámkímélés', desc: (v) => `${pct(v)} eséllyel nem kopik a szerszám barkácsoláskor` },
         { key: 'm_wear', branch: 'mester', tier: 0, col: 'b', max: 5, per: 0.06, fx: 'wearSave', icon: '🧤', name: 'Gondos kéz', desc: (v) => `${pct(v)} eséllyel nem kopik a felszerelésed` },
-        { key: 'm_double', branch: 'mester', tier: 1, col: 'a', req: R3('m_tools'), max: 5, per: 0.04, fx: 'craftDouble', icon: '✖️', name: 'Bőkezű kéz', desc: (v) => `${pct(v)} eséllyel dupla adagot barkácsolsz` },
+        { key: 'm_double', branch: 'mester', tier: 1, col: 'a', req: R3('m_tools'), max: 5, per: 0.04, fx: 'craftDouble', icon: '✖️', name: 'Bőkezű kéz', desc: (v) => `${pct(v)} eséllyel dupla adagot barkácsolsz (szétszedésnél és oda-vissza alakítható tárgyaknál nem)` },
         { key: 'm_pick', branch: 'mester', tier: 1, col: 'b', req: R3('m_wear'), max: 5, per: 0.1, fx: 'pickSave', icon: '🗝️', name: 'Lakatos', desc: (v) => `${pct(v)} eséllyel nem kopik az álkulcs` },
         { key: 'm_scrap', branch: 'mester', tier: 2, col: 'a', req: R3('m_double'), max: 5, per: 0.06, fx: 'scrapFind', icon: '⚙️', name: 'Hulladékgyűjtő', desc: (v) => `${pct(v)} eséllyel +1 alapanyagot találsz kutatáskor` },
         { key: 'm_repair', branch: 'mester', tier: 2, col: 'b', req: R3('m_pick'), max: 5, per: 0.1, fx: 'repairPct', icon: '🪛', name: 'Szerelő', desc: (v) => `+${pct(v)} javítás` },
         { key: 'm_master', branch: 'mester', tier: 3, col: 'c', reqAny: ['m_scrap', 'm_repair'], max: 1, per: 15, fx: 'craftXp', cap: true, icon: '🏅', name: 'Mesterremek', desc: () => 'Minden barkácsolás +15 XP' },
         { key: 'm_practice', branch: 'mester', tier: 4, col: 'a', req: R3('m_scrap'), max: 5, per: 3, fx: 'craftXp', icon: '📐', name: 'Gyakorlat', desc: (v) => `+${v} XP minden barkácsolásért` },
         { key: 'm_casing', branch: 'mester', tier: 4, col: 'b', req: R3('m_repair'), max: 5, per: 0.06, fx: 'casing', icon: '🥫', name: 'Hüvelygyűjtő', desc: (v) => `+${pct(v)} esély, hogy visszakapod a hüvelyt / nyilat` },
-        { key: 'm_thrift', branch: 'mester', tier: 5, col: 'a', req: R3('m_practice'), max: 5, per: 0.05, fx: 'matSave', icon: '♻️', name: 'Takarékos', desc: (v) => `${pct(v)} eséllyel 1 alapanyag visszajár barkácsoláskor` },
+        { key: 'm_thrift', branch: 'mester', tier: 5, col: 'a', req: R3('m_practice'), max: 5, per: 0.05, fx: 'matSave', icon: '♻️', name: 'Takarékos', desc: (v) => `${pct(v)} eséllyel 1 alapanyag visszajár barkácsoláskor (szétszedésnél és oda-vissza alakítható tárgyaknál nem)` },
         { key: 'm_care', branch: 'mester', tier: 5, col: 'b', req: R3('m_casing'), max: 5, per: 0.04, fx: 'wearSave', icon: '🧴', name: 'Ápolt felszerelés', desc: (v) => `további ${pct(v)} eséllyel nem kopik a felszerelésed` },
         // --- VADÁSZ (v0.1.43) ---
         { key: 'v_stalk', branch: 'vadasz', tier: 0, col: 'a', max: 5, per: 0.08, fx: 'huntQuiet', icon: '🤫', name: 'Becserkészés', desc: (v) => `${pct(v)}-kal ritkábban neszel meg az állat` },
@@ -96,7 +96,7 @@
         { key: 'g_water', branch: 'fuves', tier: 5, col: 'a', req: R3('g_gather'), max: 5, per: 0.1, fx: 'waterSave', icon: '💧', name: 'Jó gazda', desc: (v) => `${pct(v)} eséllyel nem fogy víz öntözéskor` },
         { key: 'g_vial', branch: 'fuves', tier: 5, col: 'b', req: R3('g_mild'), max: 5, per: 0.1, fx: 'vialSave', icon: '🧴', name: 'Óvatos kéz', desc: (v) => `${pct(v)} eséllyel nem fogy a fiola és a fecskendő a laborban` },
         { key: 'g_master', branch: 'fuves', tier: 6, col: 'c', reqAny: ['g_water', 'g_vial'], max: 1, per: 1, fx: 'herbMaster', cap: true, icon: '🧪', name: 'A Zóna patikusa', desc: () => '+10% gyorsabb érés, +10% esély dupla szerre, és a szerek függősége feleződik' },
-        { key: 'm_inventor', branch: 'mester', tier: 6, col: 'c', reqAny: ['m_thrift', 'm_care'], max: 1, per: 0.15, fx: 'craftDouble', cap: true, icon: '💡', name: 'Feltaláló', desc: () => '+15% esély dupla adagra barkácsoláskor' }
+        { key: 'm_inventor', branch: 'mester', tier: 6, col: 'c', reqAny: ['m_thrift', 'm_care'], max: 1, per: 0.15, fx: 'craftDouble', cap: true, icon: '💡', name: 'Feltaláló', desc: () => '+15% esély dupla adagra barkácsoláskor (szétszedésnél és oda-vissza alakítható tárgyaknál nem)' }
     ];
     const BY_KEY = {};
     SKILLS.forEach(s => { BY_KEY[s.key] = s; });
