@@ -1990,10 +1990,12 @@ async function bpDistrictsLoad() {
     try {
         // v0.1.124: egyszerűbb, könnyű lekérdezés (a területenkénti foreach/map_to_area a térképszervereken időtúllépésbe futott):
         // a kerületek középpontja + az összes városháza Budapesten; a hivatal a nevében lévő kerületszám, vagy a legközelebbi kerület szerint kerül a helyére
-        const json = await overpassQuery(`[out:json][timeout:40];rel[boundary=administrative][admin_level=9](47.33,18.92,47.62,19.34);out center tags;nwr[amenity=townhall](47.34,18.92,47.62,19.34);out center tags;`, 45000); // v0.1.126: névszűrő (regex) nélkül, a kerületszámot a kód olvassa ki a névből
+        const json = await overpassQuery(`[out:json][timeout:40];rel[boundary=administrative][admin_level=9](47.33,18.92,47.62,19.34);out tags bb;nwr[amenity=townhall](47.34,18.92,47.62,19.34);out tags bb;`, 45000); // v0.1.128: 'out bb' (befoglaló téglalap), nem kell geometriát számolnia // v0.1.126: névszűrő (regex) nélkül, a kerületszámot a kód olvassa ki a névből
         const els = (json && json.elements) || [];
         const districts = [], halls = [];
-        const ll = (el) => ({ lat: el.lat !== undefined ? el.lat : el.center && el.center.lat, lng: el.lon !== undefined ? el.lon : el.center && el.center.lon });
+        const ll = (el) => el.lat !== undefined ? { lat: el.lat, lng: el.lon }
+            : el.bounds ? { lat: (el.bounds.minlat + el.bounds.maxlat) / 2, lng: (el.bounds.minlon + el.bounds.maxlon) / 2 }
+            : { lat: el.center && el.center.lat, lng: el.center && el.center.lon };
         for (const el of els) {
             if (el.type === 'relation') {
                 const m = /\b([IVXL]+)\.\s*ker[üu]let/i.exec((el.tags && el.tags.name) || '');
@@ -2218,7 +2220,7 @@ async function overpassQuery(query, timeoutMs) {
             if (!res.ok) { fails.push(`${host} ${res.status}`); continue; }
             const txt = await res.text();
             let json = null;
-            try { json = JSON.parse(txt); } catch (e) { const m = /<p><strong[^>]*>([\s\S]{0,160}?)<\/strong>|<remark>([\s\S]{0,160}?)<\/remark>|<title>([\s\S]{0,80}?)<\/title>/i.exec(txt); fails.push(`${host} nem JSON: ${((m && (m[1] || m[2] || m[3])) || txt.slice(0, 120)).replace(/\s+/g, ' ').trim()}`); continue; }
+            try { json = JSON.parse(txt); } catch (e) { const plain = txt.replace(/<head[\s\S]*?<\/head>/i, ' ').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim(); const m = /(error|remark)[:\s]+(.{0,180})/i.exec(plain); fails.push(`${host} nem JSON: ${(m ? m[0] : plain.slice(0, 160))}`); continue; }
             if (!json || !Array.isArray(json.elements)) { fails.push(`${host} rossz válasz`); continue; }
             if (typeof json.remark === 'string' && /error|timed out|out of memory/i.test(json.remark)) { fails.push(`${host} ${json.remark.slice(0, 60)}`); continue; }
             return json;
