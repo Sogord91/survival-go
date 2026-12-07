@@ -6,25 +6,25 @@
     const TIME_ZONE = 'Europe/Budapest';
     const FIRST_REWARD_MONTH = '2027-01';
     const BOARDS = [
-        { key: 'xp', name: 'Szezonpont', icon: '🏆', unit: 'pont', desc: 'A hónapban szerzett XP: séta, kutatás, harc, küldetések. Ez dönti el a szezonjutalmat.' },
-        { key: 'meters', name: 'Megtett út', icon: '🥾', unit: 'km', desc: 'A hónapban gyalog megtett út.' },
-        { key: 'cells', name: 'Felfedezés', icon: '🗺️', unit: 'terület', desc: 'A hónapban felfedezett új (kb. 500 m-es) területek.' },
-        { key: 'quests', name: 'Küldetések', icon: '📜', unit: 'db', desc: 'A hónapban teljesített napi és heti küldetések.' },
-        { key: 'level', name: 'Szint', icon: '⭐', unit: 'szint', desc: 'A jelenlegi túlélő szintje (halálkor elölről kezdődik).' },
-        { key: 'pvp', name: 'PvP', icon: '🔫', unit: 'győzelem', desc: 'A hónapban megnyert támadások (más túlélő legyőzése).' },
-        { key: 'fishG', name: 'Legnagyobb hal', icon: '🐟', unit: 'kg', desc: 'A hónap legnagyobb kifogott hala.' },
-        { key: 'teams', name: 'Csapatok', icon: '🏕️', unit: 'pont', desc: 'A csapatok tagjainak összesített szezonpontja ebben a hónapban.' }
+        { key: 'xp', name: 'Szezonpont', img: 'trophy-cup', icon: '🏆', unit: 'pont', desc: 'A hónapban szerzett XP: séta, kutatás, harc, küldetések. Ez dönti el a szezonjutalmat.' },
+        { key: 'meters', name: 'Megtett út', img: 'walk', icon: '🥾', unit: 'km', desc: 'A hónapban gyalog megtett út.' },
+        { key: 'cells', name: 'Felfedezés', img: 'treasure-map', icon: '🗺️', unit: 'terület', desc: 'A hónapban felfedezett új (kb. 500 m-es) területek.' },
+        { key: 'quests', name: 'Küldetések', img: 'scroll-unfurled', icon: '📜', unit: 'db', desc: 'A hónapban teljesített napi és heti küldetések.' },
+        { key: 'level', name: 'Szint', img: 'round-star', icon: '⭐', unit: 'szint', desc: 'A jelenlegi túlélő szintje (halálkor elölről kezdődik).' },
+        { key: 'pvp', name: 'PvP', img: 'pistol-gun', icon: '🔫', unit: 'győzelem', desc: 'A hónapban megnyert támadások (más túlélő legyőzése).' },
+        { key: 'fishG', name: 'Legnagyobb hal', img: 'hook', icon: '🐟', unit: 'kg', desc: 'A hónap legnagyobb kifogott hala.' },
+        { key: 'teams', name: 'Csapatok', img: 'camping-tent', icon: '🏕️', unit: 'pont', desc: 'A csapatok tagjainak összesített szezonpontja ebben a hónapban.' }
     ];
     // ÖSSZESÍTETT ranglista (v0.1.24): a játék kezdete óta, a halál sem nullázza
     const ALL_BOARDS = [
-        { key: 'xp', name: 'Összes XP', icon: '🏆', unit: 'XP', desc: 'Az összes valaha megszerzett XP. A halál nem veszi el.' },
-        { key: 'meters', name: 'Megtett út', icon: '🥾', unit: 'km', desc: 'Az összes gyalog megtett út a játék kezdete óta.' },
-        { key: 'cells', name: 'Felfedezés', icon: '🗺️', unit: 'terület', desc: 'Az összes felfedezett (kb. 500 m-es) terület.' },
-        { key: 'loot', name: 'Kutatás', icon: '🏚️', unit: 'épület', desc: 'Az összes átkutatott épület.' },
-        { key: 'wins', name: 'Győzelmek', icon: '⚔️', unit: 'győzelem', desc: 'Az összes megnyert harc.' },
-        { key: 'pvp', name: 'PvP', icon: '🔫', unit: 'győzelem', desc: 'Az összes legyőzött túlélő (támadásban).' },
-        { key: 'fishG', name: 'Legnagyobb hal', icon: '🐟', unit: 'kg', desc: 'A valaha kifogott legnagyobb hal.' },
-        { key: 'level', name: 'Szint', icon: '⭐', unit: 'szint', desc: 'A jelenlegi túlélő szintje (halálkor elölről kezdődik).' }
+        { key: 'xp', name: 'Összes XP', img: 'trophy-cup', icon: '🏆', unit: 'XP', desc: 'Az összes valaha megszerzett XP. A halál nem veszi el.' },
+        { key: 'meters', name: 'Megtett út', img: 'walk', icon: '🥾', unit: 'km', desc: 'Az összes gyalog megtett út a játék kezdete óta.' },
+        { key: 'cells', name: 'Felfedezés', img: 'treasure-map', icon: '🗺️', unit: 'terület', desc: 'Az összes felfedezett (kb. 500 m-es) terület.' },
+        { key: 'loot', name: 'Kutatás', img: 'house', icon: '🏚️', unit: 'épület', desc: 'Az összes átkutatott épület.' },
+        { key: 'wins', name: 'Győzelmek', img: 'crossed-swords', icon: '⚔️', unit: 'győzelem', desc: 'Az összes megnyert harc.' },
+        { key: 'pvp', name: 'PvP', img: 'pistol-gun', icon: '🔫', unit: 'győzelem', desc: 'Az összes legyőzött túlélő (támadásban).' },
+        { key: 'fishG', name: 'Legnagyobb hal', img: 'hook', icon: '🐟', unit: 'kg', desc: 'A valaha kifogott legnagyobb hal.' },
+        { key: 'level', name: 'Szint', img: 'round-star', icon: '⭐', unit: 'szint', desc: 'A jelenlegi túlélő szintje (halálkor elölről kezdődik).' }
     ];
     // a szinthez tartozó összes XP (1. szinttől): 100 + 200 + … + (L-1)·100
     function xpForLevel(level) { const L = Math.max(1, Math.floor(level || 1)); return 50 * L * (L - 1); }

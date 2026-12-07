@@ -47,7 +47,8 @@ function profRender() {
     const Sh = window.SurvivalShop && SurvivalShop.BY_KEY, ti = Sh && d.title && Sh[d.title];
     const r = window.SurvivalRoles && d.staff && SurvivalRoles.info(d.role);
     const rank = typeof rankForLevel === 'function' ? rankForLevel(d.level) : '';
-    let h = `<div class="sg-pf-banner pt-${look.pattern}" style="--pc:${look.color}">
+    const cov = S.coverUrl ? S.coverUrl(look.pattern) : '';
+    let h = `<div class="sg-pf-banner pt-${look.pattern}${cov ? ' cover' : ''}" style="--pc:${look.color}${cov ? `;background-image:url(${cov})` : ''}">
         <div class="sg-pf-status ${d.online ? 'on' : ''}">${d.online ? '● ONLINE' : `○ ${profAgo(d.lastSeen)}`}</div>
         ${profAvatarHtml(d, 92)}</div>
       <div class="sg-pf-id"><h2>${pE(d.name)}${d.early ? ' <i title="Korai túlélő">🎖️</i>' : ''}</h2>
@@ -60,10 +61,11 @@ function profRender() {
         if (d.profile.bio) h += `<div class="sg-pf-bio">${pE(d.profile.bio).replace(/\n/g, '<br>')}</div>`;
         else if (d.me) h += `<div class="sg-pf-bio empty">Még nincs bemutatkozásod. Írj magadról pár sort a ✏️ szerkesztésnél!</div>`;
         if (d.stats) {
-            h += `<div class="sg-pf-show">${look.show.map(k => { const s = S.SHOW.find(x => x.key === k); return s ? `<div><i>${s.icon}</i><b>${profNum(d.stats[k], s.unit)}</b><small>${s.unit} · ${s.name.toLowerCase()}</small></div>` : ''; }).join('')}</div>`;
-            const rest = S.SHOW.filter(s => !look.show.includes(s.key));
-            h += `<div class="sg-pf-stats">${rest.map(s => `<div><span>${s.icon} ${s.name}</span><b>${profNum(d.stats[s.key], s.unit)} <small>${s.unit}</small></b></div>`).join('')}
-                <div><span>💀 Halálok</span><b>${d.stats.deaths}</b></div><div><span>☠️ Legyőzött ellenség</span><b>${Number(d.stats.kills).toLocaleString('hu-HU')}</b></div></div>`;
+            // v0.1.136: rendezett statisztika – 3 kiemelt csempe, alatta egyforma kis csempék két oszlopban
+            h += `<div class="sg-pf-show2">${look.show.map(k => { const s = S.SHOW.find(x => x.key === k); return s ? `<div><i>${s.icon}</i><b>${profNum(d.stats[k], s.unit)}<small>${s.unit}</small></b><span>${s.name}</span></div>` : ''; }).join('')}</div>`;
+            const rest = S.SHOW.filter(s => !look.show.includes(s.key)).map(s => [s.icon, s.name, profNum(d.stats[s.key], s.unit), s.unit])
+                .concat([['💀', 'Halálok', d.stats.deaths, ''], ['☠️', 'Legyőzött ellenség', Number(d.stats.kills).toLocaleString('hu-HU'), '']]);
+            h += `<div class="sg-pf-sec">STATISZTIKÁK</div><div class="sg-pf-stats2">${rest.map(([ic, n, v, u]) => `<div><i>${ic}</i><span><b>${v}${u ? ` <small>${u}</small>` : ''}</b><em>${n}</em></span></div>`).join('')}</div>`;
         } else h += `<div class="sg-pf-bio empty">🔒 ${pE(d.name)} elrejtette a statisztikáit.</div>`;
         h += profGearHtml(d);
         h += d.me ? `<div class="sg-pf-actions one"><button class="ok" onclick="profStartEdit()">✏️ PROFIL SZERKESZTÉSE</button></div>` : profActionsHtml(d);
@@ -84,7 +86,7 @@ const PROF_GEAR_POS = { helmet: [50.3, 12.3], torso: [50.3, 28.6], armor: [50.3,
 const PROF_GEAR_EMPTY = { helmet: '🪖', torso: '👕', armor: '🦺', legs: '👖', shoes: '👞', weapon: '🔫', secondary: '🔫', melee: '🔪', backpack: '🎒', gloves: '🧤' };
 function profGearHtml(d) {
     if (d.gear === undefined) return '';
-    if (d.gear === null) return `<div class="sg-pf-h">FELSZERELÉS</div><div class="sg-pf-bio empty">🔒 ${pE(d.name)} elrejtette a felszerelését.</div>`;
+    if (d.gear === null) return `<div class="sg-pf-sec">FELSZERELÉS</div><div class="sg-pf-bio empty">🔒 ${pE(d.name)} elrejtette a felszerelését.</div>`;
     const T = 14, R = 900 / 1003;
     const tiles = Object.entries(PROF_GEAR_POS).map(([slot, [x, y]]) => {
         const key = d.gear[slot], it = key && typeof itemDatabase !== 'undefined' ? itemDatabase[key] : null;
@@ -93,7 +95,7 @@ function profGearHtml(d) {
             : `<span class="eq-tile empty" style="${st}"><span class="tile-emoji">${PROF_GEAR_EMPTY[slot]}</span></span>`;
     }).join('');
     const n = Object.keys(d.gear).length;
-    return `<div class="sg-pf-h">FELSZERELÉS <small>${n ? 'koppints egy tárgyra a leírásához' : 'nincs rajta semmi'}</small></div>
+    return `<div class="sg-pf-sec">FELSZERELÉS <small style="float:right;letter-spacing:0;font:600 10px var(--sg-font);color:#8f8a7a">${n ? 'koppints egy tárgyra a leírásához' : 'nincs rajta semmi'}</small></div>
         <div class="eq-doll sg-pf-gear"><div class="eq-doll-fig" aria-hidden="true"></div>${tiles}</div>`;
 }
 function profActionsHtml(d) {
@@ -134,7 +136,7 @@ function profEquip(kind, key) {
     if (profData) profData[kind] = key;
     const b = document.getElementById('profile-body'), y = b ? b.scrollTop : 0; profRender(); if (b) b.scrollTop = y;
 }
-function profCosmeticsHtml() {
+function profCosmeticsHtml(card) {
     const Sh = window.SurvivalShop; if (!Sh || typeof premium === 'undefined') return '';
     const owned = (premium.owned || []).map(k => Sh.BY_KEY[k]).filter(Boolean);
     const frames = owned.filter(c => c.kind === 'frame'), titles = owned.filter(c => c.kind === 'title');
@@ -142,10 +144,11 @@ function profCosmeticsHtml() {
     const none = (kind, on) => `<button class="sg-pf-cos none${on ? ' on' : ''}" onclick="profEquip('${kind}','')"><i class="sg-pf-cos-ring" style="--cc:#555"></i><span>Nincs</span></button>`;
     const fHtml = frames.length
         ? `<div class="sg-pf-cosgrid">${none('frame', !curF)}${frames.map(c => `<button class="sg-pf-cos r-${c.rarity}${curF === c.key ? ' on' : ''}" onclick="profEquip('frame','${c.key}')"><i class="sg-pf-cos-ring cos-${c.key}${c.glow ? ' glow' : ''}" style="--cc:${c.color}"></i><span>${pE(c.name)}</span></button>`).join('')}</div>`
-        : '<p class="sg-so-muted">Még nincs kereted. Az adventi naptárban, a szerencsekeréken, ládákból és a szezonjutalmakból szerezhetsz.</p>';
+        : '<div class="sg-pfe-empty"><b>Még nincs kereted</b><small>adventi naptár, szerencsekerék, ládák, szezonjutalom</small></div>';
     const tHtml = titles.length
         ? `<div class="sg-pf-titles"><button class="${!curT ? 'on' : ''}" onclick="profEquip('title','')">Nincs</button>${titles.map(c => `<button class="${curT === c.key ? 'on' : ''}" style="--cc:${c.color}" onclick="profEquip('title','${c.key}')">„${pE(c.name)}”</button>`).join('')}</div>`
-        : '<p class="sg-so-muted">Még nincs címed. Eseményekből, gyűjteményekből és meghívásokért kaphatsz.</p>';
+        : '<div class="sg-pfe-empty"><b>Még nincs címed</b><small>események, gyűjtemények, meghívások</small></div>';
+    if (card) return card('Keret és cím', `<div class="sg-pfe-sub">KERET AZ AVATARON</div>${fHtml}<div class="sg-pfe-sub">CÍM A NEVED ALATT</div>${tHtml}`, 'koppintásra azonnal felkerül');
     return `<label>KERET AZ AVATARON <small>(koppintásra azonnal felkerül)</small></label>${fHtml}
         <label>CÍM A NEVED ALATT</label>${tHtml}`;
 }
@@ -153,7 +156,7 @@ function profCosmeticsHtml() {
 function profAvatarHtml2() {
     const A = window.SurvivalAvatars; if (!A || !player) return '';
     const cur = player.avatar || 'avatar1.png', paid = (player.avatarChanges || 0) >= 1;
-    return `<label>AVATAR</label><div class="sg-pf-avarow"><img src="/images/avatars/${cur}" alt="">
+    return `<div class="sg-pf-avarow"><img src="/images/avatars/${cur}" alt="">
         <span>${paid ? `Csere: ${ftx(A.CHANGE_PRICE)}` : 'Az első csere ingyenes'}</span>
         <button class="sg-claim" onclick="openAvatarPicker()">Csere</button></div>`;
 }
@@ -196,21 +199,20 @@ function profPick(k, v) {
     } else profEdit[k] = v;
     const b = document.getElementById('profile-body'), y = b.scrollTop; profRender(); b.scrollTop = y;
 }
+// v0.1.135: ráncfelvarrt szerkesztő – kártyákba szedve, alul rögzített Mégse / Mentés
 function profEditHtml() {
     const S = PR(), e = profEdit;
-    return `<div class="sg-pf-edit">
-        ${profAvatarHtml2()}
-        ${profCosmeticsHtml()}
-        <label>BEMUTATKOZÁS <small>(${S.BIO_MAX} karakter)</small></label>
-        <textarea id="pf-bio" maxlength="${S.BIO_MAX}" rows="3" placeholder="Pl. Esti sétáló Érdről. Keress a csapatkeresőben: [MAFŐ]!">${pE(e.bio)}</textarea>
-        <label>SZALAG SZÍNE</label><div class="sg-tm-pick"><div>${S.COLORS.map(c => `<button class="col${e.color === c ? ' on' : ''}" style="background:${c}" onclick="profPick('color','${c}')"></button>`).join('')}</div></div>
-        <label>MINTA</label><div class="sg-pf-pats">${S.PATTERNS.map(p => `<button class="pt-${p.key}${e.pattern === p.key ? ' on' : ''}" style="--pc:${e.color}" onclick="profPick('pattern','${p.key}')"><span>${p.name}</span></button>`).join('')}</div>
-        <label>JELVÉNY AZ AVATARON</label><div class="sg-tm-pick"><div>${S.BADGES.map(b => `<button class="${e.badge === b ? 'on' : ''}" onclick="profPick('badge','${b}')">${b || '✕'}</button>`).join('')}</div></div>
-        <label>KIEMELT STATISZTIKÁK <small>(legfeljebb 3)</small></label><div class="sg-pf-pick3">${S.SHOW.map(s => `<button class="${e.show.includes(s.key) ? 'on' : ''}" onclick="profPick('show','${s.key}')">${s.icon} ${s.name}</button>`).join('')}</div>
-        <label class="sg-tm-radio"><input type="checkbox" ${e.hideStats ? 'checked' : ''} onchange="profEdit.hideStats=this.checked"><span><b>Statisztikáim elrejtése</b><small>Mások csak a nevedet, szintedet, csapatodat és a bemutatkozásodat látják.</small></span></label>
-        <label class="sg-tm-radio"><input type="checkbox" ${e.hideGear ? 'checked' : ''} onchange="profEdit.hideGear=this.checked"><span><b>Felszerelésem elrejtése</b><small>Mások nem látják, mi van rajtad.</small></span></label>
-        <div class="sg-pf-actions two"><button onclick="profEdit=null;profRender()">MÉGSE</button><button class="ok" onclick="profSave()">✓ MENTÉS</button></div>
-        <small class="sg-so-muted">A bemutatkozásban ne adj meg lakcímet, telefonszámot. A sértő szöveget a többiek jelenthetik.</small></div>`;
+    const card = (title, body, note) => `<div class="sg-pfe-card"><div class="sg-pfe-h"><span>${title}</span>${note ? `<small>${note}</small>` : ''}</div>${body}</div>`;
+    const sw = (key, on, t, d) => `<label class="sg-pfe-sw"><span><b>${t}</b><small>${d}</small></span><input type="checkbox" ${on ? 'checked' : ''} onchange="profEdit.${key}=this.checked"><i></i></label>`;
+    return `<div class="sg-pf-edit sg-pfe">
+        ${card('Avatar és jelvény', `${profAvatarHtml2()}<div class="sg-pf-avarow sg-pfe-badge"><span class="sg-pfe-bcur">${e.badge || '–'}</span><span>${e.badge ? 'Jelvény az avataron' : 'Nincs jelvény az avataron'}</span><button class="sg-claim" onclick="window.__pfeBadges=!window.__pfeBadges;profRender()">${window.__pfeBadges ? 'Bezár' : 'Választ'}</button></div>
+            ${window.__pfeBadges ? `<div class="sg-tm-pick sg-pfe-bgrid"><div>${S.BADGES.map(b => `<button class="${e.badge === b ? 'on' : ''}" onclick="window.__pfeBadges=false;profPick('badge','${b}')">${b || '✕'}</button>`).join('')}</div></div>` : ''}`)}
+        ${profCosmeticsHtml(card)}
+        ${card('Borítókép', `<div class="sg-pf-covers">${S.PATTERNS.filter(p => p.img).map(p => `<button class="${e.pattern === p.key ? 'on' : ''}" style="background-image:url(${S.coverUrl(p.key)})" onclick="profPick('pattern','${p.key}')"><span>${p.name}</span></button>`).join('')}</div>`)}
+        ${card('Bemutatkozás', `<textarea id="pf-bio" maxlength="${S.BIO_MAX}" rows="3" placeholder="Pl. Esti sétáló Érdről. Keress a csapatkeresőben: [MAFŐ]!">${pE(e.bio)}</textarea><div class="sg-pfe-hint">Ne adj meg lakcímet, telefonszámot. A sértő szöveget a többiek jelenthetik.</div>`, `legfeljebb ${S.BIO_MAX} karakter`)}
+        ${card('Kiemelt statisztikák', `<div class="sg-pf-pick3">${S.SHOW.map(s => `<button class="${e.show.includes(s.key) ? 'on' : ''}" onclick="profPick('show','${s.key}')">${s.icon} ${s.name}</button>`).join('')}</div>`, 'legfeljebb 3')}
+        ${card('Láthatóság', sw('hideStats', e.hideStats, 'Statisztikáim elrejtése', 'Mások csak a nevedet, szintedet, csapatodat és a bemutatkozásodat látják.') + sw('hideGear', e.hideGear, 'Felszerelésem elrejtése', 'Mások nem látják, mi van rajtad.'))}
+        <div class="sg-pfe-bar"><button onclick="profEdit=null;profRender()">MÉGSE</button><button class="ok" onclick="profSave()">MENTÉS</button></div></div>`;
 }
 function profSave() {
     const bio = document.getElementById('pf-bio'); if (bio) profEdit.bio = bio.value;

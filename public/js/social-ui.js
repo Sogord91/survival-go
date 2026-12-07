@@ -142,12 +142,7 @@ function shareHtml(st) {
         <div id="so-card-prev" class="sg-so-prev"></div>
         <button class="ok wide" onclick="socialShareCard('profile')">📤 TÚLÉLŐKÁRTYA MEGOSZTÁSA</button>
         <small class="sg-so-muted">Facebook, Instagram, TikTok, Discord, Messenger – a telefonod megosztás menüjében választhatsz.</small></div>`;
-    const pl = st.platforms || [];
-    if (pl.length) {
-        h += `<div class="sg-so-h">KÖVESS MINKET</div><p class="sg-so-muted">Nézz be hozzánk, és platformonként egyszer <b>+${rw.xp} XP és ${ftx(rw.money)}</b> jár. (Nyisd meg, nézz körül, aztán gyere vissza a JUTALOM gombért.) Ha tetszik, kövesd az oldalt, és oszd meg a posztjainkat a barátaiddal: így értesülsz elsőként az eseményekről és a nyereményjátékokról.</p>`;
-        h += pl.map(p => `<div class="sg-so-row"><span class="sg-so-pl">${p.icon}</span><b>${sEsc(p.name)}</b><span class="sg-so-sp"></span>
-            ${p.claimed ? '<small class="sg-so-muted">✓ megkaptad</small>' : `<button onclick="socialVisit('${p.key}','${sJs(p.url)}')">MEGNYITOM</button><button class="ok" onclick="socket.emit('social_claim',{key:'${p.key}'})">JUTALOM</button>`}</div>`).join('');
-    }
+    // v0.1.135: a Discord és a Facebook a Menü tetején van, itt már nem kell kétszer
     setTimeout(() => socialDrawPreview(), 0);
     return h;
 }

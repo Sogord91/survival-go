@@ -87,8 +87,7 @@ function renderTree() {
         <button class="sg-sh-link" onclick="shareTreeCard()">📸 Megosztom ezt a fát – hívd ide a többieket!</button>
         <div class="sg-tr-h">LEGTÖBBET DÍSZÍTETTÉK</div>
         ${(t.top || []).length ? `<ol class="sg-tr-top">${t.top.map(c => `<li><b>${escapeAttr(c.name)}</b><span>${c.pts} pont</span></li>`).join('')}</ol>` : '<p class="sg-tr-empty">Még senki. Légy te az első!</p>'}
-        ${t.mine ? `<p class="sg-tr-empty">A te hozzájárulásod: <b>${t.mine} pont</b></p>` : ''}
-        <button class="sg-sh-link" onclick="openTreeTop()">🏆 A legszebb fák az országban</button>`;
+        ${t.mine ? `<p class="sg-tr-empty">A te hozzájárulásod: <b>${t.mine} pont</b></p>` : ''}`; // v0.1.134: az országos fa-lista a Ranglistában van, itt nem kell kétszer
 }
 function hangOrnament(key, count) { if (winterTree) socket.emit('tree_hang', { treeId: winterTree.id, key, count }); }
 socket.on('tree_result', (d) => {

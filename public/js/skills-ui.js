@@ -88,7 +88,7 @@ function renderSkills() {
     const free = SK.available(st, lvl);
     const br = SK.BRANCHES.find(b => b.key === skillBranch) || SK.BRANCHES[0];
     let html = `<div class="sg-sk-top"><span>${lvl}. SZINT</span><span class="sg-sk-free${free > 0 ? ' on' : ''}">${free} SZABAD PONT</span></div>`;
-    html += `<div class="sg-sk-tabs">${SK.BRANCHES.map(b => `<button class="${b.key === br.key ? 'on' : ''}" style="--c:${b.color}" onclick="skillTab('${b.key}')">${b.icon}<span>${b.name}</span><b>${SK.spent(st, b.key)}</b></button>`).join('')}</div>`;
+    html += `<div class="sg-sk-tabs">${SK.BRANCHES.map(b => `<button class="${b.key === br.key ? 'on' : ''}" style="--c:${b.color}" onclick="skillTab('${b.key}')">${b.img ? `<img class="sg-tab-ic" src="/images/icons/${b.img}.webp" alt="">` : b.icon}<span>${b.name}</span><b>${SK.spent(st, b.key)}</b></button>`).join('')}</div>`;
     html += `<div class="sg-sk-desc">${escapeAttr(br.desc)} <b>Koppints egy képességre, és megnézheted, mit ad.</b></div>`;
     const inBranch = SK.spent(st, br.key);
     // Elágazó fa (v0.1.21.2): fent az ALAP, onnan két ösvény (bal / jobb) fut lefelé, legalul a csúcsképességek.

@@ -9,12 +9,12 @@
     const TIERS = [0, 5, 10, 16, 22, 30, 40];
     const VERSION = 2;
     const BRANCHES = [
-        { key: 'harcos', name: 'Harcos', color: '#c0483a', icon: '⚔️', desc: 'Bal ösvény: közelharc és kritikus találat. Jobb ösvény: lőfegyver, védelem, kitérés.' },
-        { key: 'tulelo', name: 'Túlélő', color: '#6f9a3c', icon: '❤️', desc: 'Bal ösvény: élet és gyógyulás. Jobb ösvény: éhség, szomj, fáradtság, teherbírás.' },
-        { key: 'felderito', name: 'Felderítő', color: '#3f7fb5', icon: '🧭', desc: 'Bal ösvény: séta, felfedezés, küldetések. Jobb ösvény: kutatás és zsákmány.' },
-        { key: 'mester', name: 'Mesterember', color: '#c98b2b', icon: '🔧', desc: 'Bal ösvény: barkácsolás. Jobb ösvény: kopás, javítás, karbantartás.' },
-        { key: 'vadasz', name: 'Vadász', color: '#8a6a3a', icon: '🏹', desc: 'Bal ösvény: vadászat és nyúzás. Jobb ösvény: horgászat.' },
-        { key: 'fuves', name: 'Füvesember', color: '#4f9a5a', icon: '🌿', desc: 'Bal ösvény: kert és gyűjtés. Jobb ösvény: szerek és függőség.' }
+        { key: 'harcos', img: 'crossed-swords', name: 'Harcos', color: '#c0483a', icon: '⚔️', desc: 'Bal ösvény: közelharc és kritikus találat. Jobb ösvény: lőfegyver, védelem, kitérés.' },
+        { key: 'tulelo', img: 'heart-beats', name: 'Túlélő', color: '#6f9a3c', icon: '❤️', desc: 'Bal ösvény: élet és gyógyulás. Jobb ösvény: éhség, szomj, fáradtság, teherbírás.' },
+        { key: 'felderito', img: 'compass', name: 'Felderítő', color: '#3f7fb5', icon: '🧭', desc: 'Bal ösvény: séta, felfedezés, küldetések. Jobb ösvény: kutatás és zsákmány.' },
+        { key: 'mester', img: 'monkey-wrench', name: 'Mesterember', color: '#c98b2b', icon: '🔧', desc: 'Bal ösvény: barkácsolás. Jobb ösvény: kopás, javítás, karbantartás.' },
+        { key: 'vadasz', img: 'bow-arrow', name: 'Vadász', color: '#8a6a3a', icon: '🏹', desc: 'Bal ösvény: vadászat és nyúzás. Jobb ösvény: horgászat.' },
+        { key: 'fuves', img: 'herbs-bundle', name: 'Füvesember', color: '#4f9a5a', icon: '🌿', desc: 'Bal ösvény: kert és gyűjtés. Jobb ösvény: szerek és függőség.' }
     ];
     const R3 = (key) => [{ key, rank: 3 }];
     // col: a (bal) / b (jobb) / c (közép, csúcs); req: előfeltétel (mind kell); reqAny: elég az egyik (legalább 1. rang)

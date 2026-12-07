@@ -283,7 +283,23 @@ function setup(ctx) {
 
         // --- közösségi oldalak és megosztás ---
         const visits = {};
-        socket.on('social_visit', (d) => { const k = String((d && d.key) || ''); if (PLATFORMS.some(p => p.key === k)) visits[k] = Date.now(); });
+        // v0.1.135: a látogatás jutalma magától jár (a Menü és az Újdonságok gombjaiból), külön JUTALOM gomb nélkül
+        socket.on('social_visit', (d) => {
+            const k = String((d && d.key) || ''); if (!PLATFORMS.some(p => p.key === k)) return;
+            visits[k] = Date.now();
+            setTimeout(async () => {
+                try {
+                    const pl = platformLinks().find(p => p.key === k); if (!pl) return;
+                    const u = await PlayerModel.findOne({ username }, { socialClaimed: 1 }).lean();
+                    const got = (u && u.socialClaimed) || [];
+                    if (got.includes(k)) return;
+                    await PlayerModel.updateOne({ username }, { socialClaimed: got.concat([k]) });
+                    await reward(username, SOCIAL_REWARD, `Köszönjük, hogy benéztél: ${pl.name}! +${SOCIAL_REWARD.xp} XP, +${ftx(SOCIAL_REWARD.money)}`);
+                    Admin.logEvent('social_claim', username, { platform: k, auto: 1 });
+                    sendAll();
+                } catch (e) { /* a jutalom nem állíthat meg semmit */ }
+            }, 8000);
+        });
         socket.on('social_claim', guard(async (d) => {
             const k = String(d.key || ''); const pl = platformLinks().find(p => p.key === k);
             if (!pl) return bad('social_result', 'Ismeretlen oldal.');

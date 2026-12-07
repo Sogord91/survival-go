@@ -4,7 +4,7 @@ let lbBoard = 'xp';
 let lbData = null;
 let lbPeriod = 'month'; // 'month' = e havi szezon, 'all' = összesített (a játék kezdete óta, v0.1.24)
 // v0.1.129: a Fagyos Csend alatt a havi ranglistán a 10 legszebben díszített karácsonyfa is szerepel
-const LB_TREES = { key: 'trees', name: 'Karácsonyfák', icon: '🎄', desc: 'A 10 legszebben díszített karácsonyfa az országban. Minden felakasztott dísz pontot ad a településednek (Budapesten a kerületednek).' };
+const LB_TREES = { key: 'trees', name: 'Karácsonyfák', icon: '🎄', img: 'xmas-tree', desc: 'A 10 legszebben díszített karácsonyfa az országban. Minden felakasztott dísz pontot ad a településednek (Budapesten a kerületednek).' };
 const lbTreesOn = () => lbPeriod === 'month' && typeof SurvivalWinter !== 'undefined' && SurvivalWinter.active(Date.now());
 const lbBoards = () => (lbPeriod === 'all' ? SurvivalSeason.ALL_BOARDS : SurvivalSeason.BOARDS.concat(lbTreesOn() ? [LB_TREES] : []));
 let lbTrees = null;
@@ -111,12 +111,12 @@ function lbRender(loading) {
     if (!body || typeof SurvivalSeason === 'undefined') return;
     const S = SurvivalSeason, d = lbData && lbData.board === lbBoard && (lbData.period || 'month') === lbPeriod ? lbData : null;
     const b = lbBoards().find(x => x.key === lbBoard);
-    let html = (lbPeriod === 'month' && typeof passBarHtml === 'function' ? passBarHtml() : '') + `<div class="sg-lb-period"><button class="${lbPeriod === 'month' ? 'on' : ''}" onclick="lbSetPeriod('month')">📅 E HÓNAP</button><button class="${lbPeriod === 'all' ? 'on' : ''}" onclick="lbSetPeriod('all')">♾️ ÖSSZESÍTETT</button></div>`;
-    html += `<div class="sg-lb-tabs">${lbBoards().map(x => `<button class="${x.key === lbBoard ? 'on' : ''}" onclick="lbLoad('${x.key}')">${x.icon}<span>${x.name}</span></button>`).join('')}</div>`;
+    let html = (lbPeriod === 'month' && typeof passBarHtml === 'function' ? passBarHtml() : '') + `<div class="sg-lb-period"><button class="${lbPeriod === 'month' ? 'on' : ''}" onclick="lbSetPeriod('month')">E HÓNAP</button><button class="${lbPeriod === 'all' ? 'on' : ''}" onclick="lbSetPeriod('all')">ÖSSZESÍTETT</button></div>`;
+    html += `<div class="sg-lb-tabs">${lbBoards().map(x => `<button class="${x.key === lbBoard ? 'on' : ''}" onclick="lbLoad('${x.key}')">${x.img ? `<img class="sg-tab-ic" src="/images/icons/${x.img}.webp" alt="">` : x.icon}<span>${x.name}</span></button>`).join('')}</div>`;
     if (lbBoard === 'trees') { body.innerHTML = html + `<div class="sg-lb-desc">${escapeAttr(LB_TREES.desc)}</div>` + lbTreesHtml(); return; } // v0.1.129
-    if (d && lbPeriod === 'all') html += `<div class="sg-lb-season"><div><b>ÖSSZESÍTETT</b> · a játék kezdete óta</div><div>${d.me && !d.me.shadow ? `<button class="sg-lb-me" onclick="lbJumpMe()">📍 ${d.me.rank}. vagy</button>` : ''}</div></div>`;
+    if (d && lbPeriod === 'all') html += `<div class="sg-lb-season"><div><b>ÖSSZESÍTETT</b> · a játék kezdete óta</div><div>${d.me && !d.me.shadow ? `<button class="sg-lb-me" onclick="lbJumpMe()"><img class="sg-lb-pin" src="/images/icons/position-marker.webp" alt="">${d.me.rank}. vagy</button>` : ''}</div></div>`;
     else if (d) {
-        html += `<div class="sg-lb-season"><div><b>${d.monthName.toUpperCase()}</b> · ${d.rewarded ? 'SZEZON' : 'PRÓBASZEZON'}</div><div>${lbLeft(d.msLeft)}${d.me && !d.me.shadow && lbBoard !== 'teams' ? ` <button class="sg-lb-me" onclick="lbJumpMe()">📍 ${d.me.rank}.</button>` : ''}</div></div>`;
+        html += `<div class="sg-lb-season"><div><b>${d.monthName.toUpperCase()}</b> · ${d.rewarded ? 'SZEZON' : 'PRÓBASZEZON'}</div><div>${lbLeft(d.msLeft)}${d.me && !d.me.shadow && lbBoard !== 'teams' ? ` <button class="sg-lb-me" onclick="lbJumpMe()"><img class="sg-lb-pin" src="/images/icons/position-marker.webp" alt="">${d.me.rank}.</button>` : ''}</div></div>`;
         if (lbBoard === 'xp') {
             html += d.rewarded
                 ? `<div class="sg-lb-reward"><div class="sg-lb-rh"><img class="sg-rust-emb" src="/images/premium/rust_emblem.webp" alt=""> ROZSDÁS SZETT · a hónap végén</div>${S.REWARDS.map(r => `<div><b>${r.from}–${r.to}.</b> ${escapeAttr(r.label)}</div>`).join('')}<small>Legalább ${S.MIN_XP_FOR_REWARD} szezonpont kell.</small></div>`
@@ -129,14 +129,14 @@ function lbRender(loading) {
     else {
         // a saját helyezés mindig látszik: a lista fölé ragad, görgetés közben is (v0.1.24)
         // stábtag: nem versenyez, de látja, hányadik lenne (a listában nem szerepel)
-        if (d.me && d.me.shadow) html += `<div class="sg-lb-mine"><div class="sg-lb-mh">📍 A TE HELYED · ${d.me.rank}. lennél (stáb, nem versenyzel)</div>${lbRowHtml(d.me, lbBoard, true).replace('lb-row', 'lb-row pinned')}</div>`;
-        else if (d.me) html += `<div class="sg-lb-mine" onclick="lbJumpMe()"><div class="sg-lb-mh">📍 ${lbBoard === 'teams' ? 'A CSAPATOD' : 'A TE HELYED'} · ${d.me.rank}. / ${d.total}</div>${lbRowHtml(d.me, lbBoard, true).replace('lb-row', 'lb-row pinned')}</div>`;
+        if (d.me && d.me.shadow) html += `<div class="sg-lb-mine"><div class="sg-lb-mh"><img class="sg-lb-pin" src="/images/icons/position-marker.webp" alt="">A TE HELYED · ${d.me.rank}. lennél (stáb, nem versenyzel)</div>${lbRowHtml(d.me, lbBoard, true).replace('lb-row', 'lb-row pinned')}</div>`;
+        else if (d.me) html += `<div class="sg-lb-mine" onclick="lbJumpMe()"><div class="sg-lb-mh"><img class="sg-lb-pin" src="/images/icons/position-marker.webp" alt="">${lbBoard === 'teams' ? 'A CSAPATOD' : 'A TE HELYED'} · ${d.me.rank}. / ${d.total}</div>${lbRowHtml(d.me, lbBoard, true).replace('lb-row', 'lb-row pinned')}</div>`;
         html += lbPodiumHtml(d.top, lbBoard, d);
         html += d.top.slice(3).map(r => lbRowHtml(r, lbBoard, d.me && !d.me.shadow && r.name === d.me.name)).join('');
         if (d.me && !d.me.shadow && d.me.rank > d.top.length) html += `<div class="sg-lb-gap">⋯</div>` + lbRowHtml(d.me, lbBoard, true);
     }
     if (d && lbBoard === 'teams') {
-        if (!d.me) html += `<div class="sg-lb-empty">${d.hasTeam ? 'A csapatod még nincs a listán: gyűjtsetek szezonpontot!' : 'Még nincs csapatod. <button class="sg-lb-join" onclick="closeLeaderboard();openSocial(\'team\')">🏕️ CSAPATOT KERESEK</button>'}</div>`;
+        if (!d.me) html += `<div class="sg-lb-empty">${d.hasTeam ? 'A csapatod még nincs a listán: gyűjtsetek szezonpontot!' : 'Még nincs csapatod. <button class="sg-lb-join" onclick="closeLeaderboard();openSocial(\'team\')">CSAPATOT KERESEK</button>'}</div>`;
         html += `<div class="sg-lb-foot">${d.total} csapat a listán · a stáb pontja nem számít</div>`;
     } else {
         if (d && !d.me && !d.staff && lbPeriod === 'month') html += `<div class="sg-lb-empty">Még nem vagy a listán: indulj el, és gyűjts pontot!</div>`;

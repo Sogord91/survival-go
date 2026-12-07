@@ -150,6 +150,18 @@ function dailyStripHtml() {
             <div class="sg-d-xp">+${r.xp} XP${r.money ? ` · ${ftx(r.money)}` : ''}</div>${claimed ? '<i class="sg-d-ok">✓</i>' : ''}</div>`;
     }).join('');
 }
+// v0.1.135: tömör napi bónusz a Küldetések ablakban – 7 nap egy sorban, alatta csak a mai (vagy a holnapi) jutalom
+function dailyCompactHtml() {
+    const st = dailyStatus(), R = SurvivalDaily.REWARDS, cur = st.day;
+    const show = st.available ? cur : (cur % 7) + 1, r = R.find(x => x.day === show) || R[0];
+    const days = R.map(x => { const got = x.day < cur || (st.claimedToday && x.day === cur); const today = x.day === cur && st.available;
+        return `<span class="sg-db-d${got ? ' got' : ''}${today ? ' today' : ''}${x.day === 7 ? ' big' : ''}">${got ? '<img src="/images/icons/check-mark.webp" alt="">' : x.day}</span>`; }).join('');
+    const items = r.items.map(it => { const item = itemDatabase[it.key] || { name: it.key }; return `<span class="sg-db-it" data-ik="${escapeAttr(it.key)}" title="${escapeAttr(item.name)}">${tileIconHtml(item)}${it.count > 1 ? `<b>×${it.count}</b>` : ''}</span>`; }).join('');
+    return `<div class="sg-q-head"><span>NAPI BÓNUSZ</span><span>${st.available ? 'MA MÉG ÁTVEHETŐ' : 'MA MEGVOLT'}</span></div>
+        <div class="sg-db${st.available ? ' on' : ''}"><div class="sg-db-days">${days}</div>
+        <div class="sg-db-rw"><div class="sg-db-lbl">${st.available ? `MA<br>${show}. NAP` : `HOLNAP<br>${show}. NAP`}</div><div class="sg-db-items">${items}</div><div class="sg-db-xp">+${r.xp} XP${r.money ? `<br>${ftx(r.money)}` : ''}</div></div>
+        ${st.available ? `<button class="sg-tu-big" onclick="dailyClaim()">ÁTVESZEM</button>` : ''}</div>`;
+}
 function dailyButtonHtml() {
     const st = dailyStatus();
     return st.available
@@ -225,8 +237,7 @@ function renderQuestModal() {
     const steps = SurvivalTutorial.STEPS;
     const n = SurvivalTutorial.doneCount(t);
     const nextKey = (steps.find(s => !t.done[s.key]) || {}).key;
-    let html = (typeof adventCardHtml === 'function' ? adventCardHtml() : '') + (typeof winterCardHtml === 'function' ? winterCardHtml() : '') + (typeof collectCardHtml === 'function' ? collectCardHtml() : '') + (typeof inviteCardHtml === 'function' ? inviteCardHtml() : '') + (typeof npcQuestsHtml === 'function' ? npcQuestsHtml() : '') + shelterQuestHtml() + herbQuestHtml() + `<div class="sg-q-head"><span>NAPI BÓNUSZ</span><span>${dailyStatus().available ? 'MA MÉG ÁTVEHETŐ' : '✓ MA MEGVOLT'}</span></div>
-        <div class="sg-d-grid sg-d-small">${dailyStripHtml()}</div>${dailyButtonHtml()}<div style="height:12px"></div>` + (typeof questsCardHtml === 'function' ? questsCardHtml() : '');
+    let html = (typeof adventCardHtml === 'function' ? adventCardHtml() : '') + (typeof winterCardHtml === 'function' ? winterCardHtml() : '') + (typeof collectCardHtml === 'function' ? collectCardHtml() : '') + (typeof inviteCardHtml === 'function' ? inviteCardHtml() : '') + (typeof npcQuestsHtml === 'function' ? npcQuestsHtml() : '') + shelterQuestHtml() + herbQuestHtml() + dailyCompactHtml() + (typeof questsCardHtml === 'function' ? questsCardHtml() : '');
     if (!t.finalClaimed) {
         html += `<div class="sg-q-head"><span>ELSŐ LÉPÉSEK</span><span>${n} / ${steps.length}</span></div>
             <div class="sg-q-prog"><i style="width:${Math.round(n / steps.length * 100)}%"></i></div>`;

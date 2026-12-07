@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.135', date: '2026-12-08', title: 'Festett borítóképek a profilon', items: [
+            'Profil: a régi szalagminták helyett festett borítóképek közül választhatsz (Romváros, Fagyos erdő, A Zóna, Duna-part, Tábortűz és még több). Akinek eddig minta volt, az a Romvárost kapja, de bármikor átállíthatja. A profilszerkesztő és a profiloldal statisztikái is áttekinthetőbbek lettek.'
+        ] },
         { v: '0.1.134', date: '2026-12-08', title: 'Kereskedőnként külön keret · a fölösleg odaadása', items: [
             'Kereskedő: a napi felvásárlási keret mostantól kereskedőnként külön számít. Ha egynél elfogyott, a következő kereskedőnél újra eladhatsz. A gyűjthető hógömbök sem számítanak bele a keretbe, ahogy az ékszer sem.',
             'Szezonbérlet: kötszer, rongy, elem és gyertya helyett fejlesztéshez való anyag jár (gerenda, vaslemez, cső, rézdrót, cement, acéllemez), a Fagyos Csend alatt pedig karácsonyi díszek is, a nagy szinteken ritkábbak (Gázálarcos Mikulás, Sugárzó gömb). Aki már felvett szinteket, azokért utólag megkapja a díszeket.',

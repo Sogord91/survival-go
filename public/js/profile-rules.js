@@ -3,9 +3,12 @@
     'use strict';
     const COLORS = ['#7d8f3a', '#4f7a3a', '#3a7a6e', '#3a5f8f', '#5a4a8f', '#8f3a5f', '#a33a2a', '#b8662a', '#c9a227', '#6b6b6b', '#2a2e20', '#8a6a4a'];
     const PATTERNS = [
-        { key: 'plain', name: 'Sima' }, { key: 'stripes', name: 'Csíkos' }, { key: 'camo', name: 'Terep' },
-        { key: 'grid', name: 'Térképháló' }, { key: 'hazard', name: 'Veszély' }, { key: 'dots', name: 'Pöttyös' }
+        // v0.1.135: festett borítóképek (images/profile/cover-<kulcs>.webp); a régi szalagminták megszűntek, helyettük a Romváros jár
+        { key: 'romvaros', name: 'Romváros', img: 1 }, { key: 'fagyos', name: 'Fagyos erdő', img: 1 }, { key: 'benzinkut', name: 'Benzinkút', img: 1 },
+        { key: 'roncstelep', name: 'Roncstelep', img: 1 }, { key: 'ellenorzopont', name: 'Ellenőrzőpont', img: 1 }, { key: 'zona', name: 'A Zóna', img: 1 },
+        { key: 'sinek', name: 'Sínek', img: 1 }, { key: 'tanya', name: 'Tanya', img: 1 }, { key: 'dunapart', name: 'Duna-part', img: 1 }, { key: 'tabortuz', name: 'Tábortűz', img: 1 }
     ];
+    const coverUrl = (key) => { const p = PATTERNS.find(q => q.key === key); return p && p.img ? `/images/profile/cover-${key}.webp` : ''; };
     const BADGES = ['', '☢️', '🐺', '🦅', '🐻', '🦊', '💀', '🔥', '⚡', '❄️', '🌲', '⛰️', '🌙', '☀️', '⚔️', '🛡️', '🏹', '🔧', '🪓', '🎯', '🧭', '🗺️', '🎒', '🔦', '🍀', '💎', '👑', '🏴'];
     // kiemelhető statisztikák (a profil tetején, nagy csempéken)
     const SHOW = [
@@ -21,7 +24,7 @@
         { key: 'fishCount', name: 'Kifogott halak', icon: '🪝', unit: 'db' }
     ];
     const BIO_MAX = 160;
-    const DEFAULT = { bio: '', color: '#7d8f3a', pattern: 'camo', badge: '', show: ['km', 'xp', 'wins'], hideStats: false, hideGear: false };
+    const DEFAULT = { bio: '', color: '#7d8f3a', pattern: 'romvaros', badge: '', show: ['km', 'xp', 'wins'], hideStats: false, hideGear: false };
 
     function normalize(p) {
         const x = p && typeof p === 'object' ? p : {};
@@ -38,7 +41,7 @@
         };
     }
 
-    const api = { COLORS, PATTERNS, BADGES, SHOW, BIO_MAX, DEFAULT, normalize };
+    const api = { COLORS, PATTERNS, BADGES, SHOW, BIO_MAX, DEFAULT, normalize, coverUrl };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.SurvivalProfile = api;
 })(typeof window !== 'undefined' ? window : globalThis);
