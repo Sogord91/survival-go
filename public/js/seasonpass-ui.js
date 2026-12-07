@@ -21,7 +21,7 @@ let passView = null;
         if (got) btn = '<span class="sp-got">FELVÉVE</span>';
         else if (locked) btn = '<span class="sp-lock">PRÉMIUM</span>';
         else if (reached) btn = `<button class="sp-claim" onclick="passClaim('${track}',${lvl})">FELVESZEM</button>`;
-        return `<div class="sp-cell${got ? ' got' : ''}${locked ? ' locked' : ''}${reached && !got && !locked ? ' ready' : ''}" title="${E(txt)}"><div class="inv-tile sp-ic">${icon(r)}</div><div class="sp-txt">${E(txt)}</div>${btn}</div>`;
+        return `<div class="sp-cell${got ? ' got' : ''}${locked ? ' locked' : ''}${track === 'f' && P().BIG && P().BIG(lvl) ? ' big' : ''}${reached && !got && !locked ? ' ready' : ''}" title="${E(txt)}"><div class="inv-tile sp-ic">${icon(r)}</div><div class="sp-txt">${E(txt)}</div>${btn}</div>`;
     }
     function render() {
         const s = passView; let m = document.getElementById('pass-modal');
@@ -41,7 +41,7 @@ let passView = null;
             : '<div class="sp-prem">A prémium sáv hamarosan nyílik. Az ingyenes sáv jutalmai már most a tieid.</div>';
         m.innerHTML = `<div class="hud-panel w-full max-w-md rounded-2xl p-4 shadow-2xl clipped-panel border-amber-500/70 sp-box">
             <div class="sp-head"><div><b>SZEZONBÉRLET</b><small>${E(mon)}${days !== null ? ` · még ${days} nap` : ''}</small></div><button class="npc-x" onclick="passClose()">✕</button></div>
-            <div class="sp-prog"><div class="sp-lvl">${s.level}. szint <small>/ ${P().LEVELS}</small></div><div class="npc-bar"><i style="width:${pct}%"></i></div>
+            <div class="sp-prog"><div class="sp-lvl">${s.level}. szint<small> / ${P().LEVELS}</small></div><div class="npc-bar"><i style="width:${pct}%"></i></div>
                 <small>${next ? `${s.xp} / ${next} szezonpont a következő szintig` : 'Elérted a legmagasabb szintet!'} · szezonpontot ad a séta, a kutatás, a harc és a küldetések</small></div>
             ${buy}
             <div class="sp-cols"><span></span><span>INGYENES</span><span>PRÉMIUM</span></div>

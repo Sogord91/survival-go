@@ -152,11 +152,11 @@
         const old = document.getElementById('ts-pick'); if (old) old.remove();
         const d = document.createElement('div'); d.id = 'ts-pick'; d.className = 'ts-pick-veil';
         const draw = () => {
-            d.innerHTML = `<div class="ts-pick"><div class="ts-pick-h"><span class="ts-pick-ic">${tile(key)}</span><div><b>${E((item(key) || {}).name || key)}</b><small>${max > 1 ? `${mode === 'put' ? 'Mennyit teszel be a közös raktárba?' : 'Mennyit veszel ki?'} (van: ${max})` : (mode === 'put' ? 'Beteszed a közös raktárba?' : 'Kiveszed a közös raktárból?')}</small></div></div>
+            d.innerHTML = `<div class="ts-pick"><div class="ts-pick-h"><span class="ts-pick-ic">${tile(key)}</span><div><b>${E((item(key) || {}).name || key)}</b><small>${max > 1 ? `${mode === 'put' ? 'Mennyit ajánlasz fel a csapatnak?' : 'Mennyit veszel ki?'} (van: ${max})` : (mode === 'put' ? 'Felajánlod a csapatnak?' : 'Kiveszed a csapatboltból (érdemért)?')}</small></div></div>
                 ${max > 1 ? `<div class="ts-pick-row"><button data-d="-10">−10</button><button data-d="-1">−</button><input type="number" min="1" max="${max}" value="${n}" inputmode="numeric"><button data-d="1">+</button><button data-d="10">+10</button></div>
                 <div class="ts-pick-q"><button data-s="1">1</button><button data-s="${Math.max(1, Math.floor(max / 2))}">FELE</button><button data-s="${max}">MIND</button></div>` : ''}
                 <button class="ts-pick-info">ⓘ MI EZ? (leírás, hol szerezhető)</button>
-                <div class="ts-pick-go"><button class="x">MÉGSE</button><button class="ok">${mode === 'put' ? 'BETESZEM' : 'KIVESZEM'} (${n})</button></div></div>`;
+                <div class="ts-pick-go"><button class="x">MÉGSE</button><button class="ok">${mode === 'put' ? 'FELAJÁNLOM' : 'KIVESZEM'} (${n})</button></div></div>`;
         };
         const set = (v) => { n = Math.max(1, Math.min(max, Math.floor(Number(v)) || 1)); draw(); };
         d.addEventListener('click', (e) => {
@@ -172,17 +172,37 @@
         draw(); document.body.appendChild(d);
     };
 
-    // ---------- CSAPAT KÖZÖS RAKTÁRA (a Csapat oldalról, bárhonnan; v0.1.68) ----------
+    // ---------- CSAPATBOLT (v0.1.133): két fül – gyári kínálat (A) és a tagok felajánlásai (B), érdemért ----------
+    let tsTab = 'a', tsLast = null;
+    window.tsSetTab = function (t) { tsTab = t; if (tsLast) renderTeamShop(tsLast); };
+    window.tsBuy = function (key, price) { const it = item(key); if (!confirm(`Megveszed ${price} érdemért: ${(it && it.name) || key}?`)) return; socket.emit('team_shop_buy', { key }); };
+    function renderTeamShop(v) {
+        tsLast = v;
+        const m = v.merit || { p: 0, total: 0, rank: '' }, sh = v.shop || { items: [], level: 1 };
+        const top = `<div class="ts-merit"><div><b>${m.p} érdem</b><small>${E(m.rank || '')} · összesen ${m.total} · ma felajánlásért ${m.today || 0}/${m.cap || 300}</small></div></div>
+            <div class="ts-tabs"><button class="${tsTab === 'a' ? 'on' : ''}" onclick="tsSetTab('a')">GYÁRI KÍNÁLAT</button><button class="${tsTab === 'b' ? 'on' : ''}" onclick="tsSetTab('b')">FELAJÁNLÁSOK</button></div>`;
+        let body = '';
+        if (tsTab === 'a') {
+            body = `<div class="mk-sub ts-sub">CSAPATBOLT ${sh.level}. SZINT <small>hetente újratöltődik · a készlet a csapaté, a korlát fejenként értendő</small></div>
+                <div class="ts-shop">${sh.items.map(x => { const it = item(x.key) || {}; const can = x.left > 0 && x.mine < x.per && m.p >= x.price;
+                    return `<div class="ts-shop-row"><span class="ts-shop-ic">${tile(x.key)}</span><div><b>${x.n > 1 ? x.n + ' ' : ''}${E(it.name || x.key)}</b><small>készlet: ${x.left} · tőled a héten: ${x.mine}/${x.per}</small></div>
+                    <button ${can ? '' : 'disabled'} onclick="tsBuy('${J(x.key)}',${x.price})">${x.price} ÉRDEM</button></div>`; }).join('') || '<span class="mk-empty">A héten nincs kínálat.</span>'}</div>
+                <div class="ts-note">Érdemet kapsz, ha tárgyat ajánlasz fel a csapatnak, ha pénzt fizetsz be a kasszába, és ha teljesítitek a heti csapatküldetéseket.</div>`;
+        } else {
+            const cells = v.items.map(it => `<button class="inv-tile" onclick="tsPick('take',${it.idx},'${J(it.key)}',${it.count || 1})" title="${E((item(it.key) || {}).name || it.key)} – ${it.cost} érdem">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}<span class="ts-cost">${it.cost}</span></button>`);
+            for (let i = v.items.length; i < v.slots; i++) cells.push('<div class="inv-tile empty"></div>');
+            const inv = (player.inventory || []).map((s2, i) => `<button class="inv-tile" onclick="tsPick('put',${i},'${J(s2.key)}',${s2.kg ? 1 : (s2.count || 1)})" title="${E((item(s2.key) || {}).name || s2.key)} – felajánl">${tile(s2.key)}${s2.count > 1 ? `<span class="tile-count">×${s2.count}</span>` : ''}</button>`).join('');
+            body = v.slots ? `${v.home ? '' : '<div class="ts-warn">Felajánlani és kivenni a saját menedékednél tudsz. Innen csak megnézheted, mi van a boltban.</div>'}
+                <div class="mk-sub ts-sub">A TAGOK FELAJÁNLÁSAI <b>${v.items.length} / ${v.slots}</b> <small>a szám a tárgyon: ennyi érdem kivenni</small>${v.items.length > 1 ? `<button class="ts-sort" onclick="socket.emit('team_stash_sort')">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${cells.join('')}</div>
+                <div class="mk-sub ts-sub">A HÁTIZSÁKOD <small>koppints egy tárgyra a felajánláshoz: az értéke 60%-át kapod érdemben</small>${(player.inventory || []).length > 1 ? `<button class="ts-sort" onclick="socket.emit('sort_inventory');setTimeout(()=>socket.emit('team_stash_open'),400)">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
+                : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs helye a felajánlásoknak. A vezető vagy a helyettes a Központban építhet Csapattárolót, vagy a Fejlesztéseknél veheti meg a Közös raktárat.</div>';
+        }
+        show('tstash', `${head('📦', 'CSAPATBOLT', v.name)}${top}${body}${close}`);
+    }
     socket.on('team_stash', (v) => {
         if (!v) return;
         if (v.error) { toast(v.error); return; }
-        const cells = v.items.map(it => `<button class="inv-tile" onclick="tsPick('take',${it.idx},'${J(it.key)}',${it.count || 1})" title="${E((item(it.key) || {}).name || it.key)} – kivesz">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</button>`);
-        for (let i = v.items.length; i < v.slots; i++) cells.push('<div class="inv-tile empty"></div>');
-        const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="tsPick('put',${i},'${J(s.key)}',${s.kg ? 1 : (s.count || 1)})" title="${E((item(s.key) || {}).name || s.key)} – betesz">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
-        show('tstash', `${head('📦', 'KÖZÖS RAKTÁR', v.name)}
-            ${v.slots ? `<div class="mk-sub ts-sub">A CSAPATÉ <b>${v.items.length} / ${v.slots}</b> <small>koppints egy tárgyra: megnézheted, mi az, és kiveheted</small>${v.items.length > 1 ? `<button class="ts-sort" onclick="socket.emit('team_stash_sort')">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${cells.join('')}</div>
-            <div class="mk-sub ts-sub">A HÁTIZSÁKOD <small>koppints egy tárgyra: megnézheted, és betehető</small>${(player.inventory || []).length > 1 ? `<button class="ts-sort" onclick="socket.emit('sort_inventory');setTimeout(()=>socket.emit('team_stash_open'),400)">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
-            : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs közös raktára. A vezető vagy a helyettes a Csapat oldalon, a Fejlesztéseknél veheti meg a kasszából.</div>'}${close}`);
+        renderTeamShop(v);
     });
 
     // ---------- CSAPDÁK A TÉRKÉPEN (v0.1.61) ----------
@@ -230,7 +250,7 @@
             if (old) { map.removeLayer(old.m); if (old.c) map.removeLayer(old.c); }
             const m = L.marker([b.lat, b.lng], { icon, zIndexOffset: 420 }).addTo(map).on('click', () => {
                 if (b.mine) { if (typeof teamSub !== 'undefined') teamSub = 'base'; if (typeof openSocial === 'function') openSocial('team'); }
-                else toast(`🏰 A(z) [${b.tag}] ${b.name} csapat bázisa.`);
+                else toast(`A(z) [${b.tag}] ${b.name} csapat gyülekezőhelye.`);
             });
             const c = b.mine ? L.circle([b.lat, b.lng], { radius: (window.SurvivalTeamBase || {}).RANGE || 40, color: '#e9c45a', weight: 2, dashArray: '4 6', fillColor: '#e9c45a', fillOpacity: 0.07, interactive: false }).addTo(map) : null;
             baseMarkers[b.id] = { m, c };

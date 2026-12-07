@@ -4,12 +4,13 @@
 (function (root) {
     const WALK_METERS = 100;
     const STEPS = [
-        { key: 'walk', title: 'Sétálj 100 métert a valóságban', hint: 'Nincs joystick: a karaktered csak akkor mozog, ha TE magad sétálsz a telefonnal a kezedben. Indulj el az utcán, és figyeld, ahogy a jelölőd veled halad a térképen.', xp: 20 },
-        { key: 'loot', title: 'Kutass át egy épületet', hint: 'Menj 30 méteren belülre egy épülethez a térképen, és koppints rá. Ha végzett a keresés, tedd el, amit találtál.', xp: 20 },
+        // v0.1.133: előbb otthonról is megy (kutatás, használat, felszerelés, barkács), a séta utána jön, nagyobb jutalommal
+        { key: 'loot', title: 'Kutass át egy épületet', hint: 'Koppints egy közeli épületre a térképen. Kezdőként (a 3. szintig) 80 méterről is átkutathatod, így otthonról is elérsz néhány házat. Ha végzett a keresés, tedd el, amit találtál.', xp: 20 },
         { key: 'use', title: 'Egyél, igyál vagy kötözz', hint: 'Készlet → koppints egy ételre, italra vagy kötszerre → Használ. Figyeld lent az étel és a víz csíkot!', xp: 20 },
         { key: 'pin', title: 'Tűzz ki valamit a gyorssávra', hint: 'Készlet → koppints egy ételre vagy kötszerre → Gyorssávra. Így a térképről egy koppintással használhatod.', xp: 20 },
         { key: 'equip', title: 'Vegyél fel egy felszerelést', hint: 'Készlet → koppints egy fegyverre, ruhára vagy táskára → Felvesz. A kés már nálad van!', xp: 20 },
         { key: 'craft', title: 'Barkácsolj valamit', hint: 'Barkács → válassz egy receptet, amihez minden megvan (zöld). Jó kezdés a rongykötés.', xp: 30 },
+        { key: 'walk', title: 'Sétálj 100 métert a valóságban', hint: 'Nincs joystick: a karaktered csak akkor mozog, ha TE magad sétálsz a telefonnal a kezedben. Indulj el az utcán, és figyeld, ahogy a jelölőd veled halad a térképen. Jutalom: egy Túlélő Láda és 5 000 Ft!', xp: 40, reward: { items: [['crate_survival', 1]], money: 50 } },
         { key: 'combat', title: 'Élj túl egy harcot', hint: 'Az épületekben néha ellenség vár. Harcolj, vagy menekülj el: mindkettő számít.', xp: 40 }
     ];
     // A végén ez jár (a "Jutalom átvétele" gombbal, ha elfér a hátizsákban)

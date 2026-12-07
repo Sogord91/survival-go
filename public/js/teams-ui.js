@@ -138,9 +138,9 @@ function teamEmblemPicker(d, fn) {
 function teamInHtml(st) {
     const t = st.team, lead = t.role === 'owner' || t.role === 'officer';
     const unread = teamChatUnread(st), reqs = (t.requests || []).length;
-    const subs = [['home', '🏕️', 'Csapat'], ['base', '🏰', 'Bázis'], ['members', '👥', 'Tagok'], ['chat', '💬', 'Csevegés', unread], ['manage', '⚙️', lead ? 'Kezelés' : 'Meghívás', reqs]];
+    const subs = [['home', '🏕️', 'Csapat'], ['base', '🏰', 'Központ'], ['members', '👥', 'Tagok'], ['chat', '💬', 'Csevegés', unread], ['manage', '⚙️', lead ? 'Kezelés' : 'Meghívás', reqs]];
     let h = `<div class="sg-tm-head big">${teamEmblemHtml(t.emblem, 64)}<div><b>[${tE(t.tag)}] ${tE(t.name)}</b><small>${t.members.length} / ${t.max} tag · ${t.points} szezonpont a hónapban · ${TM() ? TM().ROLES[t.role] : ''}</small>${t.desc ? `<em>${tE(t.desc)}</em>` : ''}</div></div>`;
-    if (t.stashSlots) h += `<button class="tbs-stashbtn" onclick="socket.emit('team_stash_open')"><img src="/images/icons/toolbox.webp" alt=""><span><b>KÖZÖS RAKTÁR</b><small>${t.stashCount || 0} / ${t.stashSlots} hely · bárki használhatja</small></span><em>›</em></button>`;
+    { const mr = t.merit || { p: 0, rank: '' }; h += `<button class="tbs-stashbtn" onclick="socket.emit('team_stash_open')"><img src="/images/icons/price-tag.webp" alt=""><span><b>CSAPATBOLT</b><small>${mr.p} érdem · ${tE(mr.rank || 'Újonc')} · gyári kínálat és a tagok felajánlásai</small></span><em>›</em></button>`; }
     h += `<div class="sg-tm-sub five">${subs.map(([k, ic, n, b]) => `<button class="${teamSub === k ? 'on' : ''}" onclick="teamSubSet('${k}')"><span>${ic}</span>${n}${b ? `<i class="sg-tm-dot">${b > 1 ? b : ''}</i>` : ''}</button>`).join('')}</div>`;
     if (teamSub === 'members') h += teamMembersHtml(st);
     else if (teamSub === 'chat') h += teamChatHtml(st);
@@ -215,23 +215,13 @@ const TBS_SPOTS = { // a háttérkép telkeinek közepe (%)
     command:   { x: 66.3, y: 27.2, short: 'Parancsnokság', name: 'Parancsnoki sátor', sub: 'Fejlesztések', ic: 'camping-tent' },
     training:  { x: 35.4, y: 28.1, short: 'Kiképzés', name: 'Kiképzőtér', sub: 'Képességfa', ic: 'pine-tree' },
     radio:     { x: 84.1, y: 37.1, short: 'Rádió', name: 'Rádióárboc', sub: 'Csapatakciók', ic: 'radio-tower' },
-    storage:   { x: 18.2, y: 38.5, short: 'Tároló', name: 'Csapattároló', sub: 'Közös raktár', ic: 'cardboard-box' },
-    workbench: { x: 85.4, y: 56.6, short: 'Műhely', name: 'Csapatműhely', ic: 'claw-hammer' },
-    infirmary: { x: 17.0, y: 58.4, short: 'Gyengélkedő', name: 'Gyengélkedő', ic: 'hospital-cross' },
-    traps:     { x: 42.4, y: 74.7, short: 'Csapdák', name: 'Csapdakert', ic: 'hook' },
-    smelter:   { x: 69.6, y: 72.5, short: 'Kohó', name: 'Csapatkohó', ic: 'flame' }
+    storage:   { x: 18.2, y: 38.5, short: 'Tároló', name: 'Csapattároló', sub: 'Hely a felajánlásoknak', ic: 'cardboard-box' },
+    shop:      { x: 55.0, y: 66.0, short: 'Csapatbolt', name: 'Csapatbolt', sub: 'Érdemért vásárolhatsz', ic: 'price-tag' } // v0.1.133
 };
 let tbSheet = null, tbSkillSel = null;
-function tbCraft(k) {
-    const t = (typeof socialState !== 'undefined' && socialState && socialState.team) || null, b = t && t.base;
-    if (!b || typeof playerMarker === 'undefined' || !playerMarker) return;
-    const ll = playerMarker.getLatLng(), R = window.SurvivalTeamBase.RANGE || 40;
-    const d = SurvivalBuildings.haversine(ll.lat, ll.lng, b.lat, b.lng);
-    if (d > R + 10) { if (typeof showToast === 'function') showToast(`Menj a csapatbázishoz! (${Math.round(d)} m)`); return; }
-    const lv = (s) => ((b.levels || {})[s] || 0) >= 1;
-    if (typeof openTeamStation === 'function') openTeamStation(b, ['workshop'].concat(lv('smelter') ? ['smelter'] : []));
-}
-function tbOpen(k) { tbSheet = k; if (k === 'training' && !tbSkillSel) tbSkillSel = Object.keys(window.SurvivalTeamBase.SKILLS)[0]; renderSocial(); }
+function tbOpen(k) {
+    if (k === 'shop') { socket.emit('team_stash_open'); return; } // v0.1.133: a csapatbolt saját ablakban
+    tbSheet = k; if (k === 'training' && !tbSkillSel) tbSkillSel = Object.keys(window.SurvivalTeamBase.SKILLS)[0]; renderSocial(); }
 function tbClose() { tbSheet = null; renderSocial(); }
 function tbSprite(k) {
     const sp = TBS_SPOTS[k];
@@ -252,10 +242,10 @@ function teamBaseHtml(st) {
     const spots = Object.entries(TBS_SPOTS).map(([k, sp]) => {
         let cls = '', pips = '', badge = '';
         if (TB.STRUCT[k]) {
-            const x = b ? tbStructState(t, k) : { lvl: 0, max: TB.STRUCT[k].levels.length };
+            const x = tbStructState(t, k);
             cls = x.lvl ? ' built' : ' ghost';
             pips = tbPips(x.lvl, x.max);
-            if (b && lead && x.can) badge = '<i class="tbs-badge">ÉPÍTHETŐ</i>';
+            if (lead && x.can) badge = '<i class="tbs-badge">ÉPÍTHETŐ</i>';
         } else if (k === 'training') {
             const free = Object.entries(TB.SKILLS).some(([sk, s2]) => TB.skillLevel(t.skills, sk) < s2.max && (t.tp || 0) >= TB.SKILL_COST[TB.skillLevel(t.skills, sk)]);
             cls = ' built'; if (lead && free) badge = `<i class="tbs-badge">${t.tp} PONT</i>`;
@@ -263,24 +253,27 @@ function teamBaseHtml(st) {
             const on = Object.values(t.boosts || {}).some(v => v > Date.now()); cls = ' built' + (on ? ' live' : '');
             if (on) badge = '<i class="tbs-badge live">AKTÍV</i>';
         } else cls = ' built';
-        return `<button class="tbs-spot${cls}${tbSheet === k ? ' sel' : ''}" style="left:${sp.x}%;top:${sp.y}%" onclick="tbOpen('${k}')" ${b ? '' : 'disabled'}>
+        return `<button class="tbs-spot${cls}${tbSheet === k ? ' sel' : ''}" style="left:${sp.x}%;top:${sp.y}%" onclick="tbOpen('${k}')">
             ${tbSprite(k)}<span class="tbs-name">${sp.short || sp.name}${pips}</span>${badge}</button>`;
     }).join('');
-    h += `<div class="tbs-scene${b ? '' : ' empty'}"><div class="tbs-bg"></div>
+    h += `<div class="tbs-scene"><div class="tbs-bg"></div>
         <div class="tbs-fire"></div>
         ${spots}`;
-    if (!b) h += `<div class="tbs-veil"><b>MÉG NINCS BÁZISOTOK</b><small>Saját hely a térképen: csapattároló, műhely, kohó, gyengélkedő és csapdakert. Oda kerül, ahol most állsz (más csapattól legalább ${TB.MIN_DIST} m).</small>
-        ${lead ? `<button class="bg-amber-600 tb-wide" onclick="if(confirm('Ide alapítjátok a csapatbázist ${ftx(TB.FOUND)}-ért a kasszából?'))socket.emit('team_base_found')">BÁZIS ALAPÍTÁSA ITT<small>${ftx(TB.FOUND)} a kasszából</small></button>` : '<div class="tb-note">A bázist a vezető vagy a helyettes alapíthatja.</div>'}</div>`;
     h += `</div>`;
-    if (b) {
-        const d = teamBaseDist(b), at = d !== null && d <= TB.RANGE;
+    // v0.1.133: a csapatközpont fiktív hely (nem kell odamenni); a térképen csak a gyülekezőhely van, a közös eseményekhez
+    const loc = b && typeof b.lat === 'number';
+    if (loc) {
+        const d = teamBaseDist(b);
         const moveOk = Date.now() - (b.movedAt || b.at) >= TB.MOVE_DAYS * 86400000;
-        h += `<div class="tbs-bar${at ? ' here' : ''}"><span><b>${at ? 'A BÁZISON VAGY' : d !== null ? `${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m'} a bázistól` : 'CSAPATBÁZIS'}</b><small>Kassza: ${ftx(t.bank || 0)} · ${t.tp || 0} csapatpont</small></span>
+        h += `<div class="tbs-bar"><span><b>GYÜLEKEZŐHELY</b><small>${d !== null ? `${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m'} tőled · ` : ''}itt gyűl a csapat a közös eseményeken</small></span>
             <button class="bg-emerald-800 tb-sm" onclick="teamBaseShow()">TÉRKÉPEN</button></div>`;
-        h += `<div class="tb-note">Koppints egy épületre. A műhely és a kohó a bázison áll a barkácsoláshoz, a csapdakert fogása magától a közös raktárba kerül.</div>`;
-        if (lead) h += `<div class="tb-row"><span>Költöztetés ide, ahol most állsz<small>${ftx(TB.MOVE)} · ${TB.MOVE_DAYS} naponta${moveOk ? '' : ` · legközelebb ${new Date((b.movedAt || b.at) + TB.MOVE_DAYS * 86400000).toLocaleDateString('hu-HU')}`}</small></span><button class="bg-emerald-800 tb-sm" ${moveOk ? '' : 'disabled'} onclick="if(confirm('Ide költöztetitek a bázist ${ftx(TB.MOVE)}-ért? Az épületek megmaradnak.'))socket.emit('team_base_move')">KÖLTÖZÉS</button></div>`;
+        if (lead) h += `<div class="tb-row"><span>Áthelyezés ide, ahol most állsz<small>ingyenes · ${TB.MOVE_DAYS} naponta${moveOk ? '' : ` · legközelebb ${new Date((b.movedAt || b.at) + TB.MOVE_DAYS * 86400000).toLocaleDateString('hu-HU')}`}</small></span><button class="bg-emerald-800 tb-sm" ${moveOk ? '' : 'disabled'} onclick="if(confirm('Ide helyezitek át a gyülekezőhelyet?'))socket.emit('team_base_move')">ÁTHELYEZÉS</button></div>`;
+    } else {
+        h += `<div class="tbs-bar"><span><b>GYÜLEKEZŐHELY</b><small>Még nincs kijelölve. A közös eseményeken (horda, csapatháború) itt gyűl majd a csapat.</small></span>
+            ${lead ? `<button class="bg-amber-600 tb-sm" onclick="if(confirm('Ide jelölitek ki a gyülekezőhelyet? (ingyenes)'))socket.emit('team_base_found')">KIJELÖLÉS ITT</button>` : ''}</div>`;
     }
-    if (b && tbSheet) h += tbSheetHtml(t, tbSheet);
+    h += `<div class="tb-note">A csapatközpontot bárhonnan eléred: itt van a csapatbolt, a képességfa, a fejlesztések és a csapatakciók. Műhely, kohó és gyengélkedő mindenkinek a saját menedékében van.</div>`;
+    if (tbSheet) h += tbSheetHtml(t, tbSheet);
     return h;
 }
 // a felcsúszó lap
@@ -306,9 +299,7 @@ function tbStructBody(t, k) {
         h += lead ? `<button class="bg-amber-600 tb-wide" ${x.can ? '' : 'disabled'} onclick="if(confirm('Megépítitek: ${tE(s.name)}? Az anyag a közös raktárból fogy, ${ftx(next.price)} a kasszából.'))socket.emit('team_base_build',{key:'${k}'})">${x.lvl ? 'FEJLESZTÉS' : 'ÉPÍTÉS'}<small>${ftx(next.price)} a kasszából · kassza: ${ftx(t.bank || 0)}</small></button>`
             : `<div class="tb-note">${ftx(next.price)} a kasszából. Építeni a vezető vagy a helyettes tud, de az anyagot bárki beteheti a közös raktárba.</div>`;
     } else h += `<div class="tbs-max">KÉSZ, ELÉRTÉTEK A LEGMAGASABB SZINTET</div>`;
-    // v0.1.133: a csapatműhely / kohó barkácsablaka (eddig nem volt gomb hozzá, csak a szerver fogadta el)
-    if ((k === 'workbench' || k === 'smelter') && x.lvl >= 1) h += `<button class="bg-emerald-800 tb-wide" onclick="tbCraft('${k}')">BARKÁCSOLÁS ITT<small>${k === 'workbench' ? 'műhelyes receptek: lőszer-újratöltés, fegyverek, alkatrészek…' : 'olvasztós és műhelyes receptek'} · a bázison kell állnod</small></button>`;
-    if (k === 'storage' && t.stashSlots) h += `<button class="bg-emerald-800 tb-wide" onclick="tbClose();socket.emit('team_stash_open')">KÖZÖS RAKTÁR MEGNYITÁSA<small>${t.stashCount || 0} / ${t.stashSlots} hely</small></button>`;
+    if (k === 'storage' && t.stashSlots) h += `<button class="bg-emerald-800 tb-wide" onclick="tbClose();socket.emit('team_stash_open')">CSAPATBOLT MEGNYITÁSA<small>${t.stashCount || 0} / ${t.stashSlots} hely a felajánlásoknak</small></button>`;
     return h;
 }
 // KÉPESSÉGFA: igazi fa – gyökér (a csapat) és öt ág, kerek jelvényekkel
@@ -410,7 +401,7 @@ function teamMembersHtml(st) {
                 <div class="tmm-av">${av}<i class="tmm-dot"></i></div>
                 <div class="tmm-main"><div class="tmm-top"><b>${tE(m.name)}</b>${m.name === me ? '<em>TE</em>' : ''}${role}</div>
                     ${ti ? `<div class="tmm-title" style="color:${ti.color}">„${tE(ti.name)}”</div>` : ''}
-                    <div class="tmm-sub">${m.level}. szint · ${m.online ? '<span class="g">online</span>' : `${idle ? '<img class="tmm-warn" src="/images/icons/hazard-sign.webp" alt="" onerror="this.remove()">' : ''}${teamAgo(m.lastSeen)}`}${m.dead ? ' · <span class="r">halott</span>' : ''}${w.active ? ' · <span class="g">segített a héten</span>' : ''}</div></div>
+                    <div class="tmm-sub">${m.level}. szint${t.merits && t.merits[m.name] ? ` · ${tE(t.merits[m.name].rank)}` : ''} · ${m.online ? '<span class="g">online</span>' : `${idle ? '<img class="tmm-warn" src="/images/icons/hazard-sign.webp" alt="" onerror="this.remove()">' : ''}${teamAgo(m.lastSeen)}`}${m.dead ? ' · <span class="r">halott</span>' : ''}${w.active ? ' · <span class="g">segített a héten</span>' : ''}</div></div>
                 ${lead && m.name !== me ? `<button class="tmm-more" onclick="event.stopPropagation();teamMemberMenu('${tJ(m.name)}','${m.role}')">⋯</button>` : ''}</div>
 </div>`;
     }).join('');

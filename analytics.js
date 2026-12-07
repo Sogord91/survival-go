@@ -63,6 +63,12 @@ function setup(ctx) {
             logEvent('client_error', username, { msg: String(d.msg || '').slice(0, 300), src: String(d.src || '').replace(/^https?:\/\/[^/]+/, '').slice(0, 120), line: num(d.line), col: num(d.col),
                 stack: String(d.stack || '').slice(0, 600), v: String(d.v || '').slice(0, 12), os: client && client.os, browser: client && client.browser });
         });
+        // v0.1.133: GPS-hiba (1 = nincs engedély, 2 = nincs jel, 3 = időtúllépés), kapcsolatonként egyszer
+        let gpsSent = false;
+        socket.on('gps_problem', (d) => {
+            if (gpsSent || !d || typeof d !== 'object') return; gpsSent = true;
+            logEvent('gps_error', username, { code: Math.round(num(d.code)), os: client && client.os, browser: client && client.browser, pwa: client && client.pwa });
+        });
         socket.on('feedback', (d) => {
             if (!d || typeof d !== 'object') return;
             const r = Math.round(num(d.rating));

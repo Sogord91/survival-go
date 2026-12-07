@@ -6,8 +6,8 @@
 (function (root) {
     const TB = {
         RANGE: 40,            // ennyi méteren belül vagy „a bázison”
-        FOUND: 2000,          // alapítás: 200 000 Ft a kasszából
-        MOVE: 1000,           // költöztetés: 100 000 Ft
+        FOUND: 0,             // v0.1.133: a bázis gyülekezőhely lett – kijelölése ingyenes
+        MOVE: 0,              // áthelyezése is ingyenes (7 naponta)
         MOVE_DAYS: 7,         // ennyi naponta költöztethető
         MIN_DIST: 150,        // két csapat bázisa legalább ennyire legyen egymástól (m)
         TRAP_EVERY_H: 6,      // a csapdakert ennyi óránként fog
@@ -22,6 +22,9 @@
                 { price: 8000, req: { metal_locker: 2, steel_plate: 3, rusty_bolts: 10 }, slots: 190, desc: '+190 hely a közös raktárban' },
                 { price: 16000, req: { gun_safe: 1, metal_locker: 2, steel_plate: 4 }, slots: 260, desc: '+260 hely a közös raktárban' }
             ] },
+        },
+        // v0.1.133: a műhely, a kohó, a gyengélkedő és a csapdakert kikerült (a menedékben vannak); az árukat a csapatok visszakapták
+        RETIRED: {
             workbench: { name: 'Csapatműhely', icon: '🔨', levels: [
                 { price: 1500, req: { wall_planks: 6, timber_beam: 3, nails: 20, iron_sheet: 2, steel_plate: 1, duct_tape: 2 }, desc: 'A bázison elkészítheted a műhelyes recepteket (tervrajz nélkül épül)' }
             ] },
@@ -48,6 +51,33 @@
             bargain: { name: 'Alkudozók', icon: '🏷', per: 5, perk: 'discount', max: 2, text: (n) => `${n}% kedvezmény a szolgáltatásokból` }
         }
     };
+    // ===== CSAPATBOLT és ÉRDEM (v0.1.133) =====
+    // Érdempont: amit a csapatnak adsz (befizetés, felajánlás, csapatküldetés), azt érdemben kapod vissza, és ebből vásárolhatsz.
+    TB.MERIT = {
+        DONATE_PCT: 0.6,   // felajánlás: a tárgy értékének 60%-a érdemben (1 érdem = 100 Ft érték)
+        TAKE_PCT: 1,       // a felajánlásokból kivenni a teljes értékért lehet
+        DAY_CAP: 300,      // felajánlásért naponta legfeljebb ennyi érdem
+        DEPOSIT_PCT: 0.5,  // kasszabefizetés: a befizetett összeg (100 Ft-os egységben) fele érdemben
+        QUEST: 20,         // kész heti csapatküldetés: minden résztvevőnek
+        WELCOME: 100,      // v0.1.133 átállás: kárpótlás minden tagnak
+        RANKS: [[0, 'Újonc'], [100, 'Tag'], [500, 'Veterán'], [1500, 'Bajtárs']]
+    };
+    TB.rankOf = (total) => { let r = TB.MERIT.RANKS[0][1]; TB.MERIT.RANKS.forEach(([n, name]) => { if ((Number(total) || 0) >= n) r = name; }); return r; };
+    // gyári kínálat: hetente újratöltődik; készlet a csapatbolt szintje szerint (1–4: a Közös raktár fejlesztéssel nő), fejenként heti korlát
+    TB.SHOP = [
+        { key: 'crate_survival', n: 1, price: 60, stock: [10, 14, 18, 24], per: 2 },
+        { key: 'crate_winter', n: 1, price: 150, stock: [3, 4, 6, 8], per: 1, winter: true },
+        { key: 'ammo_9mm', n: 25, price: 30, stock: [15, 20, 25, 30], per: 3 },
+        { key: 'ammo_762', n: 15, price: 35, stock: [0, 10, 15, 20], per: 2 },
+        { key: 'metal_scrap', n: 10, price: 40, stock: [10, 12, 15, 20], per: 2 },
+        { key: 'wall_planks', n: 4, price: 40, stock: [10, 12, 15, 20], per: 2 },
+        { key: 'nails', n: 20, price: 20, stock: [10, 12, 15, 20], per: 2 },
+        { key: 'medkit', n: 1, price: 20, stock: [6, 8, 10, 12], per: 1 },
+        { key: 'repair_kit', n: 1, price: 30, stock: [0, 4, 6, 8], per: 1 },
+        { key: 'crate_gear', n: 1, price: 140, stock: [0, 2, 3, 5], per: 1 },
+        { key: 'crate_weapon', n: 1, price: 160, stock: [0, 0, 2, 4], per: 1 },
+        { key: 'crate_deres', n: 1, price: 220, stock: [0, 0, 1, 2], per: 1, winter: true } // csak a 3. szinttől, a téli időszakban
+    ];
     TB.level = (base, key) => Math.max(0, Math.min(TB.STRUCT[key] ? TB.STRUCT[key].levels.length : 0, Math.floor(Number(base && base.levels && base.levels[key]) || 0)));
     TB.storageSlots = (base) => { const l = TB.level(base, 'storage'); return l ? TB.STRUCT.storage.levels[l - 1].slots : 0; };
     TB.infirmary = (base) => { const l = TB.level(base, 'infirmary'); return l ? TB.STRUCT.infirmary.levels[l - 1].mult : 1; };

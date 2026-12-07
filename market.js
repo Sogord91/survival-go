@@ -48,6 +48,7 @@ function baseValue(itemDb, key, seen) {
     const it = itemDb[key];
     if (!it) return 0;
     if (it.type === 'event' || it.ornament || it.eventLoot || key === 'spoiled_food' || it.noSell) return 0;
+    if (it.baseKey && itemDb[it.baseKey]) { const bv = Math.max(1, Math.round(1.3 * baseValue(itemDb, it.baseKey, seen))); baseMemo.set(key, bv); return bv; } // kiadás (v0.1.133): az alaptárgynál kicsit többet ér
     seen = seen || new Set();
     if (seen.has(key)) return TYPE_BASE[it.type] || 2;
     seen.add(key);
@@ -106,7 +107,7 @@ const isTreasure = (itemDb, key) => !!(itemDb[key] && TREASURE.includes(itemDb[k
 
 // ---------- a kereskedő alapárui (v0.1.57): csak alapdolgok, fejenként napi korláttal; a vételár a felvásárlási ár háromszorosa ----------
 const SHOP = [
-    ...Object.keys(Crates.CRATES).map(k => [k, Crates.CRATES[k].daily]), // Zóna ládák (v0.1.59)
+    ...Object.keys(Crates.CRATES).filter(k => !Crates.CRATES[k].noShop).map(k => [k, Crates.CRATES[k].daily]), // Zóna ládák (v0.1.59; a Deres Láda nem kapható)
     ...Crates.BASIC_SHOP // alapdolgok (v0.1.74: a crates.js-ben, hogy a kliens is lássa)
 ];
 const shopPrice = (itemDb, key) => Crates.CRATES[key] ? Crates.CRATES[key].price : Math.max(3, 3 * valueOf(itemDb, { key }));

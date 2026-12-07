@@ -807,7 +807,7 @@ async function anaExport() {
     // napló: minden eseménytípusból a legutóbbi 1000 (a lenyíló lista típusai + a játék belső eseményei)
     btn.textContent = 'NAPLÓ…';
     const types = new Set([...document.querySelectorAll('#log-type option')].map(o => o.value).filter(Boolean)
-      .concat(['fight', 'search', 'money', 'npc_done', 'npc_trust', 'npc_gift', 'npc_blessing', 'wheel_spin', 'corpse_bag', 'corpse_guard', 'paint_redeem', 'pass_claim', 'pass_buy', 'pvp_kill', 'pvp_flee', 'pvp_surrender', 'pvp_loot', 'roam', 'death', 'respawn', 'level_up', 'quest', 'daily', 'spin', 'tree_hang', 'gift_open', 'advent', 'shelter', 'garden', 'cook', 'hunt', 'fish', 'book', 'drug', 'trade', 'market', 'trader', 'skill', 'team', 'feedback', 'client_error']));
+      .concat(['fight', 'search', 'money', 'npc_done', 'npc_trust', 'npc_gift', 'npc_blessing', 'wheel_spin', 'corpse_bag', 'corpse_guard', 'paint_redeem', 'pass_claim', 'pass_buy', 'pvp_kill', 'pvp_flee', 'pvp_surrender', 'pvp_loot', 'roam', 'death', 'respawn', 'level_up', 'quest', 'daily', 'spin', 'tree_hang', 'gift_open', 'advent', 'shelter', 'garden', 'cook', 'hunt', 'fish', 'book', 'drug', 'trade', 'market', 'trader', 'skill', 'team', 'feedback', 'client_error', 'gps_error']));
     parts.events = {};
     for (const t of types) { const d = await get('/api/admin/events?limit=1000&type=' + encodeURIComponent(t)); if (d && d.events && d.events.length) parts.events[t] = d.events; }
     parts.events._latest = (await get('/api/admin/events?limit=1000')).events || [];
@@ -825,7 +825,7 @@ async function anaExport() {
       if (depth > 12) return null;
       if (Array.isArray(x)) return x.slice(0, 5000).map(v => clean(v, depth + 1));
       if (x && typeof x === 'object') { const o = {}; Object.entries(x).forEach(([k, v]) => { if (DROP.test(k)) return; o[alias(k)] = clean(v, depth + 1); }); return o; }
-      if (typeof x === 'string') { let t = alias(x); if (t === x && names.size) { /* szövegben szereplő nevek is (pl. napló) */ names.forEach((a, nm) => { if (nm.length >= 3 && t.includes(nm)) t = t.split(nm).join(a); }); } return t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]'); }
+      if (typeof x === 'string') { let t = alias(x); if (t === x && names.size) { /* szövegben szereplő nevek is (pl. napló) */ names.forEach((a, nm) => { if (nm.length >= 3 && t.includes(nm)) t = t.replace(new RegExp('(^|[^\\p{L}\\p{N}_])' + nm + '(?![\\p{L}\\p{N}_])', 'gu'), '$1' + a); }); /* a nevek csak betűk és számok, egész szóként cseréljük */ } return t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]'); }
       return x;
     };
     const out = { generated: new Date().toISOString(), note: 'Survival GO elemzési export – nevek álnévvel (J1, J2…), e-mailek nélkül.', data: clean(parts, 0) };

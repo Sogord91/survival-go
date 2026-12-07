@@ -2,6 +2,20 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.133', date: '2026-12-08', title: 'Szezonbérlet · könnyebb kezdés · csapatbolt', items: [
+            'Új túlélőknek: a 3. szintig 80 méterről is átkutathatsz egy épületet, így otthonról is elérsz néhány házat. A 4. szinttől újra 30 méteren belülre kell menni.',
+            'Az Első lépések új sorrendben: előbb kutatsz, eszel, felöltözöl és barkácsolsz, a séta csak utána jön. A bevezető azt is kiírja, merre van a legközelebbi átkutatható épület.',
+            'Az első 100 méter sétáért mostantól egy Túlélő Láda és 5 000 Ft is jár.',
+            'Új: Szezonbérlet, a Ranglista ablak tetején. A havi szezonpontod (séta, kutatás, harc, küldetések) 30 szinten visz végig, és minden szinten jutalom jár, minden 5. szinten jobb: ládák, lőszer, gyógyszer, pénz, a 30. szinten Téli Láda. Az első szintek gyorsan jönnek, a későbbiek egyre több pontot kérnek. Minden hónapban újraindul, a halál nem nullázza. Ha jutalom vár, a Ranglista gombon szám jelzi.',
+            'Új: Téli kiadás. Sok ismert ruha, táska és fegyver deres változatban: ugyanannyit tud, mint a sima, csak különleges a kinézete. Deres Ládából jönnek (a szezonbérlet nagy szintjein és a csapatboltban a 3. szinttől), és kis eséllyel a Téli Ládából.',
+            'Szerencsekerék: most már ki van írva, hogy naponta legfeljebb 10-szer pörgethetsz. Ha több díszt akasztasz fel, a többi pörgetés megmarad, és másnap használhatod.',
+            'A hullazsáknak saját képe lett: a térképen és a zsák ablakában is így látod.',
+            'Ha gyenge a mobilnet, és nem töltődik be minden, a játék magától újratölt.',
+            'A csapatbázis átalakult. Csapatközpont: bárhonnan eléred, itt van a csapatbolt, a képességfa és a fejlesztések. Gyülekezőhely: a csapat pontja a térképen a közös eseményekhez, ingyen kijelölhető.',
+            'Új: Csapatbolt két füllel. A gyári kínálatból és a tagok felajánlásaiból érdemért vásárolhatsz. Érdem jár a felajánlásért, a kasszabefizetésért és a csapatküldetésekért, és ez adja a rangodat is a csapatban.',
+            'A csapatműhely, a kohó, a gyengélkedő és a csapdakert megszűnt: mindez mindenkinek a saját menedékében van. Az árukat a csapatok visszakapták a kasszába, az anyagaik a felajánlások közé kerültek. Semmi nem veszett el.',
+            'Kárpótlásul minden csapattag 100 érdemet kapott, és aki eddig pénzt fizetett be vagy tárgyat tett a közös raktárba, utólag azért is megkapta az érdemet. Akiknek volt bázisuk, azok kasszája +50 000 Ft-ot kapott.'
+        ] },
         { v: '0.1.132', date: '2026-12-07', title: 'Keményebb Zóna · csapatműhely', items: [
             'Javítva: a csapatbázis műhelyében és kohójában eddig nem lehetett barkácsolni, mert hiányzott hozzá a gomb. Most a bázison a Csapatműhelyre (vagy a Kohóra) koppintva a BARKÁCSOLÁS ITT gombbal megnyílnak a műhelyes receptek, például a lőszer-újratöltés.',
             'A Zóna veszélyesebb lett: a felszerelés kevésbé véd a találatok ellen, nehezebb elmenekülni, és a tapasztalt túlélőkre hamarabb vadásznak az erősebb ellenfelek. Mindig legyen nálad kötszer, és gondold meg, mibe kezdesz bele!',

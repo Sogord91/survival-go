@@ -94,7 +94,7 @@ function pvpRefuse() { if (confirm('Nem kegyelmezel? Tovább lőhetsz, de még t
 
 // ---------- zsákok ----------
 function pvpBagIcon(b) {
-    if (b.kind === 'corpse') return L.divIcon({ className: 'custom-icon', html: `<div class="sg-bag-mk corpse${b.guard ? ' guarded' : ''}" title="A hullazsákod"><img src="/images/ui/nav-backpack.svg" alt=""><i>${b.n}</i></div>`, iconSize: [40, 40], iconAnchor: [20, 20] });
+    if (b.kind === 'corpse') return L.divIcon({ className: 'custom-icon', html: `<div class="sg-bag-mk corpse${b.guard ? ' guarded' : ''}" title="A hullazsákod"><img src="/images/ui/corpse-bag.webp" alt=""><i>${b.n}</i></div>`, iconSize: [74, 41], iconAnchor: [37, 21] });
     return L.divIcon({ className: 'custom-icon', html: `<div class="sg-bag-mk" title="${vE(b.owner)} zsákja"><img src="/images/ui/nav-backpack.svg" alt=""><i>${b.n}</i></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
 }
 function pvpShowBags(d) {
@@ -137,7 +137,7 @@ function pvpBagRender() {
             carcass ? `<div class="flex flex-col gap-1 shrink-0"><button onclick="socket.emit('bag_butcher',{id:'${vJ(g.id)}',idx:${it.idx}})" class="bg-amber-700 hover:bg-amber-600 border border-amber-400/60 text-amber-50 px-3 py-1.5 rounded-lg text-[11px] font-bold">Feldarabolom</button>${take(it.idx)}</div>` : take(it.idx)));
     });
     b.innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
-            <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${corpse ? 'HULLAZSÁK' : '🎒 ZSÁKMÁNY'}</h2><div class="text-[11px] text-emerald-300/80 truncate">${sub}</div></div>
+            <div class="min-w-0 flex items-center gap-2">${corpse ? '<img src="/images/ui/corpse-bag.webp" alt="" style="width:74px;height:41px;object-fit:contain;flex-shrink:0">' : ''}<div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${corpse ? 'HULLAZSÁK' : '🎒 ZSÁKMÁNY'}</h2><div class="text-[11px] text-emerald-300/80 truncate">${sub}</div></div></div>
             <button onclick="pvpBagView=null;pvpBagRender()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button>
         </div>
         <div class="text-[10px] text-emerald-400/80 font-mono mb-2">Hely: ${player.usedInv ?? player.inventory.length}/${player.maxInv || 10} · Súly: ${weight}/${player.maxWeight || 30} kg</div>

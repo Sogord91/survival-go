@@ -1171,6 +1171,31 @@ if (typeof window !== 'undefined') {
     else it.desc += ' (Kiegészítőként a karakterre kell tenni.)';
 });
 
+// KIADÁSOK (v0.1.133): ismert tárgyak különleges kinézettel. Ugyanaz az erő, mint az alaptárgyé, csak a képe és a neve más.
+// Nem találhatók: Deres Ládából, Téli Ládából, a szezonbérletből és a csapatboltból jönnek. Halálkor ugyanúgy elvesznek.
+// A szerszámként is használt tárgyak (kés, bozótvágó, fejsze, feszítővas, ásó) kimaradnak, mert azokat a receptek a saját nevükön keresik.
+const ITEM_EDITIONS = {
+    frost: { prefix: 'dr_', name: 'Deres', label: 'Téli kiadás', img: 'skin_frost', keys: ['baseball_bat', 'canvas_shoes', 'cap', 'fanny_pack', 'hivis_vest', 'improvised_bow', 'market_tote', 'nail_club', 'shorts', 'sling', 'slippers', 'tshirt',
+        'approach_shoes', 'beanie', 'double_barrel', 'earflap_cap', 'field_satchel', 'hoodie', 'jeans', 'medical_bag', 'pipe_club', 'pipe_pistol', 'revolver_nagant', 'rubber_boots', 'school_backpack', 'sneakers', 'spear', 'windbreaker', 'wool_trousers',
+        'daypack', 'desert_boots', 'half_respirator', 'hard_hat', 'hiking_boots', 'hunting_vest', 'leather_backpack', 'leather_jacket', 'leather_pants', 'makarov', 'motorcycle_helmet', 'paca_vest', 'parka', 'shotgun', 'sks_rifle', 'steel_toe_boots', 'submachine_ppsh', 'ushanka',
+        'ak47', 'bow', 'combat_boots', 'combat_shotgun', 'expedition_backpack', 'fire_helmet', 'firefighter_suit', 'gorka_jacket', 'gorka_pants', 'gp5_mask', 'hunting_rifle', 'kevlar_vest', 'm4a1_carbine', 'm50_gas_mask', 'military_jacket', 'tactical_backpack', 'tactical_helmet', 'tactical_pants',
+        '6b43_armor', 'altyn_helmet', 'attack_backpack', 'exo_skeleton', 'gauss_gun', 'night_vision', 'rpk_machinegun', 'seva_suit', 'val_rifle', 'vintorez_sniper',
+        'pickaxe', 'sledgehammer', 'wrench'] }
+};
+Object.entries(ITEM_EDITIONS).forEach(([ed, E]) => {
+    E.keys = E.keys.filter(k => itemDatabase[k]);
+    E.keys.forEach(k => {
+        const b = itemDatabase[k], v = Object.assign({}, b);
+        delete v.loot; delete v.eventLoot; delete v._pendingLoot; delete v._pendingEvent; delete v.crateOnly;
+        Object.assign(v, { name: `${E.name} ${b.name}`, img: `${E.img}/${k}`, edition: ed, baseKey: k, stackable: false,
+            desc: `${E.label}: ${b.desc || ''} Ugyanannyit tud, mint a sima, csak a kinézete különleges. Nem található.` });
+        itemDatabase[E.prefix + k] = v;
+    });
+});
+itemDatabase.crate_deres = { name: 'Deres Láda', type: 'crate', icon: '🎁', img: 'new/crate_winter', edition: 'frost', stackable: true, weight: 1,
+    desc: 'Nyisd ki! Egy Téli kiadású, deres tárgy van benne (ruha, táska vagy fegyver). Többnyire egyszerűbb darab, ritkán komoly felszerelés. A kereskedőnél nem kapható.' };
+if (typeof window !== 'undefined') window.ITEM_EDITIONS = ITEM_EDITIONS;
+
 // Szerver (Node.js) támogatás
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = itemDatabase;

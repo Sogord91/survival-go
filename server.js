@@ -339,7 +339,7 @@ app.get('/api/wiki', (req, res) => {
             regenAbovePercent: C.REGEN_ABOVE_PERCENT, regenFullMinutes: C.REGEN_FULL_MINUTES, warnBelowPercent: C.WARN_BELOW_PERCENT,
             fatiguePerKm: Math.round(C.FATIGUE_PER_METER * 1000 * 10) / 10, fatigueLoot: C.FATIGUE_LOOT, fatigueCombat: C.FATIGUE_COMBAT,
             fatigueFullRestMinutes: C.FATIGUE_FULL_REST_MINUTES, restIdleMinutes: C.REST_IDLE_MINUTES,
-            lootLockHours: C.LOOT_LOCK_HOURS, lootCacheMinutes: C.LOOT_CACHE_MINUTES, lootRangeMeters: C.LOOT_RANGE_METERS, fleeLockMinutes: C.FLEE_LOCK_MINUTES,
+            lootLockHours: C.LOOT_LOCK_HOURS, lootCacheMinutes: C.LOOT_CACHE_MINUTES, lootRangeMeters: C.LOOT_RANGE_METERS, newbieRange: C.NEWBIE_LOOT_RANGE_EXTRA, newbieMaxLevel: C.NEWBIE_MAX_LEVEL, fleeLockMinutes: C.FLEE_LOCK_MINUTES,
             combatWinEmptyFactor: C.COMBAT_WIN_EMPTY_FACTOR, lockpickEmptyFactor: C.LOCKPICK_EMPTY_FACTOR,
             viewMeters: C.PLAYER_VIEW_METERS, viewNightMeters: C.PLAYER_VIEW_NIGHT_METERS, viewBinocularsMeters: C.PLAYER_VIEW_BINOCULARS_METERS,
             moveXpMeters: C.MOVE_XP_METERS, moveMaxSpeedKmh: C.MOVE_MAX_SPEED_KMH, walkXpBonusPerItem: C.WALK_XP_BONUS_PER_ITEM,
@@ -1237,6 +1237,8 @@ function claimChain(p, C) {
 }
 const claimShelterQuest = (p) => claimChain(p, CHAINS.shelter);
 
+// v0.1.133: kezdő hatótáv – a 3. szintig messzebbről is átkutathatsz egy épületet
+const newbieRange = (p) => (Math.floor(num(p && p.level, 1)) <= config.NEWBIE_MAX_LEVEL ? config.NEWBIE_LOOT_RANGE_EXTRA : 0);
 // Egy lépés kipipálása (egyszer jár érte XP). A kliens a player_state-ből látja és jelzi.
 function markTutorial(p, key) {
     if (!p.tutorial) p.tutorial = normalizeTutorial(null);
@@ -1244,6 +1246,8 @@ function markTutorial(p, key) {
     const step = SurvivalTutorial.STEPS.find(s => s.key === key);
     if (!step) return 0;
     p.tutorial.done[key] = Date.now();
+    // v0.1.133: az első 100 m sétáért tárgyjutalom is jár (hogy megérje kimenni)
+    if (step.reward) { (step.reward.items || []).forEach(([k, n]) => { if (itemDatabase[k]) giveItem(p, k, n, 'Első lépések'); }); if (step.reward.money) p.money = Math.floor(num(p.money, 0)) + step.reward.money; }
     return grantXp(p, step.xp);
 }
 
@@ -3688,7 +3692,8 @@ io.on('connection', (socket) => {
         if (building.type !== 'Partnerhely' && partnerHooks && partnerHooks.isHidden(building)) return { error: 'Ez az épület nem található.' };
         const distance = SurvivalBuildings.distanceToBuilding(entry, building); // nagy létesítménynél a szélétől
         const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) // Hosszú kar (Felderítő)
-            + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0);  // pl. pláza: messzebbről is
+            + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0)   // pl. pláza: messzebbről is
+            + newbieRange(p);                                                     // v0.1.133: kezdő hatótáv
         // v0.1.86: ha a kutatást itt elkezdte, a befejezéshez +SEARCH_WALK_SLACK_M mozgástér jár (nem kell megállni a csík alatt)
         const slack = activeSearch && activeSearch.buildingId === buildingId ? SEARCH_WALK_SLACK_M : 0;
         if (distance > range + config.LOOT_RANGE_TOLERANCE_METERS + slack) {
@@ -3913,7 +3918,7 @@ io.on('connection', (socket) => {
         }
         const distance = SurvivalBuildings.distanceToBuilding(entry, building);
         const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0)
-            + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0);
+            + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0) + newbieRange(p);
         if (distance > range + config.LOOT_RANGE_TOLERANCE_METERS) {
             return `Túl messze vagy az épülettől! (${Math.round(distance)} m - menj ${range} méteren belülre)`;
         }
@@ -4938,8 +4943,8 @@ io.on('connection', (socket) => {
     });
     // ===== SZEZONBÉRLET (v0.1.132) =====
     const passMonth = () => SurvivalSeason.monthKey(Date.now());
-    // kapcsoló: SEASON_PASS=off|staff|on (alapból staff: csak a stáb látja, amíg élesíteni nem akarjuk)
-    const passOn = () => { const m = String(process.env.SEASON_PASS || 'staff').toLowerCase(); return m === 'on' || (m === 'staff' && Admin.isStaffName(username)); };
+    // kapcsoló: SEASON_PASS=off|staff|on (v0.1.133: alapból on – mindenki látja; a prémium sáv a PREMIUM_SHOP kapcsolóját követi)
+    const passOn = () => { const m = String(process.env.SEASON_PASS || 'on').toLowerCase(); return m === 'on' || (m === 'staff' && Admin.isStaffName(username)); };
     async function passState(p) {
         const month = passMonth(), st = SurvivalPass.fresh(p && p.pass, month), xp = SurvivalSeason.fresh(p && p.season, Date.now()).xp || 0;
         let owned = false, shop = false;
@@ -5398,7 +5403,7 @@ io.on('connection', (socket) => {
         const prize = SurvivalWheel.BY_KEY[prizeKey];
         const r = await withPlayer(username, aliveOnly((p) => {
             const st = SurvivalWinter.spinStatus(p.winter, Date.now(), SurvivalWheel.DAILY_MAX);
-            if (st.available <= 0) return { save: false, error: st.capReached ? `Ma már ${SurvivalWheel.DAILY_MAX}-szer pörgettél. Holnap folytathatod!` : 'Nincs pörgetésed. Akassz fel egy díszt egy karácsonyfára, és jár egy pörgetés!' };
+            if (st.available <= 0) return { save: false, error: st.capReached ? `Ma már ${SurvivalWheel.DAILY_MAX}-szer pörgettél. A megmaradt ${st.bank} pörgetésed nem vész el, holnap folytathatod!` : 'Nincs pörgetésed. Akassz fel egy díszt egy karácsonyfára, és jár egy pörgetés!' };
             const w = { ...(p.winter || {}) };
             if (w.day !== st.today) { w.day = st.today; w.used = 0; }
             w.used = (w.used || 0) + 1;
@@ -5581,8 +5586,9 @@ io.on('connection', (socket) => {
     // CSAPAT KÖZÖS RAKTÁRA (v0.1.60): bármelyik tag a saját menedékénél éri el
     const teamStashSend = async () => {
         const id = socialHooks && await socialHooks.teams.myTeamId(username);
-        const v = id ? await socialHooks.teams.stashView(id) : null;
-        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0 })) } : { error: 'Nem vagy csapatban.' });
+        const v = id ? await socialHooks.teams.stashView(id, username) : null;
+        let home = false; try { const u = await PlayerModel.findOne({ username }, { 'playerData.shelter': 1 }).lean(); const sh = u && u.playerData && u.playerData.shelter; home = !!(sh && !atShelter(activePlayers[username], normalizeShelter(sh)).error); } catch (e) { home = false; }
+        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, cost: s.cost })), merit: v.merit, shop: v.shop, home } : { error: 'Nem vagy csapatban.' });
     };
     socket.on('team_stash_open', () => { teamStashSend().catch(logError('Közös raktár hiba:')); });
     socket.on('team_stash_sort', () => { (async () => { // v0.1.85: a közös raktár rendezése
@@ -5594,11 +5600,13 @@ io.on('connection', (socket) => {
         (async () => {
             const id = socialHooks && await socialHooks.teams.myTeamId(username);
             if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
-            const v = await socialHooks.teams.stashView(id);
-            if (!v || !v.slots) return io.to(socket.id).emit('team_stash', { error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' });
+            const v = await socialHooks.teams.stashView(id, username);
+            if (!v || !v.slots) return io.to(socket.id).emit('team_stash', { error: 'A csapatnak még nincs csapatboltja (Csapat → Központ → Csapattároló, vagy Fejlesztések → Közös raktár).' });
             let moved = null;
             const r = await withPlayer(username, freeOnly((p) => {
-                const i = Number(data && data.idx), s = p.inventory[i]; // v0.1.68: bárhonnan elérhető (a Csapat oldalról), csak harc közben nem
+                const at = atShelter(activePlayers[username], p.shelter); // v0.1.133: felajánlani a saját menedékedből lehet
+                if (at.error) return { save: false, error: 'A csapatboltba a saját menedékednél tudsz felajánlani. ' + at.error };
+                const i = Number(data && data.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== (data && data.key)) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
                 const n = Math.floor(Number(data && data.count)); // v0.1.83: darabszám
                 if (n >= 1 && n < (s.count || 1) && !s.kg) { s.count -= n; moved = { ...s, count: n }; }
@@ -5606,7 +5614,8 @@ io.on('connection', (socket) => {
                 return { message: `A közös raktárba tetted: ${moved.count > 1 ? moved.count + ' db ' : ''}${itemName(s.key)}.` };
             }));
             if (!r || r.result.error) return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' });
-            const put = await socialHooks.teams.stashPut(id, moved);
+            const put = await socialHooks.teams.stashPut(id, moved, username);
+            if (!put.error) io.to(socket.id).emit('pvp_result', { success: true, message: put.merit ? `Felajánlva: +${put.merit} érdem.` : put.fromShop ? 'Felajánlva. A héten a csapatboltból vett tárgyért nem jár érdem.' : 'Felajánlva. A mai felajánlás-érdem elfogyott (napi felső határ), ezért ezért most nem jár érdem.' });
             if (!put.error) Admin.logEvent('team_stash_put', username, { key: moved.key, count: moved.count || 1 }); // v0.1.119: napló
             if (put.error) { await withPlayer(username, (p) => { if (moved.kg || moved.dur != null) p.inventory.push(moved); else pushItem(p, moved.key, moved.count, moved.dur, moved.exp ? { exp: moved.exp } : undefined); return {}; }).then(x => x && sendPlayerState(username, x.p)); return io.to(socket.id).emit('team_stash', { error: put.error }); }
             sendPlayerState(username, r.p);
@@ -5617,24 +5626,43 @@ io.on('connection', (socket) => {
         (async () => {
             const id = socialHooks && await socialHooks.teams.myTeamId(username);
             if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
-            const chk = await withPlayer(username, freeOnly(() => ({ save: false })));
+            const chk = await withPlayer(username, freeOnly((p) => { const at = atShelter(activePlayers[username], p.shelter); return at.error ? { save: false, error: 'A csapatboltból a saját menedékednél tudsz kivenni. ' + at.error } : { save: false }; }));
             if (!chk || chk.result.error) return io.to(socket.id).emit('team_stash', { error: chk ? chk.result.error : 'Hiba.' });
-            const t = await socialHooks.teams.stashTake(id, Number(data && data.idx), String(data && data.key), Number(data && data.count) || 0);
+            const t = await socialHooks.teams.stashTake(id, Number(data && data.idx), String(data && data.key), Number(data && data.count) || 0, username);
             if (t.error) return io.to(socket.id).emit('team_stash', { error: t.error });
             const s = t.slot;
             const r = await withPlayer(username, (p) => {
                 if (p.dead || p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
                 if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
-                return { message: `Kivetted a közös raktárból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)}.` };
+                return { message: `Kivetted a csapatboltból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)} (−${t.cost} érdem).` };
             });
-            if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
+            if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s, username, t.cost); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
             Admin.logEvent('team_stash_take', username, { key: s.key, count: s.count || 1 }); // v0.1.119: napló
             sendPlayerState(username, r.p);
             await teamStashSend();
         })().catch(logError('Közös raktár hiba:'));
     });
 
+    // GYÁRI CSAPATBOLT (v0.1.133): érdemért; a tárgy a hátizsákba (ha nem fér el, a vésztárolóba) kerül
+    socket.on('team_shop_buy', (data) => {
+        (async () => {
+            const key = String(data && data.key || '');
+            const id = socialHooks && await socialHooks.teams.myTeamId(username);
+            if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
+            const def = SurvivalTeamBase.SHOP.find(x => x.key === key); if (!def || !itemDatabase[key]) return;
+            const pre = await withPlayer(username, freeOnly(() => ({ save: false })));
+            if (!pre || pre.result.error) return io.to(socket.id).emit('team_stash', { error: pre ? pre.result.error : 'Hiba.' });
+            const b = await socialHooks.teams.shopBuy(id, username, key);
+            if (b.error) return io.to(socket.id).emit('team_stash', { error: b.error });
+            const r = await withPlayer(username, (p) => { if (p.dead) return { save: false, error: 'Halottként nem vásárolhatsz.' }; const where = giveItem(p, key, def.n, 'Csapatbolt', username); if (!where) return { save: false, error: 'Nincs hely se nálad, se a vésztárolóban.' }; return { where }; });
+            if (!r || r.result.error) { await socialHooks.teams.shopRefund(id, username, key); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
+            Admin.logEvent('team_shop_buy', username, { key, price: def.price });
+            sendPlayerState(username, r.p);
+            io.to(socket.id).emit('pvp_result', { success: true, message: `Megvetted: ${def.n > 1 ? def.n + ' db ' : ''}${itemName(key)} (−${def.price} érdem)${r.result.where === 'rescue' ? ', a vésztárolóba került' : ''}.` });
+            await teamStashSend();
+        })().catch(logError('Csapatbolt hiba:'));
+    });
     // Tároló beépítése a menedékbe (v0.1.60)
     socket.on('shelter_place_storage', (data) => {
         const key = data && String(data.key);

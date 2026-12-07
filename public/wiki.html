@@ -282,7 +282,7 @@ const GUIDES = [
     <h2>🔥 Grillezés és füstölés</h2>
     <p>A <b>Grillráccsal</b> a nyers hús tűz fölött Grillezett Hús lesz (+45 éhség). A <b>Füstölőládában</b> sóval füstölt hús készül, ami <b>nem romlik meg</b>. Mindkettő a Barkács → Vadászat alatt.</p>
     <h2>🏕 Csapatkassza fejlesztései</h2>
-    <p>A vezető vagy a helyettes a csapatkasszából fejleszthet (Csapat fül → Fejlesztések): <b>közös raktár</b> (20 / 40 / 60 hely; 100 000, 250 000, 500 000 Ft) – bármelyik tag bárhonnan eléri a Csapat oldalon a <b>Közös raktár megnyitása</b> gombbal (harc közben nem); <b>csapatbónusz</b> (+10% / +20% jutalom a csapatküldetésekből; 150 000, 400 000 Ft).</p>
+    <p>A vezető vagy a helyettes a csapatkasszából fejleszthet (Csapat → Központ → Parancsnokság): <b>közös raktár</b> (20 / 40 / 60 hely a csapatbolt felajánlásainak, és jobb gyári kínálat; 100 000, 250 000, 500 000 Ft); <b>csapatbónusz</b> (+10% / +20% jutalom a csapatküldetésekből; 150 000, 400 000 Ft).</p>
     <p><b>Tagbónuszok</b> – minden tagnak járnak, bárhol vannak:</p>
     <ul>
       <li><b>Közös tapasztalat</b>: +3% / +6% / +10% XP mindenből (200 000, 500 000, 1 000 000 Ft).</li>
@@ -296,18 +296,21 @@ const GUIDES = [
       <li><b>Szerencsenap</b> (50 000 Ft): 10%-kal kevesebb üres épület.</li>
     </ul>
     <p>A bónuszok összeadódnak (pl. Közös tapasztalat 10% + Edzőtábor 15% = +25% XP). Ha kilépsz a csapatból, a bónuszok megszűnnek.</p>
-    <h2>🏰 Csapatbázis</h2>
-    <p>A csapat saját helye a térképen (Csapat → <b>Bázis</b> fül). A vezető vagy a helyettes alapítja oda, ahol éppen áll, 200 000 Ft-ért a kasszából. Más csapat bázisától legalább 150 m-re kell lennie. 7 naponta egyszer költöztethető (100 000 Ft), az épületek megmaradnak. A térképen mindenki látja a bázisokat; a sajátodat arany keret és egy 40 m-es kör jelzi, ezen belül vagy „a bázison”.</p>
-    <p>Az épületekhez pénz kell a kasszából és anyag a <b>közös raktárból</b> (tegyétek be, ami kell):</p>
-    <ul>
-      <li><b>Csapattároló</b> (5 szint): +40 / +80 / +130 / +190 / +260 hely a közös raktárban (100 000, 200 000, 400 000, 800 000, 1 600 000 Ft, és ládák, szekrények a közös raktárból).</li>
-      <li><b>Csapatműhely</b>: a bázison elkészíthetők a műhelyes receptek. Nem kell hozzá tervrajz.</li>
-      <li><b>Csapatkohó</b> (a műhely után): a bázison elkészíthetők az olvasztós receptek.</li>
-      <li><b>Gyengélkedő</b> (2 szint): a bázison 2× / 3× gyorsabban gyógyulsz és pihensz.</li>
-      <li><b>Csapdakert</b> (3 szint): 6 óránként 1 / 2 / 3 csapda fog nyulat vagy fácánt a közös raktárba (legfeljebb 24 órányi fogás gyűlik össze, és csak ha van hely).</li>
-    </ul>
+    <h2>Csapatközpont és gyülekezőhely</h2>
+    <p>A <b>csapatközpont</b> (Csapat → <b>Központ</b> fül) nem egy hely a térképen: bárhonnan eléred. Itt van a csapatbolt, a képességfa, a fejlesztések, a csapatakciók és a Csapattároló. Műhely, kohó és gyengélkedő mindenkinek a <b>saját menedékében</b> van, a fejlődés mindenkinek a sajátja.</p>
+    <p>A <b>gyülekezőhely</b> a csapat pontja a térképen, a közös eseményekhez (hordatámadás, csapatháború). A vezető vagy a helyettes jelöli ki ingyen ott, ahol éppen áll, és 7 naponta ingyen áthelyezheti.</p>
+    <p><b>Csapattároló</b> (5 szint): +40 / +80 / +130 / +190 / +260 hely a csapatbolt felajánlásainak (100 000, 200 000, 400 000, 800 000, 1 600 000 Ft, és ládák, szekrények a felajánlásokból).</p>
+    <h2>Csapatbolt és érdem</h2>
+    <p>A csapatbolt két fülből áll (Csapat → Csapatbolt):</p>
+    <ul><li><b>Gyári kínálat:</b> hetente újratöltődő áru (ládák, lőszer, alapanyag, gyógyszer). A készlet a csapaté, és fejenként heti korlát van. Jobb kínálat a Közös raktár fejlesztéssel jár.</li>
+      <li><b>Felajánlások:</b> amit a tagok felajánlanak. Felajánlani és kivenni a <b>saját menedékednél</b> lehet, innen csak megnézheted.</li></ul>
+    <p>Mindkettőben <b>érdemért</b> vásárolsz. Érdemet kapsz:</p>
+    <ul><li><b>felajánlásért:</b> a tárgy értékének 60%-a (naponta legfeljebb 300 érdem; a héten a gyári boltból vett tárgyért nem jár),</li>
+      <li><b>kasszabefizetésért:</b> a befizetett összeg fele (1 érdem = 100 Ft),</li>
+      <li><b>csapatküldetésért:</b> minden kész heti csapatküldetés után 20 érdem annak, aki segített.</li></ul>
+    <p>A felajánlásokból kivenni a tárgy teljes értékéért lehet. Az összegyűjtött érdem a <b>rangodat</b> is adja a csapatban: Újonc → Tag (100) → Veterán (500) → Bajtárs (1 500).</p>
     <h2>🌳 Csapat-képességfa</h2>
-    <p>Csapatpontból fejleszthető (Csapat → Bázis fül). Csapatpont: minden kész heti csapatküldetés +1, mind a három +2. Szintenként 2, 4, 6 pont. A képességek minden tagnak járnak, bárhol vannak:</p>
+    <p>Csapatpontból fejleszthető (Csapat → Központ fül). Csapatpont: minden kész heti csapatküldetés +1, mind a három +2. Szintenként 2, 4, 6 pont. A képességek minden tagnak járnak, bárhol vannak:</p>
     <ul>
       <li><b>Felderítők</b>: 3 / 6 / 9%-kal kevesebb üres épület.</li>
       <li><b>Tanulók</b>: +2 / 4 / 6% XP.</li>
@@ -333,7 +336,7 @@ const GUIDES = [
   { slug: 'epuletek-es-kutatas', title: 'Épületek és átkutatás', group: 'Útmutatók', render: () => `
     <h1>Épületek és átkutatás</h1><p class="lead">A zsákmány nagy része az épületekből jön. Minden valódi épület a térképen egy kifosztható hely.</p>
     <ol>
-      <li>Menj ${R().lootRangeMeters} méteren belülre (a GPS pontatlansága miatt egy kis ráhagyás van).</li>
+      <li>Menj ${R().lootRangeMeters} méteren belülre (a GPS pontatlansága miatt egy kis ráhagyás van). <b>Kezdőként</b> (a ${R().newbieMaxLevel || 3}. szintig) ${(R().lootRangeMeters || 30) + (R().newbieRange || 50)} méterről is átkutathatod, így otthonról is elérsz néhány házat.</li>
       <li>Koppints az épületre → <b>Átkutatás</b>. A keresés ideje az épület méretétől függ: kis házak 8, közepesek 15, nagy létesítmények 30 másodperc.</li>
       <li>A végén megjelenik, mit találtál. Amit nem teszel el, még ${R().lootCacheMinutes} percig ott marad – de bárki elviheti!</li>
     </ol>
@@ -574,10 +577,10 @@ const GUIDES = [
     const E = window.SurvivalSeason;
     return `<h1>🏆 Ranglista és havi szezon</h1>
     <p class="lead">A ranglista minden hónapban tiszta lappal indul. A <b>szezonpont</b> a hónapban szerzett XP-d: séta, kutatás, harc, küldetések. A halál nem nullázza.</p>
-    ${window.SurvivalPass && window.SG_PASS_WIKI ? (() => { const SP = window.SurvivalPass, nm = (k) => (ITEMS[k] ? ITEMS[k].name : k), mo = (u) => ftx(u);
+    ${window.SurvivalPass ? (() => { const SP = window.SurvivalPass, nm = (k) => (ITEMS[k] ? ITEMS[k].name : k), mo = (u) => ftx(u);
       return `<h2>Szezonbérlet</h2>
     <p>A szezonpontod a <b>szezonbérletben</b> is visz előre (a Ranglista ablak tetején). ${SP.LEVELS} szintje van: az első szint ${SP.pointsFor(1)} pont, utána minden szint egy kicsit többet kér, a ${SP.LEVELS}. szinthez összesen ${SP.TOTAL_POINTS.toLocaleString('hu-HU')} szezonpont kell. Minden hónapban újraindul, a halál nem nullázza. A jutalmakat a bérlet ablakában kell felvenni; ha nincs hely, a vésztárolóba kerülnek.</p>
-    <ul><li><b>Ingyenes sáv:</b> minden 3. szinten jutalom, mindenkinek jár.</li>
+    <ul><li><b>Ingyenes sáv:</b> minden szinten jutalom, minden 5. szinten jobb. Mindenkinek jár.</li>
       </ul>
     <div class="tbl"><table><tr><th>Szint</th><th>Jutalom (ingyenes sáv)</th></tr>${Object.keys(SP.FREE).map(Number).map(l => `<tr><td class="n">${l}.</td><td>${esc(SP.rewardText(SP.FREE[l], nm, mo))}</td></tr>`).join('')}</table></div>`; })() : ''}
     <h2>📅 E hónap és ♾️ összesített</h2>
@@ -721,6 +724,10 @@ const GUIDES = [
     <h2>🧊 Fagyos szett</h2>
     <p>Különleges, jégkék és deres kinézetű felszerelés. <b>Átkutatással nem található</b>: a szerencsekeréken, eseményeken jutalomként, vagy festék-utalvány beváltásával szerezhető meg. Erősségben olyan, mint egy jó hasonló tárgy (a hátizsák kicsit jobb), szettbónusza nincs: amit ad, az a kinézet. Ha meghalsz, ugyanúgy a <a href="#/oldal/halal">hullazsákodba</a> kerül, mint bármi más.</p>
     <div class="tbl"><table><tr><th>Darab</th><th>Leírás</th></tr>${Object.entries(ITEMS).filter(([k, it]) => it.frost).map(([k, it]) => `<tr><td>${itemLink(k)}</td><td>${esc(it.desc.replace(/^Fagyos szett: /, '').replace(/ Különleges darab, nem található\.$/, ''))}</td></tr>`).join('')}</table></div>
+    <h2>Téli kiadás: deres tárgyak</h2>
+    <p>Sok ismert ruha, táska és fegyver deres változatban is létezik (például Deres AK-47, Deres Usanka). Ugyanannyit tudnak, mint a sima darab, csak a kinézetük különleges, és a kereskedő kicsit többet ad értük. Átkutatással nem találhatók.</p>
+    <p>Honnan: <b>Deres Láda</b> (a szezonbérlet 10., 20. és 30. szintjén ingyen, a prémium sávban az 5., 15. és 25. szinten; a csapatboltban a 3. szinttől hetente), és kis eséllyel a <b>Téli Ládából</b>. A ládában többnyire egyszerűbb darab van, ritkán komoly felszerelés. Halálkor ugyanúgy a hullazsákba kerülnek, mint bármi más.</p>
+    <div class="grid">${Object.entries(ITEMS).filter(([, it]) => it.edition === 'frost' && it.baseKey).map(([k, it]) => card(k, it, '')).join('')}</div>
     <h3>Festék-utalványok</h3>
     <p>Akinek korábban Fagyos festéke lett, a Gyűjteményében (Menü) egy <b>Beváltom</b> gombbal választhat érte egy szettdarabot: a kabátfestékért a Fagyos Parkát, a fegyverfestékért a három Fagyos fegyver egyikét, a felszerelésfestékért a sisak, a mellény, a nadrág, a bakancs, a kesztyű vagy a hátizsák közül egyet. Amíg nem váltod be, a festék halálkor sem vész el.</p>`; } },
   { slug: 'eventek', title: 'Eventek és naptár', group: 'Útmutatók', render: () => `
@@ -989,7 +996,7 @@ function home() {
 // ---------- adatbázis oldalak ----------
 const ITEM_FILTERS = [['', 'Mind'], ['food', 'Étel'], ['drink', 'Ital'], ['medicine', 'Gyógyszer'], ['weapon', 'Fegyver'], ['ammo', 'Lőszer'], ['helmet', 'Sisak'], ['torso', 'Felső'], ['armor', 'Mellény'], ['legs', 'Nadrág'], ['shoes', 'Cipő'], ['backpack', 'Hátizsák'], ['gloves', 'Kesztyű'], ['throwable', 'Dobható'], ['attachment', 'Kiegészítő'], ['blueprint', 'Tervrajz'], ['tool', 'Eszköz'], ['material', 'Alapanyag'], ['mod', 'Módosító'], ['valuable', 'Értéktárgy'], ['collectible', 'Gyűjthető'], ['artifact', 'Műtárgy'], ['curio', 'Érdekesség'], ['carcass', 'Tetem'], ['trophy', 'Trófea']];
 function itemsPage(type) {
-  const list = Object.entries(ITEMS).filter(([, it]) => !type || it.type === type).sort((a, b) => a[1].name.localeCompare(b[1].name, 'hu'));
+  const list = Object.entries(ITEMS).filter(([, it]) => !it.baseKey && (!type || it.type === type)).sort((a, b) => a[1].name.localeCompare(b[1].name, 'hu'));
   const sub = (it) => it.dmg ? `+${it.dmg} sebzés` : it.def ? `+${it.def} védelem` : it.effects ? Object.entries(it.effects).filter(([, v]) => v).map(([k, v]) => `${EFFECT_HU[k]} ${v > 0 ? '+' : ''}${v}`).join(', ') : (it.bonusSlots ? `+${it.bonusSlots} hely` : TYPE_HU[it.type] || '');
   return `<h1>Tárgyak${type ? ': ' + (TYPE_HU[type] || type) : ''}</h1><p class="lead">${list.length} tárgy. Kattints egyre: hol található, miből készül, mire jó.</p>
     <div class="filters">${ITEM_FILTERS.map(([k, l]) => `<button class="${(type || '') === k ? 'on' : ''}" onclick="location.hash='#/targyak${k ? '/' + k : ''}'">${l}</button>`).join('')}</div>

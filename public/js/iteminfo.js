@@ -54,10 +54,11 @@
             const inCr = [];
             Object.entries(C.CRATES).forEach(([ck, c]) => c.tiers.forEach(t => { if (t.items.some(i => i[0] === key)) inCr.push(`${E(nm(ck))} <small>(${E((C.TIER_NAMES[t.tier] || '').toLowerCase())})</small>`); }));
             if (inCr.length) rows.push({ ic: 'cardboard-box', t: 'Ládából', d: inCr.join(', ') });
-            const sold = C.CRATES[key] || (C.BASIC_SHOP || []).some(([k]) => k === key);
+            const sold = (C.CRATES[key] && !C.CRATES[key].noShop) || (C.BASIC_SHOP || []).some(([k]) => k === key);
             if (sold) rows.push({ ic: 'shop', t: 'Kereskedőnél', d: C.CRATES[key] && C.CRATES[key].season ? 'Csak az esemény idején kapható' : 'Megveheted (napi korláttal)' });
         }
         if (it.frost) rows.push({ ic: 'snowflake-1', t: 'Fagyos szett', d: 'Különleges kinézetű darab: nem található, csak a szerencsekeréken, eseményeken jutalomként vagy festék-utalványért szerezhető. Ugyanannyit ér, mint egy hasonló tárgy. Halálkor ugyanúgy a hullazsákba kerül.' });
+        if (it.edition === 'frost') rows.push({ ic: 'snowflake-1', t: 'Téli kiadás', d: key === 'crate_deres' ? 'A szezonbérletből és a csapatboltból szerezhető.' : 'Deres kinézet, ugyanaz az erő, mint a sima darabé. Deres Ládából, kis eséllyel Téli Ládából szerezhető.' });
         if (it.crateOnly) rows.push({ ic: 'cardboard-box', t: 'Csak ládából', d: 'Máshogy nem szerezhető meg, csak cserével attól, aki kihúzta.' });
         if (it.collect) rows.push({ ic: 'ornament', t: 'Fagyos Csend gyűjtemény', d: `Dec. 1. – jan. 6. között átkutatáskor${it.rarity ? ` (${{ common: 'gyakori', rare: 'ritka', epic: 'nagyon ritka', legend: 'legendás' }[it.rarity] || ''})` : ''}. Tedd a gyűjtőlapra!` });
         if (it.ornament) rows.push({ ic: 'xmas-tree', t: 'Fagyos Csend', d: 'Átkutatáskor az esemény alatt, adventi naptárból, szerencsekerékről, barkácsolva' });

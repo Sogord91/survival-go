@@ -47,7 +47,7 @@ const INTRO_CARDS = [
     { art: 'gps', title: 'Kapcsold be a helymeghatározást', text: 'A játék a telefon GPS-éből tudja, merre jársz. Lent látod, most hogy áll:', gps: true },
     { art: 'app', title: 'Tedd ki a telefonodra', text: 'Így egy koppintással indul, mint egy igazi alkalmazás. Ha kéred, <b>szólunk</b>, ha kinyílt a napi adventi ablak, ajándékvadászat van a környékeden, vagy ha a stáb válaszolt neked.', app: true },
     { art: 'map', title: 'A Zóna a te utcád', text: 'A térkép a valódi környéked. A középen lévő jelölő <b>te vagy</b>: ahogy sétálsz, ő is halad. A középre gombbal mindig visszatalálsz magadhoz.' },
-    { art: 'loot', title: 'Kutass, de vigyázz', text: 'Menj 30 méteren belülre egy épülethez, és koppints rá: átkutatod. Ételt, vizet, fegyvert, alapanyagot találhatsz, de néha ellenség is vár odabent.' },
+    { art: 'loot', title: 'Kutass, de vigyázz', text: 'Koppints egy közeli épületre: átkutatod. Kezdőként 80 méterről is megy, utána 30 méteren belülre kell menned. Ételt, vizet, fegyvert, alapanyagot találhatsz, de néha ellenség is vár odabent.' },
     { art: 'bars', title: 'Maradj életben', text: 'Lent látod az életet, az ételt, a vizet és az erőt. Egyél, igyál, pihenj. Ha meghalsz, a szinted elölről kezdődik, a holmid pedig egy hullazsákba kerül 1–2 km-re: új túlélőként visszaszerezheted, ha legyőzöd, aki megölt. A Küldetés gomb alatt végigvezetünk az első lépéseken.' }
 ];
 
@@ -77,6 +77,25 @@ function gpsCheckHtml() {
         <ol><li>Kapcsold be a telefon <b>helymeghatározását</b> (GPS).</li><li>Engedélyezd a <b>helyadatokat ennek az oldalnak</b> a böngészőben, és a <b>pontos helyet</b>.</li><li>Menj <b>szabad ég alá</b> – épületben gyenge a jel.</li><li>Tartsd <b>nyitva</b> a játékot séta közben (a képernyő ne aludjon el).</li></ol></div>
         ${ok ? '' : '<button class="sg-tu-big sg-tu-ghost" style="margin-top:6px" onclick="retryGps();setTimeout(()=>{const g=document.getElementById(\'intro-gps\');if(g)g.innerHTML=gpsCheckHtml()},4000)">ÚJRAPRÓBÁLOM</button>'}
     </div>`;
+}
+// v0.1.133: merre van a legközelebbi átkutatható épület (a bevezető „Kutass át” lépésénél)
+function nearestLootHtml() {
+    try {
+        if (typeof playerMarker === 'undefined' || !playerMarker || typeof savedBuildings === 'undefined') return '';
+        const me = playerMarker.getLatLng(), now = Date.now();
+        let best = null, bd = Infinity;
+        savedBuildings.forEach(b => {
+            if (!b || b.type === 'Partnerhely' || (b.lockedUntil && b.lockedUntil > now)) return;
+            const d = SurvivalBuildings.distanceToBuilding({ lat: me.lat, lng: me.lng }, b);
+            if (d < bd) { bd = d; best = b; }
+        });
+        if (!best) return '';
+        const dirs = ['északra', 'északkeletre', 'keletre', 'délkeletre', 'délre', 'délnyugatra', 'nyugatra', 'északnyugatra'];
+        const y = best.lng - me.lng, x = (best.lat - me.lat) / Math.cos(me.lat * Math.PI / 180);
+        const dir = dirs[Math.round(((Math.atan2(y, x) * 180 / Math.PI + 360) % 360) / 45) % 8];
+        const reach = typeof lootReachMeters === 'function' ? lootReachMeters(best) : 30, d = Math.round(bd);
+        return `<div class="sg-q-h" style="color:#e9c45a">A legközelebbi: ${escapeAttr(best.name || best.type)}, ${d} m${d > 5 ? ', ' + dir : ''}. ${d <= reach ? 'Innen is eléred, koppints rá a térképen!' : `Menj ${Math.max(1, d - reach)} m-rel közelebb.`}</div>`;
+    } catch (e) { return ''; }
 }
 function walkProgressHtml() {
     const m = Math.min(SurvivalTutorial.WALK_METERS, Math.round((player.stats && player.stats.walkedMeters) || 0));
@@ -215,7 +234,7 @@ function renderQuestModal() {
             const done = !!t.done[s.key];
             return `<div class="sg-q-step${done ? ' done' : ''}${s.key === nextKey ? ' next' : ''}">
                 <span class="sg-q-check">${done ? '✓' : ''}</span>
-                <div><div class="sg-q-t">${escapeAttr(s.title)}</div>${done ? '' : `<div class="sg-q-h">${escapeAttr(s.hint)}</div>${s.key === 'walk' ? walkProgressHtml() : ''}`}</div>
+                <div><div class="sg-q-t">${escapeAttr(s.title)}</div>${done ? '' : `<div class="sg-q-h">${escapeAttr(s.hint)}</div>${s.key === 'walk' ? walkProgressHtml() : ''}${s.key === 'loot' ? nearestLootHtml() : ''}`}</div>
                 <span class="sg-q-xp">+${s.xp} XP</span></div>`;
         }).join('');
         const items = SurvivalTutorial.FINAL_REWARD.map(r => {
@@ -277,7 +296,7 @@ function updateQuestBadge() {
     const t = player.tutorial;
     const daily = player.daily !== undefined && dailyStatus().available ? 1 : 0;
     const left = t && !t.finalClaimed ? Math.max(1, SurvivalTutorial.STEPS.length - SurvivalTutorial.doneCount(t)) : 0;
-    const advent = (typeof adventHasOpenable === 'function' && adventHasOpenable() ? 1 : 0) + (player.shelterQuest && player.shelterQuest.ready ? 1 : 0) + (player.herbQuest && player.herbQuest.ready ? 1 : 0) + (player.quests && SurvivalQuests.claimables ? SurvivalQuests.claimables(player.quests).length : 0) + (typeof winterHasSpin === 'function' && winterHasSpin() ? 1 : 0);
+    const advent = (typeof adventHasOpenable === 'function' && adventHasOpenable() ? 1 : 0) + (player.shelterQuest && player.shelterQuest.ready ? 1 : 0) + (player.herbQuest && player.herbQuest.ready ? 1 : 0) + (player.quests && typeof SurvivalQuests !== 'undefined' && SurvivalQuests.claimables ? SurvivalQuests.claimables(player.quests).length : 0) + (typeof winterHasSpin === 'function' && winterHasSpin() ? 1 : 0);
     if (left + daily + advent === 0) { badge.classList.add('hidden'); return; }
     badge.textContent = String(left + daily + advent);
     badge.classList.remove('hidden');
@@ -377,3 +396,17 @@ socket.on('tutorial_result', (data) => {
 });
 setInterval(checkTips, 30000);
 socket.on('push_result', (d) => { if (d && d.message) logMessage(d.message); });
+
+// v0.1.133: a kezdő hatótáv vége – a 4. szinten egyszer szólunk, hogy mostantól közel kell menni
+(function () {
+    let prev = null;
+    socket.on('player_state', () => {
+        const lv = (typeof player !== 'undefined' && player && player.level) || null;
+        if (prev !== null && lv !== null && prev <= 3 && lv >= 4) {
+            const t = 'Elérted a 4. szintet: a kezdő hatótáv véget ért. Mostantól 30 méteren belülre kell menned egy épülethez. Indulj el, a Zóna vár!';
+            if (typeof showToast === 'function') showToast(t);
+            if (typeof logMessage === 'function') logMessage(t);
+        }
+        if (lv !== null) prev = lv;
+    });
+})();

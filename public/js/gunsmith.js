@@ -55,6 +55,7 @@
     const ASSAULT = ['ak47', 'm4a1_carbine', 'amd65', 'vihar_rifle', 'ordogszeker', 'rpk_machinegun', 'medve_lmg', 'sks_rifle', 'vasvarju_dmr', 'zx_karabely'];
     const NO_STRIP = ['bow', 'improvised_bow', 'sling', 'crossbow', 'hand_crossbow', 'gauss_gun'];
     function kindOf(key, item) {
+        if (item && item.baseKey) key = item.baseKey; // a Téli kiadású fegyver ugyanúgy szerelhető (v0.1.133)
         if (!item || item.type !== 'weapon' || !item.reqAmmo || NO_STRIP.includes(key) || item.reqAmmo === 'arrow' || item.reqAmmo === 'stone') return null;
         if (SMG.includes(key)) return 'smg';
         if (ASSAULT.includes(key)) return 'assault';
@@ -64,6 +65,7 @@
         return 'rifle';
     }
     function stripParts(key, item) {
+        if (item && item.baseKey) key = item.baseKey;
         const kind = kindOf(key, item);
         if (!kind) return null;
         if (key === 'pipe_pistol' || /^zx_/.test(key)) return null; // a csőfegyver csak egy cső, a Zóna-fegyvert nem lehet szétszedni

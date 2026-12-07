@@ -69,7 +69,9 @@ module.exports = {
     LOOT_CACHE_MINUTES: 30,             // a talált, de el nem tett holmi ennyi ideig marad az épületben (bárki elviheti;
                                         // aki nem a megtalálója, annak a kinyitás egy kutatásnyi fáradtság)
     LOOT_RANGE_METERS: 30,              // ennyire kell megközelíteni az épületet
-    LOOT_RANGE_TOLERANCE_METERS: 15,    // + GPS-pontatlanság tűrése (a szerver 45 m-ig fogadja el)
+    LOOT_RANGE_TOLERANCE_METERS: 15,
+    NEWBIE_LOOT_RANGE_EXTRA: 50,        // v0.1.133: a 3. szintig +50 m (80 m-ről is kutathatsz, otthonról is elérsz pár házat)
+    NEWBIE_MAX_LEVEL: 3,    // + GPS-pontatlanság tűrése (a szerver 45 m-ig fogadja el)
     SEARCH_TIME_SCALE: 1,               // átkutatási idő szorzója (épülettípusonként 8/15/30 mp; a tesztekben 0)
     SEARCH_GRACE_MS: 1500,              // ennyivel korábban is elfogadjuk a befejezést (hálózati késés)
     POSITION_MAX_AGE_SECONDS: 120,      // ennél régebbi GPS pozícióval nem lehet lootolni

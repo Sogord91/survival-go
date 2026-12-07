@@ -68,7 +68,7 @@ function renderTree() {
     const mine = (player.inventory || []).filter(s => itemDatabase[s.key] && itemDatabase[s.key].ornament);
     const orn = mine.map(s => { const it = itemDatabase[s.key]; return `<div class="sg-tr-orn r-${it.ornament.rarity}">
         <span class="sg-tr-ic">${tileIconHtml(it)}<b>×${s.count}</b></span>
-        <span class="sg-tr-on"><b>${escapeAttr(it.name)}</b><small>+${it.ornament.points} pont · +1 pörgetés</small></span>
+        <span class="sg-tr-on"><b>${escapeAttr(it.name)}</b><small>+${it.ornament.points} pont · +1 pörgetés (naponta max. ${SurvivalWheel.DAILY_MAX} pörgetés, a többi megmarad)</small></span>
         <button ${near ? '' : 'disabled'} onclick="hangOrnament('${s.key}',1)">+1</button>${s.count > 1 ? `<button ${near ? '' : 'disabled'} onclick="hangOrnament('${s.key}',${s.count})">MIND</button>` : ''}</div>`; }).join('');
     const spin = SurvivalWinter.spinStatus(player.winter, Date.now(), SurvivalWheel.DAILY_MAX);
     body.innerHTML = `
@@ -122,9 +122,10 @@ function closeWheel() { if (wheelSpinning) return; document.getElementById('whee
 function renderWheelInfo() {
     const st = SurvivalWinter.spinStatus(player.winter, Date.now(), SurvivalWheel.DAILY_MAX);
     const info = document.getElementById('wheel-info');
-    if (info) info.innerHTML = `<b>${st.available}</b> pörgetésed van · ma ${st.usedToday} / ${SurvivalWheel.DAILY_MAX}<small>Minden felakasztott dísz +1 pörgetés: akassz díszt egy karácsonyfára!</small>`;
+    const M = SurvivalWheel.DAILY_MAX;
+    if (info) info.innerHTML = `<b>${st.bank}</b> pörgetésed van · ma ${st.usedToday} / ${M}<small>Naponta legfeljebb ${M}-szer pörgethetsz. ${st.capReached && st.bank ? `A mai keret elfogyott, a megmaradt ${st.bank} pörgetésed holnap is megvan.` : 'Ha ennél több díszt akasztasz fel, a többi pörgetés megmarad, és másnap használhatod.'} Minden felakasztott dísz +1 pörgetés.</small>`;
     const btn = document.getElementById('wheel-btn');
-    if (btn) { btn.disabled = wheelSpinning || st.available <= 0; btn.textContent = st.capReached ? 'MÁRA ENNYI VOLT' : st.available ? 'PÖRGETÉS!' : 'NINCS PÖRGETÉSED'; }
+    if (btn) { btn.disabled = wheelSpinning || st.available <= 0; btn.textContent = st.capReached ? (st.bank ? `MÁRA ENNYI VOLT · HOLNAP MÉG ${st.bank}` : 'MÁRA ENNYI VOLT') : st.available ? 'PÖRGETÉS!' : 'NINCS PÖRGETÉSED'; }
     const odds = document.getElementById('wheel-odds'); if (odds && !odds.innerHTML) odds.innerHTML = wheelOddsHtml();
 }
 function wheelGo() {
@@ -160,7 +161,7 @@ function winterCardHtml() {
     if (!winterActive || !player || !window.SurvivalWinter) return '';
     const st = SurvivalWinter.spinStatus(player.winter, Date.now(), SurvivalWheel.DAILY_MAX);
     return `<button class="sg-adv-card${st.available ? ' hot' : ''}" onclick="openWheelFromQuest()"><span class="sg-adv-card-ic">🎡</span>
-        <span><b>FAGYOS CSEND · SZERENCSEKERÉK</b><small>${st.available ? `${st.available} pörgetésed van!` : 'Akassz díszt egy karácsonyfára a térképen!'}</small></span><span class="sg-adv-card-go">›</span></button>`;
+        <span><b>FAGYOS CSEND · SZERENCSEKERÉK</b><small>${st.available ? `${st.bank} pörgetésed van! (naponta max. ${SurvivalWheel.DAILY_MAX})` : st.capReached && st.bank ? `Mára elérted a napi ${SurvivalWheel.DAILY_MAX} pörgetést. Holnap még ${st.bank} vár.` : 'Akassz díszt egy karácsonyfára a térképen!'}</small></span><span class="sg-adv-card-go">›</span></button>`;
 }
 function openWheelFromQuest() { document.getElementById('quest-modal').classList.add('hidden'); openWheel(); }
 function winterHasSpin() {
@@ -253,7 +254,7 @@ socket.on('gift_result', (d) => {
 // ---------- HAVAS TÉLI TÉRKÉP (dec. 1. – jan. 6.) ----------
 // Finom hóesés a térkép fölött (kikapcsolható a Menüben), és dér a képernyő szélén.
 const SNOW_FROM = '2026-12-01', SNOW_TO = '2027-01-06';
-function snowSeason() { const k = SurvivalWinter.dayKey(Date.now()); return winterTestMode || (k >= SNOW_FROM && k <= SNOW_TO); }
+function snowSeason() { if (typeof SurvivalWinter === 'undefined') return false; const k = SurvivalWinter.dayKey(Date.now()); return winterTestMode || (k >= SNOW_FROM && k <= SNOW_TO); }
 function snowWanted() { try { return localStorage.getItem('sg-snow') !== 'off'; } catch (e) { return true; } }
 let snowRaf = null, snowFlakes = [];
 function snowStart() {

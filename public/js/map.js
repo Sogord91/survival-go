@@ -206,6 +206,8 @@ function startTracking() {
             }
         }, error => {
             showGpsProblem(error);
+            // v0.1.133: GPS-hiba naplózása (alkalmanként egyszer), hogy lássuk, hány embernél ez a gond
+            try { if (!window._gpsErrSent && typeof socket !== 'undefined') { window._gpsErrSent = true; socket.emit('gps_problem', { code: error && error.code, apple: typeof isAppleDevice === 'function' && isAppleDevice() }); } } catch (e) { /* */ }
         }, { 
             enableHighAccuracy: true,
             timeout: 20000,
@@ -561,7 +563,8 @@ function closeWorkshopModal() {
 function lootReachMeters(b) {
     let fx = {};
     try { if (typeof SurvivalSkills !== 'undefined' && typeof player !== 'undefined') fx = SurvivalSkills.fxOf(player) || {}; } catch (e) { fx = {}; }
-    return 30 + (fx.lootRange || 0) + ((b && SurvivalBuildings.typeInfo(b.type).lootRangeBonus) || 0);
+    const newbie = (typeof player !== 'undefined' && player && (player.level || 1) <= 3) ? 50 : 0; // v0.1.133: kezdő hatótáv a 3. szintig
+    return 30 + (fx.lootRange || 0) + ((b && SurvivalBuildings.typeInfo(b.type).lootRangeBonus) || 0) + newbie;
 }
 
 function interactWithBuilding(b) {

@@ -57,6 +57,18 @@
             [...one('arctic_hood', 'arctic_down_parka', 'arctic_bib_pants', 'arctic_expedition_boots', 'arctic_gauntlets', 'shearling_coat', 'mountain_boots', 'orn_gasmask_santa')],
             one('zx_parka', 'zx_kesztyu', 'zx_bakancs')) }
     };
+    // DERES LÁDA (v0.1.133): egy Téli kiadású tárgy. A kereskedő nem árulja (noShop): szezonbérletből és a csapatboltból jön.
+    const dr = (...keys) => keys.map(k => ['dr_' + k, 1, 1]);
+    CRATES.crate_deres = { price: 250, daily: 0, noShop: true, tiers: T(
+        dr('baseball_bat', 'canvas_shoes', 'cap', 'fanny_pack', 'hivis_vest', 'improvised_bow', 'market_tote', 'nail_club', 'shorts', 'sling', 'slippers', 'tshirt',
+            'approach_shoes', 'beanie', 'double_barrel', 'earflap_cap', 'field_satchel', 'hoodie', 'jeans', 'medical_bag', 'pipe_club', 'pipe_pistol', 'revolver_nagant', 'rubber_boots', 'school_backpack', 'sneakers', 'spear', 'windbreaker', 'wool_trousers', 'wrench'),
+        dr('daypack', 'desert_boots', 'half_respirator', 'hard_hat', 'hiking_boots', 'hunting_vest', 'leather_backpack', 'leather_jacket', 'leather_pants', 'makarov', 'motorcycle_helmet', 'paca_vest', 'parka', 'shotgun', 'sks_rifle', 'steel_toe_boots', 'submachine_ppsh', 'ushanka', 'pickaxe', 'sledgehammer'),
+        dr('ak47', 'bow', 'combat_boots', 'combat_shotgun', 'expedition_backpack', 'fire_helmet', 'firefighter_suit', 'gorka_jacket', 'gorka_pants', 'gp5_mask', 'hunting_rifle', 'kevlar_vest', 'm4a1_carbine', 'm50_gas_mask', 'military_jacket', 'tactical_backpack', 'tactical_helmet', 'tactical_pants'),
+        dr('6b43_armor', 'altyn_helmet', 'attack_backpack', 'exo_skeleton', 'gauss_gun', 'night_vision', 'rpk_machinegun', 'seva_suit', 'val_rifle', 'vintorez_sniper')) };
+    // a Téli Ládában kis eséllyel a meleg holmi deres változata
+    CRATES.crate_winter.tiers[1].items.push(...dr('beanie', 'earflap_cap', 'wool_trousers', 'hoodie'));
+    CRATES.crate_winter.tiers[2].items.push(...dr('parka', 'ushanka', 'leather_jacket', 'hiking_boots'));
+    CRATES.crate_winter.tiers[3].items.push(...dr('gorka_jacket', 'seva_suit'));
     // v0.1.97: könyvek a ládákban – a képességpont-könyv nagyon ritka nyeremény
     CRATES.crate_survival.tiers[2].items.push(['book_notes', 1, 1]);
     CRATES.crate_tools.tiers[2].items.push(['book_notes', 1, 1]);
@@ -67,7 +79,7 @@
     CRATES.crate_tools.tiers[0].items.push(...one('mag_diy'));
     // a szezonális ládát csak az időszakában árulják (magyar dátum szerint)
     const dayKey = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms || Date.now()));
-    function onSale(key, now) { const c = CRATES[key]; if (!c) return false; if (!c.season) return true; const k = dayKey(now); return k >= c.season[0] && k <= c.season[1]; }
+    function onSale(key, now) { const c = CRATES[key]; if (!c || c.noShop) return false; if (!c.season) return true; const k = dayKey(now); return k >= c.season[0] && k <= c.season[1]; }
     const KEYS = Object.keys(CRATES);
     const TIER_NAMES = { common: 'Alap', rare: 'Ritka', epic: 'Nagyon ritka', legend: 'Csak ládából' };
     function pick(list, rnd) { return list[Math.floor(rnd() * list.length) % list.length]; }
