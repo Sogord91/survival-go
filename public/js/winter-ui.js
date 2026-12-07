@@ -6,11 +6,14 @@ const winterTreeMarkers = new Map();   // fa azonosító -> Leaflet jelölő
 let winterTree = null;                 // a megnyitott fa
 let winterTimer = null;
 let wheelPendingResult = null;
+let winterTreesGot = false, winterEarly = [];
 
 socket.on('winter_config', (d) => {
     winterActive = !!(d && d.active); winterTestMode = !!(d && d.test);
     clearInterval(winterTimer);
-    if (winterActive) { setTimeout(() => socket.emit('trees_near'), 1500); winterTimer = setInterval(() => socket.emit('trees_near'), 120000); }
+    // v0.1.134: belépés után a helyzet és a térkép csak pár másodperc múlva van meg, ezért eleinte sűrűbben kérdezünk, amíg meg nem jönnek a fák
+    winterTreesGot = false; (winterEarly || []).forEach(clearTimeout);
+    if (winterActive) { winterEarly = [1500, 5000, 10000, 20000, 40000, 70000].map(ms => setTimeout(() => { if (!winterTreesGot) socket.emit('trees_near'); }, ms)); winterTimer = setInterval(() => socket.emit('trees_near'), 120000); }
     if (typeof updateQuestBadge === 'function') updateQuestBadge();
 });
 
@@ -21,9 +24,10 @@ function treeImg(stage, cls) {
 }
 
 // ---------- jelölők a térképen ----------
-socket.on('trees_data', (d) => {
-    winterTrees = (d && d.trees) || [];
-    if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+socket.on('trees_data', (d) => { winterTrees = (d && d.trees) || []; drawWinterTrees(0); });
+function drawWinterTrees(tries) {
+    if (typeof map === 'undefined' || !map || typeof L === 'undefined') { if (tries < 30) setTimeout(() => drawWinterTrees(tries + 1), 1000); return; } // a térkép még nem állt fel
+    if (winterTrees.length) winterTreesGot = true;
     const alive = new Set();
     winterTrees.forEach(t => {
         alive.add(t.id);
@@ -39,7 +43,7 @@ socket.on('trees_data', (d) => {
         }
     });
     winterTreeMarkers.forEach((m, id) => { if (!alive.has(id)) { map.removeLayer(m); winterTreeMarkers.delete(id); } });
-});
+}
 
 // ---------- a fa ablaka ----------
 function openTree(id) {

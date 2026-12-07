@@ -43,6 +43,7 @@ function renderMenuBadges() {
     const news = typeof changelogUnread === 'function' ? changelogUnread() : 0; // újdonság (v0.1.65)
     set('changelog-badge', news ? 'ÚJ' : 0);
     set('nav-menu-badge', supportUnread + staffUnread + news);
+    ['changelog-badge', 'nav-menu-badge'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('sg-pulse', !!news); }); // v0.1.134: az új hír lüktet
 }
 
 // ---------- Csevegés a stábbal (játékos oldal) ----------

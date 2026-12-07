@@ -2,6 +2,16 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.134', date: '2026-12-08', title: 'Kereskedőnként külön keret · a fölösleg odaadása', items: [
+            'Kereskedő: a napi felvásárlási keret mostantól kereskedőnként külön számít. Ha egynél elfogyott, a következő kereskedőnél újra eladhatsz. A gyűjthető hógömbök sem számítanak bele a keretbe, ahogy az ékszer sem.',
+            'Szezonbérlet: kötszer, rongy, elem és gyertya helyett fejlesztéshez való anyag jár (gerenda, vaslemez, cső, rézdrót, cement, acéllemez), a Fagyos Csend alatt pedig karácsonyi díszek is, a nagy szinteken ritkábbak (Gázálarcos Mikulás, Sugárzó gömb). Aki már felvett szinteket, azokért utólag megkapja a díszeket.',
+            'Barkácsolás: a saját menedékedben a raktárad holmija is számít (alapanyag, víz, gyufa, szerszám), nem kell előbb kipakolni.',
+            'Új: a fölösleges holmidat odaadhatod bármelyik állandó szereplőnek (Vendel, Irma, Tódor, Ambrus, Szilvánusz atya). Pénz nem jár érte, de nő nála a bizalmad, szereplőnként naponta legfeljebb egy megbízásnyi. Az atyánál így az áldáshoz is közelebb kerülsz.',
+            'Csapatbolt: amit te ajánlottál fel, azt annyi érdemért veheted vissza, amennyit kaptál érte. Így a felajánlások tárolóként is használhatók. A régebbi felajánlások ára nem változik.',
+            'Átrendezett, áttekinthetőbb Menü: csoportokba szedve (Hírek és segítség, Extrák, Beállítások). A tetején és az Újdonságok alján egy gombnyomással eléred a Discordot és a Facebook-oldalt. Kérdezz bátran, segítünk!',
+            'Javítva: belépés után a karácsonyfa néha csak percek múlva (vagy több újratöltés után) jelent meg a térképen.',
+            'Javítva: a csapatboltban egy halom (például 50 lőszer) eddig csak egy darab értékének számított felajánláskor és kivételkor is. Mostantól a teljes halom értéke számít.'
+        ] },
         { v: '0.1.133', date: '2026-12-08', title: 'Szezonbérlet · könnyebb kezdés · csapatbolt', items: [
             'Új túlélőknek: a 3. szintig 80 méterről is átkutathatsz egy épületet, így otthonról is elérsz néhány házat. A 4. szinttől újra 30 méteren belülre kell menni.',
             'Az Első lépések új sorrendben: előbb kutatsz, eszel, felöltözöl és barkácsolsz, a séta csak utána jön. A bevezető azt is kiírja, merre van a legközelebbi átkutatható épület.',

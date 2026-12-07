@@ -7,6 +7,7 @@
     const st = () => (player && player.npc) || { a: {}, story: {}, rep: {}, rc: {}, tr: {} };
     const portrait = (k, cls) => `<img class="${cls}" src="/images/npcs/${k}.webp" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} emo',textContent:'${N().NPCS[k].icon}'}))">`;
     let cur = null; // { npc, where: { buildingId } | { wid } }
+    let don = null; // v0.1.134: adomány nézet – { sel: { idx: true } }
 
     // ugyanaz, mint a szerveren (offerFor)
     function offerFor(k) {
@@ -25,7 +26,7 @@
     function blessHtml(k) {
         const B = N().BLESS; if (!B || k !== B.npc) return '';
         if (player && player.blessing > 0) return '<div class="npc-bless on">Áldás rajtad: ha meghalsz, a holmid 0,5–1 km-re marad, nem kopik, és senki nem őrzi.</div>';
-        return `<div class="npc-bless">A ${B.level}. bizalmi szinten megáld: ha meghalsz, a holmid közelebb marad, nem kopik, és senki nem őrzi.</div>`;
+        return `<div class="npc-bless">A ${B.level}. bizalmi szinten megáld: ha meghalsz, a holmid közelebb marad, nem kopik, és senki nem őrzi. Megbízással és a fölösleges holmid odaadásával is gyűjtheted a bizalmat.</div>`;
     }
     // v0.1.129: bizalmi sáv a párbeszéd tetején (csak az állandó szereplőknél)
     function trustHtml(k) {
@@ -56,8 +57,45 @@
         }).join('');
     }
 
+    // v0.1.134: adomány bármelyik állandó szereplőnek
+    function donateHtml() {
+        const D = N().DONATE, S = st(), today = N().dayKey(Date.now());
+        const k = cur.npc, dv = S.dv && S.dv[k] && S.dv[k].d === today ? S.dv[k] : { v: 0, p: 0 };
+        const ok = (sl) => { const it = typeof itemDatabase !== 'undefined' && itemDatabase[sl.key]; return it && it.type !== 'event' && !it.ornament; };
+        const inv = (player.inventory || []).map((sl, i) => ({ sl, i })).filter(x => x.sl && ok(x.sl));
+        const n = Object.keys(don.sel).filter(i => player.inventory[i]).length;
+        const ft = (v) => window.SurvivalMoney ? SurvivalMoney.ftx(v) : v * 100 + ' Ft';
+        const left = Math.max(0, D.DAY_PTS * D.PER - dv.v);
+        const cells = inv.map(({ sl, i }) => `<button class="inv-tile${don.sel[i] ? ' selected' : ''}" onclick="npcDonPick(${i})" title="${E(iname(sl.key))}">${tileIconHtml(Object.assign({ _key: sl.key }, itemDatabase[sl.key]))}${sl.count > 1 ? `<span class="tile-count">×${sl.count}</span>` : ''}</button>`).join('');
+        return `<div class="npc-note">Bármilyen fölösleges holmit odaadhatsz ${E(D.who[k] || '')}. Pénzt nem kapsz érte, de nő nála a bizalmad: ${ft(D.PER)} értékenként 1 pont, naponta legfeljebb ${D.DAY_PTS} (ennyit egy megbízás ad).</div>
+            <div class="npc-rw"><b>MA</b> ${dv.p} / ${D.DAY_PTS} bizalmi pont${dv.p < D.DAY_PTS ? ` · a teljeshez még kb. ${ft(left)} értékű adomány kell` : ' · a mai bizalmat megkaptad'}</div>
+            <div class="grid grid-cols-6 gap-1 mt-2" style="max-height:38vh;overflow:auto">${cells || '<span class="npc-note">Nincs nálad adományozható holmi.</span>'}</div>
+            <div class="npc-note">Koppints a tárgyakra (az egész halmot adod oda). Kijelölve: ${n}</div>`;
+    }
+    window.npcDonPick = function (i) { if (!don) return; if (don.sel[i]) delete don.sel[i]; else don.sel[i] = true; render(); };
+    window.npcDonOpen = function () { don = { sel: {} }; render(); };
+    window.npcDonBack = function () { don = null; render(); };
+    window.npcDonSend = function () {
+        if (!cur || !don) return;
+        const list = Object.keys(don.sel).map(Number).filter(i => player.inventory[i]).map(i => ({ idx: i, key: player.inventory[i].key, count: player.inventory[i].count || 1 }));
+        if (!list.length) return;
+        don.sel = {};
+        socket.emit('npc_donate', Object.assign({ npc: cur.npc, list }, cur.where));
+    };
+
     function render() {
         if (!cur || !N()) return;
+        if (don && N().DONATE.npcs.includes(cur.npc)) {
+            const k = cur.npc, n = N().NPCS[k];
+            let m = document.getElementById('npc-modal');
+            if (!m) { m = document.createElement('div'); m.id = 'npc-modal'; m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3500]'; document.body.appendChild(m); }
+            m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-4 shadow-2xl clipped-panel border-amber-500/70 npc-box">
+                <div class="npc-head">${portrait(k, 'npc-pic')}<div><div class="npc-name">${E(n.name)}</div><div class="npc-role">adomány ${E(N().DONATE.who[k] || '')}</div></div><button class="npc-x" onclick="npcClose()">✕</button></div>
+                ${trustHtml(k)}${donateHtml()}
+                <div class="npc-btns"><button class="npc-btn main" onclick="npcDonSend()">Adományozom</button><button class="npc-btn ghost" onclick="npcDonBack()">Vissza</button></div></div>`;
+            m.classList.remove('hidden');
+            return;
+        }
         const k = cur.npc, n = N().NPCS[k], S = st(), a = S.a && S.a[k];
         let say = n.hello, body = '', btns = '';
         const go = (ev, label, cls) => `<button class="npc-btn ${cls || ''}" onclick="npcSend('${ev}')">${label}</button>`;
@@ -79,6 +117,7 @@
             else if (off && off.wait) say = off.daily ? 'Mára ennyi volt, köszönöm a sok segítséget. Holnap gyere vissza!' : `Most nincs több dolgom neked. Gyere vissza ${hrs(off.wait)}.`;
             else say = n.wander ? 'Köszönök mindent. Talán még összefutunk.' : 'Most nincs dolgom neked.';
         }
+        if (N().DONATE && N().DONATE.npcs.includes(k) && !n.wander) btns += go('', 'Odaadom a fölösleget', '').replace("npcSend('')", 'npcDonOpen()');
         // máshonnan ide küldött megbízások
         const here = Object.entries(S.a || {}).filter(([kk, aa]) => { const q = N().questOf(kk, aa), s = q && q.steps[aa.s]; return s && s.t === 'visit' && s.npc === k; });
         const sent = here.length ? `<div class="npc-note">Ide küldtek: ${here.map(([kk, aa]) => E(N().questOf(kk, aa).title)).join(', ')}. Ha elég messze vagy onnan, ahol a megbízást kaptad, ez a lépés kész.</div>` : '';
@@ -92,11 +131,11 @@
     }
     window.npcOpen = function (k, where) {
         if (!N() || !N().NPCS[k]) return;
-        cur = { npc: k, where: where || {} };
+        cur = { npc: k, where: where || {} }; don = null;
         render();
         socket.emit('npc_talk', Object.assign({ npc: k }, cur.where));
     };
-    window.npcClose = function () { cur = null; const m = document.getElementById('npc-modal'); if (m) m.classList.add('hidden'); };
+    window.npcClose = function () { cur = null; don = null; const m = document.getElementById('npc-modal'); if (m) m.classList.add('hidden'); };
     window.npcSend = function (ev) { if (cur) socket.emit(ev, Object.assign({ npc: cur.npc }, cur.where)); };
     socket.on('npc_result', (d) => {
         if (!d) return;

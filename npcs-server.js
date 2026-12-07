@@ -7,6 +7,7 @@
 //   tr:    { npc: pont }                          – bizalom (v0.1.129); az a[npc].k: a bizalmi szint az elvállaláskor
 // A halál után új túlélő indul: a szereplők nem ismerik (az állapot nem öröklődik).
 const N = require('./public/js/npcs');
+const Market = require('./market'); // az adomány értékéhez (v0.1.134)
 
 function setup(ctx) {
     const { withPlayer, getBuilding, activePlayers, itemDatabase, SurvivalBuildings, sendPlayerState, countItem, removeItem, addItem, giveItem,
@@ -33,6 +34,7 @@ function setup(ctx) {
             if (r.story && r.story[k]) out.story[k] = Math.max(0, Math.floor(num(r.story[k], 0)));
             if (r.rep && r.rep[k]) out.rep[k] = num(r.rep[k], 0);
             if (r.rc && r.rc[k]) out.rc[k] = Math.max(0, Math.floor(num(r.rc[k], 0)));
+            if (r.dv && r.dv[k] && typeof r.dv[k].d === 'string') (out.dv = out.dv || {})[k] = { d: r.dv[k].d, v: Math.max(0, num(r.dv[k].v, 0)), p: Math.max(0, Math.floor(num(r.dv[k].p, 0))) };
             if (r.dc && r.dc[k] && typeof r.dc[k].d === 'string') (out.dc = out.dc || {})[k] = { d: r.dc[k].d, n: Math.max(0, Math.floor(num(r.dc[k].n, 0))) };
         });
         return out;
@@ -96,8 +98,10 @@ function setup(ctx) {
         {
             const before = N.trustLevel(st.tr[npc] || 0), k = q.r ? (q.k || 0) : before;
             if (q.r && (q.d || 0) < 5 && N.TRUST.gift(k) && Math.random() < N.TRUST.gift(k)) {
-                const pool = (N.GIFTS[npc] || []).filter(g => g[2] <= k && itemDatabase[g[0]]);
-                if (pool.length) { const g = pool[Math.floor(Math.random() * pool.length)]; const w = giveItem(p, g[0], g[1], N.NPCS[npc].name, username); got.push(`ajándékba: ${g[1] > 1 ? g[1] + ' ' : ''}${nameOf(g[0])}${w === 'rescue' ? ' (a földön, mert nem fért el)' : ''}`); log('npc_gift', username, { npc, item: g[0], n: g[1] }); }
+                const pool = (N.GIFTS[npc] || []).filter(g => g[2] <= k && (itemDatabase[g[0]] || (g[0][0] === '@' && ctx.giveKey && ctx.giveKey.ok !== false)));
+                const g0 = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+                if (g0 && g0[0][0] === '@') { if (ctx.giveKey && ctx.giveKey(username, g0[0].slice(1), N.NPCS[npc].name)) got.push('ajándékba: Láda kulcs (a Gyűjteményben)'); else { const w = giveItem(p, 'crate_survival', 1, N.NPCS[npc].name, username); got.push(`ajándékba: ${nameOf('crate_survival')}${w === 'rescue' ? ' (a földön, mert nem fért el)' : ''}`); } }
+                else if (pool.length) { const g = g0; const w = giveItem(p, g[0], g[1], N.NPCS[npc].name, username); got.push(`ajándékba: ${g[1] > 1 ? g[1] + ' ' : ''}${nameOf(g[0])}${w === 'rescue' ? ' (a földön, mert nem fért el)' : ''}`); log('npc_gift', username, { npc, item: g[0], n: g[1] }); }
             }
             st.tr[npc] = (st.tr[npc] || 0) + N.TRUST.PER; // a bizalom mindig ugyanannyi (v0.1.129)
             const after = N.trustLevel(st.tr[npc]);
@@ -113,6 +117,16 @@ function setup(ctx) {
         delete st.a[npc];
         log('npc_done', username, { npc, q: quest.key, r: q.r });
         return { levels, text: `${N.NPCS[npc].name}: „${quest.done}” Kaptál: ${got.join(', ')}.${trustTxt}` };
+    }
+
+    // v0.1.134: bizalmi pont jóváírása (adomány): szintlépés és áldás ugyanúgy, mint a megbízásnál
+    function addTrust(p, username, npc, pts) {
+        const st = state(p), before = N.trustLevel(st.tr[npc] || 0);
+        st.tr[npc] = (st.tr[npc] || 0) + pts;
+        const after = N.trustLevel(st.tr[npc]); let txt = '';
+        if (after > before) { txt = ` Bizalom: ${N.TRUST.TITLES[after].toLowerCase()} (${after}. szint)! ${N.NPCS[npc].name} ezután nagyobb megbízásokat ad, és többet is fizet értük.`; log('npc_trust', username, { npc, level: after }); }
+        if (npc === N.BLESS.npc && after >= N.BLESS.level && !(p.blessing > 0)) { p.blessing = 1; txt += ` ${N.NPCS[npc].name} megáldott: ha meghalsz, a holmid közelebb marad, nem kopik, és senki nem őrzi.`; log('npc_blessing', username, { npc }); }
+        return txt;
     }
 
     // Lépés kész: tovább a következőre; ha mind kész, állandónál "vissza a megbízóhoz", vándornál azonnal jutalom
@@ -234,6 +248,38 @@ function setup(ctx) {
                     levels = f.levels; notes.length = 0; notes.push(f.text);
                 }
                 return { message: notes.join(' '), npc: d.npc, leveledUp: levels > 0 };
+            });
+        }));
+
+        // v0.1.134: adomány egy állandó szereplőnek – list: [{ idx, key, count }]
+        socket.on('npc_donate', guard(async (d) => {
+            const D = N.DONATE; if (!D.npcs.includes(d.npc)) return;
+            const pr = await presence(username, d.npc, d); if (pr.error) return reply({ error: pr.error, npc: d.npc });
+            const list = Array.isArray(d.list) ? d.list.slice(0, 120) : [];
+            if (!list.length) return reply({ error: 'Válaszd ki, mit adományozol.', npc: d.npc });
+            await act((p) => {
+                const seen = new Set(); let value = 0, pieces = 0; const names = [];
+                list.map(x => ({ idx: Math.floor(Number(x && x.idx)), key: String(x && x.key || ''), count: Math.floor(num(x && x.count, 1)) }))
+                    .filter(x => Number.isInteger(x.idx) && !seen.has(x.idx) && seen.add(x.idx))
+                    .sort((a, b) => b.idx - a.idx).forEach(x => {
+                        const s = (p.inventory || [])[x.idx]; if (!s || s.key !== x.key) return;
+                        const it = itemDatabase[s.key]; if (!it || it.type === 'event' || it.ornament || it.questItem) return;
+                        const n = Math.max(1, Math.min(s.count || 1, x.count));
+                        const v = Math.max(0, Number(Market.valueOf(itemDatabase, s)) || 0) * n; // darabár × darab
+                        s.count -= n; if (s.count <= 0) p.inventory.splice(x.idx, 1);
+                        value += v; pieces += n; names.push(`${it.name}${n > 1 ? ` ×${n}` : ''}`);
+                    });
+                if (!pieces) return { save: false, error: 'Ezeket nem tudod adományozni.' };
+                const st = state(p), today = N.dayKey(now());
+                st.dv = st.dv && typeof st.dv === 'object' && !st.dv.d ? st.dv : {};
+                const dv = st.dv[d.npc] && st.dv[d.npc].d === today ? st.dv[d.npc] : { d: today, v: 0, p: 0 };
+                dv.v += value;
+                const pts = Math.max(0, Math.min(D.DAY_PTS, Math.floor(dv.v / D.PER)) - dv.p);
+                dv.p += pts; st.dv[d.npc] = dv;
+                const tt = pts ? addTrust(p, username, d.npc, pts) : '';
+                log('npc_donate', username, { pieces, value, pts });
+                const nm = N.NPCS[d.npc].name;
+                return { message: `${nm}: „${D.thanks[d.npc] || 'Köszönöm.'}” Odaadtad: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` és még ${names.length - 4} tétel` : ''}.${pts ? ` +${pts} bizalom.` : dv.p >= D.DAY_PTS ? ` Mára már megkaptad tőle a teljes bizalmat az adományokért, de a holmit szívesen fogadja.` : ''}${tt}`, npc: d.npc };
             });
         }));
 

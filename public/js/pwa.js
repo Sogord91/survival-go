@@ -122,7 +122,7 @@ async function updatePushButton(forceOn) {
     const btn = document.getElementById('btn-push');
     if (!btn) return;
     const on = forceOn === undefined ? !!(await pushCurrent()) && window.Notification && Notification.permission === 'granted' : forceOn;
-    btn.textContent = on ? '🔔 Értesítések: BEKAPCSOLVA (koppints a kikapcsoláshoz)' : '🔕 Értesítések bekapcsolása a telefonon';
+    btn.innerHTML = on ? '<b>Telefonos értesítések</b><small>bekapcsolva, koppints a kikapcsoláshoz</small>' : '<b>Telefonos értesítések</b><small>bekapcsolás</small>';
     btn.classList.toggle('sg-push-on', !!on);
 }
 // Belépéskor: ha már engedélyezte, frissítjük a szervernél a feliratkozást (pl. új szerver, új kulcs)

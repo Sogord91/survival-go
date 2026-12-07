@@ -175,7 +175,7 @@
     const GIFTS = {
         irma: [['compression_bandage', 2, 5], ['hemostatic_gauze', 1, 5], ['first_aid_pouch', 1, 7], ['morphine', 1, 7], ['hiker_med_kit', 1, 9], ['medkit', 1, 9]],
         vendel: [['moonshine', 1, 5], ['teli_szalami', 1, 5], ['bogracs_gulyas', 1, 7], ['vodka', 1, 7], ['vadporkolt', 1, 9]],
-        todor: [['ammo_9mm', 15, 5], ['repair_kit', 1, 5], ['lockpick', 1, 7], ['ammo_762', 15, 7], ['crate_survival', 1, 9]],
+        todor: [['ammo_9mm', 15, 5], ['repair_kit', 1, 5], ['lockpick', 1, 7], ['ammo_762', 15, 7], ['crate_survival', 1, 9], ['@key_basic', 1, 9]], // @: prémium kulcs (Láda kulcs)
         ambrus: [['arrow', 10, 5], ['rabbit_snare', 1, 5], ['hemp_rope', 1, 7], ['hunting_knife', 1, 7], ['bow', 1, 9]],
         szilvanusz: [['candle', 3, 5], ['chamomile_tea', 2, 5], ['canned_food', 3, 5], ['earflap_cap', 1, 7], ['shearling_coat', 1, 9]],
         kincso: [['canned_food', 2, 5], ['topo_map', 1, 7], ['crate_survival', 1, 9]],
@@ -275,6 +275,12 @@
     // 2–4 nap alatt is kimaxolhatja a bizalmat. A bizalom minden megbízásnál ugyanannyi; az XP és a pénz viszont a nap
     // sokadik megbízásánál csökken, hogy ne lehessen vele pénzt "gyártani".
     const BLESS = { npc: 'szilvanusz', level: 10 }; // v0.1.129: áldás a pap legmagasabb bizalmi szintjén
+    // v0.1.134: ADOMÁNY bármelyik állandó szereplőnek. Bármilyen fölösleges tárgyat leadhatsz; pénz nem jár érte, csak bizalom annál a szereplőnél:
+    // a nap adományainak összértéke után PER (egység, 1 = 100 Ft) értékenként 1 pont, szereplőnként naponta legfeljebb DAY_PTS (egy megbízásnyi).
+    const DONATE = { PER: 30, DAY_PTS: 5, npcs: ['vendel', 'irma', 'todor', 'ambrus', 'szilvanusz'],
+        who: { vendel: 'a konyhának és a vendégeknek', irma: 'a betegeknek', todor: 'a raktárba', ambrus: 'a tanyának', szilvanusz: 'a rászorulóknak' },
+        thanks: { vendel: 'Na, ennek is hasznát vesszük. Kösz, cimbora.', irma: 'Köszönöm. Mindennek hasznát veszem, még a rongynak is.', todor: 'Ingyen? Na, ilyet se látni minden nap. Megjegyzem.',
+            ambrus: '...Jó. Ami nekem nem kell, a tanyán valakinek még jól jön.', szilvanusz: 'Isten fizesse meg. Ez sokat segít a rászorulóknak.' } };
     const DAILY = { TIERS: [[0, 1], [5, 0.7], [10, 0.5], [20, 0.3]], GAP_MIN: 1 }; // [ennyi már kész ma, szorzó]
     const dailyMult = (n) => { let m = 1; DAILY.TIERS.forEach(([from, x]) => { if ((n || 0) >= from) m = x; }); return m; };
     let DTF_NPC = null;
@@ -313,7 +319,7 @@
         return `${KIND_TXT[st.kind] || st.kind} ${st.n} ${st.what || KIND_UNIT[st.kind] || ''}`.trim(); // what: szűrt lépésnél pontosan mit (v0.1.119)
     }
 
-    const api = { RANGE, REPEAT_HOURS, WANDER, NPCS, FIXED, WANDERERS, STORY, REPEAT, TRUST, GIFTS, WISH, DAILY, BLESS, dailyMult, dayKey, anyName, trustLevel, trustInfo, questOf, atPlace, npcsAt, stepText, fmtKm };
+    const api = { RANGE, REPEAT_HOURS, WANDER, NPCS, FIXED, WANDERERS, STORY, REPEAT, TRUST, GIFTS, WISH, DAILY, BLESS, DONATE, dailyMult, dayKey, anyName, trustLevel, trustInfo, questOf, atPlace, npcsAt, stepText, fmtKm };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalNpcs = api;
 })(typeof window !== 'undefined' ? window : globalThis);

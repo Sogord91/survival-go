@@ -8,6 +8,7 @@ let passView = null;
     const MONTHS = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
 
     function icon(r) {
+        if (r.key) return '<img src="/images/premium/key.webp" alt="" style="width:100%;height:100%;object-fit:contain">'; // v0.1.134: láda kulcs
         const k = r.frost ? 'fz_parka' : (r.items && r.items[0] && r.items[0][0]);
         if (k && typeof itemDatabase !== 'undefined' && itemDatabase[k] && typeof tileIconHtml === 'function') return tileIconHtml(Object.assign({}, itemDatabase[k], { _key: k }));
         if (r.money) return `<img src="/images/money/${window.SurvivalMoney ? SurvivalMoney.noteFor(r.money) : 'coin'}.webp" alt="" style="width:100%;height:100%;object-fit:contain">`;
@@ -16,7 +17,7 @@ let passView = null;
     function cell(track, lvl, r, s) {
         if (!r) return '<div class="sp-cell empty"></div>';
         const got = s[track].includes(lvl), reached = s.level >= lvl, locked = track === 'p' && !s.premium;
-        const txt = P().rewardText(r, iname, money);
+        const txt = P().rewardText(r, iname, money, typeof winterActive !== 'undefined' && winterActive);
         let btn = '';
         if (got) btn = '<span class="sp-got">FELVÉVE</span>';
         else if (locked) btn = '<span class="sp-lock">PRÉMIUM</span>';

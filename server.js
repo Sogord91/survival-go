@@ -715,7 +715,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         blessing: num(p.blessing, 0) > 0 ? 1 : 0,
         deathInfo: p.deathInfo && typeof p.deathInfo === 'object' ? p.deathInfo : null,
         safe: { slots: clamp(Math.floor(num(p.safe && p.safe.slots, 0)), 0, 20), items: normalizeItemList(p.safe && p.safe.items) },
-        traderDay: p.traderDay && typeof p.traderDay === 'object' ? { day: String(p.traderDay.day || ''), sold: Math.max(0, num(p.traderDay.sold, 0)), bought: p.traderDay.bought && typeof p.traderDay.bought === 'object' ? p.traderDay.bought : {} } : null,
+        traderDay: p.traderDay && typeof p.traderDay === 'object' ? { day: String(p.traderDay.day || ''), sold: Math.max(0, num(p.traderDay.sold, 0)), by: p.traderDay.by && typeof p.traderDay.by === 'object' ? p.traderDay.by : {}, bought: p.traderDay.bought && typeof p.traderDay.bought === 'object' ? p.traderDay.bought : {} } : null,
         lifeStartedAt: (p.lifeStartedAt === null || p.lifeStartedAt === undefined) ? null : num(p.lifeStartedAt, null)
     };
 }
@@ -3515,9 +3515,13 @@ io.on('connection', (socket) => {
             if (recipe.bp && !(p.blueprints || []).includes(recipe.bp)) return { save: false, error: recipe.bp.startsWith('cook:') ? 'Ezt a receptet még nem ismered: egy szakácskönyv-lapból tanulhatod meg.' : 'Ehhez előbb el kell olvasnod a tervrajzát.' };
             if (recipe.event === 'winter' && !SurvivalWinter.active(Date.now(), winterTest())) return { save: false, error: 'A díszeket csak a Fagyos Csend alatt (dec. 6. – jan. 6.) lehet barkácsolni.' };
             const itemName = (key) => (itemDatabase[key] ? itemDatabase[key].name : key);
+            // v0.1.134: a saját menedékedben a raktár holmija is számít (alapanyag, víz, gyufa, szerszám) – nem kell előbb kipakolni
+            const home = !!(p.shelter && Array.isArray(p.shelter.stash) && atShelter(activePlayers[username], p.shelter).ok);
+            const haveN = (k) => countItem(p, k) + (home && !(recipe.byKg && itemDatabase[k] && itemDatabase[k].kg) ? stashCount(p.shelter, k) : 0);
+            const takeN = (k, n) => { const a = Math.min(countItem(p, k), n); if (a > 0) removeItem(p, k, a); if (n - a > 0 && home) takeFromStash(p.shelter, k, n - a); };
 
             for (const [matKey, reqQty] of Object.entries(recipe.req)) {
-                if (countItem(p, matKey) < reqQty) {
+                if (haveN(matKey) < reqQty) {
                     return { save: false, error: `Nincs elég alapanyag: ${itemName(matKey)} (Kellene: ${reqQty})` };
                 }
             }
@@ -3534,7 +3538,7 @@ io.on('connection', (socket) => {
             const usedTools = [];
             for (const entry of recipe.tools || []) {
                 const options = RecipeTools.toolOptions(entry);
-                const candidates = p.inventory.concat(SurvivalStats.beltList(p)).filter(s => options.includes(s.key) && s.count > 0 && !usedTools.includes(s) && s !== chosen); // a kiegészítők is (v0.1.105)
+                const candidates = p.inventory.concat(SurvivalStats.beltList(p), home ? p.shelter.stash : []).filter(s => options.includes(s.key) && s.count > 0 && !usedTools.includes(s) && s !== chosen); // a kiegészítők is (v0.1.105)
                 // v0.1.95: a kézben (felszerelésben) lévő tárgy is számít szerszámnak (pl. a tűzoltó balta fegyverként)
                 if (candidates.length === 0) {
                     const eqSlot = Object.keys(p.equipment || {}).find(sl => options.includes(p.equipment[sl]) && !usedTools.some(u => u.equipSlot === sl)
@@ -3551,7 +3555,7 @@ io.on('connection', (socket) => {
             // Víz: bármilyen víz jó, a legolcsóbbat használjuk (szennyezett csapvíz előbb)
             let waterKey = null;
             if (recipe.water) {
-                waterKey = RecipeTools.WATER_SOURCES.find(k => countItem(p, k) >= recipe.water + (recipe.req[k] || 0)) || null;
+                waterKey = RecipeTools.WATER_SOURCES.find(k => haveN(k) >= recipe.water + (recipe.req[k] || 0)) || null;
                 if (!waterKey) return { save: false, error: `Víz kell hozzá: ${recipe.water} adag (bármilyen, a szennyezett is jó).` };
             }
 
@@ -3564,7 +3568,7 @@ io.on('connection', (socket) => {
             if (stove) usedTools.push(stove);
             if (recipe.fire && !atHearth && !stove) {
                 const [match, rod] = RecipeTools.FIRE_STARTERS;
-                if (countItem(p, match) >= 1 + (recipe.req[match] || 0)) fireMatch = true;
+                if (haveN(match) >= 1 + (recipe.req[match] || 0)) fireMatch = true;
                 else {
                     const rodSlot = mostWorn(p, rod, s => !usedTools.includes(s));
                     if (!rodSlot) return { save: false, error: `Tüzet kell gyújtani: ${itemName(match)} vagy ${itemName(rod)} kell hozzá.` };
@@ -3581,10 +3585,10 @@ io.on('connection', (socket) => {
                     if (chosen.count <= 0) p.inventory = p.inventory.filter(s => s !== chosen);
                 } else if (recipe.byKg && itemDatabase[matKey] && itemDatabase[matKey].kg) {
                     for (let i = 0; i < reqQty; i++) kgUsed += takeKgSlot(p, matKey, i === 0 && Number.isInteger(data.index) ? data.index : null, true) || 0;
-                } else removeItem(p, matKey, reqQty);
+                } else takeN(matKey, reqQty);
             }
-            if (fireMatch) removeItem(p, RecipeTools.FIRE_STARTERS[0], 1);
-            if (waterKey) removeItem(p, waterKey, recipe.water);
+            if (fireMatch) takeN(RecipeTools.FIRE_STARTERS[0], 1);
+            if (waterKey) takeN(waterKey, recipe.water);
             const result = recipe.result || recipe.key;
             let count = recipe.byKg ? SurvivalHunting.portions(kgUsed) : (recipe.count || 1);
             // Bográcsos étel (v0.1.92): 1 adag + tányéronként 1, merőkanállal legfeljebb servings, nélküle 2
@@ -3627,6 +3631,7 @@ io.on('connection', (socket) => {
                 if (slot.dur <= 0) {
                     p.inventory = p.inventory.filter(s => s !== slot);
                     p.belt = SurvivalStats.beltList(p).filter(s => s !== slot);
+                    if (home) p.shelter.stash = p.shelter.stash.filter(s => s !== slot);
                     broken.push(itemName(slot.key));
                 }
             });
@@ -4952,7 +4957,24 @@ io.on('connection', (socket) => {
         return { enabled: passOn(), month, xp, level: SurvivalPass.levelOf(xp), f: st.f, p: st.p, premium: owned, shop, price: SurvivalPass.PREMIUM_PRICE, endsInMs: SurvivalSeason.msLeft ? SurvivalSeason.msLeft(Date.now()) : null };
     }
     socket.on('pass_state', async () => {
-        try { const r = await withPlayer(username, () => ({ save: false })); socket.emit('pass_state', await passState(r && r.p)); } catch (e) { logError('Szezonbérlet hiba:')(e); }
+        try {
+            // v0.1.134: aki a díszek bekerülése előtt már felvett szinteket, annak ezekért a szintekért utólag jár a dísz (egyszer)
+            const r = await withPlayer(username, (p) => {
+                const st = SurvivalPass.fresh(p.pass, passMonth());
+                if (st.o || !SurvivalWinter.active(Date.now(), winterTest())) return { save: false };
+                const list = [];
+                st.f.forEach(l => ((SurvivalPass.FREE[l] || {}).orn || []).forEach(x => list.push(x)));
+                st.p.forEach(l => ((SurvivalPass.PREMIUM[l] || {}).orn || []).forEach(x => list.push(x)));
+                st.o = 1; p.pass = st;
+                if (!list.length) return {};
+                const got = [];
+                for (const [k, n] of list) { if (!itemDatabase[k]) continue; const w = giveItem(p, k, n, 'Szezonbérlet', username); if (!w) return { save: false }; got.push(`${n > 1 ? n + ' ' : ''}${itemDatabase[k].name}${w === 'rescue' ? ' (vésztároló)' : ''}`); }
+                Admin.logEvent('pass_orn_backfill', username, { n: list.length });
+                return { message: `Szezonbérlet: a már felvett szintjeidért utólag járnak a díszek is: ${got.join(', ')}.` };
+            });
+            if (r && r.result && r.result.message) { socket.emit('pass_result', { success: true, message: r.result.message }); sendPlayerState(username, r.p); }
+            socket.emit('pass_state', await passState(r && r.p));
+        } catch (e) { logError('Szezonbérlet hiba:')(e); }
     });
     socket.on('pass_claim', async (data) => {
         if (!passOn()) return socket.emit('pass_result', { success: false, message: 'A szezonbérlet hamarosan érkezik.' });
@@ -4967,7 +4989,7 @@ io.on('connection', (socket) => {
             if (SurvivalPass.levelOf(xp) < lvl) return { save: false, error: 'Ezt a szintet még nem érted el.' };
             if (st[track].includes(lvl)) return { save: false, error: 'Ezt a jutalmat már felvetted.' };
             const got = [];
-            const list = (reward.items || []).filter(([k]) => itemDatabase[k]).map(([k, n]) => [k, n]);
+            const list = (reward.items || []).concat(SurvivalWinter.active(Date.now(), winterTest()) ? (reward.orn || []) : []).filter(([k]) => itemDatabase[k]).map(([k, n]) => [k, n]); // díszek csak a Fagyos Csend alatt
             if (reward.frost) { const fk = SurvivalPass.FROST_POOL[Math.floor(Math.random() * SurvivalPass.FROST_POOL.length)]; if (itemDatabase[fk]) list.unshift([fk, 1]); }
             for (const [k, n] of list) {
                 const where = giveItem(p, k, n, 'Szezonbérlet', username);
@@ -4977,10 +4999,12 @@ io.on('connection', (socket) => {
             if (reward.money) { p.money = Math.floor(num(p.money, 0)) + reward.money; got.push(ftx(reward.money)); }
             let levels = 0;
             if (reward.xp) { levels = grantXp(p, reward.xp); got.push(`+${reward.xp} XP`); }
+            if (reward.key) got.push('Láda kulcs (a Gyűjteményben)'); // v0.1.134: a mentés után írjuk jóvá
             st[track].push(lvl); p.pass = st;
             Admin.logEvent('pass_claim', username, { track, lvl });
             return { leveledUp: levels > 0, message: `Szezonbérlet, ${lvl}. szint${track === 'p' ? ' (prémium)' : ''}: ${got.join(', ')}.` };
         })).catch(e => { logError('Szezonbérlet hiba:')(e); return null; });
+        if (r && r.result && !r.result.error) { const rw = (track === 'p' ? SurvivalPass.PREMIUM : SurvivalPass.FREE)[lvl]; if (rw && rw.key && premiumHooks) await premiumHooks.grantKey(username, rw.key, 'Szezonbérlet').catch(() => { }); }
         reply('pass_result')(r);
         if (r && r.p) socket.emit('pass_state', await passState(r.p));
     });
@@ -5635,7 +5659,7 @@ io.on('connection', (socket) => {
                 if (p.dead || p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
                 if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
-                return { message: `Kivetted a csapatboltból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)} (−${t.cost} érdem).` };
+                return { message: `Kivetted a csapatboltból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)} ${t.cost ? ` (−${t.cost} érdem)` : ''}.` };
             });
             if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s, username, t.cost); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
             Admin.logEvent('team_stash_take', username, { key: s.key, count: s.count || 1 }); // v0.1.119: napló
@@ -5929,7 +5953,9 @@ if (process.env.SG_TEST) global.__servicesHooks = servicesHooks;
 npcHooks = require('./npcs-server').setup({ // NPC-k és megbízásaik (v0.1.110)
     withPlayer, getBuilding, activePlayers, itemDatabase, SurvivalBuildings, sendPlayerState, countItem, removeItem, addItem, giveItem, grantXp, queueNotice, distanceMeters,
     capacityMessages: CAPACITY_MESSAGES, positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000, streetPointsAround, offsetPoint,
-    log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } }
+    log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } },
+    // v0.1.134: láda kulcs ajándékba (csak akinek a prémium rész elérhető); igaz, ha jóváírtuk
+    giveKey: (u, key, note) => { const a = activePlayers[u]; if (!premiumHooks || !a || !premiumHooks.enabledFor(a.role)) return false; premiumHooks.grantKey(u, key, note).catch(() => { }); return true; }
 });
 if (process.env.SG_TEST) global.__npcHooks = npcHooks;
 

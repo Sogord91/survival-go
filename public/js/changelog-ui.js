@@ -31,6 +31,8 @@
             <div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2"><div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">📰 ÚJDONSÁGOK</h2><div class="text-[11px] text-emerald-300/80">${onlyNew ? 'Ez változott, mióta legutóbb jártál itt' : 'Minden frissítés napok szerint, a legújabb elöl'}</div></div>
             <button onclick="closeChangelog()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>
             <div class="overflow-y-auto pr-1" style="overflow-y:auto;min-height:0;flex:1">${onlyNew ? groupHtml({ entries: list }, 'A legutóbbi frissítéssel jött') : groupsOf(list).map(g => groupHtml(g)).join('')}</div>
+            <div class="sg-comm-note">Elakadtál, vagy kérdésed van? Nézd meg a Wikit, és kérdezz bátran a Discordon!</div>
+            <div class="sg-comm"><a class="wk" href="/wiki" target="_blank" rel="noopener">Wiki<small>útmutatók</small></a><a class="dc" href="https://discord.gg/PN4w2VACfh" target="_blank" rel="noopener" onclick="socket.emit('social_visit',{key:'discord'})">Discord<small>kérdezz</small></a><a class="fb" href="https://www.facebook.com/profile.php?id=61596336031862" target="_blank" rel="noopener" onclick="socket.emit('social_visit',{key:'facebook'})">Facebook<small>kövess</small></a></div>
             <div class="flex gap-2 mt-3">${onlyNew ? '<button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="openChangelog(false)">Mind</button>' : ''}<button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="closeChangelog()">Rendben</button></div></div>`;
         m.classList.remove('hidden');
     };

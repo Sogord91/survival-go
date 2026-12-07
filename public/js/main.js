@@ -605,7 +605,9 @@ if (typeof socket !== 'undefined' && socket) {
 // ===== FELSZERELÉS JAVÍTÁSA (ugyanazok a szabályok, mint a szerveren: server.js, repair_item) =====
 // Visszaadja, mi kell a javításhoz, és megvan-e: { text, ok, percent }
 function repairRequirement(item) {
-    const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0);
+    // v0.1.134: a saját menedékedben a raktár holmija is számít
+    const home = !!(player.shelter && Array.isArray(player.shelter.stash) && typeof shelterNear === 'function' && shelterNear(player.shelter));
+    const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) + (home ? player.shelter.stash.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) : 0);
     const name = (key) => (itemDatabase[key] ? itemDatabase[key].name : key);
     const gear = ['helmet', 'torso', 'armor', 'legs', 'shoes', 'backpack', 'gloves'].includes(item.type);
     const firearm = item.type === 'weapon' && typeof item.reqAmmo === 'string' && item.reqAmmo.startsWith('ammo_');
@@ -1308,7 +1310,9 @@ function crToggleOnly() { const s = crStore(); s.only = !s.only; crSave(s); rend
 function renderCraftList() {
     const craftList = document.getElementById('crafting-list');
     if (!craftList) return;
-    const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0);
+    // v0.1.134: a saját menedékedben a raktár holmija is számít
+    const home = !!(player.shelter && Array.isArray(player.shelter.stash) && typeof shelterNear === 'function' && shelterNear(player.shelter));
+    const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) + (home ? player.shelter.stash.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) : 0);
     const name = (key) => (itemDatabase[key] ? itemDatabase[key].name : key);
     const toolOptions = (entry) => (window.RecipeTools ? RecipeTools.toolOptions(entry) : (Array.isArray(entry) ? entry : [entry]));
     const fire = (window.RecipeTools && RecipeTools.FIRE_STARTERS) || ['matchbox', 'ferro_rod'];
@@ -1388,6 +1392,7 @@ function renderCraftList() {
             <summary>${escapeAttr(cat)}<span class="cr-cnt">${nReady ? `<b>${nReady} kész</b> · ` : ''}${group.length} recept</span></summary>
             <div class="cr-body">${crSubHtml(group, recipeHtml)}</div></details>`;
     });
+    if (home) html = `<div class="cr-empty" style="padding:6px 8px;margin-bottom:6px">A menedékedben vagy: a raktárad holmija is számít, nem kell kipakolni.</div>` + html;
     if (!shown) html += `<div class="cr-empty">${q ? 'Nincs ilyen recept.' : onlyReady ? 'Most nincs olyan recept, amihez minden megvan.' : 'Nincs recept.'}</div>`;
     craftList.innerHTML = html;
 }

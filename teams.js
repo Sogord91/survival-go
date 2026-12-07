@@ -155,7 +155,7 @@ function setup(ctx) {
           t.base = t.base && (hasLoc || st) ? { ...(hasLoc ? { lat: t.base.lat, lng: t.base.lng } : {}), at: Number(t.base.at) || 0, movedAt: Number(t.base.movedAt) || 0,
                 levels: Object.fromEntries(Object.keys(TB.STRUCT).map(k => [k, TB.level(t.base, k)])) } : null; }
         // érdem: { név: { p: elkölthető, total: összes valaha, day: 'YYYY-MM-DD', dn: aznapi felajánlás-érdem } }
-        t.merit = t.merit && typeof t.merit === 'object' ? Object.fromEntries(Object.entries(t.merit).filter(([n]) => t.members.includes(n)).map(([n, m]) => [n, { p: Math.max(0, Math.floor(Number(m && m.p) || 0)), total: Math.max(0, Math.floor(Number(m && m.total) || 0)), day: String((m && m.day) || ''), dn: Math.max(0, Math.floor(Number(m && m.dn) || 0)) }])) : {};
+        t.merit = t.merit && typeof t.merit === 'object' ? Object.fromEntries(Object.entries(t.merit).filter(([n]) => t.members.includes(n)).map(([n, m]) => [n, { p: Math.max(0, Math.floor(Number(m && m.p) || 0)), total: Math.max(0, Math.floor(Number(m && m.total) || 0)), day: String((m && m.day) || ''), dn: Math.max(0, Math.floor(Number(m && m.dn) || 0)), don: cleanDon(m && m.don) }])) : {};
         t.shopA = t.shopA && typeof t.shopA === 'object' ? { week: String(t.shopA.week || ''), stock: t.shopA.stock && typeof t.shopA.stock === 'object' ? t.shopA.stock : {}, bought: t.shopA.bought && typeof t.shopA.bought === 'object' ? t.shopA.bought : {} } : { week: '', stock: {}, bought: {} };
         t.tp = Number.isFinite(Number(t.tp)) && t.tp !== null ? Math.max(0, Math.floor(Number(t.tp))) : Math.max(0, Math.floor(Number(t.stats && t.stats.quests) || 0));
         t.skills = Object.fromEntries(Object.keys(TB.SKILLS).map(k => [k, TB.skillLevel(t.skills, k)]));
@@ -183,6 +183,15 @@ function setup(ctx) {
     };
     // ÉRDEM (v0.1.133): withTeam-en belül hívd. capped: a felajánlásért járó érdemre napi felső határ van.
     const today = () => new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+    // v0.1.134: amit valaki felajánlott, azt annyi érdemért veheti vissza, amennyit kapott érte (így a raktár tárolóként is használható)
+    function cleanDon(d) { const o = {}; if (d && typeof d === 'object') Object.entries(d).slice(0, 200).forEach(([k, v]) => { const n = Math.floor(Number(v && v.n) || 0), m = Math.max(0, Number(v && v.m) || 0); if (n > 0) o[k] = { n, m }; }); return o; }
+    function takeCost(t, name, slot) {
+        const cnt = Math.max(1, slot.count || 1), full = worth(slot) * TB.MERIT.TAKE_PCT, unit = full / cnt;
+        const d = name && t.merit[name] && t.merit[name].don && t.merit[name].don[slot.key];
+        if (!d || !d.n) return { cost: Math.max(1, Math.ceil(full)), own: 0, ownCost: 0 };
+        const own = slot.kg ? (d.n >= 1 ? cnt : 0) : Math.min(cnt, d.n), ownCost = Math.ceil(own * d.m / d.n);
+        return { cost: ownCost + Math.ceil((cnt - own) * unit), own, ownCost };
+    }
     function addMerit(t, name, n, capped) {
         if (!name || !t.members.includes(name)) return 0;
         const m = t.merit[name] = t.merit[name] || { p: 0, total: 0, day: '', dn: 0 };
@@ -919,17 +928,19 @@ function setup(ctx) {
     async function stashView(id, username) {
         const d = await TeamModel.findById(id).lean(); if (!d) return null; const t = normalize(d);
         const m = meritOf(t, username);
-        return { slots: stashSlots(t), items: t.stash.map(x => ({ ...x, cost: Math.max(1, Math.ceil(worth(x) * TB.MERIT.TAKE_PCT)) })), name: t.name,
+        return { slots: stashSlots(t), items: t.stash.map(x => { const c = takeCost(t, username, x); return { ...x, cost: c.cost, own: c.own }; }), name: t.name,
             merit: { p: m.p, total: m.total, rank: TB.rankOf(m.total), today: (t.merit[username] && t.merit[username].day === today()) ? t.merit[username].dn : 0, cap: TB.MERIT.DAY_CAP }, shop: shopView(t, username) };
     }
     // v0.1.133: a felajánlásért érdem jár (a tárgy értékének 60%-a, napi felső határral); a héten a gyári boltból vett tárgyért nem
-    const worth = (slot) => { try { return Math.max(0, Number(Market.valueOf(ctx.itemDatabase || {}, slot)) || 0); } catch (e) { return 0; } };
+    // v0.1.134: a valueOf darabárat ad, ezért a halom értéke darabár × darabszám (eddig egy halom csak egy darabnak számított)
+    const worth = (slot) => { try { return Math.max(0, Number(Market.valueOf(ctx.itemDatabase || {}, slot)) || 0) * Math.max(1, Math.floor(Number(slot && slot.count) || 1)); } catch (e) { return 0; } };
     async function stashPut(id, slot, username) {
         const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); if (!stashSlots(t)) return nosave({ error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' });
             if (!mergeInto(t.stash, slot)) { if (t.stash.length >= stashSlots(t)) return nosave({ error: 'Tele a csapatbolt felajánlásai.' }); t.stash.push(slot); }
             shopFresh(t);
             const fromShop = username && t.shopA.bought[username] && t.shopA.bought[username][slot.key];
             const merit = fromShop ? 0 : addMerit(t, username, worth(slot) * TB.MERIT.DONATE_PCT, true);
+            if (username && t.merit[username]) { const dn = t.merit[username].don = t.merit[username].don || {}; const e = dn[slot.key] || { n: 0, m: 0 }; dn[slot.key] = { n: e.n + Math.max(1, slot.count || 1), m: e.m + merit }; }
             return { ok: true, merit, fromShop: !!fromShop }; });
         return r.out || { error: 'Hiba.' };
     }
@@ -948,9 +959,10 @@ function setup(ctx) {
         const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); const s = t.stash[idx]; if (!s || s.key !== key) return nosave({ error: 'Ez már nincs a csapatboltban.' });
             const want = Math.floor(Number(n)), part = want >= 1 && want < (s.count || 1) && !s.kg;
             const slot = part ? { ...s, count: want } : s;
-            const cost = Math.max(1, Math.ceil(worth(slot) * TB.MERIT.TAKE_PCT)), m = meritOf(t, username);
+            const tc = takeCost(t, username, slot), cost = tc.cost, m = meritOf(t, username);
             if (!username || m.p < cost) return nosave({ error: `Ehhez ${cost} érdem kell, neked ${m.p} van. Érdemet felajánlással, befizetéssel és csapatküldetéssel szerezhetsz.` });
-            t.merit[username].p -= cost;
+            if (cost > 0) t.merit[username].p -= cost;
+            if (tc.own) { const dn = t.merit[username].don, e = dn[slot.key]; e.n -= tc.own; e.m = Math.max(0, e.m - tc.ownCost); if (e.n <= 0) delete dn[slot.key]; }
             if (part) s.count -= want; else t.stash.splice(idx, 1);
             return { ok: true, slot, cost }; });
         return r.out || { error: 'Hiba.' };

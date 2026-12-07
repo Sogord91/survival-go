@@ -174,7 +174,7 @@
                 <button class="sg-hub-x" onclick="mkClose()" aria-label="Bezár">✕</button></div>
             <div class="tr-stats">
                 <div class="tr-stat"><img src="/images/icons/coins.webp" alt=""><div><small>NÁLAD</small><b>${ft(d.cash)}</b></div></div>
-                <div class="tr-stat grow"><div><small>MAI FELVÁSÁRLÁSI KERET</small><b>${ft(d.left)} <i>/ ${ft(d.daily)}</i></b><div class="sg-line"><i style="width:${100 - usedPct}%;--c:#c9a94a"></i></div></div></div></div>
+                <div class="tr-stat grow"><div><small>MAI KERETED ENNÉL A KERESKEDŐNÉL</small><b>${ft(d.left)} <i>/ ${ft(d.daily)}</i></b><div class="sg-line"><i style="width:${100 - usedPct}%;--c:#c9a94a"></i></div></div></div></div>
             <div class="sg-hub-tabs tr-tabs"><button class="${buy ? '' : 'on'}" onclick="mkTraderTab('sell')"><img src="/images/icons/price-tag.webp" alt=""><span>Eladás</span></button><button class="${buy ? 'on' : ''}" onclick="mkTraderTab('buy')"><img src="/images/icons/shopping-cart.webp" alt=""><span>Vásárlás</span></button></div>`;
         let body = '', foot = '';
         if (!buy) {
