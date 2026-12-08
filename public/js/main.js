@@ -1131,11 +1131,14 @@ function updateUI() {
     const combatHealList = document.getElementById('combat-heal-list');
     if (combatHealList) {
         combatHealList.innerHTML = '';
+        // v0.1.137: az új harcablakból külön nyílik a gyógyszer (heal) és a dobható (throw) lista
+        const chMode = (document.getElementById('combat-heal-modal') || {}).dataset ? document.getElementById('combat-heal-modal').dataset.mode || '' : '';
+        const chT = document.getElementById('combat-heal-title'); if (chT) chT.textContent = chMode === 'heal' ? 'GYÓGYSZER' : chMode === 'throw' ? 'DOBHATÓ FEGYVER' : 'GYÓGYSZER ÉS DOBHATÓ';
         const healedNow = !!(player.combat && player.combat.healedRound !== undefined && player.combat.healedRound === player.combat.round); // v0.1.122: körönként egy gyógyítás
-        if (healedNow) combatHealList.innerHTML += `<div class="text-[11px] text-amber-300 text-center py-1">Ebben a körben már gyógyultál. Támadás után újra vehetsz be gyógyszert.</div>`;
+        if (healedNow && chMode !== 'throw') combatHealList.innerHTML += `<div class="text-[11px] text-amber-300 text-center py-1">Ebben a körben már gyógyultál. Támadás után újra vehetsz be gyógyszert.</div>`;
         player.inventory.forEach((slot, index) => {
             const item = itemDatabase[slot.key];
-            if (item && item.type === 'medicine' && SurvivalStats.isConsumable(item)) {
+            if (chMode !== 'throw' && item && item.type === 'medicine' && SurvivalStats.isConsumable(item)) {
                 combatHealList.innerHTML += `
                     <div class="bg-gray-800 border border-emerald-500/50 p-2 rounded-xl flex items-center justify-between">
                         <div class="flex items-center gap-2">
@@ -1153,7 +1156,7 @@ function updateUI() {
         // dobható fegyverek (v0.1.34)
         player.inventory.forEach((slot, index) => {
             const item = itemDatabase[slot.key];
-            if (item && item.type === 'throwable') combatHealList.innerHTML += `
+            if (chMode !== 'heal' && item && item.type === 'throwable') combatHealList.innerHTML += `
                     <div class="bg-gray-800 border border-amber-500/50 p-2 rounded-xl flex items-center justify-between">
                         <div class="flex items-center gap-2">${itemIconHtml(item, 'w-7 h-7')}
                             <div><div class="text-xs font-bold text-white">${item.name} (x${slot.count})</div><div class="text-[10px] text-amber-300">${item.desc}</div></div></div>
@@ -1161,7 +1164,7 @@ function updateUI() {
                     </div>`;
         });
         if (combatHealList.innerHTML === '') {
-            combatHealList.innerHTML = `<div class="text-xs text-gray-500 text-center py-3">Nincs nálad orvosi szer vagy dobható fegyver!</div>`;
+            combatHealList.innerHTML = `<div class="text-xs text-gray-500 text-center py-3">${chMode === 'heal' ? 'Nincs nálad orvosi szer!' : chMode === 'throw' ? 'Nincs nálad dobható fegyver!' : 'Nincs nálad orvosi szer vagy dobható fegyver!'}</div>`;
         }
     }
 
@@ -1408,6 +1411,9 @@ function crSubHtml(group, recipeHtml) {
 function triggerGameOver() {
     const modal = document.getElementById('gameover-modal');
     if (!modal.classList.contains('hidden')) return; // már látszik (ne szóljon újra a hang minden frissítésnél)
+    // v0.1.137: előbb lefut a harc vége (az ütés és az „ELESTÉL” felirat), utána jön a halál-képernyő
+    const left = typeof window.combatAnimLeft === 'function' ? window.combatAnimLeft() : 0;
+    if (left > 0) { clearTimeout(triggerGameOver._t); triggerGameOver._t = setTimeout(triggerGameOver, left + 150); return; }
     document.getElementById('combat-modal').classList.add('hidden');
     document.getElementById('combat-heal-modal').classList.add('hidden');
     modal.classList.remove('hidden');

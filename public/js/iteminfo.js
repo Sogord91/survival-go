@@ -33,7 +33,7 @@
         recs.slice(0, 4).forEach(r => {
             const st = r.station ? ` · ${E((window.SurvivalBuildings && SurvivalBuildings.STATION_LABELS && SurvivalBuildings.STATION_LABELS[r.station]) || 'műhelyben')}` : '';
             const mats = Object.entries(r.req || {}).map(([k, n]) => `<span class="ii-chip" data-ik="${E(k)}">${n}× ${E(nm(k))}</span>`).join(' ');
-            rows.push({ ic: r.cat === 'Szétszerelés' ? 'recycle' : 'claw-hammer', t: r.cat === 'Szétszerelés' ? 'Szétszedéssel' : 'Barkácsolással', d: `${E(r.name)}${st}${r.bp ? ' · tervrajz kell' : ''}<div class="ii-mats">${mats}</div>` });
+            rows.push({ ic: r.cat === 'Szétszerelés' ? 'recycle' : 'claw-hammer', t: r.cat === 'Szétszerelés' ? 'Szétszedéssel' : 'Barkácsolással', d: `${E(r.name)}${st}${r.bp ? (() => { const D = DB(), bk = Object.keys(D).find(k => D[k] && D[k].learn === r.bp); return ` · tervrajz kell${bk ? ': ' + E(D[bk].name.replace(/^Tervrajz:\s*/, '')) : ''}${bk && typeof player !== 'undefined' && player && (player.blueprints || []).includes(r.bp) ? ' (már elolvastad)' : ''}`; })() : ''}<div class="ii-mats">${mats}</div>` });
         });
         // 3) vadászat, háziállatok, horgászat
         const H = window.SurvivalHunting;

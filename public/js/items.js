@@ -563,7 +563,7 @@ const itemDatabase = {
     'bp_grenade': { name: 'Tervrajz: Repeszgránát', type: 'blueprint', learn: 'frag_grenade', icon: '📜', img: 'new/blueprint', desc: 'Elolvasva megtanulod a repeszgránát barkácsolását.', weight: 0.05, stackable: true, loot: { military: 0.2 } },
     'bp_smoke': { name: 'Tervrajz: Füstgránát', type: 'blueprint', learn: 'smoke_grenade', icon: '📜', img: 'new/blueprint', desc: 'Elolvasva megtanulod a füstgránát barkácsolását.', weight: 0.05, stackable: true, loot: { military: 0.2, industrial: 0.1 } },
     'bp_flashbang': { name: 'Tervrajz: Villanógránát', type: 'blueprint', learn: 'flashbang', icon: '📜', img: 'new/blueprint', desc: 'Elolvasva megtanulod a villanógránát barkácsolását.', weight: 0.05, stackable: true, loot: { police: 0.25 } },
-    'bp_rain': { name: 'Tervrajz: Esővízgyűjtő', type: 'blueprint', learn: 'shelter:rain', icon: '📜', img: 'new/blueprint_shelter', desc: 'Elolvasva a menedékedbe esővízgyűjtőt építhetsz.', weight: 0.05, stackable: true, loot: { farm: 0.3, hardware: 0.2, household: 0.1 } },
+    'bp_rain': { name: 'Tervrajz: Esővízgyűjtő', type: 'blueprint', learn: 'shelter:rain', icon: '📜', img: 'new/blueprint_shelter', desc: 'Elolvasva megtanulod az Esővizes Hordó összerakását a műhelyben, és esővízgyűjtőt építhetsz a menedékedbe.', weight: 0.05, stackable: true, loot: { farm: 0.3, hardware: 0.2, household: 0.1 } },
     'bp_trap': { name: 'Tervrajz: Medvecsapda', type: 'blueprint', learn: 'shelter:trap', icon: '📜', img: 'new/blueprint_shelter', desc: 'Elolvasva a menedékedhez medvecsapdát építhetsz.', weight: 0.05, stackable: true, loot: { farm: 0.25, military: 0.1 } },
     'bp_workbench': { name: 'Tervrajz: Saját Barkácsasztal', type: 'blueprint', learn: 'shelter:workbench', icon: '📜', img: 'new/blueprint_shelter', desc: 'Ritka! Elolvasva a menedékedbe barkácsasztalt építhetsz, így otthon is készíthetsz műhelyes holmit.', weight: 0.05, stackable: true, loot: { industrial: 0.06, hardware: 0.05, auto: 0.04, warehouse: 0.03 } },
     'bp_smelter': { name: 'Tervrajz: Saját Olvasztókemence', type: 'blueprint', learn: 'shelter:smelter', icon: '📜', img: 'new/blueprint_shelter', desc: 'Nagyon ritka! Elolvasva a menedékedbe olvasztókemencét építhetsz.', weight: 0.05, stackable: true, loot: { industrial: 0.04, scrap: 0.03 } },
@@ -572,7 +572,7 @@ const itemDatabase = {
     // menedék-építmény alkatrészei
     'bear_trap_part': { name: 'Medvecsapda', type: 'material', icon: '⛓', img: 'new/bear_trap', desc: 'Menedékhez: a betolakodót megsebzi (tervrajz kell az építéshez).', weight: 3, stackable: true, loot: { farm: 0.3 } },
     'generator_part': { name: 'Rozsdás Áramfejlesztő', type: 'material', icon: '🔌', img: 'new/generator', desc: 'Menedékhez: generátor építéséhez (tervrajz kell).', weight: 12, stackable: true, loot: { industrial: 0.2, auto: 0.2, utility: 0.2 } },
-    'rain_barrel': { name: 'Esővizes Hordó', type: 'material', icon: '🛢', img: 'new/rain_barrel', desc: 'Menedékhez: esővízgyűjtő építéséhez (tervrajz kell).', weight: 6, stackable: true, loot: { farm: 0.5, hardware: 0.3, industrial: 0.2 } }
+    'rain_barrel': { name: 'Esővizes Hordó', type: 'material', icon: '🛢', img: 'new/rain_barrel', desc: 'A menedék esővízgyűjtőjéhez kell. Néha találni is, vagy összerakhatod a műhelyben, ha elolvastad a Tervrajz: Esővízgyűjtőt (ugyanaz a tervrajz kell hozzá, mint az építéshez).', weight: 6, stackable: true, loot: { farm: 0.5, hardware: 0.3, industrial: 0.2 } }
 };
 
 

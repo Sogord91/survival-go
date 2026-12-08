@@ -172,9 +172,11 @@ function recipeHtml(r) {
   const tools = toolList(r).map(opts => opts.map(k => itemLink(k)).join('<span class="muted"> vagy </span>')).join(' ');
   const fire = r.fire ? `<span class="pill y">🔥 tűz kell (1 gyufa vagy a tűzgyújtó rúd kopik)</span>` : '';
   const station = r.station ? `<span class="pill r">csak ${r.station === 'workshop' ? 'műhelyben' : 'olvasztóban'}</span>` : '';
+  const bpKey = r.bp ? Object.keys(ITEMS).find(k => ITEMS[k] && ITEMS[k].learn === r.bp) : null; // v0.1.137: a tervrajz is látszódjon
+  const bp = r.bp ? `<span class="pill y">tervrajz kell${bpKey ? ': ' : ''}</span>${bpKey ? itemLink(bpKey) : ''}` : '';
   return `<div class="recipe" id="r-${r.key}"><b>${esc(r.name)}</b> <span class="muted">· ${esc(r.cat || '')}</span><div class="muted" style="font-size:15px">${esc(r.desc || '')}</div>
     <div style="margin-top:4px">${req}<span class="arrow">➜</span>${itemLink(recipeResult(r), r.count || 1)}</div>
-    ${tools ? `<div><span class="muted">Szerszám (nem fogy el, de kopik): </span>${tools}</div>` : ''}${fire || station ? `<div>${fire}${station}</div>` : ''}</div>`;
+    ${tools ? `<div><span class="muted">Szerszám (nem fogy el, de kopik): </span>${tools}</div>` : ''}${fire || station || bp ? `<div>${fire}${station}${bp}</div>` : ''}</div>`;
 }
 function itemFacts(it) {
   const f = [];

@@ -2,6 +2,13 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.138', date: '2026-12-09', title: 'Teljesen új harcablak', items: [
+            'Teljesen új, teljes képernyős harcablak: az ellenfél nagyban, felpattanó sebzésszámokkal, festett fémkeretes fegyverkártyákkal. Minden fegyver máshogy szól és látszik (pisztoly, sorozat, sörétes, mesterlövész, penge, ütő, ököl), a kritikus találat lelassít és ráközelít, az ellenfél támadása rázkódással és piros villanással jár. Gyógyítás, dobás (molotov lángjai, vakítógránát), kitérés, menekülés és a harc vége is saját animációt kapott. Kevés életnél szívdobogás és lüktető piros szél figyelmeztet. A játékosok elleni harc is ezt az ablakot használja.'
+        ] },
+        { v: '0.1.137', date: '2026-12-09', title: 'Hullazsák-nyíl · érthetőbb tervrajzok', items: [
+            'Ha a hullazsákod nem látszik a térképen, a képernyő szélén egy nyíl mutat felé, és kiírja, milyen messze van és mennyi időd van még felvenni. Rákoppintva a térkép megmutatja a karakteredet és a zsákot együtt.',
+            'A tárgyak „Hogyan szerezd meg” részében és a wikiben most látszik, melyik tervrajz kell egy recepthez (és hogy elolvastad-e már). Az Esővizes Hordóhoz ugyanaz a Tervrajz: Esővízgyűjtő kell, mint a menedékbeli építéshez.'
+        ] },
         { v: '0.1.136', date: '2026-12-09', title: 'Új lottó · kereskedő 6 óránként · csapatbolt utánrendelés', items: [
             'Új lottó a bankban: 4 számot jelölsz meg 1 és 20 között (vagy gépi tippet kérsz), vasárnap 20:00-kor húzás. 2 találattal visszakapod a szelvény árát, 3 találattal 20 000 Ft-ot nyersz, a telitalálat viszi a főnyereményt. Ha senkinek nincs telitalálata, a főnyeremény a következő hétre gyűlik tovább. Az e heti, régi rendszerben vett szelvények árát mindenki visszakapta a bankszámlájára.',
             'Kereskedő: egy kereskedő 6 óránként újra vásárol tőled (40 000 Ft-ig), naponta összesen legfeljebb 120 000 Ft-ot adhatsz el. Így ott is, ahol csak egy kereskedő van, napközben többször eladhatsz.',

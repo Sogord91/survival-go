@@ -165,7 +165,7 @@ function setup(ctx) {
         };
     }
     function push(f) { [f.a, f.d].forEach(n => emitTo(n, 'pvp_state', view(f, n))); }
-    function log(f, text, kind) { f.log.push({ t: now(), text, kind: kind || '' }); if (f.log.length > 60) f.log = f.log.slice(-60); }
+    function log(f, text, kind, fx) { f.seq = (f.seq || 0) + 1; f.log.push({ t: now(), i: f.seq, text, kind: kind || '', fx: fx || null }); if (f.log.length > 60) f.log = f.log.slice(-60); } // v0.1.137: fx = az új harcablak animációjához
     function snap(p, name) { // a harcosok közben frissülő adatai
         const st = playerStats(p);
         return { name, hp: Math.max(0, Math.round(p.hp)), maxHp: st.maxHp, level: p.level || 1, avatar: (activePlayers[name] && activePlayers[name].avatar) || 'avatar1.png',
@@ -231,9 +231,9 @@ function setup(ctx) {
             if (rt && rt.p) sendPlayerState(a, rt.p);
         } else if (ra && ra.p) sendPlayerState(a, ra.p);
         if (rd && rd.p) sendPlayerState(d, rd.p);
-        log(f, `🔫 ${a} rálőtt ${d}-ra (${shot.weapon})${hit ? ` – TALÁLAT: -${shot.amount} élet${shot.crit ? ' (kritikus!)' : ''}` : ' – mellé ment!'}${cover ? ' 🏠 A menedék fedezéket adott.' : ''}`, hit ? 'hit' : 'miss');
+        log(f, `🔫 ${a} rálőtt ${d}-ra (${shot.weapon})${hit ? ` – TALÁLAT: -${shot.amount} élet${shot.crit ? ' (kritikus!)' : ''}` : ' – mellé ment!'}${cover ? ' 🏠 A menedék fedezéket adott.' : ''}`, hit ? 'hit' : 'miss', { by: a, to: d, k: hit ? 'hit' : 'miss', n: hit ? shot.amount : 0, w: shot.weapon, c: !!shot.crit });
         if (!shot.silent) gunshot(f);
-        if (trapHit) log(f, `💥 ${a} beleakadt ${d} menedékénél egy medvecsapdába: -${trapHit} élet!`, 'hit');
+        if (trapHit) log(f, `💥 ${a} beleakadt ${d} menedékénél egy medvecsapdába: -${trapHit} élet!`, 'hit', { to: a, k: 'trap', n: trapHit });
         Admin.logEvent('pvp_attack', a, { target: d, hit, dmg: hit ? shot.amount : 0 });
         notify(d, '🔫 RÁD LŐTTEK!', `${a} megtámadott. Lőj vissza, menekülj vagy add meg magad!`);
         armTimer(f);
@@ -295,12 +295,12 @@ function setup(ctx) {
                 });
                 if (ra && ra.p) sendPlayerState(foeName, ra.p);
                 if (rd && rd.p) sendPlayerState(name, rd.p);
-                log(f, `🏃 ${name} elfutott, de ${foeName} utánalőtt: -${graze.amount} élet.`, 'hit');
+                log(f, `🏃 ${name} elfutott, de ${foeName} utánalőtt: -${graze.amount} élet.`, 'hit', { by: foeName, to: name, k: 'hit', n: graze.amount, w: graze.weapon });
                 gunshot(f);
                 if (rd && rd.p && rd.p.hp <= 0) return finish(f, foe, 'kill');
-            } else if (outcome === 'fled') log(f, `🏃 ${name} sikeresen elmenekült!`, 'info');
+            } else if (outcome === 'fled') log(f, `🏃 ${name} sikeresen elmenekült!`, 'info', { by: name, k: 'flee' });
             if (outcome === 'fled') return finish(f, null, 'fled', me);
-            log(f, `🏃 ${name} menekülni próbált, de nem sikerült!`, 'miss');
+            log(f, `🏃 ${name} menekülni próbált, de nem sikerült!`, 'miss', { by: name, k: 'flee_fail' });
             f.turn = foe; f.round++; armTimer(f); push(f);
             return { ok: true };
         }
@@ -319,7 +319,7 @@ function setup(ctx) {
             });
             if (res.error) return res;
             if (r && r.p) sendPlayerState(name, r.p);
-            log(f, `💊 ${name} gyógyított (${res.item}): +${res.amount} élet.`, 'heal');
+            log(f, `💊 ${name} gyógyított (${res.item}): +${res.amount} élet.`, 'heal', { by: name, k: 'heal', n: res.amount });
             f.turn = foe; f.round++; armTimer(f); push(f);
             return { ok: true };
         }
@@ -336,7 +336,7 @@ function setup(ctx) {
             });
             if (res.error) return res;
             if (ra && ra.p) sendPlayerState(name, ra.p);
-            if (res.fx.smoke) { log(f, `💨 ${name} füstgránátot dobott, és eltűnt a füstben!`, 'info'); return finish(f, null, 'fled', me); }
+            if (res.fx.smoke) { log(f, `💨 ${name} füstgránátot dobott, és eltűnt a füstben!`, 'info', { by: name, k: 'smoke' }); return finish(f, null, 'fled', me); }
             let dead = false, amount = 0;
             const rd = await withPlayer(foeName, (p) => {
                 const def = playerStats(p).defense * CombatEngine.RULES.DEFENSE_PER_POINT * (1 - (res.fx.pierce || 0));
@@ -348,10 +348,10 @@ function setup(ctx) {
             });
             if (rd && rd.p) sendPlayerState(foeName, rd.p);
             if (res.fx.burn) f['burn' + foe] = 2;
-            log(f, `💥 ${name} eldobta: ${res.name} – -${amount} élet${res.fx.burn ? ', lángra kapott!' : ''}${res.fx.stun ? ', elvakult!' : ''}`, 'hit');
+            log(f, `💥 ${name} eldobta: ${res.name} – -${amount} élet${res.fx.burn ? ', lángra kapott!' : ''}${res.fx.stun ? ', elvakult!' : ''}`, 'hit', { by: name, to: foeName, k: 'throw', n: amount, burn: !!res.fx.burn, stun: !!res.fx.stun, item: res.name });
             if (res.fx.loud) gunshot(f);
             if (dead) return finish(f, me, 'kill');
-            if (res.fx.stun) { log(f, `⚡ ${foeName} elvakult: kimarad egy köre.`, 'info'); f.round++; armTimer(f); push(f); return { ok: true }; }
+            if (res.fx.stun) { log(f, `⚡ ${foeName} elvakult: kimarad egy köre.`, 'info', { by: name, to: foeName, k: 'stun' }); f.round++; armTimer(f); push(f); return { ok: true }; }
             return endTurn(f, me, foe);
         }
         // lövés (alapértelmezett; időtúllépéskor is ez történik)
@@ -374,7 +374,7 @@ function setup(ctx) {
         });
         if (ra && ra.p) sendPlayerState(name, ra.p);
         if (rd && rd.p) sendPlayerState(foeName, rd.p);
-        log(f, `${d.auto ? '⏱️ ' : ''}🔫 ${name} lő (${shot.weapon})${hit ? ` – TALÁLAT: -${shot.amount} élet${shot.crit ? ' (kritikus!)' : ''}` : ' – mellé!'}${cover && hit === false ? ' 🏠' : ''}`, hit ? 'hit' : 'miss');
+        log(f, `${d.auto ? '⏱️ ' : ''}🔫 ${name} lő (${shot.weapon})${hit ? ` – TALÁLAT: -${shot.amount} élet${shot.crit ? ' (kritikus!)' : ''}` : ' – mellé!'}${cover && hit === false ? ' 🏠' : ''}`, hit ? 'hit' : 'miss', { by: name, to: foeName, k: hit ? 'hit' : 'miss', n: hit ? shot.amount : 0, w: shot.weapon, c: !!shot.crit });
         if (!shot.silent) gunshot(f);
         if (dead) return finish(f, me, 'kill');
         return endTurn(f, me, foe);
@@ -387,7 +387,7 @@ function setup(ctx) {
             const foeName = f[foe]; let dead = false;
             const r = await withPlayer(foeName, (p) => { p.hp = Math.max(0, p.hp - 8); if (p.hp <= 0) { dead = true; dropAll(p, f, foeName, f[me]); } f.p[foe] = snap(p, foeName); return {}; });
             if (r && r.p) sendPlayerState(foeName, r.p);
-            log(f, `🔥 ${foeName} ég: -8 élet.`, 'hit');
+            log(f, `🔥 ${foeName} ég: -8 élet.`, 'hit', { to: foeName, k: 'burn', n: 8 });
             if (dead) return finish(f, me, 'kill');
         }
         if (f.round > R.MAX_ROUNDS) { log(f, '⏳ A harc elhúzódott: mindketten visszavonultak.', 'info'); return finish(f, null, 'draw'); }

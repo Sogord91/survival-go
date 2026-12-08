@@ -292,5 +292,7 @@
         if (type === 'loot') { [0, 0.07, 0.14].forEach((d, i) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.12, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.18); g.connect(bus.sfx); osc('triangle', [660, 880, 1175][i], t + d, 0.2, g); }); return true; }
         return false;
     };
+    // v0.1.137: a harc hangjait előre betöltjük, hogy az első lövés se késsen
+    window.sgPrefetch = function (names) { try { if (!build()) return; (names || []).forEach(n => { if (has(n)) files[n].forEach(load); }); } catch (e) { /* */ } };
     window.__sgSound = { tap: () => master, ctx: () => ctx, files: () => files, play: (n) => play(n, ctx.currentTime + 0.05, 0.8, 0, 0), weather: (w) => { Object.assign(weather, w, { at: Date.now() }); applyWeather(); } }; // teszteléshez
 })();
