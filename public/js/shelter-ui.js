@@ -214,12 +214,16 @@ function shelterMovePrice(sh) {
 }
 function confirmShelterClaim() {
     const mv = shelterMovePrice(myShelter());
-    let pay = 'money';
-    if (mv && !mv.free && mv.crystalsOn && mv.crystals) {
-        const c = prompt(`Költözés ára:\n1 = ${ftx(mv.money)}\n2 = ${mv.crystals} 💎`, (player && player.money >= mv.money) ? '1' : '2');
-        if (c === null) return;
-        pay = String(c).trim() === '2' ? 'crystal' : 'money';
+    if (mv && !mv.free && mv.crystalsOn && mv.crystals && typeof sgChoose === 'function') {
+        sgChoose({ title: 'Költözés', text: 'Miből fizeted a költözést?', options: [
+            { label: ftx(mv.money), sub: 'pénzből', value: 'money', off: !!(player && player.money < mv.money) },
+            { label: `${mv.crystals} 💎`, sub: 'kristályból', value: 'crystal', off: !!(player && (player.crystals || 0) < mv.crystals) }],
+            onPick: (pay) => doShelterClaim(pay) });
+        return;
     }
+    doShelterClaim('money');
+}
+function doShelterClaim(pay) {
     document.getElementById('shelter-claim-modal').classList.add('hidden');
     if (shelterClaimTarget) socket.emit('shelter_claim', { buildingId: shelterClaimTarget.id, pay });
     cancelShelterClaim();
@@ -485,6 +489,9 @@ let shSheetShown = null;
 function shelterDeposit(index) { socket.emit('shelter_deposit', { index }); }
 function shelterTileClick(src, index) {
     if (window.SurvivalDrag && SurvivalDrag.justDropped()) return; // a húzás végét ne vegye koppintásnak
+    // v0.1.136: halomnál megkérdezi, mennyit (1 / fele / mind / tetszőleges); egy darab azonnal mozog
+    const slot = src === 'stash' ? (player.shelter && player.shelter.stash || [])[index] : (player.inventory || [])[index];
+    if (slot && slot.count > 1 && !slot.kg && typeof tsPick === 'function') { tsPick(src === 'stash' ? 'sh_take' : 'sh_put', index, slot.key, slot.count); return; }
     if (src === 'stash') shelterWithdraw(index); else shelterDeposit(index);
 }
 

@@ -281,7 +281,7 @@ function setup(c) {
         const flows = {};
         const KIND = { trader_sell: 'Eladás a kereskedőnek', trader_buy: 'Vásárlás a kereskedőtől', crate_buy: 'Láda vásárlás', safe_buy: 'Bankszéf rekesz', doctor: 'Orvos', bank_fee: 'Banki díj',
             gym_pass: 'Edzőtermi bérlet', refine: 'Fegyverfinomítás', renovate: 'Felújítás', pub: 'Kocsma', intel: 'Hírszerző', motel: 'Motel', radio_ad: 'Rádióhirdetés', insurance: 'Biztosítás',
-            lotto: 'Lottószelvény', lotto_win: 'Lottónyeremény', workshop_repair: 'Műhelyes javítás', shelter_rush: 'Építés gyorsítása', shelter_space: 'Raktárbővítés', bounty: 'Vérdíj kitűzése', bounty_won: 'Vérdíj kifizetve', transfer_fee: 'Átutalási díj' };
+            lotto: 'Lottószelvény', lotto_refund: 'Lottó visszatérítés', lotto_win: 'Lottónyeremény', workshop_repair: 'Műhelyes javítás', shelter_rush: 'Építés gyorsítása', shelter_space: 'Raktárbővítés', bounty: 'Vérdíj kitűzése', bounty_won: 'Vérdíj kifizetve', transfer_fee: 'Átutalási díj' };
         const crates = { common: 0, rare: 0, epic: 0, legend: 0 }, legends = [];
         let trades = 0;
         const tr = [];
@@ -307,9 +307,11 @@ function setup(c) {
         let lotto = null;
         try {
             const L = mongoose.models.SurvivalLotto;
-            if (L) { const docs = await L.find({}).lean(); const open = docs.filter(d => !d.drawn).sort((a, b) => (a._id < b._id ? 1 : -1))[0]; const last = docs.filter(d => d.drawn).sort((a, b) => num(b.t) - num(a.t))[0];
-                const total = open ? Object.values(open.tickets || {}).reduce((a, n) => a + num(n), 0) : 0;
-                lotto = { week: open ? open._id : null, tickets: total, players: open ? Object.keys(open.tickets || {}).length : 0, pot: Math.floor(total * 10 * 0.8), last: last ? { winner: last.winner || null, pot: num(last.pot), t: last.t } : null }; }
+            if (L) { const docs = await L.find({}).lean(); const open = docs.filter(d => !d.drawn && d._id !== 'jackpot').sort((a, b) => (a._id < b._id ? 1 : -1))[0]; const last = docs.filter(d => d.drawn && d._id !== 'jackpot').sort((a, b) => num(b.t) - num(a.t))[0];
+                const total = open ? Object.values(open.tickets || {}).reduce((a, n) => a + (Array.isArray(n) ? n.length : (String(open._id) >= '2026-12-07' ? 0 : num(n))), 0) : 0;
+                const jp = docs.find(d => d._id === 'jackpot'), v2 = open && String(open._id) >= '2026-12-07'; // v0.1.136: számhúzásos lottó
+                lotto = { week: open ? open._id : null, tickets: total, players: open ? Object.keys(open.tickets || {}).length : 0, pot: v2 ? (jp ? num(jp.pot) : 500) + Math.floor(total * 10 * 0.4) : Math.floor(total * 10 * 0.8),
+                    last: last ? { winner: last.winner || (last.winners || []).join(', ') || null, pot: num(last.pot), t: last.t, nums: last.nums || null } : null }; }
         } catch (e) { lotto = null; }
         let teams = [];
         try { const T = mongoose.models.SurvivalTeam; if (T) teams = (await T.find({}, { name: 1, tag: 1, bank: 1, upgrades: 1, stash: 1, boosts: 1, base: 1, tp: 1, skills: 1 }).lean()).map(t => ({ name: t.name, tag: t.tag, bank: num(t.bank), stash: num(t.upgrades && t.upgrades.stash), bonus: num(t.upgrades && t.upgrades.bonus),
@@ -782,6 +784,35 @@ function setup(c) {
         audit(req, 'partner_' + String(b.action || ''), String(b.id || r.id || ''), { name: b.name, active: b.active, item: b.item ? b.item.name : undefined });
         res.json({ success: true, ...r });
     }, 'partners');
+
+    // ---- LOTTÓ (v0.1.136): az e heti szelvények játékosonként, a húzások története, visszatérítések ----
+    route('get', '/api/admin/lotto', async (req, res) => {
+        const SV = require('./services.js'), S = SV.S;
+        const L = mongoose.models.SurvivalLotto;
+        if (!L) return res.json({ success: true, cur: null, history: [], refunds: [] });
+        const docs = await L.find({}).lean();
+        const jp = docs.find(d => d._id === 'jackpot');
+        const weeks = docs.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(String(d._id)));
+        const wk = SV.lottoWeek(Date.now());
+        const cur = weeks.find(d => d._id === wk) || { _id: wk, tickets: {} };
+        const players = Object.entries(cur.tickets || {}).filter(([, v]) => Array.isArray(v)).map(([name, list]) => ({ name, n: list.length, spent: list.length * S.LOTTO_TICKET, tickets: list }))
+            .sort((a, b) => b.n - a.n);
+        const total = players.reduce((a, p) => a + p.n, 0);
+        const freq = Array.from({ length: S.LOTTO_NUMS }, () => 0);
+        players.forEach(p => p.tickets.forEach(t => (t || []).forEach(x => { if (freq[x - 1] !== undefined) freq[x - 1]++; })));
+        const carry = jp ? num(jp.pot) : S.LOTTO_SEED;
+        const history = weeks.filter(d => d.drawn).sort((a, b) => (a._id < b._id ? 1 : -1)).slice(0, 26).map(d => {
+            const tk = Object.values(d.tickets || {}).reduce((a, v) => a + (Array.isArray(v) ? v.length : num(v)), 0);
+            const pays = Object.entries(d.res || {}).map(([name, r]) => ({ name, h2: r.h2 || 0, h3: r.h3 || 0, h4: r.h4 || 0, won: r.won || 0 })).sort((a, b) => b.won - a.won);
+            const paid = d.nums ? pays.reduce((a, r) => a + r.won, 0) : (d.winner ? num(d.pot) : 0);
+            return { week: d._id, t: d.t || 0, v: d.nums ? 2 : 1, nums: d.nums || null, tickets: tk, players: Object.keys(d.tickets || {}).length, income: tk * S.LOTTO_TICKET,
+                h2: d.h2 || 0, h3: d.h3 || 0, h4: d.h4 || 0, jackpot: num(d.pot), carry: !!d.carry, winners: d.winners || (d.winner ? [d.winner] : []), paid, pays };
+        });
+        const refunds = (await EventModel.find({ type: 'lotto_refund' }).sort({ t: -1 }).limit(300).lean()).map(e => ({ t: e.t, name: e.user, n: num(e.data && e.data.n), amount: num(e.data && e.data.amount) }));
+        res.json({ success: true, rules: { price: S.LOTTO_TICKET, max: S.LOTTO_MAX, pick: S.LOTTO_PICK, nums: S.LOTTO_NUMS, p2: S.LOTTO_P2, p3: S.LOTTO_P3, share: S.LOTTO_JP_SHARE },
+            cur: { week: wk, drawAt: SV.lottoDrawAt(wk), total, players, freq, carry, jackpot: carry + Math.floor(total * S.LOTTO_TICKET * S.LOTTO_JP_SHARE), income: total * S.LOTTO_TICKET },
+            history, refunds });
+    });
 
     // ---- PvP (v0.1.26): ki-/bekapcsolás, biztonságos zónák, harcnapló ----
     const pvpApi = () => (ctx.pvp ? ctx.pvp() : null);

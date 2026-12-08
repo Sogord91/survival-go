@@ -54,9 +54,9 @@
     // ===== CSAPATBOLT és ÉRDEM (v0.1.133) =====
     // Érdempont: amit a csapatnak adsz (befizetés, felajánlás, csapatküldetés), azt érdemben kapod vissza, és ebből vásárolhatsz.
     TB.MERIT = {
-        DONATE_PCT: 0.6,   // felajánlás: a tárgy értékének 60%-a érdemben (1 érdem = 100 Ft érték)
+        DONATE_PCT: 0.8,   // felajánlás: a tárgy értékének 80%-a érdemben (1 érdem = 100 Ft érték) – v0.1.136: 60% helyett
         TAKE_PCT: 1,       // a felajánlásokból kivenni a teljes értékért lehet
-        DAY_CAP: 300,      // felajánlásért naponta legfeljebb ennyi érdem
+        DAY_CAP: 0,        // v0.1.136: nincs napi felső határ (0 = korlátlan); a bolt heti fejenkénti korlátja úgyis fékez
         DEPOSIT_PCT: 0.5,  // kasszabefizetés: a befizetett összeg (100 Ft-os egységben) fele érdemben
         QUEST: 20,         // kész heti csapatküldetés: minden résztvevőnek
         WELCOME: 100,      // v0.1.133 átállás: kárpótlás minden tagnak

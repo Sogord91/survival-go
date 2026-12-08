@@ -174,7 +174,7 @@
                 <button class="sg-hub-x" onclick="mkClose()" aria-label="Bezár">✕</button></div>
             <div class="tr-stats">
                 <div class="tr-stat"><img src="/images/icons/coins.webp" alt=""><div><small>NÁLAD</small><b>${ft(d.cash)}</b></div></div>
-                <div class="tr-stat grow"><div><small>MAI KERETED ENNÉL A KERESKEDŐNÉL</small><b>${ft(d.left)} <i>/ ${ft(d.daily)}</i></b><div class="sg-line"><i style="width:${100 - usedPct}%;--c:#c9a94a"></i></div></div></div></div>
+                <div class="tr-stat grow"><div><small>KERETED ENNÉL A KERESKEDŐNÉL</small><b>${ft(d.left)} <i>/ ${ft(d.daily)}</i></b><div class="sg-line"><i style="width:${100 - usedPct}%;--c:#c9a94a"></i></div><small style="display:block;margin-top:3px;letter-spacing:0;text-transform:none">${d.resetAt ? `újratöltődik ${new Date(d.resetAt).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}-kor · ` : '6 óránként újratöltődik · '}ma még összesen ${ft(d.dayLeft != null ? d.dayLeft : d.left)}</small></div></div></div>
             <div class="sg-hub-tabs tr-tabs"><button class="${buy ? '' : 'on'}" onclick="mkTraderTab('sell')"><img src="/images/icons/price-tag.webp" alt=""><span>Eladás</span></button><button class="${buy ? 'on' : ''}" onclick="mkTraderTab('buy')"><img src="/images/icons/shopping-cart.webp" alt=""><span>Vásárlás</span></button></div>`;
         let body = '', foot = '';
         if (!buy) {
@@ -196,7 +196,7 @@
                     <div class="tr-legend"><span class="tr-price">1 200</span> ár / darab · <span class="tr-price gold">kincs</span> nem számít a keretbe · <span class="tr-price">–</span> nem veszi meg</div>`;
                 const sel = Object.entries(trSel).map(([i, n]) => ({ it: items.find(x => x.idx === Number(i)), n })).filter(x => x.it);
                 const t = trSelTotal();
-                foot = `<div class="tr-foot">${sel.length ? `<div class="tr-chips">${sel.map(({ it, n }) => `<div class="tr-chip"><span class="tr-chip-ic">${tile(it.key, it.icon)}</span><b>${E(it.name)}</b>${it.count > 1 ? `<span class="tr-step"><button onclick="trQty(${it.idx},-1)">−</button><i>${n}</i><button onclick="trQty(${it.idx},1)">+</button></span>` : ''}<em>${ft(it.price * n)}</em><button class="tr-rm" onclick="trPick(${it.idx})">✕</button></div>`).join('')}</div>` : '<div class="tr-hint">Jelöld ki a rácsban, amit eladnál. Amit eladsz, azt a kereskedő megtartja.</div>'}
+                foot = `<div class="tr-foot">${sel.length ? `<div class="tr-chips">${sel.map(({ it, n }) => `<div class="tr-chip"><span class="tr-chip-ic">${tile(it.key, it.icon)}</span><b>${E(it.name)}</b>${it.count > 1 ? `<input class="tr-num" type="number" min="1" max="${it.count}" value="${n}" inputmode="numeric" enterkeyhint="done" onfocus="this.select()" onchange="trQtySet(${it.idx},this.value)" onkeydown="if(event.key==='Enter')this.blur()"><small class="tr-of">/ ${it.count}</small>` : ''}<em>${ft(it.price * n)}</em><button class="tr-rm" onclick="trPick(${it.idx})">✕</button></div>`).join('')}</div>` : '<div class="tr-hint">Jelöld ki a rácsban, amit eladnál. Amit eladsz, azt a kereskedő megtartja.</div>'}
                     <button class="tr-go bg-amber-600" ${t.pcs ? '' : 'disabled'} onclick="trSellNow()">ELADOM${t.pcs ? ` · ${ft(t.total)}` : ''}</button></div>`;
             }
         } else {
@@ -209,7 +209,7 @@
                 const it = trBuyKey && shop.find(x => x.key === trBuyKey);
                 const info = it && itemOf(it.key);
                 foot = `<div class="tr-foot">${it ? `<div class="tr-buyinfo"><span class="tr-chip-ic big">${tile(it.key, it.icon)}</span><div><b>${E(it.name)}</b><small>${ft(it.price)} / db · ma még ${it.left} db${CK() && CK().CRATES[it.key] ? ` · <a href="#" onclick="event.preventDefault();crateOdds('${J(it.key)}')">mi lehet benne?</a>` : ''}</small>${info && info.desc ? `<p>${E(info.desc)}</p>` : ''}</div></div>
-                    ${it.left > 1 ? `<div class="tr-qty"><span>Darab</span><span class="tr-step"><button onclick="trBuyStep(-1)">−</button><i>${Math.min(trBuyN, it.left)}</i><button onclick="trBuyStep(1)">+</button></span><button class="tr-mini" onclick="trBuyStep(99)">MAX</button></div>` : ''}
+                    ${it.left > 1 ? `<div class="tr-qty"><span>Darab</span><input class="tr-num" type="number" min="1" max="${it.left}" value="${Math.min(trBuyN, it.left)}" inputmode="numeric" enterkeyhint="done" onfocus="this.select()" onchange="trBuySet(this.value)" onkeydown="if(event.key==='Enter')this.blur()"><small class="tr-of">/ ${it.left}</small></div>` : ''}
                     <button class="tr-go bg-amber-600" ${it.left ? '' : 'disabled'} onclick="mkBuy('${J(it.key)}',${Math.max(1, Math.min(trBuyN, it.left))})">${it.left ? `VESZEK ${Math.max(1, Math.min(trBuyN, it.left))} DB · ${ft(it.price * Math.max(1, Math.min(trBuyN, it.left)))}` : 'MÁRA ELFOGYOTT'}</button>`
                     : '<div class="tr-hint">Koppints egy tárgyra a rácsban. A ládát a Készletben nyithatod ki.</div>'}</div>`;
             }
@@ -236,6 +236,9 @@
         trSel[idx] = Math.max(1, Math.min(it.count, trSel[idx] + dir));
         renderTrader();
     };
+    // v0.1.136: a darabszám beírható (a − / + gombok helyett)
+    window.trQtySet = function (idx, v) { const it = (view.data.items || []).find(x => x.idx === idx); if (!it || !trSel[idx]) return; trSel[idx] = Math.max(1, Math.min(it.count, Math.floor(Number(v)) || 1)); renderTrader(); };
+    window.trBuySet = function (v) { const it = view && view.data && (view.data.shop || []).find(x => x.key === trBuyKey); if (!it) return; trBuyN = Math.max(1, Math.min(it.left, Math.floor(Number(v)) || 1)); renderTrader(); };
     window.trBuyPick = function (key) { trBuyKey = trBuyKey === key ? null : key; trBuyN = 1; renderTrader(); };
     window.trBuyStep = function (d) {
         const it = view && view.data && (view.data.shop || []).find(x => x.key === trBuyKey); if (!it) return;

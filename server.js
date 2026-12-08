@@ -4079,8 +4079,11 @@ io.on('connection', (socket) => {
     // --- KÖRÖS HARC ---
     // A kliens csak a választott lépést küldi (támadás / gyógyítás / menekülés), mindent a szerver számol.
     // A válasz eseménylistája (events) a harcnapló és később az animációk alapja.
+    let lastCombatAction = 0; // v0.1.136: a gyors egymás utáni koppintások ne fussanak le mind (a felület is vár, ez csak biztosíték)
     socket.on('combat_action', (data) => {
         if (!data || !['attack', 'heal', 'flee', 'throw'].includes(data.action)) return;
+        if (Date.now() - lastCombatAction < 250) return;
+        lastCombatAction = Date.now();
         if ((data.action === 'heal' || data.action === 'throw') && typeof data.itemKey !== 'string') return;
         if (data.action === 'attack' && data.slot !== undefined && !Combat.WEAPON_SLOTS.includes(data.slot)) return;
         let release = null;
@@ -5562,6 +5565,7 @@ io.on('connection', (socket) => {
                 p.inventory.splice(data.index, 1);
             }
             questEvent(p, username, 'stash', { count }, qFlags());
+            Admin.logEvent('shelter_put', username, { key: slot.key, count }); // v0.1.136: napló
             return { message: `Raktárba tetted: ${name}${count > 1 ? ` (${count} db)` : ''}.` };
         })).then(reply('shelter_result')).catch(logError('Hiba a raktárba tételkor:'));
     });
@@ -5586,6 +5590,7 @@ io.on('connection', (socket) => {
                 p.inventory.push({ ...slot });
                 p.shelter.stash.splice(data.index, 1);
             }
+            Admin.logEvent('shelter_take', username, { key: slot.key, count }); // v0.1.136: napló
             return { message: `Kivetted: ${name}${count > 1 ? ` (${count} db)` : ''}.` };
         })).then(reply('shelter_result')).catch(logError('Hiba a raktárból kivételkor:'));
     });
@@ -5669,6 +5674,19 @@ io.on('connection', (socket) => {
     });
 
     // GYÁRI CSAPATBOLT (v0.1.133): érdemért; a tárgy a hátizsákba (ha nem fér el, a vésztárolóba) kerül
+    // v0.1.136: utánrendelés a csapatboltba (vezető/helyettes, a kasszából)
+    socket.on('team_shop_order', (data) => {
+        (async () => {
+            const key = String(data && data.key || ''), count = Math.floor(Number(data && data.count) || 0);
+            const id = socialHooks && await socialHooks.teams.myTeamId(username);
+            if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
+            const r = await socialHooks.teams.shopOrder(id, username, key, count);
+            if (r.error) return io.to(socket.id).emit('team_stash', { error: r.error });
+            Admin.logEvent('team_shop_order', username, { key, count });
+            io.to(socket.id).emit('pvp_result', { success: true, message: r.message });
+            teamStashSend().catch(() => { });
+        })().catch(logError('Csapatbolt utánrendelés hiba:'));
+    });
     socket.on('team_shop_buy', (data) => {
         (async () => {
             const key = String(data && data.key || '');

@@ -167,7 +167,7 @@
     function stashSlots(shelter) { return STASH_SLOTS[Math.min(level(shelter, 'stash'), STASH_SLOTS.length - 1)] + SPACE_STEP * Math.max(0, Math.floor((shelter && shelter.space) || 0)) + boxSlots(shelter); }
     function spacePrice(shelter) { return SPACE_PRICES[Math.max(0, Math.floor((shelter && shelter.space) || 0))] || 0; }
     // építkezés azonnali befejezése: 300 Ft / hátralévő perc (legalább 500 Ft)
-    function rushPrice(build, now) { return build && build.until > now ? Math.max(5, 3 * Math.ceil((build.until - now) / 60000)) : 0; }
+    function rushPrice(build, now) { return build && build.until > now ? Math.max(10, 10 * Math.ceil((build.until - now) / 60000)) : 0; } // v0.1.136: 1 000 Ft / perc (300 helyett)
     // Szerkezeti pont: a fal és a barikád együtt (a PvP-ben ezt kell lebontani)
     function structureHp(shelter) {
         const w = STRUCTURES.wall.levels[level(shelter, 'wall')].hp || 0;

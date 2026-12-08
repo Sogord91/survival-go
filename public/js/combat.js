@@ -101,18 +101,30 @@ function attackButtonParts(slot) {
     return { name: weapon.name, img: weapon.img, src: typeof itemSkinInfo === 'function' ? itemSkinInfo(weapon).src : null, ammo };
 }
 
+// v0.1.136: egyszerre csak egy lépés – amíg a szerver nem válaszolt és az animáció le nem futott, a gombok nem fogadnak újabb parancsot
+let combatBusy = false, combatBusyTimer = null;
+function combatSetBusy(on, ms) {
+    clearTimeout(combatBusyTimer);
+    combatBusy = on;
+    const box = document.getElementById('combat-modal'); if (box) box.classList.toggle('sg-cb-busy', on);
+    if (on) combatBusyTimer = setTimeout(() => combatSetBusy(false), ms || 5000); // ha a válasz elveszne, 5 mp után újra lehet
+}
+function combatEmit(data) {
+    if (!player.combat || typeof socket === 'undefined' || !socket || combatBusy) return;
+    combatSetBusy(true);
+    socket.emit('combat_action', data);
+}
+
 // Egy lépés küldése a szervernek
 function sendCombatAction(action, itemKey) {
-    if (!player.combat || typeof socket === 'undefined' || !socket) return;
     const data = { action };
     if (itemKey) data.itemKey = itemKey;
-    socket.emit('combat_action', data);
+    combatEmit(data);
 }
 
 // Támadás a választott fegyverrel: weapon (elsődleges) | secondary (másodlagos) | melee (közelharci)
 function combatAttack(slot) {
-    if (!player.combat || typeof socket === 'undefined' || !socket) return;
-    socket.emit('combat_action', { action: 'attack', slot: COMBAT_SLOTS.includes(slot) ? slot : 'weapon' });
+    combatEmit({ action: 'attack', slot: COMBAT_SLOTS.includes(slot) ? slot : 'weapon' });
 }
 function combatRun() { sendCombatAction('flee'); }
 
@@ -154,6 +166,7 @@ function describeCombatEvent(ev, enemyName) {
 if (typeof socket !== 'undefined' && socket) {
     socket.on('combat_result', (data) => {
         if (!data.success) {
+            combatSetBusy(false);
             logMessage(data.message || "Ezt most nem lehet.");
             playSound('hit');
             return;
@@ -165,6 +178,7 @@ if (typeof socket !== 'undefined' && socket) {
             if (text) combatLogAppend(text, cls);
         });
         const animMs = arenaPlay(events, data.outcome); // felváltva odacsapnak; a hang az animációval együtt szól
+        combatSetBusy(true, Math.max(150, (animMs || 0) - 200)); // a következő lépés csak az animáció végén
 
         if (data.outcome === 'won') {
             logMessage(data.message);
@@ -208,6 +222,7 @@ let arenaEndWaited = false;
 let arenaTimers = [];
 function arenaReset(enemy) {
     arenaTimers.forEach(clearTimeout); arenaTimers = []; arenaBusyUntil = 0;
+    if (typeof combatSetBusy === 'function') combatSetBusy(false); // új harc: tiszta lappal
     const me = document.getElementById('ar-me'), en = document.getElementById('ar-enemy');
     if (!me || !en) return;
     [me, en].forEach(f => f.className = f.className.replace(/\b(lunge|hurt|healed|dead|fled|shoot)\b/g, '').trim());

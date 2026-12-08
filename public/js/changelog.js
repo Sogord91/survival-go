@@ -2,6 +2,15 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.136', date: '2026-12-09', title: 'Új lottó · kereskedő 6 óránként · csapatbolt utánrendelés', items: [
+            'Új lottó a bankban: 4 számot jelölsz meg 1 és 20 között (vagy gépi tippet kérsz), vasárnap 20:00-kor húzás. 2 találattal visszakapod a szelvény árát, 3 találattal 20 000 Ft-ot nyersz, a telitalálat viszi a főnyereményt. Ha senkinek nincs telitalálata, a főnyeremény a következő hétre gyűlik tovább. Az e heti, régi rendszerben vett szelvények árát mindenki visszakapta a bankszámlájára.',
+            'Kereskedő: egy kereskedő 6 óránként újra vásárol tőled (40 000 Ft-ig), naponta összesen legfeljebb 120 000 Ft-ot adhatsz el. Így ott is, ahol csak egy kereskedő van, napközben többször eladhatsz.',
+            'Csapatbolt: a vezető és a helyettes a csapatkasszából utánrendelhet a gyári kínálatból, tárgyanként. Az utánrendelt adagokra nincs fejenkénti heti korlát.',
+            'Menedék: az építkezés azonnali befejezése drágább lett.',
+            'Csapatbolt: a felajánlásért mostantól a tárgy értékének 80%-a jár érdemben (eddig 60%), és megszűnt a napi felső határ.',
+            'Menedék raktára: ha egy halomra koppintasz, megkérdezi, mennyit teszel be vagy veszel ki, a darabszámot egyszerűen beírod. Húzással továbbra is az egész halom mozog.',
+            'Harc: amíg az előző lépésed le nem játszódott, a gombok elhalványulnak, és nem fogadnak újabb koppintást. Így a gyors, többszöri koppintások nem torlódnak fel, és mindig látod, mi történt, mielőtt újra lépsz.'
+        ] },
         { v: '0.1.135', date: '2026-12-08', title: 'Festett borítóképek a profilon', items: [
             'Profil: a régi szalagminták helyett festett borítóképek közül választhatsz (Romváros, Fagyos erdő, A Zóna, Duna-part, Tábortűz és még több). Akinek eddig minta volt, az a Romvárost kapja, de bármikor átállíthatja. A profilszerkesztő és a profiloldal statisztikái is áttekinthetőbbek lettek.'
         ] },

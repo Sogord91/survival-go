@@ -38,6 +38,12 @@ input, textarea, select { background: #0f110c; border: 1px solid var(--line); co
 textarea { width: 100%; min-height: 150px; font: 14px/1.5 var(--font); }
 label { display: block; font-size: 12px; letter-spacing: .12em; color: var(--muted); margin: 8px 0 3px; text-transform: uppercase; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
+/* v0.1.136 lottó fül */
+.lt-b { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin: 1px 2px; border-radius: 50%; font: 800 13px var(--mono); color: #1d1a0e; background: radial-gradient(circle at 35% 30%, #fff3c0, #e8c35a 60%, #a8832a); }
+.lt-tk { display: inline-block; margin: 3px 8px 3px 0; padding: 2px 4px; border: 1px solid #3a3f2c; border-radius: 16px; }
+.lt-freq { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; align-items: end; height: 150px; }
+.lt-freq div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; } .lt-freq i { display: block; width: 100%; min-height: 2px; background: var(--gold); opacity: .8; }
+.lt-freq b { font: 700 12px var(--mono); color: var(--text); margin-top: 3px; } .lt-freq small { font: 11px var(--mono); color: var(--muted); }
 th, td { padding: 6px 8px; border-bottom: 1px solid #2c3123; text-align: left; white-space: nowrap; }
 th { position: sticky; top: 0; background: var(--panel2); color: var(--gold); font-size: 12px; letter-spacing: .1em; cursor: pointer; user-select: none; }
 td.n, th.n { text-align: right; font-family: var(--mono); }
@@ -174,6 +180,7 @@ body.embed header h1 { font-size: 15px; }
   <button data-t="pvp" data-perm="events">🔫 PvP</button>
   <button data-t="ana">ELEMZÉS</button>
   <button data-t="eco">GAZDASÁG</button>
+  <button data-t="lotto">LOTTÓ</button>
   <button data-t="log">NAPLÓ</button>
   <button data-t="srv" data-perm="server">SZERVER</button>
   <button data-t="staff">STÁB</button>
@@ -517,6 +524,17 @@ body.embed header h1 { font-size: 15px; }
   </section>
 
   <!-- NAPLÓ -->
+  <!-- LOTTÓ (v0.1.136) -->
+  <section class="tab" id="t-lotto">
+    <div class="grid cards" id="lt-kpis"></div>
+    <div class="grid two" style="margin-top:12px">
+      <div class="card"><h3>E heti szelvények játékosonként</h3><p class="muted" style="margin-top:0">Kattints egy sorra: megnyílnak a játékos szelvényei a számokkal.</p><div id="lt-players"></div></div>
+      <div class="card"><h3>Melyik számot hányan tették meg (e hét)</h3><div id="lt-freq"></div><h3 style="margin-top:14px">Szabályok</h3><div id="lt-rules" class="muted"></div></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>Húzások</h3><p class="muted" style="margin-top:0">Kattints egy húzásra: megnyílik, ki mennyit nyert.</p><div id="lt-hist"></div></div>
+    <div class="card" style="margin-top:12px"><h3>Visszatérítések (régi szelvények ára)</h3><div id="lt-ref"></div></div>
+  </section>
+
   <section class="tab" id="t-log">
     <div class="row" style="margin-bottom:8px">
       <select id="log-type" onchange="loadLog()"><option value="">minden esemény</option><option value="register">regisztráció</option><option value="login">belépés</option><option value="level_up">szintlépés</option><option value="death">halál</option><option value="combat_won">győzelem</option><option value="loot">átkutatás</option><option value="craft">barkács</option><option value="respawn">újrakezdés</option><option value="admin">admin műveletek</option><option value="trade">csere játékosok között</option><option value="transfer">utalás</option><option value="crate">láda nyitás</option><option value="team_stash_take">kivétel a közös raktárból</option><option value="team_stash_put">berakás a közös raktárba</option><option value="collect">gyűjtőlap</option><option value="search">kutatás</option></select>
@@ -595,19 +613,24 @@ Object.assign(EV_NAMES, { collect: 'gyűjtőlapra tett egy tárgyat', team_stash
   radio_report: 'rádióüzenetet jelentett', radio_mute: 'rádión némítva', radio_del: 'rádióüzenet törölve', qr_claim: 'QR-matricát váltott be', pvp_surrender: 'megadta magát (PvP)', pvp_loot: 'kifosztott valakit (PvP)', pvp_kill: 'megölt valakit (PvP)',
   pvp_flee: 'elmenekült (PvP)', pvp_attack: 'megtámadott valakit (PvP)', profile_set: 'módosította a profilját', profile_report: 'profilt jelentett', partner_coupon: 'partnerkupont kapott', partner_coupon_used: 'partnerkupont váltott be',
   npc_wander: 'vándor bukkant fel nála', npc_take: 'megbízást vállalt', npc_drop: 'megbízást adott fel', npc_done: 'megbízást teljesített', lotto_win: 'nyert a lottón', gift_open: 'ajándékot bontott', feat: 'kitüntetést szerzett', econ: 'gazdasági esemény',
-  dm_send: 'magánüzenetet küldött', dm_report: 'magánüzenetet jelentett', dm_block: 'letiltott valakit', craft_r: 'receptet használt', comeback: 'visszatérő csomagot kapott', comeback_push: 'visszahívó értesítést kapott', client_error: 'hiba a játékában', campaign_share: 'kampányt osztott meg', bounty: 'vérdíjat tűzött ki' });
-const EV_KEYS = { item: '', key: '', items: '', count: 'db', amount: 'összeg', q: 'küldetés', quest: 'küldetés', npc: 'szereplő', skill: 'képesség', building: 'épület', type: 'hely', enemy: 'ellenfél', kind: 'fajta', xp: 'XP', day: 'nap', src: 'honnan', to: 'kinek', from: 'kitől', with: 'kivel', reason: 'ok', text: '', coll: 'lap', n: 'darab', bt: 'hely', enc: 'ellenség támadt', milestone: 'jutalom', team: 'csapat', name: '', branch: 'ág', rank: 'fokozat', level: 'karakterszint', title: '' };
+  dm_send: 'magánüzenetet küldött', dm_report: 'magánüzenetet jelentett', dm_block: 'letiltott valakit', craft_r: 'receptet használt', comeback: 'visszatérő csomagot kapott', comeback_push: 'visszahívó értesítést kapott', client_error: 'hiba a játékában', campaign_share: 'kampányt osztott meg', bounty: 'vérdíjat tűzött ki',
+  // v0.1.136: eddig címke nélküli és új események
+  lotto_buy: 'lottószelvényt vett', lotto_refund: 'visszakapta a régi lottószelvények árát', lotto_draw: 'LOTTÓHÚZÁS', corpse_bag: 'visszaszerezte a holttestzsákját', corpse_guard: 'a holttestét őrző ellenféllel harcolt',
+  gps_error: 'GPS-hiba a készülékén', npc_blessing: 'áldást kapott egy szereplőtől', npc_donate: 'fölösleget adott egy szereplőnek', npc_gift: 'ajándékot kapott egy szereplőtől', npc_trust: 'bizalmi szintet lépett egy szereplőnél',
+  paint_redeem: 'festéket használt fel', pass_buy: 'prémium szezonbérletet vett', pass_claim: 'szezonbérlet-jutalmat vett át', pass_orn_backfill: 'pótlólag díszeket kapott a bérletből',
+  team_shop_buy: 'vett a csapatboltból', team_shop_order: 'utánrendelt a csapatboltba', team_merit: 'érdemet kapott a stábtól', shelter_put: 'betett a menedék raktárába', shelter_take: 'kivett a menedék raktárából' });
+const EV_KEYS = { item: '', key: '', items: '', count: 'db', amount: 'összeg', q: 'küldetés', quest: 'küldetés', npc: 'szereplő', skill: 'képesség', building: 'épület', type: 'hely', enemy: 'ellenfél', kind: 'fajta', xp: 'XP', day: 'nap', src: 'honnan', to: 'kinek', from: 'kitől', with: 'kivel', reason: 'ok', text: '', coll: 'lap', n: 'darab', bt: 'hely', enc: 'ellenség támadt', milestone: 'jutalom', team: 'csapat', name: '', branch: 'ág', rank: 'fokozat', level: 'karakterszint', title: '', nums: 'számok', picks: 'tippek', quick: 'gépi tipp', tickets: 'szelvény', players: 'játékos', h2: '2 találat', h3: '3 találat', h4: 'telitalálat', jackpot: 'főnyeremény', pot: 'nyeremény', winners: 'nyertes', carry: 'továbbgördül', week: 'hét', track: 'sáv', lvl: 'szint', pieces: 'darab', value: 'érték', pts: 'bizalompont', paint: 'festék', month: 'hónap', amount_merit: 'érdem', by: 'ki adta', blessed: 'megáldva', wear: 'kopás %', dist: 'távolság (m)', e: 'ellenfél', o: 'kimenet' };
 function evDetails(d) {
   const nm = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] ? itemDatabase[k].name : null);
   const val = (k, v) => {
     if (Array.isArray(v)) return v.slice(0, 6).map(x => x && typeof x === 'object' ? `${x.count > 1 ? x.count + ' ' : ''}${nm(x.key) || x.key || ''}` : (nm(x) || x)).join(', ') + (v.length > 6 ? '…' : '');
     if (v && typeof v === 'object') return '';
     if (typeof v === 'string') return nm(v) || v.slice(0, 80);
-    if (typeof v === 'number' && /money|amount|price|fee|cost/i.test(k)) return ftx(v);
+    if (typeof v === 'number' && /money|amount$|^amount|price|fee|cost|jackpot|^pot$|won|value/i.test(k) && k !== 'amount_merit') return ftx(v);
     if (typeof v === 'boolean') return v ? 'igen' : 'nem';
     return String(v);
   };
-  return Object.entries(d).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !/^(lat|lng|ua|ip|t|id)$/.test(k) && !(k === 'key' && (d.name || d.title) && !nm(v))).slice(0, 6)
+  return Object.entries(d).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !/^(lat|lng|ua|ip|t|id)$/.test(k) && !(k === 'key' && (d.name || d.title) && !nm(v))).slice(0, 10)
     .map(([k, v]) => { const x = val(k, v); if (!x) return ''; const l = k in EV_KEYS ? EV_KEYS[k] : k; return l ? `${l}: ${x}` : x; }).filter(Boolean).join(' · ');
 }
 
@@ -653,6 +676,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'qr') loadQr();
   if (curTab === 'part') loadPartners();
   if (curTab === 'pvp') loadPvp();
+  if (curTab === 'lotto') loadLotto();
   if (curTab === 'ana') loadAna();
 });
 function showTab(t) { const b = document.querySelector(`#tabs button[data-t="${t}"]`); if (b && !b.classList.contains('hidden')) b.click(); }
@@ -663,7 +687,7 @@ const GROUPS = [
   { key: 'pl', name: 'JÁTÉKOSOK', tabs: ['pl', 'chat', 'rep', 'teams', 'ref'] },
   { key: 'msg', name: 'ÜZENETEK', tabs: ['msg'] },
   { key: 'game', name: 'JÁTÉK', tabs: ['evt', 'win', 'prog', 'pvp', 'qr', 'part'] },
-  { key: 'num', name: 'SZÁMOK', tabs: ['ana', 'eco', 'prem', 'log'] },
+  { key: 'num', name: 'SZÁMOK', tabs: ['ana', 'eco', 'lotto', 'prem', 'log'] },
   { key: 'srv', name: 'SZERVER', tabs: ['srv', 'staff'] }
 ];
 const groupOf = (t) => GROUPS.find(g => g.tabs.includes(t)) || GROUPS[0];
@@ -1159,7 +1183,7 @@ function renderEco() {
     <tr><td>Érvényes biztosítás</td><td class="n">${S.insured || 0}</td></tr><tr><td>Érvényes edzőtermi bérlet</td><td class="n">${S.gym || 0}</td></tr>
     <tr><td>Kocsmai ital hat</td><td class="n">${S.pub || 0}</td></tr><tr><td>Finomított fegyverű játékos</td><td class="n">${S.refined || 0}</td></tr>
     <tr><td>Lottó, e heti nyeremény</td><td class="n">${L ? `${ftx(L.pot)} (${L.tickets} szelvény, ${L.players} játékos)` : '–'}</td></tr>
-    <tr><td>Legutóbbi lottónyertes</td><td class="n">${L && L.last ? `${esc(L.last.winner || 'nem volt')} · ${ftx(L.last.pot)}` : '–'}</td></tr></table>`;
+    <tr><td>Legutóbbi lottó${L && L.last && L.last.nums ? ` (számok: ${L.last.nums.join(', ')})` : ''}</td><td class="n">${L && L.last ? `${esc(L.last.winner || 'nem volt telitalálat')} · ${ftx(L.last.pot)}` : '–'}</td></tr></table>`;
   const B = S.bounties || [];
   $('eco-bounty').innerHTML = B.length ? '<table><tr><th>Név</th><th class="n">Vérdíj</th><th>Most</th></tr>' + B.map(b => `<tr class="click" onclick="openPlayer('${esc(b.name)}')"><td>${esc(b.name)}</td><td class="n">${ftx(b.bounty)}</td><td>${b.bandit ? '<span class="pill red">bandita</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="muted">Senki fején nincs vérdíj.</p>';
   const T = S.teams || [];
@@ -1182,12 +1206,52 @@ function evLine(e) {
   else if (e.type === 'crate') extra = `${(typeof itemDatabase !== 'undefined' && itemDatabase[d.crate] ? itemDatabase[d.crate].name : d.crate) || ''} → ${(typeof itemDatabase !== 'undefined' && itemDatabase[d.item] ? itemDatabase[d.item].name : d.item) || '?'}`;
   else if (e.type === 'trade') return `<div class="ev"><span class="muted">${dt(e.t)}</span> · 🤝 <b>${esc(e.user || '')}</b> ⇄ <b>${esc(d.with || '?')}</b><br><span class="muted" style="margin-left:14px">${esc(e.user || '')} adta: </span>${esc(d.gave || 'semmit')}<br><span class="muted" style="margin-left:14px">${esc(d.with || '?')} adta: </span>${esc(d.got || 'semmit')}</div>`;
   if (!extra && !['login', 'register', 'respawn'].includes(e.type)) { try { extra = evDetails(d); } catch (err) { extra = ''; } } // v0.1.119: a többi eseménynél a részletek
-  return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || '')}</b> ${EV_NAMES[e.type] || esc(e.type)} <span class="muted">${esc(extra)}</span></div>`;
+  return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || (e.type === 'lotto_draw' ? 'Zóna Lottó' : ''))}</b> ${EV_NAMES[e.type] || esc(e.type)} <span class="muted">${esc(extra)}</span></div>`;
+}
+// v0.1.136: a szűrő minden eseménytípust felkínál (ábécérendben), nem csak egy rövid, kézzel írt listát
+function fillLogTypes() {
+  const sel = $('log-type'); if (!sel || sel.dataset.full) return; const cur = sel.value;
+  const lab = (k) => String(EV_NAMES[k]).replace(/^[^A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű]+/, '');
+  sel.innerHTML = '<option value="">minden esemény</option>' + Object.keys(EV_NAMES).sort((a, b) => lab(a).localeCompare(lab(b), 'hu')).map(k => `<option value="${k}">${esc(lab(k))}</option>`).join('');
+  sel.value = cur; sel.dataset.full = '1';
 }
 async function loadLog() {
+  fillLogTypes();
   const p = new URLSearchParams({ limit: 300 }); if ($('log-type').value) p.set('type', $('log-type').value); if ($('log-user').value.trim()) p.set('user', $('log-user').value.trim());
   const d = await api('/api/admin/events?' + p, { quiet: true });
   $('log-list').innerHTML = d.events.map(evLine).join('') || '<span class="muted">Nincs esemény.</span>';
+}
+
+// ---------- lottó (v0.1.136) ----------
+let LT = null;
+const ltUntil = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' perc' : m < 1440 ? Math.floor(m / 60) + ' óra ' + (m % 60) + ' perc' : Math.floor(m / 1440) + ' nap ' + Math.floor(m % 1440 / 60) + ' óra'; };
+const ltBalls = (nums, hit) => (nums || []).map(n => `<span class="lt-b${hit && hit.includes(n) ? ' hit' : ''}">${n}</span>`).join('');
+async function loadLotto() { LT = await api('/api/admin/lotto', { quiet: true }); renderLotto(); }
+function ltToggle(id) { const el = $(id); if (el) el.classList.toggle('hidden'); }
+function renderLotto() {
+  if (!LT) return;
+  const C = LT.cur, R = LT.rules || {};
+  const k = (l, v, sub) => `<div class="card kpi"><h3>${l}</h3><div class="v">${v}</div><div class="s">${sub || ''}</div></div>`;
+  const H = LT.history || [], paidAll = H.reduce((a, h) => a + h.paid, 0), inAll = H.reduce((a, h) => a + h.income, 0) + (C ? C.income : 0);
+  $('lt-kpis').innerHTML = !C ? '' : k('Főnyeremény most', ftx(C.jackpot), `előző hetekből: ${ftx(C.carry)} + e heti befizetés ${Math.round((R.share || 0) * 100)}%-a`)
+    + k('Szelvény a héten', fmt(C.total), `${C.players.length} játékos · befizetés ${ftx(C.income)}`)
+    + k('Húzás', new Date(C.drawAt).toLocaleString('hu-HU', { weekday: 'long', hour: '2-digit', minute: '2-digit' }), `hét: ${esc(C.week)} · még ${ltUntil(C.drawAt - Date.now())}`)
+    + k('Összesen befizetve', ftx(inAll), `kifizetve ${ftx(paidAll)} · a játékból kivont pénz ${ftx(Math.max(0, inAll - paidAll - (C ? C.jackpot - C.carry : 0)))}`);
+  $('lt-players').innerHTML = !C || !C.players.length ? '<span class="muted">Ezen a héten még senki nem vett szelvényt.</span>'
+    : '<table><tr><th>Játékos</th><th class="n">Szelvény</th><th class="n">Fizetett</th></tr>' + C.players.map((p, i) => `<tr class="click" onclick="ltToggle('ltp${i}')"><td>${esc(p.name)}</td><td class="n">${p.n} / ${R.max}</td><td class="n">${ftx(p.spent)}</td></tr>
+      <tr id="ltp${i}" class="hidden"><td colspan="3" style="white-space:normal">${p.tickets.map(t => `<span class="lt-tk">${ltBalls(t)}</span>`).join('')}</td></tr>`).join('') + '</table>';
+  const mx = C ? Math.max(1, ...C.freq) : 1;
+  $('lt-freq').innerHTML = !C ? '' : '<div class="lt-freq">' + C.freq.map((v, i) => `<div title="${i + 1}: ${v} szelvényen"><i style="height:${Math.round(v / mx * 100)}%"></i><b>${i + 1}</b><small>${v}</small></div>`).join('') + '</div>';
+  $('lt-rules').innerHTML = `${ftx(R.price)} / szelvény, hetente legfeljebb ${R.max}. ${R.pick} szám 1–${R.nums} között. 2 találat: ${ftx(R.p2)} · 3 találat: ${ftx(R.p3)} · ${R.pick} találat: főnyeremény (a heti befizetés ${Math.round((R.share || 0) * 100)}%-a + az átgördülő összeg). Húzás vasárnap 20:00.`;
+  $('lt-hist').innerHTML = !H.length ? '<span class="muted">Még nem volt húzás.</span>'
+    : '<table><tr><th>Hét</th><th>Nyerőszámok</th><th class="n">Szelvény</th><th class="n">Játékos</th><th class="n">2 / 3 / 4 találat</th><th class="n">Főnyeremény</th><th>Eredmény</th><th class="n">Befizetés</th><th class="n">Kifizetés</th></tr>'
+      + H.map((h, i) => `<tr class="click" onclick="ltToggle('lth${i}')"><td>${esc(h.week)}<br><span class="muted" style="font-size:11px">${h.t ? dt(h.t) : ''}</span></td><td>${h.v === 2 ? ltBalls(h.nums) : '<span class="muted">régi rendszer</span>'}</td>
+        <td class="n">${h.tickets}</td><td class="n">${h.players}</td><td class="n">${h.v === 2 ? `${h.h2} / ${h.h3} / ${h.h4}` : '–'}</td><td class="n">${ftx(h.jackpot)}</td>
+        <td>${h.winners.length ? `<span class="pill gold">${esc(h.winners.join(', '))}</span>` : h.carry ? '<span class="pill">továbbgördült</span>' : '<span class="muted">nem volt nyertes</span>'}</td><td class="n">${ftx(h.income)}</td><td class="n">${ftx(h.paid)}</td></tr>
+        <tr id="lth${i}" class="hidden"><td colspan="9" style="white-space:normal">${h.pays.length ? '<table><tr><th>Játékos</th><th class="n">2 találat</th><th class="n">3 találat</th><th class="n">Telitalálat</th><th class="n">Nyert</th></tr>' + h.pays.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.h2}</td><td class="n">${r.h3}</td><td class="n">${r.h4}</td><td class="n">${ftx(r.won)}</td></tr>`).join('') + '</table>' : '<span class="muted">Senki nem nyert.</span>'}</td></tr>`).join('') + '</table>';
+  const F = LT.refunds || [];
+  $('lt-ref').innerHTML = !F.length ? '<span class="muted">Nem volt visszatérítés.</span>'
+    : `<p class="muted" style="margin-top:0">${F.length} játékos, összesen ${ftx(F.reduce((a, r) => a + r.amount, 0))}</p><table><tr><th>Mikor</th><th>Játékos</th><th class="n">Szelvény</th><th class="n">Visszakapta</th></tr>` + F.map(r => `<tr><td>${dt(r.t)}</td><td>${esc(r.name)}</td><td class="n">${r.n}</td><td class="n">${ftx(r.amount)}</td></tr>`).join('') + '</table>';
 }
 
 // ---------- szerver ----------
@@ -1787,9 +1851,9 @@ async function openTeam(id, quiet) {
     ${t.desc ? `<p>${esc(t.desc)} ${act('desc_clear', null, 'leírás törlése', 'Törlöd a leírást?')}</p>` : ''}
     ${t.board ? `<p style="background:#e8dfc2;color:#2a2620;padding:6px 8px">📌 ${esc(t.board.text)} <span style="color:#6b6250">– ${esc(t.board.by)}, ${tAgo(t.board.t)}</span> ${act('board_clear', null, 'törlés', 'Törlöd a hirdetőtáblát?')}</p>` : ''}
     <div class="grid two" style="margin-top:8px">
-      <div class="card" style="grid-column:1/-1"><h3>Tagok · e heti hozzájárulás</h3><div style="overflow-x:auto"><table><tr><th>Név</th><th>Szerep</th><th>Szint</th><th>Utoljára</th><th>Hónap pont</th><th>E hét</th><th></th></tr>${t.members.map(m => `<tr>
+      <div class="card" style="grid-column:1/-1"><h3>Tagok · e heti hozzájárulás</h3><div style="overflow-x:auto"><table><tr><th>Név</th><th>Szerep</th><th>Szint</th><th>Utoljára</th><th>Hónap pont</th><th>Érdem</th><th>E hét</th><th></th></tr>${t.members.map(m => `<tr>
         <td><a href="#" onclick="openPlayer('${esc(m.name)}');return false"><b>${esc(m.name)}</b></a>${m.staff ? ' <span class="muted">(stáb)</span>' : ''}</td><td>${role[m.role]}</td><td>${m.level}</td>
-        <td>${m.online ? '<span style="color:var(--green)">online</span>' : tAgo(m.lastSeen)}</td><td>${fmt(m.points)}</td>
+        <td>${m.online ? '<span style="color:var(--green)">online</span>' : tAgo(m.lastSeen)}</td><td>${fmt(m.points)}</td><td style="white-space:nowrap"><b>${fmt(m.merit || 0)}</b> <span class="muted">/ ${fmt(m.meritTotal || 0)}</span>${mod ? ` <button class="btn ghost" style="padding:1px 6px" onclick='teamMerit(${JSON.stringify(id)}, ${JSON.stringify(m.name)})'>±</button>` : ''}</td>
         <td style="font:11px var(--mono)">${m.week.active ? `${m.week.km} km · ${m.week.loot} ép. · ${m.week.win} győz. · ${m.week.cells} ter. · ${m.week.craft} bark. · ${m.week.quests} kül.` : '<span class="muted">nem segített</span>'}</td>
         <td style="white-space:nowrap">${m.role !== 'owner' ? act('owner', { name: m.name }, '👑', `Kinevezed vezetőnek: ${m.name}?`) : ''} ${act('kick', { name: m.name }, '✕', `Eltávolítod a csapatból: ${m.name}?`, 'red')}</td></tr>`).join('')}</table></div>
         <p class="muted">Csatlakozott: ${t.members.map(m => `${esc(m.name)} ${m.joined ? new Date(m.joined).toLocaleDateString('hu-HU') : '?'}`).join(' · ')}</p></div>
@@ -1807,6 +1871,12 @@ async function openTeam(id, quiet) {
     </div></div>`;
   TC = { id, list: t.chat || [], more: !!t.chatMore, act }; teamChatRender();
   if (!quiet) $('team-detail').scrollIntoView({ behavior: 'smooth' });
+}
+// v0.1.136: érdem adása / levonása egy csapattagnak
+async function teamMerit(id, name) {
+  const v = Math.floor(Number(prompt(`Mennyi érdemet adsz ${name} játékosnak? (levonáshoz negatív szám)`, '100')) || 0); if (!v) return;
+  const d = await api('/api/admin/team/' + encodeURIComponent(id), { method: 'POST', body: { action: 'merit_add', name, amount: v } });
+  toast(d.message); openTeam(id, true);
 }
 async function teamBank(id) {
   const v = U($('tb-amt').value); if (!v) return; // Ft-ban írja be (v0.1.68)

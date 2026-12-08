@@ -244,7 +244,7 @@ const GUIDES = [
     <p>A térképen a valódi bankfiókok a bankok. Koppints rájuk, válaszd a <b>Bank</b> gombot (45 m-en belül kell lenned), és fizess be vagy vegyél fel pénzt, 100 Ft-os lépésekben. A befizetés ingyenes, a <b>pénzfelvétel díja 1%</b> (legalább 100 Ft), amit a számládról von le a bank. <b>Átutalás:</b> a bankban bárkinek küldhetsz pénzt a számládról az ő számlájára, akkor is, ha messze van; a díja 2% (legalább 100 Ft). A címzett értesítést kap.</p>
     <div class="box">A <b>bankban tartott pénz halál után is megmarad</b>. A zsebedben lévő készpénz viszont halálkor a <b>hullazsákodba</b> kerül a többi holmiddal (lásd: <a href="#/oldal/halal">Halál és újrakezdés</a>).</div>
     <h2>💰 Kereskedő</h2>
-    <p>Kereskedőt minden piacon és vásárcsarnokban találsz, a városházák nagy részén, és néhány pályaudvaron, plázában, áruházban, motelben, benzinkúton, barkácsáruházban és boltban is (kis érme jelzi a térképen). A kereskedőnek eladhatod a fölösleget. Az ár a tárgy fajtájától, ritkaságától és kopottságától függ; a halat kilóra veszi, a hervadó ételt olcsóbban. Ünnepi tárgyat és romlott ételt nem vesz. Minden kereskedő naponta legfeljebb 40 000 Ft értékben vásárol tőled. Ez kereskedőnként külön számít: ha egynél elfogyott, a következőnél újra eladhatsz. A <b>kincs</b> (értéktárgy, trófea, relikvia) és a gyűjthető hógömb ebbe nem számít bele: azt korlátlanul megveszi, és jól fizet érte (egy aranygyűrű 8 000 Ft, egy luxus karóra 25 000 Ft, egy relikvia 40 000 Ft). A vadtetemet a belőle nyerhető hús, bőr és csont szerint, a megmunkált anyagot az alapanyagai szerint árazza.</p>
+    <p>Kereskedőt minden piacon és vásárcsarnokban találsz, a városházák nagy részén, és néhány pályaudvaron, plázában, áruházban, motelben, benzinkúton, barkácsáruházban és boltban is (kis érme jelzi a térképen). A kereskedőnek eladhatod a fölösleget. Az ár a tárgy fajtájától, ritkaságától és kopottságától függ; a halat kilóra veszi, a hervadó ételt olcsóbban. Ünnepi tárgyat és romlott ételt nem vesz. Egy kereskedő 6 óránként legfeljebb 40 000 Ft értékben vásárol tőled, naponta összesen pedig legfeljebb 120 000 Ft-ot adhatsz el, bárhány kereskedőnél. Ha egynél elfogyott a keret, menj tovább egy másikhoz, vagy gyere vissza később. A <b>kincs</b> (értéktárgy, trófea, relikvia) és a gyűjthető hógömb ebbe nem számít bele: azt korlátlanul megveszi, és jól fizet érte (egy aranygyűrű 8 000 Ft, egy luxus karóra 25 000 Ft, egy relikvia 40 000 Ft). A vadtetemet a belőle nyerhető hús, bőr és csont szerint, a megmunkált anyagot az alapanyagai szerint árazza.</p>
     <h2>🛒 Vásárlás a kereskedőnél</h2>
     <p>A kereskedő <b>csak alapdolgokat árul</b> (víz, konzerv, keksz, kötszer, fájdalomcsillapító, gyufa, gyertya, elem, rongy, szög, ragasztószalag, zsinór, gépolaj, giliszta, alap lőszer, nyílvessző), mindből <b>fejenként napi korlátozott mennyiséget</b>. Drágábban adja, mint amennyiért felvásárol. Jobb felszerelést pénzért nem lehet venni: azt meg kell találni vagy barkácsolni.</p>
     <h2>📦 Zóna ládák</h2>
@@ -262,7 +262,7 @@ const GUIDES = [
     <h2>🔨 Javítás a műhelyben pénzért</h2>
     <p>Ha egy városi műhelyben javítasz, és nincs nálad a szükséges anyag vagy szerszám, <b>a műhelyes pótolja</b>: a hiányzó anyagot a felvásárlási ára <b>kétszereséért</b> adja, a szerszámát kölcsönadja, és <b>munkadíjat</b> kér (a tárgy szintjétől függően 800–2000 Ft). A pénzt a javításkor automatikusan levonja; ha nincs elég pénzed, szól.</p>
     <h2>🏠 Menedék pénzért</h2>
-    <p>Az <b>építkezést pénzért azonnal befejezheted</b> (a hátralévő idő minden perce 300 Ft, legalább 500 Ft). A <b>raktárt is bővítheted pénzből</b>: +10 hely, egyre drágábban (30 000, 60 000, 100 000, 150 000, majd 200 000 Ft).</p>
+    <p>Az <b>építkezést pénzért azonnal befejezheted</b> (a hátralévő idő minden perce 1 000 Ft). A <b>raktárt is bővítheted pénzből</b>: +10 hely, egyre drágábban (30 000, 60 000, 100 000, 150 000, majd 200 000 Ft).</p>
     <h2>🛠 Szolgáltatások pénzért</h2>
     <ul>
       <li><b>Edzőtermi bérlet</b> (edzőterem → Bérlet, 15 000 Ft): 24 órán át két edzés között csak 2 óra a pihenő a 4 helyett.</li>
@@ -272,7 +272,7 @@ const GUIDES = [
       <li><b>Szoba</b> (motel, szálloda → Szoba, 5 000 Ft): teljesen kipihened magad, 6 óránként egyszer.</li>
       <li><b>Rádióhirdetés</b> (rádió → HIRDETÉS, 5 000 Ft): kiemelt üzenet az országos csatornán; aki online és nincs rádiója, értesítésként kapja meg.</li>
       <li><b>Biztosítás</b> (bank, 20 000 Ft / hét): ha meghalsz, a legértékesebb felvett tárgyad megmarad, és újrakezdéskor visszakapod.</li>
-      <li><b>Heti lottó</b> (bank, 1 000 Ft / szelvény, hetente legfeljebb 50): a befizetések 80%-a a nyeremény, a húzás vasárnap 20:00-kor van, a nyeremény a bankszámládra kerül.</li>
+      <li><b>Zóna Lottó</b> (bank, 1 000 Ft / szelvény, hetente legfeljebb 50): minden szelvényen 4 számot jelölsz meg 1 és 20 között, vagy gépi tippet kérsz. Húzás vasárnap 20:00-kor. 2 találat: visszakapod a szelvény árát, 3 találat: 20 000 Ft, 4 találat: a főnyeremény (ha többen találják el, elosztják). Ha nincs telitalálat, a főnyeremény a következő hétre gyűlik tovább. A nyeremény a bankszámládra kerül.</li>
     </ul>
     <h2>📦 Tárolók és rejtekhely</h2>
     <p>A menedékbe <b>tárolókat</b> építhetsz be (a tárgy lapján: Beépítem a menedékbe): <b>Tárolóláda</b> +10 hely (kézzel barkácsolható), <b>Fémszekrény</b> +20 hely és <b>Páncélszekrény</b> +30 hely (műhelyben); fajtánként legfeljebb 2.</p>
@@ -305,7 +305,7 @@ const GUIDES = [
     <ul><li><b>Gyári kínálat:</b> hetente újratöltődő áru (ládák, lőszer, alapanyag, gyógyszer). A készlet a csapaté, és fejenként heti korlát van. Jobb kínálat a Közös raktár fejlesztéssel jár.</li>
       <li><b>Felajánlások:</b> amit a tagok felajánlanak. Felajánlani és kivenni a <b>saját menedékednél</b> lehet, innen csak megnézheted.</li></ul>
     <p>Mindkettőben <b>érdemért</b> vásárolsz. Érdemet kapsz:</p>
-    <ul><li><b>felajánlásért:</b> a tárgy értékének 60%-a (naponta legfeljebb 300 érdem; a héten a gyári boltból vett tárgyért nem jár),</li>
+    <ul><li><b>felajánlásért:</b> a tárgy értékének 80%-a (a héten a gyári boltból vett tárgyért nem jár),</li>
       <li><b>kasszabefizetésért:</b> a befizetett összeg fele (1 érdem = 100 Ft),</li>
       <li><b>csapatküldetésért:</b> minden kész heti csapatküldetés után 20 érdem annak, aki segített.</li></ul>
     <p>A felajánlásokból kivenni a tárgy teljes értékéért lehet. Amit te ajánlottál fel, azt annyi érdemért veheted vissza, amennyit kaptál érte, így a felajánlások tárolóként is használhatók. Az összegyűjtött érdem a <b>rangodat</b> is adja a csapatban: Újonc → Tag (100) → Veterán (500) → Bajtárs (1 500).</p>

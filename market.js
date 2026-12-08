@@ -14,7 +14,9 @@ const M = {
     TRANSFER_FEE: 0.02,         // banki átutalás díja: 2%, legalább 100 Ft (v0.1.66)
     TRANSFER_MAX: 100000,       // egy átutalás legfeljebb 10 000 000 Ft
     SERVICE_RANGE: 45,          // ennyire kell megközelíteni a bankot / kereskedőt (m)
-    TRADER_DAILY: 400,          // a kereskedő naponta ennyiért vásárol fel egy játékostól (40 000 Ft, v0.1.122; a kincs nem számít bele, v0.1.58)
+    TRADER_DAILY: 400,          // egy kereskedő ennyiért vásárol fel egy játékostól egy időablakban (40 000 Ft; a kincs nem számít bele, v0.1.58)
+    TRADER_WINDOW_H: 6,         // v0.1.136: a kereskedő 6 óránként újra vásárol (az egy-kereskedős települések miatt)
+    TRADER_DAY_MAX: 1200,       // v0.1.136: naponta összesen legfeljebb ennyit adhat el valaki, bárhány kereskedőnél (120 000 Ft)
     TRADE_RANGE: 50,            // csere: ennyire lehet a másik túlélő (m)
     INVITE_MS: 60 * 1000,       // a csereajánlat ennyi ideig él
     TRADE_IDLE_MS: 5 * 60 * 1000 // a nyitott csere ennyi tétlenség után bezárul
@@ -161,9 +163,19 @@ function setup(ctx) {
 
     // ---------- KERESKEDŐ ----------
     // v0.1.133: a keret kereskedőnként külön számít, így aki több kereskedőhöz elsétál, többet adhat el
-    const soldAt = (td, bid) => num(td && td.by && td.by[bid], 0);
-    function traderLeft(p, bid) { const t = p.traderDay; return M.TRADER_DAILY - (t && t.day === dayKey() ? soldAt(t, bid) : 0); }
-    const tdNext = (td, day, bid, add, bought) => ({ day, sold: num(td.sold, 0) + add, by: { ...(td.by || {}), ...(bid ? { [bid]: soldAt(td, bid) + add } : {}) }, bought: bought || td.bought || {} });
+    // v0.1.136: kereskedőnként 6 órás ablak (by[bid] = { t: az ablak kezdete, s: eladott }), plusz napi összesített plafon
+    const WIN = () => M.TRADER_WINDOW_H * 3600000;
+    const winAt = (td, bid, now) => { const e = td && td.by && td.by[bid]; return e && typeof e === 'object' && now - num(e.t, 0) < WIN() ? { t: num(e.t, 0), s: num(e.s, 0) } : { t: now, s: 0 }; };
+    const soldAt = (td, bid) => winAt(td, bid, Date.now()).s;
+    const daySold = (p) => { const t = p.traderDay; return t && t.day === dayKey() ? num(t.sold, 0) : 0; };
+    function traderLeft(p, bid) { const t = p.traderDay && p.traderDay.day === dayKey() ? p.traderDay : null; return Math.min(M.TRADER_DAILY - (t ? soldAt(t, bid) : 0), M.TRADER_DAY_MAX - daySold(p)); }
+    const capMsg = (p, bid) => {
+        if (M.TRADER_DAY_MAX - daySold(p) <= 0) return 'Mára elérted a napi 120 000 Ft-os eladási keretet. Holnap folytathatod!';
+        const w = winAt(p.traderDay, bid, Date.now()), mins = Math.max(1, Math.ceil((w.t + WIN() - Date.now()) / 60000));
+        return `Ez a kereskedő most nem vesz tőled többet. ${mins >= 60 ? `${Math.floor(mins / 60)} óra ${mins % 60} perc` : `${mins} perc`} múlva újra, vagy keress egy másik kereskedőt!`;
+    };
+    const tdNext = (td, day, bid, add, bought) => { const now = Date.now(), w = bid ? winAt(td, bid, now) : null;
+        return { day, sold: num(td.sold, 0) + add, by: { ...(td.by || {}), ...(bid ? { [bid]: { t: w.t, s: w.s + add } } : {}) }, bought: bought || td.bought || {} }; };
     function traderView(p, b) {
         const items = [];
         (p.inventory || []).forEach((s, i) => {
@@ -176,7 +188,8 @@ function setup(ctx) {
             const it = itemDatabase[key];
             return { key, name: it.name, img: it.img || null, icon: it.icon || '', price: shopPrice(itemDatabase, key), left: Math.max(0, lim - (today[key] || 0)), limit: lim };
         });
-        return { buildingId: b.id, name: b.name || b.type.split(' / ')[0], cash: Math.floor(p.money || 0), left: Math.max(0, traderLeft(p, b.id)), daily: M.TRADER_DAILY, items, shop };
+        return { buildingId: b.id, name: b.name || b.type.split(' / ')[0], cash: Math.floor(p.money || 0), left: Math.max(0, traderLeft(p, b.id)), daily: M.TRADER_DAILY, dayLeft: Math.max(0, M.TRADER_DAY_MAX - daySold(p)), dayMax: M.TRADER_DAY_MAX,
+            resetAt: (() => { const t = p.traderDay && p.traderDay.day === dayKey() ? p.traderDay : null; const w = winAt(t, b.id, Date.now()); return w.s > 0 ? w.t + WIN() : 0; })(), items, shop };
     }
 
     // ---------- CSERE ----------
@@ -541,7 +554,7 @@ function setup(ctx) {
                 const left = traderLeft(p, n.b.id), treasure = isTreasure(itemDatabase, s.key); // a kincs nem számít a keretbe (v0.1.58)
                 let count = Math.max(1, Math.min(s.count, Math.floor(num(d.count, 1))));
                 if (!treasure) count = Math.min(count, Math.floor(left / price));
-                if (count < 1) return { save: false, error: left <= 0 ? 'Ez a kereskedő mára nem vesz tőled többet. Holnap gyere vissza, vagy keress egy másik kereskedőt!' : `Ennek a kereskedőnek mára csak ${ftx(left)} kerete maradt rád.` };
+                if (count < 1) return { save: false, error: left <= 0 ? capMsg(p, n.b.id) : `Most már csak ${ftx(left)} értékben vesz tőled.` };
                 const total = price * count;
                 const name = (itemDatabase[s.key] || {}).name || s.key;
                 s.count -= count; if (s.count <= 0) p.inventory.splice(i, 1);
@@ -570,7 +583,7 @@ function setup(ctx) {
                 if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 const day = dayKey();
                 const td = p.traderDay && p.traderDay.day === day ? p.traderDay : { day, sold: 0, bought: {} };
-                let sold = soldAt(td, n.b.id), total = 0, pieces = 0, capped = false, gone = false; const sold0 = sold;
+                const lim = Math.max(0, traderLeft(p, n.b.id)); let sold = 0, total = 0, pieces = 0, capped = false, gone = false; const sold0 = 0;
                 const names = [];
                 const seen = new Set();
                 // csökkenő sorrendben, hogy a kivett helyek ne csússzanak el
@@ -582,18 +595,18 @@ function setup(ctx) {
                         const price = valueOf(itemDatabase, s); if (!price) return;
                         const treasure = isTreasure(itemDatabase, s.key);
                         let count = Math.max(1, Math.min(s.count, x.count));
-                        if (!treasure) { const can = Math.floor(Math.max(0, M.TRADER_DAILY - sold) / price); if (can < count) { capped = true; count = can; } }
+                        if (!treasure) { const can = Math.floor(Math.max(0, lim - sold) / price); if (can < count) { capped = true; count = can; } }
                         if (count < 1) return;
                         s.count -= count; if (s.count <= 0) p.inventory.splice(x.idx, 1);
                         total += price * count; pieces += count; if (!treasure) sold += price * count;
                         names.push(`${(itemDatabase[s.key] || {}).name || s.key}${count > 1 ? ` ×${count}` : ''}`);
                     });
-                if (!pieces) return { save: false, error: capped ? 'Ez a kereskedő mára nem vesz tőled többet. Holnap gyere vissza, vagy keress egy másik kereskedőt!' : gone ? 'Ezek a tárgyak már nincsenek nálad.' : 'Ezeket a kereskedő nem veszi meg.' };
+                if (!pieces) return { save: false, error: capped ? capMsg(p, n.b.id) : gone ? 'Ezek a tárgyak már nincsenek nálad.' : 'Ezeket a kereskedő nem veszi meg.' };
                 p.money = Math.floor(p.money || 0) + total;
                 p.traderDay = tdNext(td, day, n.b.id, sold - sold0);
                 if (p.stats) p.stats.traded = (p.stats.traded || 0) + total;
                 flow(username, 'trader_sell', total);
-                return { message: `Eladtad: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` és még ${names.length - 4} tétel` : ''}. Kaptál ${ftx(total)}.${capped ? ' Ennél a kereskedőnél elfogyott a mai keret, a többit egy másik kereskedőnél adhatod el.' : ''}`, view: traderView(p, n.b) };
+                return { message: `Eladtad: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` és még ${names.length - 4} tétel` : ''}. Kaptál ${ftx(total)}.${capped ? (M.TRADER_DAY_MAX - daySold(p) - (sold - sold0) <= 0 ? ' Elérted a napi eladási keretet.' : ' Ennél a kereskedőnél most elfogyott a keret, a többit később vagy egy másik kereskedőnél adhatod el.') : ''}`, view: traderView(p, n.b) };
             });
             if (!r) return;
             if (r.result.error) return res('trader_view', { error: r.result.error });

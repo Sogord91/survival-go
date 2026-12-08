@@ -376,12 +376,15 @@ function teamReroll(kind) {
     const q = socialState.team.quests.find(x => x.kind === kind); if (!q) return;
     const r = socialState.teamRules || {}, p = teamPrice('team_reroll') || {};
     const free = teamFreeLeft('team_reroll');
-    let pay = 'bank';
-    if (!free && r.crystals && p.crystals) {
-        const c = prompt(`Másik küldetés a(z) „${q.title}” helyett.\nFizetés: 1 = ${ftx(p.money)} a kasszából, 2 = ${p.crystals} 💎`, '1');
-        if (c === null) return; pay = String(c).trim() === '2' ? 'crystal' : 'bank';
-    } else if (!confirm(`Másik küldetést kértek a(z) „${q.title}” helyett? Az új nulláról indul.\nÁra: ${free ? 'első alkalommal ingyenes' : `${ftx(p.money)} a csapatkasszából`}.`)) return;
-    socket.emit('team_reroll', { kind, pay });
+    if (!free && r.crystals && p.crystals && typeof sgChoose === 'function') {
+        sgChoose({ title: 'Másik küldetés', text: `A(z) „${q.title}” helyett újat kértek. Az új nulláról indul. Miből fizettek?`, options: [
+            { label: ftx(p.money), sub: 'a csapatkasszából', value: 'bank' },
+            { label: `${p.crystals} 💎`, sub: 'a saját kristályodból', value: 'crystal', off: !!(player && (player.crystals || 0) < p.crystals) }],
+            onPick: (pay) => socket.emit('team_reroll', { kind, pay }) });
+        return;
+    }
+    if (!confirm(`Másik küldetést kértek a(z) „${q.title}” helyett? Az új nulláról indul.\nÁra: ${free ? 'első alkalommal ingyenes' : `${ftx(p.money)} a csapatkasszából`}.`)) return;
+    socket.emit('team_reroll', { kind, pay: 'bank' });
 }
 // TAGOK (v0.1.80): kártyák avatarral, kerettel, címmel és ranggal; a statisztika a profilon van
 function teamMembersHtml(st) {

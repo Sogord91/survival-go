@@ -663,6 +663,8 @@
         .ts-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
         .ts-sort { margin-left: auto; padding: 4px 10px; font: 800 11px var(--sg-font); letter-spacing: .08em; color: #f0e6c4; background: rgba(0,0,0,.35); border: 1px solid rgba(217,197,138,.45); border-radius: 8px; }
         /* darabszám-választó (v0.1.83) */
+        .ts-order { display: inline-block; margin-top: 4px; padding: 3px 7px; font: 800 9.5px var(--sg-font); letter-spacing: .06em; color: #f0dfa4; background: rgba(217,197,138,.1); border: 1px solid rgba(217,197,138,.4); border-radius: 5px; } /* v0.1.136 */
+        .ts-pick-row.one { display: flex; align-items: center; gap: 10px; } .ts-pick-row.one input { flex: 1; padding: 10px 0; font-size: 24px; } .ts-pick-row.one span { font: 800 14px var(--sg-font); color: #c9c2a8; white-space: nowrap; } /* v0.1.136 */
         .ts-pick-veil { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); }
         .ts-pick { width: 100%; max-width: 440px; padding: 14px 14px 18px; background: linear-gradient(180deg, #2c3322, #191d12); border: 1.5px solid rgba(217,197,138,.5); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.6); animation: tbsUp .2s ease-out; }
         .ts-pick-h { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .ts-pick-ic { width: 52px; height: 52px; flex: 0 0 52px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); border-radius: 10px; } .ts-pick-ic img { width: 90%; height: 90%; object-fit: contain; }
@@ -674,6 +676,8 @@
         .ts-pick-info { width: 100%; margin-top: 8px; padding: 9px 0; font: 800 12.5px var(--sg-font); letter-spacing: .06em; color: #cfe3ff; background: rgba(60,90,130,.25); border: 1px solid rgba(140,180,230,.45); border-radius: 10px; }
         .ts-pick-go { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 12px; }
         .ts-pick-go button { padding: 12px 0; font: 900 14px var(--sg-font); letter-spacing: .06em; border-radius: 10px; color: #fff; }
+        .ts-pick-go.one { grid-template-columns: 1fr; } .sg-ch-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } /* v0.1.136 választó ablak */
+        .sg-ch-o { padding: 14px 6px; border-radius: 12px; background: linear-gradient(180deg, #4d7a2e, #2f5418); border: 1px solid #8fd14a; color: #fff; } .sg-ch-o b { display: block; font: 900 18px var(--sg-font); color: #ffe39a; } .sg-ch-o small { font: 700 12px var(--sg-font); color: #e8f0d8; } .sg-ch-o.off { opacity: .4; filter: grayscale(.7); }
         .ts-pick-go .x { background: rgba(0,0,0,.4); border: 1px solid rgba(217,197,138,.35); } .ts-pick-go .ok { background: linear-gradient(180deg, #4d7a2e, #2f5418); border: 1px solid #8fd14a; }
         /* ===== CSAPATTAGOK (v0.1.80) ===== */
         .tmm-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 10px; }
@@ -983,11 +987,26 @@
         .tr-chip-ic { width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center; } .tr-chip-ic img { width: 100%; height: 100%; object-fit: contain; }
         .tr-chip-ic.big { width: 46px; height: 46px; }
         .tr-step { display: inline-flex; align-items: center; gap: 2px; } .tr-step button { width: 24px; height: 24px; padding: 0; font: 800 14px var(--sg-font); color: #f3ead0; background: #2c3022; border: 1px solid #15170f; }
+        #mk-modal input.tr-num, input#sv-lq-n.tr-num { width: 78px !important; height: 42px !important; padding: 0 6px !important; text-align: center !important; font: 900 20px var(--sg-font) !important; color: #ffe39a !important; background: rgba(0,0,0,.5) !important; border: 1.5px solid #e8c35a !important; border-radius: 10px !important; box-shadow: none !important; } .tr-of { font: 700 11px var(--sg-font); color: #b9ad86; margin: 0 4px 0 3px; } /* v0.1.136 */
         .tr-step i { min-width: 24px; text-align: center; font-style: normal; color: #fff; }
         .tr-rm { width: 22px; height: 22px; padding: 0; color: var(--sg-muted); background: none; border: 0; font: 800 12px var(--sg-font); }
         .tr-go { display: block; width: 100%; padding: 12px 8px !important; font: 800 13px var(--sg-font) !important; letter-spacing: .12em !important; }
         .tr-go:disabled { opacity: .55; }
-        .sv-lq { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; font: 800 11px var(--sg-font); letter-spacing: .1em; color: #a9a48f; } .sv-lq .tr-mini { margin-left: auto; }
+        /* v0.1.136 számhúzásos lottó */
+        .lt-jp { text-align: center; padding: 10px 8px; margin: 4px 0 8px; border-radius: 12px; background: radial-gradient(circle at 50% 0%, rgba(233,196,90,.22), rgba(0,0,0,.35)); border: 1px solid rgba(233,196,90,.5); }
+        .lt-jp b { display: block; font: 900 26px var(--sg-font); color: #ffe39a; text-shadow: 0 2px 8px rgba(0,0,0,.6); } .lt-jp small { display: block; font: 700 11px var(--sg-font); color: #c9c2a8; letter-spacing: .06em; }
+        .lt-rules { font: 600 12px/1.45 var(--sg-font); color: #c9c2a8; margin-bottom: 8px; } .lt-rules b { color: #f0e6c4; }
+        .lt-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+        .lt-n { height: 42px; border-radius: 50%; font: 900 17px var(--sg-font); color: #f0e6c4; background: rgba(0,0,0,.4); border: 1.5px solid rgba(217,197,138,.35); }
+        .lt-n.on { color: #1d1a0e; background: radial-gradient(circle at 35% 30%, #fff3c0, #e8c35a 60%, #a8832a); border-color: #ffe39a; box-shadow: 0 0 10px rgba(232,195,90,.6); }
+        .lt-go { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin: 10px 0 12px; } .lt-go button, .lt-bulk { padding: 12px 0; border-radius: 10px; font: 900 13.5px var(--sg-font); letter-spacing: .06em; color: #fff; }
+        .lt-go .q { background: rgba(60,90,130,.35); border: 1px solid rgba(140,180,230,.5); } .lt-go .ok, .lt-bulk { background: linear-gradient(180deg, #4d7a2e, #2f5418); border: 1px solid #8fd14a; } .lt-go .ok:disabled { opacity: .45; filter: grayscale(.6); }
+        .lt-bulk { width: 100%; margin-bottom: 10px; }
+        .lt-mine, .lt-last { padding: 8px 10px; margin-top: 8px; border-radius: 10px; background: rgba(0,0,0,.3); border: 1px solid rgba(217,197,138,.2); } .lt-mine small, .lt-last small { display: block; font: 800 10.5px var(--sg-font); letter-spacing: .1em; color: #a9a48f; margin: 2px 0; }
+        .lt-tk { display: inline-block; margin: 3px 6px 3px 0; padding: 3px 8px; border-radius: 8px; font: 800 13px var(--sg-font); color: #ffe39a; background: rgba(233,196,90,.1); border: 1px solid rgba(233,196,90,.3); }
+        .lt-balls { display: flex; gap: 6px; margin: 6px 0; } .lt-ball { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 900 15px var(--sg-font); font-style: normal; color: #1d1a0e; background: radial-gradient(circle at 35% 30%, #fff3c0, #e8c35a 60%, #a8832a); }
+        .lt-won { display: block; margin-top: 4px; font: 900 13px var(--sg-font); color: #9fe870; }
+        .sv-lq { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; font: 800 11px var(--sg-font); letter-spacing: .1em; color: #a9a48f; } .sv-lq #sv-lq-n { margin-left: auto; }
         .tr-qty { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font: 800 11px var(--sg-font); letter-spacing: .1em; color: var(--sg-muted); } .tr-qty .tr-mini { margin-left: auto; }
         .tr-btns { display: flex; gap: 6px; } .tr-btns .tr-go { flex: 1; font-size: 11.5px !important; letter-spacing: .06em !important; }
         .tr-buyinfo { display: flex; gap: 9px; align-items: flex-start; margin-bottom: 8px; font: 600 12px/1.35 var(--sg-font); }
@@ -1292,6 +1311,8 @@
         .sg-pf-edit { margin: 10px 14px 0; display: flex; flex-direction: column; gap: 4px; }
         .sg-pf-edit > label { margin-top: 6px; font: 800 10px var(--sg-font); letter-spacing: .12em; color: #8f8a7a; } .sg-pf-edit > label small { letter-spacing: 0; }
         .sg-pf-edit textarea { width: 100%; padding: 8px; background: rgba(0,0,0,.35); color: var(--sg-thread); border: 2px solid #15170f; font: 600 14px var(--sg-font); resize: vertical; }
+        /* v0.1.136: harc közben, amíg az előző lépés tart, a gombok halványak és nem fogadnak koppintást */
+        #combat-modal.sg-cb-busy button[id^="btn-combat-"] { opacity: .45; pointer-events: none; filter: grayscale(.4); }
         /* v0.1.136: profil nézet – rendezett statisztikák */
         .sg-pf-show2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 4px; }
         .sg-pf-show2 > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px 8px; border-radius: 10px; background: linear-gradient(180deg, rgba(217,197,138,.14), rgba(0,0,0,.35)); border: 1px solid rgba(217,197,138,.4); text-align: center; }

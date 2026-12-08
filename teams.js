@@ -157,6 +157,7 @@ function setup(ctx) {
         // érdem: { név: { p: elkölthető, total: összes valaha, day: 'YYYY-MM-DD', dn: aznapi felajánlás-érdem } }
         t.merit = t.merit && typeof t.merit === 'object' ? Object.fromEntries(Object.entries(t.merit).filter(([n]) => t.members.includes(n)).map(([n, m]) => [n, { p: Math.max(0, Math.floor(Number(m && m.p) || 0)), total: Math.max(0, Math.floor(Number(m && m.total) || 0)), day: String((m && m.day) || ''), dn: Math.max(0, Math.floor(Number(m && m.dn) || 0)), don: cleanDon(m && m.don) }])) : {};
         t.shopA = t.shopA && typeof t.shopA === 'object' ? { week: String(t.shopA.week || ''), stock: t.shopA.stock && typeof t.shopA.stock === 'object' ? t.shopA.stock : {}, bought: t.shopA.bought && typeof t.shopA.bought === 'object' ? t.shopA.bought : {} } : { week: '', stock: {}, bought: {} };
+        if (t.shopA) { const ob = (o) => o && typeof o === 'object' ? o : {}; const src = (d && d.shopA) || {}; t.shopA.extra = ob(t.shopA.extra || src.extra); t.shopA.ord = ob(t.shopA.ord || src.ord); } // v0.1.136: utánrendelt készlet
         t.tp = Number.isFinite(Number(t.tp)) && t.tp !== null ? Math.max(0, Math.floor(Number(t.tp))) : Math.max(0, Math.floor(Number(t.stats && t.stats.quests) || 0));
         t.skills = Object.fromEntries(Object.keys(TB.SKILLS).map(k => [k, TB.skillLevel(t.skills, k)]));
         t.stash = Array.isArray(t.stash) ? t.stash.filter(x => x && typeof x.key === 'string' && x.count > 0) : [];
@@ -196,7 +197,7 @@ function setup(ctx) {
         if (!name || !t.members.includes(name)) return 0;
         const m = t.merit[name] = t.merit[name] || { p: 0, total: 0, day: '', dn: 0 };
         let add = Math.max(0, Math.floor(n));
-        if (capped) { if (m.day !== today()) { m.day = today(); m.dn = 0; } add = Math.min(add, Math.max(0, TB.MERIT.DAY_CAP - m.dn)); m.dn += add; }
+        if (capped) { if (m.day !== today()) { m.day = today(); m.dn = 0; } if (TB.MERIT.DAY_CAP > 0) add = Math.min(add, Math.max(0, TB.MERIT.DAY_CAP - m.dn)); m.dn += add; }
         m.p += add; m.total += add; return add;
     }
     const meritOf = (t, name) => (t.merit[name] || { p: 0, total: 0 });
@@ -206,12 +207,34 @@ function setup(ctx) {
         const wk = weekKey(Date.now());
         if (t.shopA.week === wk) return;
         const lvl = shopLevel(t), winter = (() => { try { return require('./public/js/winter').active(Date.now()); } catch (e) { return false; } })();
-        t.shopA = { week: wk, stock: Object.fromEntries(TB.SHOP.filter(x => !x.winter || winter).map(x => [x.key, x.stock[lvl - 1] || 0])), bought: {} };
+        t.shopA = { week: wk, stock: Object.fromEntries(TB.SHOP.filter(x => !x.winter || winter).map(x => [x.key, x.stock[lvl - 1] || 0])), bought: {}, extra: {}, ord: {} };
+    }
+    // v0.1.136: utánrendelés – a vezető/helyettes a kasszából rendelhet egy tárgyból; adagonként az érték kétszerese; a heti alapkészletnyi a felső határ
+    const orderUnit = (x) => Math.max(1, Math.ceil(2 * worth({ key: x.key, count: x.n })));
+    const orderMax = (t, x) => Math.max(0, (x.stock[shopLevel(t) - 1] || 0) - (t.shopA.ord[x.key] || 0));
+    async function shopOrder(id, username, key, count) {
+        const x = TB.SHOP.find(q => q.key === key); if (!x) return { error: 'Nincs ilyen áru.' };
+        const r = await withTeam(id, (t) => {
+            if (!t) return nosave({ error: 'Nem vagy csapatban.' });
+            if (!isLeader(t, username)) return nosave({ error: 'Utánrendelni csak a vezető és a helyettes tud.' });
+            shopFresh(t);
+            if (t.shopA.stock[key] === undefined) return nosave({ error: 'Ez az áru most nincs a kínálatban.' });
+            const max = orderMax(t, x), n = Math.max(1, Math.min(max, Math.floor(Number(count) || 0)));
+            if (max <= 0) return nosave({ error: (x.stock[shopLevel(t) - 1] || 0) ? 'Ebből a héten már nem rendelhettek többet.' : 'Ezt a bolt ezen a szintjén még nem lehet rendelni.' });
+            const cost = orderUnit(x) * n;
+            if (t.bank < cost) return nosave({ error: `Ehhez ${(cost * 100).toLocaleString('hu-HU')} Ft kell a kasszában.` });
+            addBank(t, -cost, username, `utánrendelés: ${n} × ${x.n > 1 ? x.n + ' ' : ''}${(ctx.itemDatabase[key] || {}).name || key}`);
+            t.shopA.extra[key] = (t.shopA.extra[key] || 0) + n; t.shopA.ord[key] = (t.shopA.ord[key] || 0) + n;
+            addLog(t, `${username} utánrendelt: ${n} adag ${(ctx.itemDatabase[key] || {}).name || key}`);
+            return { message: `Utánrendelve: ${n} adag. A kasszából ${(cost * 100).toLocaleString('hu-HU')} Ft fogyott.` };
+        });
+        if (r.t) ping(r.t);
+        return r.out || { error: 'Hiba.' };
     }
     function shopView(t, name) {
         shopFresh(t);
         const mine = t.shopA.bought[name] || {};
-        return { level: shopLevel(t), week: t.shopA.week, items: TB.SHOP.filter(x => t.shopA.stock[x.key] !== undefined).map(x => ({ key: x.key, n: x.n, price: x.price, left: t.shopA.stock[x.key] || 0, per: x.per, mine: mine[x.key] || 0 })) };
+        return { level: shopLevel(t), week: t.shopA.week, leader: isLeader(t, name), bank: t.bank, items: TB.SHOP.filter(x => t.shopA.stock[x.key] !== undefined).map(x => ({ key: x.key, n: x.n, price: x.price, left: (t.shopA.stock[x.key] || 0) + (t.shopA.extra[x.key] || 0), extra: t.shopA.extra[x.key] || 0, per: x.per, mine: mine[x.key] || 0, unit: orderUnit(x), ordMax: orderMax(t, x) })) };
     }
     // Fizetés egy csapat-szolgáltatásért (withTeam-en belül hívd): első alkalom ingyenes, utána a kasszából vagy kristállyal.
     // keys: több tétel együtt (pl. név + rövidítés); előbb mindet ellenőrzi, csak utána von le.
@@ -875,7 +898,7 @@ function setup(ctx) {
         const d = await TeamModel.findById(id).lean(); if (!d) return null;
         const t = normalize(d);
         return { ...brief(t), bank: t.bank, bankLog: t.bankLog.slice().reverse(), free: t.free, rerolls: t.rerolls, officers: t.officers, board: t.board, created: t.t, week: t.week, quests: questView(t), allDone: t.allDone, stats: t.stats,
-            members: await memberRows(t), requests: t.requests, invites: t.invites, ...(await adminChat(id)), log: t.log.slice().reverse() };
+            members: (await memberRows(t)).map(m => ({ ...m, merit: meritOf(t, m.name).p, meritTotal: meritOf(t, m.name).total })), requests: t.requests, invites: t.invites, ...(await adminChat(id)), log: t.log.slice().reverse() };
     }
     async function adminChat(id, before) {
         const r = await history(id, before, HIST_PAGE_ADMIN);
@@ -896,6 +919,17 @@ function setup(ctx) {
             if (act === 'chat_del') { t.chat = t.chat.filter(m => m.id !== a.msg); ChatModel.updateOne({ _id: String(a.msg) }, { $set: { del: true } }).catch(() => { }); addLog(t, '🛡️ A stáb törölt egy üzenetet'); return { message: 'Üzenet törölve.' }; }
             if (act === 'bank_add') { const v = Math.floor(Number(a.amount) || 0); if (!v || Math.abs(v) > 1000000) return nosave({ error: 'Érvénytelen összeg.' }); addBank(t, v, `stáb (${admin})`, v > 0 ? 'Stáb jóváírás' : 'Stáb levonás'); return { message: `Csapatkassza: ${v > 0 ? '+' : ''}${ftx(v)}` }; }
             if (act === 'board_clear') { t.board = null; return { message: 'Hirdetőtábla törölve.' }; }
+            // v0.1.136: érdem jóváírása / levonása egy tagnak (a stábtól; nem számít a napi keretbe)
+            if (act === 'merit_add') {
+                const v = Math.floor(Number(a.amount) || 0), name = String(a.name || '');
+                if (!t.members.includes(name)) return nosave({ error: 'Nincs ilyen tag.' });
+                if (!v || Math.abs(v) > 100000) return nosave({ error: 'Érvénytelen érdem.' });
+                const m = t.merit[name] = t.merit[name] || { p: 0, total: 0, day: '', dn: 0 };
+                m.p = Math.max(0, m.p + v); if (v > 0) m.total += v;
+                addLog(t, `🛡️ A stáb ${v > 0 ? `+${v}` : v} érdemet ${v > 0 ? 'adott' : 'vont le'}: ${name}`);
+                Admin.logEvent('team_merit', name, { team: t.name, amount_merit: v, by: admin });
+                return { message: `${name}: ${v > 0 ? '+' : ''}${v} érdem (most ${m.p}).` };
+            }
             if (act === 'desc_clear') { t.desc = ''; return { message: 'Leírás törölve.' }; }
             if (act === 'rename') {
                 const name = String(a.name || '').trim(), tag = String(a.tag || '').trim().toUpperCase();
@@ -931,7 +965,7 @@ function setup(ctx) {
         return { slots: stashSlots(t), items: t.stash.map(x => { const c = takeCost(t, username, x); return { ...x, cost: c.cost, own: c.own }; }), name: t.name,
             merit: { p: m.p, total: m.total, rank: TB.rankOf(m.total), today: (t.merit[username] && t.merit[username].day === today()) ? t.merit[username].dn : 0, cap: TB.MERIT.DAY_CAP }, shop: shopView(t, username) };
     }
-    // v0.1.133: a felajánlásért érdem jár (a tárgy értékének 60%-a, napi felső határral); a héten a gyári boltból vett tárgyért nem
+    // v0.1.133: a felajánlásért érdem jár (v0.1.136-tól a tárgy értékének 80%-a, napi korlát nélkül); a héten a gyári boltból vett tárgyért nem
     // v0.1.134: a valueOf darabárat ad, ezért a halom értéke darabár × darabszám (eddig egy halom csak egy darabnak számított)
     const worth = (slot) => { try { return Math.max(0, Number(Market.valueOf(ctx.itemDatabase || {}, slot)) || 0) * Math.max(1, Math.floor(Number(slot && slot.count) || 1)); } catch (e) { return 0; } };
     async function stashPut(id, slot, username) {
@@ -974,11 +1008,14 @@ function setup(ctx) {
         const r = await withTeam(id, (t) => {
             if (!t) return nosave({ error: 'Nem vagy csapatban.' });
             shopFresh(t);
-            const left = t.shopA.stock[key] || 0, mine = (t.shopA.bought[username] || {})[key] || 0, m = meritOf(t, username);
-            if (t.shopA.stock[key] === undefined || left <= 0) return nosave({ error: 'Ebből a héten elfogyott a készlet.' });
-            if (mine >= def.per) return nosave({ error: `Ebből hetente ${def.per} darabot vehetsz.` });
+            const left = t.shopA.stock[key] || 0, extra = t.shopA.extra[key] || 0, mine = (t.shopA.bought[username] || {})[key] || 0, m = meritOf(t, username);
+            if (t.shopA.stock[key] === undefined || left + extra <= 0) return nosave({ error: 'Ebből a héten elfogyott a készlet.' });
+            // a heti alapkészletből fejenként korlátozott; az utánrendelt adagokra nincs fejenkénti korlát (v0.1.136)
+            const fromExtra = mine >= def.per || left <= 0;
+            if (fromExtra && extra <= 0) return nosave({ error: left > 0 ? `Ebből hetente ${def.per} darabot vehetsz.` : 'Ebből a héten elfogyott a készlet.' });
             if (m.p < def.price) return nosave({ error: `Ehhez ${def.price} érdem kell, neked ${m.p} van.` });
-            t.merit[username].p -= def.price; t.shopA.stock[key] = left - 1;
+            t.merit[username].p -= def.price; if (fromExtra) t.shopA.extra[key] = extra - 1; else t.shopA.stock[key] = left - 1;
+            if (fromExtra) return { ok: true };
             t.shopA.bought[username] = { ...(t.shopA.bought[username] || {}), [key]: mine + 1 };
             return { ok: true };
         });
@@ -1098,7 +1135,7 @@ function setup(ctx) {
         }
         return perksNow(raw); // null = épp töltődik → perksNow(null) = nincs bónusz
     }
-    return { perks, baseStation, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, stashSort, shopBuy, shopRefund, migrate133, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
+    return { perks, baseStation, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, stashSort, shopBuy, shopRefund, shopOrder, migrate133, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
 }
 
 module.exports = { setup, makeModel, makeChatModel, NAME_RE, TAG_RE };

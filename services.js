@@ -20,7 +20,10 @@ const S = {
     INTEL: 100, INTEL_MS: 24 * 3600000, INTEL_RADIUS: 2000,           // hírszerző: 10 000 Ft, 24 óráig él a tipp
     RADIO_AD: 50,                       // rádióhirdetés: 5 000 Ft
     INSURANCE: 200, INSURANCE_MS: 7 * 24 * 3600000,                    // biztosítás: 20 000 Ft / hét
-    LOTTO_TICKET: 10, LOTTO_MAX: 50, LOTTO_SHARE: 0.8,                 // lottó: 1 000 Ft / szelvény, hetente legfeljebb 50, a befizetés 80%-a a nyeremény
+    LOTTO_TICKET: 10, LOTTO_MAX: 50, LOTTO_SHARE: 0.8,                 // lottó: 1 000 Ft / szelvény, hetente legfeljebb 50, a befizetés 80%-a a nyeremény (régi, v0.1.136-ig)
+    // v0.1.136: számhúzásos lottó (4 a 20-ból) a LOTTO2_FROM héttől. 2 találat = a szelvény ára vissza, 3 = fix nyeremény,
+    // 4 = főnyeremény (a befizetés 40%-a + az előző hetekből átgördült összeg; ha senki nem talál, továbbmegy)
+    LOTTO2_FROM: '2026-12-07', LOTTO_PICK: 4, LOTTO_NUMS: 20, LOTTO_P2: 10, LOTTO_P3: 200, LOTTO_JP_SHARE: 0.4, LOTTO_SEED: 500,
     HIDEOUT_MAX: 3, HIDEOUT_SLOTS: 12, HIDEOUT_RANGE: 25,              // rejtekhely: legfeljebb 3, egyenként 12 hely, 25 m-ről nyitható
     TRAP_MAX: 4, TRAP_USES: 5, TRAP_RANGE: 25,                         // csapdák (v0.1.61): legfeljebb 4 kint, 5 fogásig bírja
     TRAPS: { snare: { item: 'rabbit_snare', readyMs: 2 * 3600000, chance: 0.6 }, fish: { item: 'fish_trap', readyMs: 3 * 3600000, chance: 0.65, water: 40 } }
@@ -34,7 +37,7 @@ function makeModels() {
     const Mixed = mongoose.Schema.Types.Mixed;
     const hide = new mongoose.Schema({ _id: String, owner: { type: String, index: true }, name: String, lat: Number, lng: Number, items: Mixed, t: Number });
     const trap = new mongoose.Schema({ _id: String, owner: { type: String, index: true }, kind: String, lat: Number, lng: Number, t: Number, uses: Number });
-    const lotto = new mongoose.Schema({ _id: String, tickets: Mixed, drawn: Boolean, winner: String, pot: Number, t: Number });
+    const lotto = new mongoose.Schema({ _id: String, tickets: Mixed, drawn: Boolean, winner: String, pot: Number, t: Number, nums: [Number], h2: Number, h3: Number, h4: Number, winners: [String], carry: Boolean, res: Mixed });
     return {
         HideoutModel: mongoose.models.SurvivalHideout || mongoose.model('SurvivalHideout', hide),
         LottoModel: mongoose.models.SurvivalLotto || mongoose.model('SurvivalLotto', lotto),
@@ -43,13 +46,30 @@ function makeModels() {
 }
 
 // a lottóhét azonosítója: vasárnap 20:00-tól (budapesti idő) a következő vasárnap 20:00-ig
+// v0.1.136: nyári időszámítással is pontos (márc. utolsó vasárnapja – okt. utolsó vasárnapja: UTC+2)
+function budaOffH(t) {
+    const y = new Date(t).getUTCFullYear();
+    const lastSun = (m) => { const d = new Date(Date.UTC(y, m + 1, 0, 1)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.getTime(); };
+    return t >= lastSun(2) && t < lastSun(9) ? 2 : 1;
+}
 function lottoWeek(t) {
-    const d = new Date(t + 3600000 + 4 * 3600000); // UTC+1, és 4 órával eltolva: a vasárnap 20:00 legyen a hét határa
+    const d = new Date(t + budaOffH(t) * 3600000 + 4 * 3600000); // budapesti idő, 4 órával eltolva: a vasárnap 20:00 legyen a hét határa
     const day = (d.getUTCDay() + 6) % 7;            // hétfő = 0
     const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day));
     return monday.toISOString().slice(0, 10);
 }
-function lottoDrawAt(week) { return Date.parse(week + 'T00:00:00Z') + 7 * 86400000 - 4 * 3600000 - 3600000; }
+function lottoDrawAt(week) { const base = Date.parse(week + 'T00:00:00Z') + 7 * 86400000 - 4 * 3600000; return base - budaOffH(base - 3600000) * 3600000; }
+const isLottoWeek = (id) => /^\d{4}-\d{2}-\d{2}$/.test(String(id));
+const isLotto2 = (week) => String(week) >= S.LOTTO2_FROM;
+// egy szelvény: 4 különböző egész szám 1..20 között, növekvő sorrendben (rossz szelvény → null)
+function lottoTicket(a) {
+    if (!Array.isArray(a) || a.length !== S.LOTTO_PICK) return null;
+    const n = a.map(x => Math.floor(Number(x)));
+    if (n.some(x => !Number.isFinite(x) || x < 1 || x > S.LOTTO_NUMS) || new Set(n).size !== S.LOTTO_PICK) return null;
+    return n.sort((x, y) => x - y);
+}
+function lottoQuick() { const a = []; while (a.length < S.LOTTO_PICK) { const x = 1 + crypto.randomInt(S.LOTTO_NUMS); if (!a.includes(x)) a.push(x); } return a.sort((x, y) => x - y); }
+const lottoCount = (v, v2) => Array.isArray(v) ? v.length : (v2 ? 0 : (Number(v) || 0)); // régi hét: darabszám, új hét: szelvények listája
 
 function setup(ctx) {
     const { io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, cellBuildings } = ctx;
@@ -115,41 +135,93 @@ function setup(ctx) {
     }
 
     // ---------- lottó ----------
+    async function lottoJackpot() { const j = await LottoModel.findById('jackpot').lean().catch(() => null); return j ? Math.floor(j.pot || 0) : S.LOTTO_SEED; }
     async function lottoState(username) {
         const wk = lottoWeek(now());
         const doc = await LottoModel.findById(wk).lean().catch(() => null);
         const tickets = (doc && doc.tickets) || {};
-        const total = Object.values(tickets).reduce((a, n) => a + n, 0);
+        const total = Object.values(tickets).reduce((a, n) => a + lottoCount(n, isLotto2(wk)), 0);
         const last = await LottoModel.find({ drawn: true }).lean().catch(() => []);
-        const prev = (last || []).sort((a, b) => (b.t || 0) - (a.t || 0))[0] || null;
-        return { week: wk, drawAt: lottoDrawAt(wk), mine: tickets[username] || 0, total, pot: Math.floor(total * S.LOTTO_TICKET * S.LOTTO_SHARE), price: S.LOTTO_TICKET, max: S.LOTTO_MAX,
-            last: prev ? { winner: prev.winner || null, pot: prev.pot || 0 } : null };
+        const prev = (last || []).filter(d => isLottoWeek(d._id)).sort((a, b) => (b.t || 0) - (a.t || 0))[0] || null;
+        const mine = tickets[username];
+        const st = { week: wk, drawAt: lottoDrawAt(wk), mine: lottoCount(mine, isLotto2(wk)), total, price: S.LOTTO_TICKET, max: S.LOTTO_MAX };
+        if (isLotto2(wk)) {
+            Object.assign(st, { v: 2, pick: S.LOTTO_PICK, nums: S.LOTTO_NUMS, p2: S.LOTTO_P2, p3: S.LOTTO_P3, tickets: Array.isArray(mine) ? mine : [],
+                pot: (await lottoJackpot()) + Math.floor(total * S.LOTTO_TICKET * S.LOTTO_JP_SHARE) });
+        } else st.pot = Math.floor(total * S.LOTTO_TICKET * S.LOTTO_SHARE);
+        if (prev) st.last = prev.nums ? { nums: prev.nums, h2: prev.h2 || 0, h3: prev.h3 || 0, h4: prev.h4 || 0, jackpot: prev.pot || 0, winners: prev.winners || [], carry: !!prev.carry,
+            mine: (prev.res && prev.res[username]) || null } : { winner: prev.winner || null, pot: prev.pot || 0 };
+        return st;
     }
+    const lottoPay = async (user, amt) => withPlayer(user, (p) => { p.bank = Math.floor(p.bank || 0) + amt; return {}; }).then(r => { if (r && activePlayers[user]) sendPlayerState(user, r.p); }).catch(() => { });
+    // v0.1.136: az átállás hetén a régi (darabszámos) szelvények árát visszaadjuk a bankszámlára, és törlődnek
+    async function lottoRefundOld() {
+        try {
+            const docs = (await LottoModel.find({ drawn: { $ne: true } }).lean()).filter(d => isLottoWeek(d._id) && isLotto2(d._id));
+            for (const doc of docs) for (const [u, v] of Object.entries(doc.tickets || {})) {
+                if (Array.isArray(v) || !(Number(v) > 0)) continue;
+                const amt = Math.floor(Number(v)) * S.LOTTO_TICKET;
+                await LottoModel.updateOne({ _id: doc._id }, { $unset: { ['tickets.' + u]: 1 } });
+                await lottoPay(u, amt);
+                if (ctx.log) { ctx.log('money', u, { kind: 'lotto_refund', amount: amt }); ctx.log('lotto_refund', u, { n: Math.floor(Number(v)), amount: amt, week: doc._id }); }
+                if (ctx.notify) ctx.notify(u, 'Új lottó', `Megújult a lottó, a ${Math.floor(Number(v))} szelvényed árát (${ftx(amt)}) visszakaptad a bankszámládra. Most már számokat tippelhetsz!`);
+            }
+        } catch (e) { console.error('Lottó visszatérítés hiba:', e.message); }
+    }
+    if (!process.env.SG_NO_TIMERS) setTimeout(lottoRefundOld, 15000);
     let drawing = false;
     async function lottoDraw() {
         if (drawing) return; drawing = true;
         try {
-            const docs = await LottoModel.find({ drawn: { $ne: true } }).lean();
+            const docs = (await LottoModel.find({ drawn: { $ne: true } }).lean()).filter(d => isLottoWeek(d._id)).sort((a, b) => (a._id < b._id ? -1 : 1));
             for (const doc of docs) {
                 if (lottoDrawAt(doc._id) > now()) continue;
                 const tickets = doc.tickets || {};
-                const total = Object.values(tickets).reduce((a, n) => a + n, 0);
+                const total = Object.values(tickets).reduce((a, n) => a + lottoCount(n, isLotto2(doc._id)), 0);
+                if (isLotto2(doc._id)) { await lottoDraw2(doc, tickets, total); continue; }
                 const pot = Math.floor(total * S.LOTTO_TICKET * S.LOTTO_SHARE);
                 let winner = null;
                 if (total > 0) {
                     let x = Math.floor(Math.random() * total);
-                    for (const [n, c] of Object.entries(tickets)) { if (x < c) { winner = n; break; } x -= c; }
+                    for (const [n, c] of Object.entries(tickets)) { const k = lottoCount(c); if (x < k) { winner = n; break; } x -= k; }
                 }
                 await LottoModel.updateOne({ _id: doc._id }, { $set: { drawn: true, winner, pot, t: now() } });
                 if (winner && pot > 0) {
                     // a nyeremény a bankszámlára megy (így biztonságban van)
-                    await withPlayer(winner, (p) => { p.bank = Math.floor(p.bank || 0) + pot; return {}; }).then(r => { if (r && activePlayers[winner]) sendPlayerState(winner, r.p); });
-                    if (ctx.notify) ctx.notify(winner, '🎉 Megnyerted a heti lottót!', `${ftx(pot)} került a bankszámládra.`);
+                    await lottoPay(winner, pot);
+                    if (ctx.notify) ctx.notify(winner, 'Megnyerted a heti lottót!', `${ftx(pot)} került a bankszámládra.`);
                     if (ctx.advert) ctx.advert('Zóna Lottó', `A heti lottó nyertese: ${winner}! Nyeremény: ${ftx(pot)}. Új hét, új szelvények!`, { toast: true }).catch(() => { });
                     if (ctx.log) ctx.log('lotto_win', winner, { pot, tickets: total });
                 }
             }
         } catch (e) { console.error('Lottó húzás hiba:', e.message); } finally { drawing = false; }
+    }
+    // v0.1.136: számhúzás. A fix nyeremények (2 és 3 találat) mindig járnak, a főnyeremény a telitalálatosok között oszlik el.
+    async function lottoDraw2(doc, tickets, total) {
+        const nums = lottoQuick();
+        const jackpot = (await lottoJackpot()) + Math.floor(total * S.LOTTO_TICKET * S.LOTTO_JP_SHARE);
+        const res = {}; let h2 = 0, h3 = 0, h4 = 0;
+        for (const [u, list] of Object.entries(tickets)) {
+            if (!Array.isArray(list)) continue;
+            const r = { h2: 0, h3: 0, h4: 0, won: 0 };
+            for (const t of list) { const k = (t || []).filter(x => nums.includes(x)).length; if (k === 2) r.h2++; else if (k === 3) r.h3++; else if (k >= 4) r.h4++; }
+            h2 += r.h2; h3 += r.h3; h4 += r.h4;
+            r.won = r.h2 * S.LOTTO_P2 + r.h3 * S.LOTTO_P3;
+            if (r.h2 || r.h3 || r.h4) res[u] = r;
+        }
+        const per = h4 ? Math.floor(jackpot / h4) : 0;
+        const winners = [];
+        for (const [u, r] of Object.entries(res)) if (r.h4) { r.won += r.h4 * per; winners.push(u); }
+        await LottoModel.updateOne({ _id: doc._id }, { $set: { drawn: true, nums, pot: jackpot, h2, h3, h4, winners, carry: !h4, res, t: now() } });
+        await LottoModel.updateOne({ _id: 'jackpot' }, { $set: { pot: h4 ? 0 : jackpot, drawn: true, t: 0 } }, { upsert: true });
+        if (ctx.log) ctx.log('lotto_draw', null, { week: doc._id, nums: nums.join(', '), tickets: total, players: Object.keys(tickets).length, h2, h3, h4, jackpot, winners: winners.length ? winners.join(', ') : 'nincs', carry: !h4 });
+        for (const [u, r] of Object.entries(res)) {
+            if (!r.won) continue;
+            await lottoPay(u, r.won);
+            if (ctx.notify) ctx.notify(u, r.h4 ? 'TELITALÁLAT a lottón!' : 'Nyertél a lottón!', `${r.h4 ? 'Főnyeremény! ' : ''}${ftx(r.won)} került a bankszámládra. Nyerőszámok: ${nums.join(', ')}.`);
+            if (ctx.log) ctx.log('lotto_win', u, { pot: r.won, h2: r.h2, h3: r.h3, h4: r.h4 });
+        }
+        if (ctx.advert && total > 0) ctx.advert('Zóna Lottó', `A heti nyerőszámok: ${nums.join(', ')}. ${h4 ? `TELITALÁLAT: ${winners.join(', ')} – ${ftx(jackpot)}!` : `Telitalálat nem volt, a főnyeremény (${ftx(jackpot)}) átmegy a jövő hétre!`} 3 találat: ${h3} db, 2 találat: ${h2} db.`, { toast: true }).catch(() => { });
     }
     if (!process.env.SG_NO_TIMERS) setInterval(lottoDraw, 10 * 60000);
 
@@ -320,8 +392,23 @@ function setup(ctx) {
             const at = await atBuilding(username, d.buildingId, isBank, 'bank'); if (at.error) return res(at);
             const wk = lottoWeek(now());
             const st = await lottoState(username);
-            const n = Math.max(1, Math.min(S.LOTTO_MAX - st.mine, Math.floor(num(d.count, 1))));
             if (st.mine >= S.LOTTO_MAX) return res({ error: `Egy héten legfeljebb ${S.LOTTO_MAX} szelvényt vehetsz.` });
+            if (st.v === 2) {
+                // v0.1.136: saját számok (d.picks: [[4 szám], ...]) vagy gépi tipp (d.quick: darab)
+                let list = [];
+                if (Array.isArray(d.picks)) { for (const t of d.picks.slice(0, S.LOTTO_MAX)) { const tk = lottoTicket(t); if (!tk) return res({ error: `Minden szelvényen ${S.LOTTO_PICK} különböző szám kell 1 és ${S.LOTTO_NUMS} között.` }); list.push(tk); } }
+                else { const q = Math.max(1, Math.floor(num(d.quick, 1))); for (let k = 0; k < q && k < S.LOTTO_MAX; k++) list.push(lottoQuick()); }
+                list = list.slice(0, S.LOTTO_MAX - st.mine);
+                if (!list.length) return res({ error: 'Nincs megjelölt szelvény.' });
+                const n = list.length; let paid = false;
+                await act((p) => { const e = pay(p, n * S.LOTTO_TICKET, 'lotto'); if (e) return { save: false, error: e }; paid = true;
+                    return { message: `${n} lottószelvény feladva (${ftx(n * S.LOTTO_TICKET)})${n === 1 ? `: ${list[0].join(', ')}` : ''}. Húzás vasárnap 20:00-kor, a nyeremény a bankszámládra megy.` }; });
+                if (paid) await LottoModel.updateOne({ _id: wk }, { $push: { ['tickets.' + username]: { $each: list } } }, { upsert: true });
+                if (paid && ctx.log) ctx.log('lotto_buy', username, { n, quick: !Array.isArray(d.picks), picks: list.slice(0, 5).map(t => t.join('-')), amount: n * S.LOTTO_TICKET, week: wk });
+                socket.emit('lotto_state', await lottoState(username));
+                return;
+            }
+            const n = Math.max(1, Math.min(S.LOTTO_MAX - st.mine, Math.floor(num(d.count, 1))));
             let paid = false;
             await act((p) => { const e = pay(p, n * S.LOTTO_TICKET, 'lotto'); if (e) return { save: false, error: e }; paid = true; return { message: `🎟 ${n} lottószelvény (${ftx(n * S.LOTTO_TICKET)}). Húzás vasárnap 20:00-kor, a nyeremény a bankszámládra megy.` }; });
             if (paid) await LottoModel.updateOne({ _id: wk }, { $inc: { ['tickets.' + username]: n } }, { upsert: true });
@@ -450,7 +537,7 @@ function setup(ctx) {
         })));
     }
 
-    return { attach, insuranceOnDeath, intelOnLoot, lottoDraw, lottoWeek, S, models: { HideoutModel, LottoModel, TrapModel } };
+    return { attach, insuranceOnDeath, intelOnLoot, lottoDraw, lottoRefundOld, lottoWeek, S, models: { HideoutModel, LottoModel, TrapModel } };
 }
 
-module.exports = { setup, makeModels, S, lottoWeek, lottoDrawAt };
+module.exports = { setup, makeModels, S, lottoWeek, lottoDrawAt, lottoTicket, budaOffH };
