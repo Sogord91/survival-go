@@ -189,7 +189,7 @@ function openShelterClaimFor(b) {
         <div class="sg-shc-title">${sh ? 'KÖLTÖZÉS IDE?' : 'LEGYEN EZ A MENEDÉKED?'}</div>
         <div class="sg-shc-perks">
             <div><span>📦</span><b>Raktár</b><small>${S.STASH_SLOTS[0]} hely, halál után is megmarad</small></div>
-            <div><span>🛏</span><b>Fekhely</b><small>${S.BED_REST_MULTIPLIER}× gyorsabb pihenés</small></div>
+            <div><span>🛏</span><b>Fekhely</b><small>gyorsabb pihenés és gyógyulás, kilépve is</small></div>
             <div><span>🔥</span><b>Tűzhely</b><small>főzés gyufa nélkül</small></div>
             <div><span>🧱</span><b>Falak</b><small>fa, majd fém védelem</small></div>
         </div>
@@ -420,7 +420,7 @@ function renderShelterModal() {
                 </div>
                 <div class="sg-shc-perks">
                     <div><span>📦</span><b>Raktár</b><small>${SurvivalShelter.STASH_SLOTS[0]} hely, halál után is megmarad</small></div>
-                    <div><span>🛏</span><b>Fekhely</b><small>${SurvivalShelter.BED_REST_MULTIPLIER}× gyorsabb pihenés</small></div>
+                    <div><span>🛏</span><b>Fekhely</b><small>gyorsabb pihenés és gyógyulás, kilépve is</small></div>
                     <div><span>🔥</span><b>Tűzhely</b><small>főzés gyufa nélkül</small></div>
                     <div><span>🧱</span><b>Falak</b><small>fa, majd fém védelem</small></div>
                 </div>

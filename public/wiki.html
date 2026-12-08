@@ -912,7 +912,7 @@ const GUIDES = [
     <h2>Raktár</h2>
     <p>A menedéktől legfeljebb ${S.RANGE_METERS} méterre állva rakhatsz be és vehetsz ki: koppints a tárgyra, vagy húzd át (telefonon tartsd rajta egy pillanatig az ujjad). Mérete ${S.STASH_SLOTS.join(' → ')} hely, ládákkal bővíthető.</p>
     <h2>Építmények</h2>
-    <p>Egyszerre egy építkezés fut, valódi időben: közben nyugodtan mehetsz tovább. A fekhely mellett ${S.BED_REST_MULTIPLIER}× gyorsabban pihensz, a tűzhelynél gyufa nélkül főzhetsz és forralhatsz.</p>
+    <p>Egyszerre egy építkezés fut, valódi időben: közben nyugodtan mehetsz tovább. A fekhely négy szinten fejleszthető (Fekhely, Matracos ágy, Vaságy, Plüssborítású franciaágy): mellette gyorsabban pihensz és gyógyulsz (szintenként ${(S.BED_HEAL || []).slice(1).join('×, ')}× gyorsabban, elég, ha nem éhezel és nem szomjazol). Ha a menedékednél lépsz ki, kilépve is gyógyulsz, mintha otthon aludnál. A tűzhelynél gyufa nélkül főzhetsz és forralhatsz.</p>
     <div class="tbl"><table><tr><th>Építmény</th><th>Alapanyag</th><th>Idő</th><th>Szerkezeti pont</th></tr>${rows}</table></div>
     <div class="paper"><b>Betörés (raid):</b> még nincs. A PvP frissítéssel jön, és csak szombaton és vasárnap 11:00–18:00 között lesz lehetséges. Ilyenkor a falak és a barikád szerkezeti pontját kell lebontani.</div>`; } },
   { slug: 'stab', title: 'Stáb és segítség', group: 'Közösség', render: () => `

@@ -9,7 +9,10 @@
     const MOVE_COOLDOWN_DAYS = 7;       // ennyi időnként lehet máshová költözni
     const CLAIM_ITEM = 'shelter_kit';   // az elfoglaláshoz (és költözéshez) elfogy egy Menedékalapító Csomag
     const STASH_SLOTS = [70, 95, 120];  // a raktár mérete szintenként (0 = alap)
-    const BED_REST_MULTIPLIER = 3;      // a fekhely mellett ennyiszer gyorsabban pihensz
+    const BED_REST_MULTIPLIER = 3;      // a fekhely mellett ennyiszer gyorsabban pihensz (1. szint; régi név)
+    // v0.1.139: négyszintű fekhely – szintenként a pihenés (fáradtság) és a gyógyulás (élet) szorzója a rendes ütemhez képest.
+    // A gyógyuláshoz elég, ha nem éhezel és nem szomjazol; a menedéknél kilépve is gyógyulsz (alvás otthon).
+    const BED_REST = [1, 3, 3, 4, 5], BED_HEAL = [0, 2, 3, 4, 6];
     const GENERATOR_REST_MULTIPLIER = 4.5; // fekhely + generátor (v0.1.34)
     const RAIN_EVERY_MS = 6 * 3600 * 1000, RAIN_MAX = 4, TRAP_DMG = 25;
     const RAID_WINDOW = { days: [6, 0], fromHour: 11, toHour: 18 }; // szombat, vasárnap 11–18 (a PvP-vel lép életbe)
@@ -45,7 +48,10 @@
             name: 'Fekhely', tab: 'stations', icon: '🛏',
             levels: [
                 { name: 'Nincs fekhely' },
-                { name: 'Fekhely', desc: `Mellette ${BED_REST_MULTIPLIER}× gyorsabban pihensz`, req: { wall_planks: 2, rag: 6 }, minutes: 20 }
+                { name: 'Fekhely', desc: `Mellette ${BED_REST[1]}× gyorsabban pihensz és ${BED_HEAL[1]}× gyorsabban gyógyulsz (kilépve is)`, req: { wall_planks: 2, rag: 6 }, minutes: 20 },
+                { name: 'Matracos ágy', desc: `${BED_REST[2]}× pihenés, ${BED_HEAL[2]}× gyógyulás`, req: { wall_planks: 2, rag: 8, coil_spring: 4, cotton_cord: 2 }, minutes: 45 },
+                { name: 'Vaságy', desc: `${BED_REST[3]}× pihenés, ${BED_HEAL[3]}× gyógyulás`, req: { pipe: 4, rusty_bolts: 6, iron_sheet: 1, rag: 6 }, minutes: 90 },
+                { name: 'Plüssborítású franciaágy', desc: `${BED_REST[4]}× pihenés, ${BED_HEAL[4]}× gyógyulás – a Zóna legkényelmesebb ágya`, req: { wall_planks: 4, coil_spring: 6, tanned_leather: 3, feather: 20, sewing_kit: 1 }, minutes: 180 }
             ]
         },
         // v0.1.34: a "bp" szinthez előbb el kell olvasni a tervrajzot
@@ -159,6 +165,9 @@
     }
 
     function level(shelter, key) { return (shelter && shelter.levels && shelter.levels[key]) || 0; }
+    function bedRest(shelter) { return BED_REST[Math.min(level(shelter, 'bed'), BED_REST.length - 1)]; }
+    function bedHeal(shelter) { return BED_HEAL[Math.min(level(shelter, 'bed'), BED_HEAL.length - 1)]; }
+    const bedHealAt = (lv) => BED_HEAL[Math.min(Math.max(0, lv | 0), BED_HEAL.length - 1)];
     // v0.1.57: pénzért vett bővítés (+10 hely lépésenként) – a pénznek hasznos elfolyása
     const SPACE_STEP = 10, SPACE_PRICES = [300, 600, 1000, 1500, 2000]; // egységben (1 = 100 Ft): 30 000 – 200 000 Ft
     // v0.1.60: beépített tárolók (Tárolóláda +10, Fémszekrény +20, Páncélszekrény +30; fajtánként legfeljebb 2)
@@ -196,7 +205,7 @@
         return RAID_WINDOW.days.includes(d.getDay()) && d.getHours() >= RAID_WINDOW.fromHour && d.getHours() < RAID_WINDOW.toHour;
     }
 
-    const api = { BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
+    const api = { BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
         maxLevel, settle, level, stashSlots, structureHp, buildBlocker, isRaidTime };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api; // szerver (Node.js)

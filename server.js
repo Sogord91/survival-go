@@ -189,6 +189,7 @@ const userSchema = new mongoose.Schema({
         magShots: { type: mongoose.Schema.Types.Mixed, default: {} },   // bővített tár számláló
         newyear: { type: Number, default: 0 },                          // szilveszteri csomag ebben az évben már megvolt (v0.1.35)
         lastSeen: { type: Number, default: null }, // utolsó online pillanat (az offline pihenéshez)
+        homeBed: { type: Number, default: 0 },     // v0.1.139: a fekhely szintje, ha legutóbb otthon (a menedéknél) volt – kilépve is gyógyul
         dead: { type: Boolean, default: false },   // halott karakter: csak az újrakezdés (respawn) engedélyezett
         equipmentDur: { type: mongoose.Schema.Types.Mixed, default: {} }, // a felvett tárgyak tartóssága: { slot: érték }
         walkMeters: { type: Number, default: 0 },  // gyaloglás a cipő legutóbbi kopása óta (méter)
@@ -668,6 +669,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         walkMeters: Math.max(0, num(p.walkMeters, 0)),
         wearVersion: WEAR_VERSION,
         lastSeen: (p.lastSeen === null || p.lastSeen === undefined) ? null : num(p.lastSeen, null),
+        homeBed: Math.max(0, Math.min(4, Math.floor(num(p.homeBed, 0)))),
         dead: !!p.dead,
         combat: p.combat && typeof p.combat === 'object' && p.combat.enemy ? p.combat : null,
         dangerUntil: activeDangerLocks(p.dangerUntil),
@@ -1858,6 +1860,9 @@ setInterval(() => {
 
             const { critical } = applySurvival(p, dt);
 
+            // v0.1.139: otthon van-e (a fekhelyes menedéknél) – kilépéskor ez dönti el, gyógyul-e offline
+            const bedLv = SurvivalShelter.level(p.shelter, 'bed');
+            p.homeBed = bedLv >= 1 && entry.lat !== null && homeDistance(entry, p.shelter) <= SurvivalShelter.RANGE_METERS ? bedLv : 0;
             // Online pihenés: ha a játékos legalább REST_IDLE_MINUTES óta egy helyben van
             if (now - entry.lastMovedAt >= config.REST_IDLE_MINUTES * 60 * 1000) {
                 // a menedék fekhelye mellett gyorsabban (v0.1.12)
@@ -1866,7 +1871,14 @@ setInterval(() => {
                     && homeDistance(entry, p.shelter) <= SurvivalShelter.RANGE_METERS;
                 const gen = onBed && SurvivalShelter.level(p.shelter, 'generator') >= 1;
                 const bag = !onBed && hasItem(p, 'sleeping_bag') ? 1.5 : 1; // hálózsák a szabadban (v0.1.35)
-                restFatigue(p, dt * (gen ? SurvivalShelter.GENERATOR_REST_MULTIPLIER : onBed ? SurvivalShelter.BED_REST_MULTIPLIER : bag));
+                const bedR = SurvivalShelter.bedRest(p.shelter);
+                restFatigue(p, dt * (gen ? Math.max(SurvivalShelter.GENERATOR_REST_MULTIPLIER, bedR * 1.5) : onBed ? bedR : bag));
+                // v0.1.139: a fekhely az életet is tölti (elég, ha nem éhezel / szomjazol; a rendes gyógyulás fölött)
+                if (onBed && !p.combat && !p.dead && p.hunger > 0 && p.thirst > 0) {
+                    const maxHp = playerStats(p).maxHp, natural = p.hunger > config.REGEN_ABOVE_PERCENT && p.thirst > config.REGEN_ABOVE_PERCENT ? 1 : 0;
+                    const extra = Math.max(0, SurvivalShelter.bedHeal(p.shelter) - natural);
+                    if (extra > 0) p.hp = clamp(p.hp + extra * (dt / 60000) * maxHp / config.REGEN_FULL_MINUTES, 0, maxHp);
+                }
             }
             // csapatbázis gyengélkedője (v0.1.71): a bázison gyorsabban gyógyulsz és pihensz (a többlet a rendes ütem felett)
             const tb = teamPerks(username).base;
@@ -2834,6 +2846,12 @@ io.on('connection', (socket) => {
             Admin.logEvent('comeback', username, { days: cb.days });
         }
         if (p.lastSeen !== null) restFatigue(p, now - p.lastSeen);
+        // v0.1.139: otthon, a fekhelyen kilépve gyógyultál (mintha aludtál volna)
+        if (p.lastSeen !== null && p.homeBed > 0 && !p.dead && !p.combat && p.hunger > 0 && p.thirst > 0) {
+            const maxHp = playerStats(p).maxHp, mins = Math.max(0, now - p.lastSeen) / 60000, before = p.hp;
+            p.hp = clamp(p.hp + SurvivalShelter.bedHealAt(p.homeBed) * mins * maxHp / config.REGEN_FULL_MINUTES, 0, maxHp);
+            if (p.hp - before >= 1) Admin.logEvent('bed_heal', username, { hp: Math.round(p.hp - before), minutes: Math.round(mins), lvl: p.homeBed });
+        }
         p.lastSeen = now;
     }).then(r => { if (r) sendPlayerState(username, r.p); if (r && comeback) setTimeout(() => io.to(socket.id).emit('comeback', comeback), 1500); })
       .catch(err => console.error("Hiba a játékos betöltésekor:", err));

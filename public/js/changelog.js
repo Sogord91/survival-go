@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.139', date: '2026-12-09', title: 'Az ágy gyógyít', items: [
+            'A menedék fekhelye mostantól az életedet is tölti, nem csak a fáradtságot: ha mellette pihensz, és nem éhezel, nem szomjazol, sokkal gyorsabban gyógyulsz.',
+            'Ha a menedékednél lépsz ki a játékból, kilépve is gyógyulsz, mintha otthon aludnál. A terepen kilépve minden marad a régiben.',
+            'A fekhely négy szinten fejleszthető: Fekhely, Matracos ágy, Vaságy, és végül a Plüssborítású franciaágy, a Zóna legkényelmesebb ágya. Minden szint gyorsabban pihentet és gyógyít.'
+        ] },
         { v: '0.1.138', date: '2026-12-09', title: 'Teljesen új harcablak', items: [
             'Teljesen új, teljes képernyős harcablak: az ellenfél nagyban, felpattanó sebzésszámokkal, festett fémkeretes fegyverkártyákkal. Minden fegyver máshogy szól és látszik (pisztoly, sorozat, sörétes, mesterlövész, penge, ütő, ököl), a kritikus találat lelassít és ráközelít, az ellenfél támadása rázkódással és piros villanással jár. Gyógyítás, dobás (molotov lángjai, vakítógránát), kitérés, menekülés és a harc vége is saját animációt kapott. Kevés életnél szívdobogás és lüktető piros szél figyelmeztet. A játékosok elleni harc is ezt az ablakot használja.'
         ] },
