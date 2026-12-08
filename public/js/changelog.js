@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.140', date: '2026-12-09', title: 'Javítás a raktárból', items: [
+            'Javítás a menedékben: a raktárban lévő szerszám és anyag (varrókészlet, rongy, ragasztószalag, gépolaj…) is számít, nem kell előbb kipakolni.'
+        ] },
         { v: '0.1.139', date: '2026-12-09', title: 'Az ágy gyógyít', items: [
             'A menedék fekhelye mostantól az életedet is tölti, nem csak a fáradtságot: ha mellette pihensz, és nem éhezel, nem szomjazol, sokkal gyorsabban gyógyulsz.',
             'Ha a menedékednél lépsz ki a játékból, kilépve is gyógyulsz, mintha otthon aludnál. A terepen kilépve minden marad a régiben.',

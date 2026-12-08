@@ -3271,7 +3271,11 @@ io.on('connection', (socket) => {
             const itemName = (k) => (itemDatabase[k] ? itemDatabase[k].name : k);
             let toolKeys, materials, fraction;
             // Szerelőkészlet (v0.1.48): bármit, nagyot – de csak ha a szokásos szerszám vagy anyag hiányzik, hogy ne fogyjon feleslegesen
-            const has = (k, n) => countItem(p, k) >= (n || 1);
+            // v0.1.139: a saját menedékedben a raktár holmija is számít (szerszám, rongy, ragasztószalag…), mint a barkácsolásnál
+            const home = !!(p.shelter && Array.isArray(p.shelter.stash) && atShelter(activePlayers[username], p.shelter).ok);
+            const cnt = (k) => countItem(p, k) + (home ? stashCount(p.shelter, k) : 0);
+            const takeN = (k, n) => { const a = Math.min(countItem(p, k), n); if (a > 0) removeItem(p, k, a); if (n - a > 0 && home) takeFromStash(p.shelter, k, n - a); };
+            const has = (k, n) => cnt(k) >= (n || 1);
             const normalOk = isGear ? has('sewing_kit') && has('rag')
                 : isFirearm ? has('gun_cleaning_kit') || (has('machine_oil') && has('rag'))
                 : ['claw_hammer', 'pliers', 'multitool', 'toolbox'].some(k => has(k)) && has('duct_tape');
@@ -3284,7 +3288,7 @@ io.on('connection', (socket) => {
                 else { toolKeys = ['claw_hammer', 'pliers', 'multitool', 'toolbox']; materials = { duct_tape: 1 }; fraction = config.REPAIR_OTHER_FRACTION; }
                 const missing = [];
                 for (const [mat, qty] of Object.entries(materials)) {
-                    const lack = Math.max(0, qty - countItem(p, mat));
+                    const lack = Math.max(0, qty - cnt(mat));
                     if (lack) { workshopFee += 2 * lack * MarketValue(itemDatabase, { key: mat }); materials[mat] = qty - lack; missing.push(itemName(mat)); }
                 }
                 if (!toolKeys.some(k => has(k))) { workshopTool = true; toolKeys = []; missing.push(`${itemName(isGear ? 'sewing_kit' : isFirearm ? 'gun_cleaning_kit' : 'claw_hammer')} (kölcsön)`); }
@@ -3296,9 +3300,9 @@ io.on('connection', (socket) => {
                 workshopNote = ` A műhelyes pótolta: ${missing.join(', ')}. Fizettél: ${ftx(workshopFee)}.`;
             }
             else if (isGear) { toolKeys = ['sewing_kit']; materials = { rag: 1 }; fraction = config.REPAIR_GEAR_FRACTION; }
-            else if (isFirearm && countItem(p, 'gun_cleaning_kit') === 0) {
+            else if (isFirearm && cnt('gun_cleaning_kit') === 0) {
                 // Pucolókészlet nélkül: gépolaj + rongy gyorsjavítás (kisebb hatás, nem kell szerszám)
-                if (countItem(p, 'machine_oil') < 1 || countItem(p, 'rag') < 1) {
+                if (cnt('machine_oil') < 1 || cnt('rag') < 1) {
                     return { save: false, error: `A javításhoz kell: ${itemName('gun_cleaning_kit')}, vagy 1 ${itemName('machine_oil')} + 1 ${itemName('rag')}.` };
                 }
                 toolKeys = []; materials = { machine_oil: 1, rag: 1 }; fraction = config.MACHINE_OIL_REPAIR_FRACTION;
@@ -3306,23 +3310,28 @@ io.on('connection', (socket) => {
             else if (isFirearm) { toolKeys = ['gun_cleaning_kit']; materials = {}; fraction = config.REPAIR_FIREARM_FRACTION; }
             else { toolKeys = ['claw_hammer', 'pliers', 'multitool', 'toolbox']; materials = { duct_tape: 1 }; fraction = config.REPAIR_OTHER_FRACTION; }
 
-            const tools = p.inventory.filter(s => toolKeys.includes(s.key) && s.count > 0)
+            const stashArr = home ? p.shelter.stash : [];
+            const tools = p.inventory.filter(s => toolKeys.includes(s.key) && s.count > 0).map(s => ({ s, from: 'inv' }))
+                .concat(stashArr.filter(s => s && toolKeys.includes(s.key) && s.count > 0).map(s => ({ s, from: 'stash' })))
+                .map(t => Object.assign(t.s, { __from: t.from }))
                 .sort((a, b) => ((a.key === 'toolbox') - (b.key === 'toolbox')) || ((a.dur ?? Infinity) - (b.dur ?? Infinity)));
             if (toolKeys.length > 0 && tools.length === 0) return { save: false, error: `A javításhoz kell: ${toolKeys.map(itemName).join(' vagy ')}.` };
             for (const [mat, qty] of Object.entries(materials)) {
-                if (countItem(p, mat) < qty) return { save: false, error: `A javításhoz kell: ${qty}× ${itemName(mat)}.` };
+                if (cnt(mat) < qty) return { save: false, error: `A javításhoz kell: ${qty}× ${itemName(mat)}.` };
             }
 
-            for (const [mat, qty] of Object.entries(materials)) if (qty > 0) removeItem(p, mat, qty);
+            for (const [mat, qty] of Object.entries(materials)) if (qty > 0) takeN(mat, qty);
             const after = Math.min(max, current + Math.ceil(max * fraction * (inWorkshop ? 2 : 1) * (1 + (skillFx(p).repairPct || 0)))); // Szerelő
             setDur(after);
             let message = `🔧 Megjavítottad: ${item.name} (${after}/${max}).${inWorkshop ? ' A műhelyben alaposabban ment.' : ''}${workshopNote}`;
             questEvent(p, username, 'repair', null, qFlags());
             const tool = tools[0];
+            tools.forEach(t => { delete t.__from; });
+            const toolFromStash = tool && stashArr.includes(tool);
             if (tool && tool.dur !== undefined) {
                 tool.dur -= 1;
                 if (tool.dur <= 0) {
-                    p.inventory = p.inventory.filter(s => s !== tool);
+                    if (toolFromStash) p.shelter.stash = p.shelter.stash.filter(s => s !== tool); else p.inventory = p.inventory.filter(s => s !== tool);
                     message += ` Eltört: ${itemName(tool.key)}.`;
                 }
             }
