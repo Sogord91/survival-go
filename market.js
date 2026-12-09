@@ -4,6 +4,38 @@
 const { ftx, breakdown } = require('./public/js/money.js');
 const SurvivalStats = require('./public/js/stats.js');
 const Crates = require('./public/js/crates.js'); // Zóna ládák (v0.1.59)
+const mongoose = require('mongoose');
+
+// ===================== ZSIBÁRUS (v0.1.144): bizományos kereskedés játékosok között, országos pult =====================
+// A tárgy a kitételkor Kálmánhoz kerül; bármelyik Zsibárusnál (ahol kereskedő van) megvehető; a pénz az eladó bankszámlájára megy.
+const Z = {
+    DAYS: 3,                       // egy ajánlat ennyi napig él
+    FEE: [0.05, 0.045, 0.04, 0.03], // jutalék a hírnév szerint
+    SLOTS: [3, 5, 8, 12],          // egyszerre ennyi ajánlat
+    LEVELS: [0, 5, 20, 50],        // ennyi eladás után lép szintet
+    NAMES: ['Idegen', 'Ismerős', 'Megbízható', 'Törzsvendég'],
+    CAP: 5,                        // ár legfeljebb a kereskedői érték ötszöröse
+    LIST_MAX: 300                  // ennyi ajánlatot küld a pultról
+};
+const listingSchema = new mongoose.Schema({
+    seller: { type: String, index: true }, item: mongoose.Schema.Types.Mixed, key: { type: String, index: true }, count: Number,
+    price: Number, fee: Number, at: Number, until: { type: Number, index: true }, status: { type: String, default: 'open', index: true },
+    buyer: String, soldAt: Number
+}, { versionKey: false });
+const ListingModel = mongoose.models.SurvivalListing || mongoose.model('SurvivalListing', listingSchema);
+// a hét vásárnapja: hetente egy véletlen (de mindenkinek ugyanaz) nap, amikor fél a jutalék
+function bpParts(t) {
+    const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' });
+    const o = {}; f.formatToParts(new Date(t)).forEach(x => { o[x.type] = x.value; });
+    return { day: `${o.year}-${o.month}-${o.day}`, wd: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(o.weekday) };
+}
+function fairDayOfWeek(t) {
+    const { day, wd } = bpParts(t);
+    const monday = new Date(Date.parse(day + 'T12:00:00Z') - wd * 86400000).toISOString().slice(0, 10);
+    let h = 2166136261; for (const c of 'zsibarus-' + monday) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    return (h >>> 0) % 7; // 0 = hétfő
+}
+const isFairDay = (t) => bpParts(t).wd === fairDayOfWeek(t);
 
 const M = {
     SAFE_MAX: 20,               // bankszéf: legfeljebb ennyi rekesz
@@ -314,6 +346,38 @@ function setup(ctx) {
         return { ok: true };
     }
 
+
+    // ===================== ZSIBÁRUS (v0.1.144) =====================
+    const zLevel = (sold) => { let i = 0; Z.LEVELS.forEach((n, k) => { if (sold >= n) i = k; }); return i; };
+    const zFee = (lv, t) => Z.FEE[lv] * (isFairDay(t) ? 0.5 : 1);
+    const zSellable = (s) => {
+        const it = itemDatabase[s.key];
+        if (!it || it.type === 'quest' || String(s.key).slice(0, 3) === 'dr_') return 0; // küldetéstárgy és deres (prémium kinézet) nem
+        return valueOf(itemDatabase, s);
+    };
+    const zPub = (l, me) => { const it = itemDatabase[l.key] || {}; return { id: String(l._id), key: l.key, count: l.count, price: l.price, seller: l.seller, mine: l.seller === me, until: l.until, at: l.at,
+        name: it.name || l.key, dur: l.item && l.item.dur, maxDur: it.maxDur || 0, kg: (l.item && l.item.kg) || 0, status: l.status }; };
+    async function zView(username, p, b, extra) {
+        const now = Date.now();
+        const [open, mine, sold] = await Promise.all([
+            ListingModel.find({ status: 'open', until: { $gt: now } }).sort({ at: -1 }).limit(Z.LIST_MAX).lean(),
+            ListingModel.find({ seller: username, status: 'open' }).sort({ at: -1 }).lean(),
+            ListingModel.countDocuments({ seller: username, status: 'sold' })
+        ]);
+        const lv = zLevel(sold);
+        const inv = (p.inventory || []).map((s, i) => { const it = itemDatabase[s.key] || {}; const v = zSellable(s); return { idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, name: it.name || s.key, value: v, cap: v * Z.CAP }; });
+        return { buildingId: b.id, open: open.filter(l => l.seller !== username).map(l => zPub(l, username)), mine: mine.map(l => ({ ...zPub(l, username), expired: l.until <= now })),
+            inv, sold, level: lv, levelName: Z.NAMES[lv], next: Z.LEVELS[lv + 1] || null, slots: Z.SLOTS[lv], fee: zFee(lv, now), baseFee: Z.FEE[lv], fair: isFairDay(now),
+            cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0), days: Z.DAYS, cap: Z.CAP, ...(extra || {}) };
+    }
+    let fairAnnounced = '';
+    function fairTick() {
+        const t = Date.now(), { day } = bpParts(t), h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', hour: '2-digit', hour12: false }).format(t));
+        if (!isFairDay(t) || fairAnnounced === day || h < 8) return;
+        fairAnnounced = day;
+        if (ctx.announceAs) ctx.announceAs('Zsibárus Kálmán', 'Ma vásárnap van! Egész nap fele annyi a jutalékom. Hozzátok, amit eladnátok, és nézzétek meg a pultot!');
+    }
+    if (!process.env.SG_NO_TIMERS) setInterval(fairTick, 5 * 60000);
     function attach(socket, username) {
         const res = (ev, r) => socket.emit(ev, r);
         const guard = (fn) => (d) => { Promise.resolve(fn(d || {})).catch(err => { console.error('market hiba:', err); }); };
@@ -645,6 +709,95 @@ function setup(ctx) {
             res('trader_view', { ...r.result.view, message: r.result.message });
         }));
 
+
+        // --- ZSIBÁRUS (v0.1.144) ---
+        const zErr = (m) => res('zsib_view', { error: m });
+        const zFresh = async (n, extra) => { const r = await withPlayer(username, (p) => ({ save: false })); if (r) res('zsib_view', await zView(username, r.p, n.b, extra)); };
+        socket.on('zsib_open', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            await zFresh(n, isFairDay(Date.now()) ? { message: 'Kálmán: „Ma vásárnap van, fele annyi a jutalékom!”' } : undefined);
+        }));
+        socket.on('zsib_list', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            const now = Date.now();
+            const [cnt, sold] = await Promise.all([ListingModel.countDocuments({ seller: username, status: 'open' }), ListingModel.countDocuments({ seller: username, status: 'sold' })]);
+            const lv = zLevel(sold);
+            if (cnt >= Z.SLOTS[lv]) return zErr(`Most legfeljebb ${Z.SLOTS[lv]} ajánlatod lehet egyszerre Kálmánnál. Várd meg, amíg elkel valami, vagy vegyél vissza egyet.`);
+            let moved = null, price = 0;
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                const i = Number(d.idx), s = p.inventory[i];
+                if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                const count = Math.max(1, Math.min(s.count, Math.floor(num(d.count, 1))));
+                const v = zSellable({ ...s, count: 1 });
+                if (!v) return { save: false, error: 'Ezt Kálmán nem vállalja bizományba.' };
+                price = Math.floor(num(d.price, 0));
+                if (price < 1) return { save: false, error: 'Adj meg egy árat (legalább 100 Ft).' };
+                if (price > v * count * Z.CAP) return { save: false, error: `Ennyiért senki nem venné meg. Legfeljebb ${ftx(v * count * Z.CAP)} lehet az ára.` };
+                const part = { ...s, count }; s.count -= count; if (s.count <= 0) p.inventory.splice(i, 1);
+                moved = part; return {};
+            });
+            if (!r || r.result.error) return zErr(r ? r.result.error : 'Hiba.');
+            try {
+                await ListingModel.create({ seller: username, item: moved, key: moved.key, count: moved.count, price, fee: Z.FEE[lv], at: now, until: now + Z.DAYS * 86400000, status: 'open' });
+            } catch (e) {
+                const back = await withPlayer(username, (p) => { insertSlot(p, moved); return {}; });
+                if (back) sendPlayerState(username, back.p);
+                return zErr('Most nem sikerült kitenni. Próbáld újra!');
+            }
+            if (ctx.log) ctx.log('zsib_list', username, { key: moved.key, count: moved.count, price });
+            sendPlayerState(username, r.p);
+            await zFresh(n, { message: `Kálmán kitette a pultra: ${(itemDatabase[moved.key] || {}).name || moved.key}${moved.count > 1 ? ` ×${moved.count}` : ''}, ${ftx(price)}. ${Z.DAYS} napig várja a vevőt.`, listed: true });
+        }));
+        socket.on('zsib_buy', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            const now = Date.now();
+            let l;
+            try { l = await ListingModel.findOneAndUpdate({ _id: String(d.id || ''), status: 'open', until: { $gt: now }, seller: { $ne: username } }, { $set: { status: 'pending', buyer: username } }, { new: true }).lean(); } catch (e) { l = null; }
+            if (!l) return zErr('Ezt már valaki megvette, vagy lejárt.');
+            const reopen = () => ListingModel.updateOne({ _id: l._id, status: 'pending' }, { $set: { status: 'open' }, $unset: { buyer: 1 } }).catch(() => { });
+            const fee = Math.ceil(l.price * zFee(zLevel(await ListingModel.countDocuments({ seller: l.seller, status: 'sold' })), now));
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                const cash = Math.floor(p.money || 0), bank = Math.floor(p.bank || 0);
+                if (cash + bank < l.price) return { save: false, error: `Nincs elég pénzed (kell: ${ftx(l.price)}, nálad és a bankban összesen: ${ftx(cash + bank)}).` };
+                if (!canAddItem(p, l.item.key, l.item.count, l.item.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban (vagy túl nehéz lenne).' };
+                const fromCash = Math.min(cash, l.price);
+                p.money = cash - fromCash; p.bank = bank - (l.price - fromCash);
+                insertSlot(p, l.item);
+                return {};
+            });
+            if (!r || r.result.error) { await reopen(); return zErr(r ? r.result.error : 'Hiba.'); }
+            await ListingModel.updateOne({ _id: l._id }, { $set: { status: 'sold', soldAt: now, fee } });
+            const net = l.price - fee;
+            await withPlayer(l.seller, (p) => { p.bank = Math.floor(p.bank || 0) + net; return {}; }).then(x => x && sendPlayerState(l.seller, x.p)).catch(() => { });
+            const nm = (itemDatabase[l.key] || {}).name || l.key, what = `${nm}${l.count > 1 ? ` ×${l.count}` : ''}`;
+            const msg = `Kálmán eladta: ${what}, ${ftx(l.price)}-ért ${username} vette meg. Jutalék után ${ftx(net)} került a bankszámládra.`;
+            if (ctx.queueNotice) ctx.queueNotice(l.seller, msg);
+            if (ctx.notify) ctx.notify(l.seller, 'Zsibárus: elkelt!', msg);
+            flow(username, 'zsib_buy', -l.price); flow(l.seller, 'zsib_sell', net);
+            if (ctx.log) ctx.log('zsib_sold', l.seller, { key: l.key, count: l.count, price: l.price, fee, buyer: username });
+            sendPlayerState(username, r.p);
+            await zFresh(n, { message: `Megvetted: ${what} (${ftx(l.price)}).` });
+        }));
+        socket.on('zsib_back', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            let l;
+            try { l = await ListingModel.findOneAndUpdate({ _id: String(d.id || ''), seller: username, status: 'open' }, { $set: { status: 'returning' } }, { new: true }).lean(); } catch (e) { l = null; }
+            if (!l) return zErr('Ez az ajánlat már nincs a pulton.');
+            const r = await withPlayer(username, (p) => {
+                if (!canAddItem(p, l.item.key, l.item.count, l.item.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban. Csinálj helyet, és próbáld újra!' };
+                insertSlot(p, l.item); return {};
+            });
+            if (!r || r.result.error) { await ListingModel.updateOne({ _id: l._id }, { $set: { status: 'open' } }); return zErr(r ? r.result.error : 'Hiba.'); }
+            await ListingModel.updateOne({ _id: l._id }, { $set: { status: 'returned' } });
+            sendPlayerState(username, r.p);
+            await zFresh(n, { message: `Visszavetted: ${(itemDatabase[l.key] || {}).name || l.key}${l.count > 1 ? ` ×${l.count}` : ''}.` });
+        }));
+        // a vásárnapot belépéskor is jelezzük
+        if (isFairDay(Date.now())) setTimeout(() => socket.emit('server_notice', { text: 'Ma vásárnap van Zsibárus Kálmánnál: egész nap fél jutalék! (a kereskedőknél)' }), 6000);
         // --- CSERE ---
         socket.on('trade_request', guard(async (d) => {
             const to = String(d.to || '');
@@ -719,7 +872,7 @@ function setup(ctx) {
         });
     }
 
-    return { attach, serviceZoneAt, valueOf: (s) => valueOf(itemDatabase, s), M, _trades: trades };
+    return { attach, serviceZoneAt, valueOf: (s) => valueOf(itemDatabase, s), M, _trades: trades, isFairDay, ListingModel };
 }
 
-module.exports = { setup, valueOf, baseValue, isTreasure, M, SHOP, shopPrice, FIXED };
+module.exports = { setup, valueOf, baseValue, isTreasure, M, SHOP, shopPrice, FIXED, Z, isFairDay, fairDayOfWeek };

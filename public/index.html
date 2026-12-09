@@ -74,6 +74,32 @@
         .inv-tile:not(.selected):has(> img.tr-t3), .eq-tile:has(> img.tr-t3), .cr-res:has(> img.tr-t3) { border-color: #4a8fd6; box-shadow: inset 0 0 0 2px rgba(74,143,214,.85), inset 0 0 16px rgba(74,143,214,.55); }
         .inv-tile:not(.selected):has(> img.tr-t4), .eq-tile:has(> img.tr-t4), .cr-res:has(> img.tr-t4) { border-color: #a46ee0; box-shadow: inset 0 0 0 2px rgba(164,110,224,.85), inset 0 0 16px rgba(164,110,224,.55); }
         .inv-tile:not(.selected):has(> img.tr-t5), .eq-tile:has(> img.tr-t5), .cr-res:has(> img.tr-t5) { border-color: #e9c45a; box-shadow: inset 0 0 0 2px rgba(233,196,90,.85), inset 0 0 16px rgba(233,196,90,.55); }
+        /* v0.1.144: Zsibárus – bizományos pult */
+        .tr-win.zs .tr-stats { display: none; }
+        .zs-top { display: flex; gap: 8px; align-items: center; padding: 5px 8px; margin-bottom: 6px; background: rgba(0,0,0,.28); border: 1px solid rgba(201,169,106,.3); border-radius: 8px; }
+        .zs-top img { width: 26px; height: 26px; object-fit: contain; }
+        .zs-top b { color: #f0d68a; } .zs-top small { display: block; font-size: 11.5px; color: #c8bfa6; line-height: 1.4; }
+        .zs-fair { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #c9a24a; color: #1a1608; font-weight: 800; font-size: 10.5px; letter-spacing: .04em; }
+        .zs-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+        .zs-tabs button { flex: 1; padding: 7px 4px; border: 1px solid rgba(201,169,106,.3); background: rgba(0,0,0,.3); color: #bdb8a8; font: 700 12px var(--sg-font); border-radius: 6px; }
+        .zs-tabs button.on { background: #59652f; color: #f2ecd6; border-color: #8fa04a; }
+        .zs-q { width: 100%; padding: 8px 10px; margin-bottom: 8px; background: rgba(0,0,0,.45); border: 1px solid rgba(201,169,106,.35); color: #eee; font: 600 15px var(--sg-font); border-radius: 6px; }
+        .zs-list { display: flex; flex-direction: column; gap: 6px; }
+        .zs-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.06); border-radius: 8px; }
+        .zs-mid { flex: 1; min-width: 0; } .zs-mid b { display: block; font-size: 13px; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .zs-mid small { font-size: 11px; color: #a8a390; }
+        .zs-buy { flex: none; padding: 8px 10px; border-radius: 6px; background: #b07a12; color: #fff; font: 800 12px var(--sg-font); border: 0; white-space: nowrap; }
+        .zs-buy.ghost { background: transparent; border: 1px solid rgba(201,169,106,.5); color: #f0d68a; }
+        .zs-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 4px; scrollbar-width: none; }
+        .zs-cats button { flex: none; padding: 6px 10px; border-radius: 16px; border: 1px solid rgba(201,169,106,.3); background: rgba(0,0,0,.3); color: #bdb8a8; font: 700 12px var(--sg-font); }
+        .zs-cats button.on { background: #59652f; color: #f2ecd6; border-color: #8fa04a; }
+        .zs-cats i { font-style: normal; margin-left: 5px; opacity: .7; font-family: var(--sg-mono); }
+        .zs-grp { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; text-align: left; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.06); border-radius: 8px; color: inherit; }
+        .zs-grp.open { border-color: rgba(240,214,138,.5); background: rgba(89,101,47,.28); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+        .zs-from { flex: none; text-align: right; font: 800 13px var(--sg-font); color: #f0d68a; white-space: nowrap; } .zs-from small { display: block; font-size: 10px; font-weight: 600; color: #a8a390; }
+        .zs-car { flex: none; color: #a8a390; font-size: 12px; width: 12px; }
+        .zs-offers { margin-top: -6px; padding: 4px 6px 6px; border: 1px solid rgba(240,214,138,.5); border-top: 0; border-radius: 0 0 8px 8px; background: rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 4px; }
+        .zs-off { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.05); } .zs-off:last-child { border-bottom: 0; }
+        .zs-form { display: flex; gap: 10px; margin: 8px 0 4px; } .zs-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #c8bfa6; } .zs-price { width: 120px; }
         .inv-tile.empty, .eq-tile.empty { background: rgba(2, 20, 12, 0.35); border-style: dashed; border-color: rgba(16, 185, 129, 0.2); }
         .eq-tile.empty .tile-emoji { opacity: 0.25; filter: grayscale(1); }
         /* v0.1.105: kiegészítők (6 hely) a figura mellett */
@@ -970,7 +996,7 @@
         .tr-stat small { display: block; font: 800 9px var(--sg-font); letter-spacing: .12em; color: var(--sg-muted); }
         .tr-stat b { display: block; font: 800 14px var(--sg-font); color: #f0d77a; white-space: nowrap; } .tr-stat b i { font-style: normal; color: var(--sg-muted); font-size: 11px; }
         .tr-stat .sg-line { margin-top: 3px; }
-        .tr-tabs { grid-template-columns: 1fr 1fr !important; margin: 0 -8px 6px !important; }
+        .tr-tabs { grid-template-columns: 1fr 1fr 1fr !important; margin: 0 -8px 6px !important; }
         .tr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 2px; }
         .tr-sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 6px; font: 800 12px var(--sg-font); letter-spacing: .14em; color: var(--sg-thread); }
         .tr-sec small { display: block; font: 600 10.5px var(--sg-font); letter-spacing: .02em; color: var(--sg-muted); text-transform: none; }

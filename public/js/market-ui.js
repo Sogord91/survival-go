@@ -166,7 +166,7 @@
         return { total, pcs, lines: Object.keys(trSel).length };
     }
     function renderTrader() {
-        const d = view.data, buy = traderTab === 'buy';
+        const d = view.data, buy = traderTab === 'buy', zs = traderTab === 'zsib';
         const usedPct = d.daily ? Math.max(0, Math.min(100, Math.round((d.daily - d.left) / d.daily * 100))) : 0;
         const headHtml = `<div class="tr-head">
                 <div class="tr-portrait"><img src="/images/ui/trader.webp" onerror="this.onerror=null;this.src='/images/icons/shop.webp';this.classList.add('ic')" alt=""></div>
@@ -175,9 +175,10 @@
             <div class="tr-stats">
                 <div class="tr-stat"><img src="/images/icons/coins.webp" alt=""><div><small>NÁLAD</small><b>${ft(d.cash)}</b></div></div>
                 <div class="tr-stat grow"><div><small>KERETED ENNÉL A KERESKEDŐNÉL</small><b>${ft(d.left)} <i>/ ${ft(d.daily)}</i></b><div class="sg-line"><i style="width:${100 - usedPct}%;--c:#c9a94a"></i></div><small style="display:block;margin-top:3px;letter-spacing:0;text-transform:none">${d.resetAt ? `újratöltődik ${new Date(d.resetAt).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}-kor · ` : '6 óránként újratöltődik · '}ma még összesen ${ft(d.dayLeft != null ? d.dayLeft : d.left)}</small></div></div></div>
-            <div class="sg-hub-tabs tr-tabs"><button class="${buy ? '' : 'on'}" onclick="mkTraderTab('sell')"><img src="/images/icons/price-tag.webp" alt=""><span>Eladás</span></button><button class="${buy ? 'on' : ''}" onclick="mkTraderTab('buy')"><img src="/images/icons/shopping-cart.webp" alt=""><span>Vásárlás</span></button></div>`;
+            <div class="sg-hub-tabs tr-tabs"><button class="${buy || zs ? '' : 'on'}" onclick="mkTraderTab('sell')"><img src="/images/icons/price-tag.webp" alt=""><span>Eladás</span></button><button class="${buy ? 'on' : ''}" onclick="mkTraderTab('buy')"><img src="/images/icons/shopping-cart.webp" alt=""><span>Vásárlás</span></button><button class="${zs ? 'on' : ''}" onclick="mkTraderTab('zsib')"><img src="/images/icons/shaking-hands.webp" alt=""><span>Zsibárus${zv && zv.fair ? ' · VÁSÁRNAP' : ''}</span></button></div>`;
         let body = '', foot = '';
-        if (!buy) {
+        if (zs) { const z = zsibHtml(); body = z.body; foot = z.foot; }
+        else if (!buy) {
             const items = d.items;
             if (items === null) body = '<div class="mk-empty">Betöltés…</div>';
             else if (!items.length) body = '<div class="mk-empty">Nincs nálad semmi, amit eladhatnál.</div>';
@@ -215,9 +216,93 @@
             }
         }
         const m = modal(); m.classList.add('tr-mode');
-        show(`<div class="tr-win">${headHtml}<div class="tr-body">${body}</div>${foot}</div>`);
+        show(`<div class="tr-win${zs ? ' zs' : ''}">${headHtml}<div class="tr-body">${body}</div>${foot}</div>`);
     }
-    window.mkTraderTab = function (t) { traderTab = t === 'buy' ? 'buy' : 'sell'; if (view && view.kind === 'trader') renderTrader(); };
+    window.mkTraderTab = function (t) {
+        traderTab = t === 'buy' ? 'buy' : t === 'zsib' ? 'zsib' : 'sell';
+        if (traderTab === 'zsib' && view && view.kind === 'trader') { zv = null; socket.emit('zsib_open', { buildingId: view.data.buildingId }); }
+        if (view && view.kind === 'trader') renderTrader();
+    };
+
+    // ---------- ZSIBÁRUS (v0.1.144): bizományos kereskedés játékosok között, országos pult ----------
+    let zv = null, zTab = 'pult', zSel = null, zCount = 1, zPrice = 0, zQ = '';
+    let zCat = 'all', zOpen = null;
+    const ZCATS = [['all', 'Mind'], ['weapon', 'Fegyver'], ['gear', 'Ruházat'], ['tool', 'Eszköz'], ['food', 'Élelem'], ['med', 'Gyógyszer'], ['mat', 'Alapanyag'], ['other', 'Egyéb']];
+    const zCatOf = (key) => { const t = (itemOf(key) || {}).type;
+        return ['weapon', 'ammo', 'attachment', 'mod', 'throwable'].includes(t) ? 'weapon' : ['helmet', 'torso', 'legs', 'shoes', 'armor', 'backpack', 'gloves'].includes(t) ? 'gear'
+            : t === 'tool' ? 'tool' : ['food', 'drink'].includes(t) ? 'food' : t === 'medicine' ? 'med' : t === 'material' ? 'mat' : 'other'; };
+    window.zsCat = (c) => { zCat = c; zOpen = null; zRender(); };
+    window.zsOpen = (k) => { zOpen = zOpen === k ? null : k; zRender(); };
+    const zLeft = (t) => { const ms = t - Date.now(); if (ms <= 0) return 'lejárt'; const h = Math.floor(ms / 3600000); return h >= 24 ? `${Math.floor(h / 24)} nap ${h % 24} óra` : h >= 1 ? `${h} óra` : `${Math.max(1, Math.round(ms / 60000))} perc`; };
+    function zsibHtml() {
+        if (!zv) return { body: '<div class="mk-empty">Kálmán előveszi a pultot…</div>', foot: '' };
+        const fee = Math.round(zv.fee * 1000) / 10;
+        const top = `<div class="zs-top"><img src="/images/icons/shaking-hands.webp" alt=""><div><b>Zsibárus Kálmán</b><small>${E(zv.levelName)} · jutalék ${String(fee).replace('.', ',')}% · helyek ${zv.mine.length}/${zv.slots}${zv.fair ? ' <span class="zs-fair">VÁSÁRNAP: FÉL JUTALÉK</span>' : ''}</small></div></div>
+            <div class="zs-tabs">${[['pult', 'Pult'], ['sell', 'Kiteszek'], ['mine', `Ajánlataim (${zv.mine.length})`]].map(([k, l]) => `<button class="${zTab === k ? 'on' : ''}" onclick="zsTab('${k}')">${l}</button>`).join('')}</div>`;
+        let body = '', foot = '';
+        if (zTab === 'pult') {
+            // v0.1.144: kategóriák, tárgyanként csoportosítva, a legolcsóbb darabár elöl
+            const q = zQ.trim().toLowerCase();
+            const all = zv.open.map(l => ({ ...l, cat: zCatOf(l.key), unit: l.price / Math.max(1, l.count) }));
+            const cnt = {}; all.forEach(l => { cnt[l.cat] = (cnt[l.cat] || 0) + 1; });
+            const list = all.filter(l => (zCat === 'all' || l.cat === zCat) && (!q || l.name.toLowerCase().includes(q) || l.seller.toLowerCase().includes(q)));
+            const groups = {}; list.forEach(l => { (groups[l.key] = groups[l.key] || { key: l.key, name: l.name, offers: [], pcs: 0 }).offers.push(l); groups[l.key].pcs += l.count; });
+            const gl = Object.values(groups).map(g => { g.offers.sort((a, b) => a.unit - b.unit); g.min = g.offers[0].unit; g.max = g.offers[g.offers.length - 1].unit; return g; }).sort((a, b) => a.name.localeCompare(b.name, 'hu'));
+            const openKey = gl.length === 1 ? gl[0].key : zOpen;
+            const unitTxt = (u) => ft(Math.round(u * 100) / 100);
+            const chips = `<div class="zs-cats">${ZCATS.filter(([k]) => k === 'all' || cnt[k]).map(([k, l]) => `<button class="${zCat === k ? 'on' : ''}" onclick="zsCat('${k}')">${l}<i>${k === 'all' ? all.length : cnt[k]}</i></button>`).join('')}</div>`;
+            const rows = gl.map(g => {
+                const isOpen = openKey === g.key;
+                const price = g.min === g.max ? unitTxt(g.min) : `${unitTxt(g.min)} – ${unitTxt(g.max)}`;
+                const head = `<button class="zs-grp${isOpen ? ' open' : ''}" onclick="zsOpen('${J(g.key)}')"><span class="tr-chip-ic">${tile(g.key)}</span><span class="zs-mid"><b>${E(g.name)}</b><small>${g.offers.length} ajánlat · összesen ${g.pcs} db</small></span><span class="zs-from"><small>darabja</small>${price}</span><span class="zs-car">${isOpen ? '▴' : '▾'}</span></button>`;
+                const offers = isOpen ? `<div class="zs-offers">${g.offers.map(l => `<div class="zs-off"><div class="zs-mid"><b>${l.count} db${l.count > 1 ? ` · darabja ${unitTxt(l.unit)}` : ''}</b><small>${E(l.seller)} · még ${zLeft(l.until)}${l.maxDur && typeof l.dur === 'number' ? ` · ${Math.round(l.dur / l.maxDur * 100)}% állapot` : ''}</small></div><button class="zs-buy" onclick="zsBuy('${J(l.id)}','${J(l.name + (l.count > 1 ? ' ×' + l.count : ''))}',${l.price})">${ft(l.price)}</button></div>`).join('')}</div>` : '';
+                return head + offers;
+            }).join('');
+            body = `<input class="zs-q" type="search" placeholder="Keresés, pl. tolózár" value="${E(zQ)}" oninput="zsQ(this.value)">${chips}
+                ${gl.length ? `<div class="zs-list">${rows}</div>` : `<div class="mk-empty">${zv.open.length ? 'Nincs ilyen ajánlat a pulton.' : 'A pult most üres. Legyél te az első, aki kitesz valamit!'}</div>`}`;
+            foot = `<div class="tr-foot"><div class="tr-hint">Nálad: ${ft(zv.cash)} · bankban: ${ft(zv.bank)} (ha a készpénz nem elég, a bankból fizetsz)</div></div>`;
+        } else if (zTab === 'sell') {
+            const cells = zv.inv.map(it => `<button class="inv-tile tr-t${zSel === it.idx ? ' selected' : ''}${it.value ? '' : ' no'}" onclick="zsPick(${it.idx})" title="${E(it.name)}">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</button>`);
+            while (cells.length % 5 || cells.length < 10) cells.push('<div class="inv-tile empty"></div>');
+            body = `<div class="tr-sec"><span>HÁTIZSÁK <small>koppints, amit kitennél a pultra</small></span></div><div class="tr-grid">${cells.join('')}</div>`;
+            const it = zSel !== null && zv.inv.find(x => x.idx === zSel);
+            if (it) {
+                const cap = it.value * zCount * zv.cap, p = Math.min(cap, Math.max(1, zPrice || Math.round(it.value * zCount * 2)));
+                const net = p - Math.ceil(p * zv.fee);
+                foot = `<div class="tr-foot"><div class="tr-buyinfo"><span class="tr-chip-ic big">${tile(it.key)}</span><div><b>${E(it.name)}</b><small>Legfeljebb ${ft(cap)} lehet az ára · a kereskedő ${ft(it.value * zCount)}-ot adna érte</small></div></div>
+                    <div class="zs-form">${it.count > 1 ? `<label>Darab<input class="tr-num" type="number" min="1" max="${it.count}" value="${zCount}" inputmode="numeric" onchange="zsCount(this.value)"></label>` : ''}
+                    <label>Ár (Ft)<input class="tr-num zs-price" type="number" min="100" step="100" max="${cap * 100}" value="${p * 100}" inputmode="numeric" onchange="zsPrice(this.value)"></label></div>
+                    <div class="tr-hint">Ha elkel, a jutalék után <b>${ft(net)}</b> kerül a bankszámládra. Az ajánlat ${zv.days} napig él.</div>
+                    <button class="tr-go bg-amber-600" ${zv.mine.length >= zv.slots ? 'disabled' : ''} onclick="zsList()">${zv.mine.length >= zv.slots ? 'NINCS SZABAD HELYED' : `KITESZEM · ${ft(p)}`}</button></div>`;
+            } else foot = `<div class="tr-foot"><div class="tr-hint">Amit kiteszel, Kálmán elteszi. Bármelyik Zsibárusnál (ahol kereskedő van) megveheti bárki az országban.</div></div>`;
+        } else {
+            body = zv.mine.length ? `<div class="zs-list">${zv.mine.map(l => `<div class="zs-row"><span class="tr-chip-ic">${tile(l.key)}</span><div class="zs-mid"><b>${E(l.name)}${l.count > 1 ? ` ×${l.count}` : ''}</b><small>${ft(l.price)} · ${l.expired ? '<span style="color:#f0907a">lejárt, vedd vissza</span>' : `még ${zLeft(l.until)}`}</small></div><button class="zs-buy ghost" onclick="zsBack('${J(l.id)}')">VISSZAVESZEM</button></div>`).join('')}</div>`
+                : '<div class="mk-empty">Nincs kint ajánlatod.</div>';
+            foot = `<div class="tr-foot"><div class="tr-hint">Hírneved: <b>${E(zv.levelName)}</b> (${zv.sold} eladás${zv.next ? `, a következő szint ${zv.next} eladásnál: több hely, kisebb jutalék` : ''}). Ha valami elkel, értesítést kapsz, és a pénz a bankszámládra kerül.</div></div>`;
+        }
+        return { body: top + body, foot };
+    }
+    const zRender = () => { if (view && view.kind === 'trader' && traderTab === 'zsib') renderTrader(); };
+    window.zsTab = (t) => { zTab = t; zRender(); };
+    window.zsQ = (v) => { zQ = String(v || ''); const pos = document.activeElement && document.activeElement.selectionStart; zRender(); const el = document.querySelector('.zs-q'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* */ } } };
+    window.zsPick = (idx) => { const it = zv && zv.inv.find(x => x.idx === idx); if (!it) return; if (!it.value) return toast('Ezt Kálmán nem vállalja bizományba.'); zSel = zSel === idx ? null : idx; zCount = it.count; zPrice = 0; zRender(); };
+    window.zsCount = (v) => { const it = zv && zv.inv.find(x => x.idx === zSel); if (!it) return; zCount = Math.max(1, Math.min(it.count, Math.floor(Number(v)) || 1)); zPrice = 0; zRender(); };
+    window.zsPrice = (v) => { zPrice = Math.max(1, Math.round((Number(v) || 0) / 100)); zRender(); };
+    window.zsList = () => {
+        const it = zv && zv.inv.find(x => x.idx === zSel); if (!it) return;
+        const cap = it.value * zCount * zv.cap, p = Math.min(cap, Math.max(1, zPrice || Math.round(it.value * zCount * 2)));
+        socket.emit('zsib_list', { buildingId: view.data.buildingId, idx: it.idx, key: it.key, count: zCount, price: p });
+    };
+    window.zsBuy = (id, name, price) => { if (!confirm(`Megveszed: ${name} – ${M().ftx(price)}?`)) return; socket.emit('zsib_buy', { buildingId: view.data.buildingId, id }); };
+    window.zsBack = (id) => socket.emit('zsib_back', { buildingId: view.data.buildingId, id });
+    socket.on('zsib_view', (d) => {
+        if (!d) return;
+        if (d.error) { toast(d.error); return; }
+        zv = d; if (d.listed) { zSel = null; zTab = 'mine'; }
+        if (zSel !== null && !d.inv.find(x => x.idx === zSel)) zSel = null;
+        if (view && view.kind === 'trader') renderTrader();
+        toast(d.message);
+    });
     window.trPick = function (idx) {
         if (!view || view.kind !== 'trader') return;
         const it = (view.data.items || []).find(x => x.idx === idx); if (!it) return;

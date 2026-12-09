@@ -6475,6 +6475,8 @@ marketHooks = require('./market').setup({
     inFight: (n) => !!(pvpHooks && pvpHooks.inFight(n)),
     dropBag: (owner, money, pos, items, kind) => pvpHooks.dropBag(owner, money, pos, items, kind),
     announce: (text) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert('Zóna Láda', text, { toast: true }) : null),
+    announceAs: (title, text) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert(title, text, { toast: true }) : null), // v0.1.144: Zsibárus vásárnap
+    queueNotice,
     log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } },
     teamPrice
 });

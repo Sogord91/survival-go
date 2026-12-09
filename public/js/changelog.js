@@ -2,6 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.144', date: '2026-12-11', title: 'Zsibárus Kálmán: adj-vegyél a többi túlélővel', items: [
+            'Új szereplő: Zsibárus Kálmán, a bizományos. Ott találod, ahol kereskedő van (a kereskedő ablakában a Zsibárus fülön).',
+            'Bármit kitehetsz nála eladásra, a saját áradon: Kálmán elteszi, és bárki megveheti az országban, bármelyik Zsibárusnál. Ha elkel, a pénz a bankszámládra kerül, és értesítést kapsz.',
+            'A pult rendezett: kategóriák (fegyver, ruházat, eszköz, élelem, gyógyszer, alapanyag), kereső, és tárgyanként csoportosítva látod, hány ajánlat van, összesen hány darab, és mennyibe kerül darabja, a legolcsóbb elöl.',
+            'Az ajánlat 3 napig él; ami nem kelt el, bármelyik Zsibárusnál visszaveheted. Az ár legfeljebb a kereskedői érték ötszöröse lehet.',
+            'Kálmán jutalékot kér az eladásból. Minél többet adsz el nála, annál jobban ismer: több ajánlatod lehet egyszerre, és kisebb a jutalék.',
+            'Vásárnap: minden héten egy meglepetésnapon fele annyi a jutalék. Aznap a rádió és a játék is szól róla.'
+        ] },
         { v: '0.1.143', date: '2026-12-10', title: 'Színes tier-keretek · elfelejtett jelszó · Hibavadász', items: [
             'Elfelejtetted a jelszavad? A belépésnél koppints az „Elfelejtetted a jelszavad?” feliratra, add meg a felhasználóneved vagy az e-mail-címed, és a regisztrációkor megadott címre küldünk egy linket. Azzal új jelszót állíthatsz be (a link 1 óráig érvényes).',
             'Új: Menü → Jelszó módosítása. A mostani jelszavaddal bármikor újat állíthatsz be.',
