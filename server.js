@@ -1240,6 +1240,15 @@ function claimChain(p, C) {
 const claimShelterQuest = (p) => claimChain(p, CHAINS.shelter);
 
 // v0.1.133: kezdő hatótáv – a 3. szintig messzebbről is átkutathatsz egy épületet
+// v0.1.141: kerítésen át – bekerített ipari helynél a Csapszegvágóval messzebbről is átkutathatsz,
+// de csak ha gyalog jöttél (az utóbbi 10 percben mozogtál), és nem a saját menedéked mellől (kanapéról ne lehessen).
+function fenceBonus(p, entry, building) {
+    if (!building || !SurvivalBuildings.isFenced(building.type)) return 0;
+    if (!(p.inventory || []).some(s => s.key === 'bolt_cutters' && s.count > 0)) return 0;
+    if (!entry || !entry.lastMovedAt || Date.now() - entry.lastMovedAt > 10 * 60000) return 0;
+    if (p.shelter && typeof p.shelter.lat === 'number' && entry.lat !== null && distanceMeters(entry, p.shelter) < 300) return 0;
+    return SurvivalBuildings.FENCE_BONUS_M;
+}
 const newbieRange = (p) => (Math.floor(num(p && p.level, 1)) <= config.NEWBIE_MAX_LEVEL ? config.NEWBIE_LOOT_RANGE_EXTRA : 0);
 // Egy lépés kipipálása (egyszer jár érte XP). A kliens a player_state-ből látja és jelzi.
 function markTutorial(p, key) {
@@ -3455,11 +3464,17 @@ io.on('connection', (socket) => {
         if (accuracy > config.MOVE_MAX_ACCURACY_METERS) return;
 
         if (jumped) return;
-        const here = { lat: data.lat, lng: data.lng };
+        // v0.1.141: egy helyben állva (főleg épületben) a GPS ide-oda ugrál – ez eddig mozgásnak számított: fárasztott, és nem hagyta pihenni.
+        // Az utolsó 3 pontos jel mediánjával simítunk, és a küszöb legalább akkora, mint a jel pontatlansága.
+        const mf = entry.moveFixes || (entry.moveFixes = []);
+        mf.push({ lat: data.lat, lng: data.lng, t: now }); while (mf.length > 3) mf.shift();
+        const fresh3 = mf.length === 3 && now - mf[0].t < 90000;
+        const med = (arr) => arr.slice().sort((x, y) => x - y)[1];
+        const here = fresh3 ? { lat: med(mf.map(f => f.lat)), lng: med(mf.map(f => f.lng)) } : { lat: data.lat, lng: data.lng };
         if (!entry.anchor) { entry.anchor = here; entry.anchorAt = now; return; }
 
         const moved = distanceMeters(entry.anchor, here);
-        if (moved < config.MOVE_JITTER_METERS) return; // GPS-szórás, nem valódi mozgás
+        if (moved < Math.max(config.MOVE_JITTER_METERS, accuracy)) return; // GPS-szórás, nem valódi mozgás
 
         const speedKmh = (moved / Math.max(1, (now - entry.anchorAt) / 1000)) * 3.6;
         entry.anchor = here;
@@ -3726,12 +3741,15 @@ io.on('connection', (socket) => {
         const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) // Hosszú kar (Felderítő)
             + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0)   // pl. pláza: messzebbről is
             + newbieRange(p);                                                     // v0.1.133: kezdő hatótáv
+        const fence = fenceBonus(p, entry, building);                            // v0.1.141: Csapszegvágó, kerítésen át
         // v0.1.86: ha a kutatást itt elkezdte, a befejezéshez +SEARCH_WALK_SLACK_M mozgástér jár (nem kell megállni a csík alatt)
         const slack = activeSearch && activeSearch.buildingId === buildingId ? SEARCH_WALK_SLACK_M : 0;
-        if (distance > range + config.LOOT_RANGE_TOLERANCE_METERS + slack) {
-            return { error: `Túl messze vagy az épülettől! (${Math.round(distance)} m - menj ${range} méteren belülre)` };
+        if (distance > range + fence + config.LOOT_RANGE_TOLERANCE_METERS + slack) {
+            const hint = SurvivalBuildings.isFenced(building.type) && !fence && distance <= range + SurvivalBuildings.FENCE_BONUS_M + config.LOOT_RANGE_TOLERANCE_METERS + slack
+                ? ((p.inventory || []).some(s => s.key === 'bolt_cutters') ? ' A kerítésen át csak akkor jutsz be, ha gyalog jöttél ide, és nem a menedéked mellől.' : ' Egy Csapszegvágóval átjutnál a kerítésen.') : '';
+            return { error: `Túl messze vagy az épülettől! (${Math.round(distance)} m - menj ${range} méteren belülre)${hint}` };
         }
-        return { entry, building, now };
+        return { entry, building, now, fenced: distance > range + config.LOOT_RANGE_TOLERANCE_METERS + slack };
     }
 
     // --- ÁTKUTATÁS KEZDETE (v0.1.10) ---
@@ -3849,6 +3867,12 @@ io.on('connection', (socket) => {
             if (check.error) { activeSearch = null; return { save: false, error: check.error }; }
             activeSearch = null;
             const { building, now } = check;
+            // v0.1.141: a kerítésen át kutatva a Csapszegvágó kopik
+            let fenceNote = '';
+            if (check.fenced) {
+                const bc = p.inventory.filter(s => s.key === 'bolt_cutters').sort((a, b) => (a.dur ?? 99) - (b.dur ?? 99))[0];
+                if (bc) { if (bc.dur === undefined) bc.dur = (itemDatabase.bolt_cutters.durability || 30); bc.dur -= 1; fenceNote = ' Átvágtad a kerítést.'; if (bc.dur <= 0) { p.inventory = p.inventory.filter(s => s !== bc); fenceNote += ' A Csapszegvágó eltört.'; } }
+            }
 
             const lockedUntil = now + config.LOOT_LOCK_HOURS * 60 * 60 * 1000;
             // partnerhely (v0.1.51): mindenki csak magának zárja le, így egyszerre bárki kutathat ott
@@ -3901,7 +3925,7 @@ io.on('connection', (socket) => {
             Admin.logEvent('search', username, { bt: building.type, n: found.length }); // elemzés (v0.1.98)
             markTutorial(p, 'loot');
             questEvent(p, username, 'loot', { lat: building.lat, lng: building.lng, type: building.type }, qFlags());
-            const pickNote = (pick.broke ? ` Eltört: ${itemDatabase.lockpick.name}.` : '') + couponNote;
+            const pickNote = fenceNote + (pick.broke ? ` Eltört: ${itemDatabase.lockpick.name}.` : '') + couponNote;
 
             if (found.length === 0) {
                 return {
@@ -3950,7 +3974,8 @@ io.on('connection', (socket) => {
         }
         const distance = SurvivalBuildings.distanceToBuilding(entry, building);
         const range = config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0)
-            + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0) + newbieRange(p);
+            + (SurvivalBuildings.typeInfo(building.type).lootRangeBonus || 0) + newbieRange(p)
+            + fenceBonus(p, entry, building); // v0.1.141: a kerítésen át a zsákmányt is eléred
         if (distance > range + config.LOOT_RANGE_TOLERANCE_METERS) {
             return `Túl messze vagy az épülettől! (${Math.round(distance)} m - menj ${range} méteren belülre)`;
         }

@@ -11,6 +11,7 @@
 (function () {
     const KEY = 'sg_sound';
     const DEF = { music: 0.45, amb: 0.7, sfx: 0.8 };
+    let ambDucked = false; // v0.1.141: harc közben a háttérhang némítva
     let cfg = Object.assign({}, DEF);
     try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
@@ -260,7 +261,7 @@
         if (!ctx) return;
         if (document.hidden) ctx.suspend().catch(() => { }); else if (started) ctx.resume().catch(() => { });
     });
-    function apply() { if (!master) return; ['music', 'amb', 'sfx'].forEach(k => bus[k].gain.setTargetAtTime(cfg[k], ctx.currentTime, 0.1)); applyWeather(); }
+    function apply() { if (!master) return; ['music', 'amb', 'sfx'].forEach(k => bus[k].gain.setTargetAtTime(k === 'amb' && ambDucked ? 0 : cfg[k], ctx.currentTime, 0.1)); applyWeather(); }
 
     // ---------- BEÁLLÍTÁS ----------
     window.openSoundSettings = function () {
@@ -291,6 +292,11 @@
         const t = ctx.currentTime;
         if (type === 'loot') { [0, 0.07, 0.14].forEach((d, i) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.12, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.18); g.connect(bus.sfx); osc('triangle', [660, 880, 1175][i], t + d, 0.2, g); }); return true; }
         return false;
+    };
+    // v0.1.141: harc közben a háttérhangok (állatok, utca, eső) elhallgatnak, utána visszajönnek
+    window.sgAmbDuck = function (on) {
+        ambDucked = !!on; window.__sgNoStreet = ambDucked;
+        try { if (bus.amb && ctx) bus.amb.gain.setTargetAtTime(ambDucked ? 0 : cfg.amb, ctx.currentTime, 0.25); } catch (e) { /* */ }
     };
     // v0.1.137: a harc hangjait előre betöltjük, hogy az első lövés se késsen
     window.sgPrefetch = function (names) { try { if (!build()) return; (names || []).forEach(n => { if (has(n)) files[n].forEach(load); }); } catch (e) { /* */ } };

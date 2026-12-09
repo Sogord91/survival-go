@@ -71,6 +71,11 @@
         'Partnerhely':                                   { icon: '⭐', color: '#e8c35a', groups: [], empty: 0.25, encounter: 0, partner: true, hidden: true }
     };
 
+    // v0.1.141: bekerített (ipari) helyek – a Csapszegvágóval a kerítésen át messzebbről is átkutathatók, ha gyalog jöttél
+    const FENCED_TYPES = ['Elhagyatott raktár', 'Ipari létesítmény / Gyár', 'Autóbontó / Roncstelep', 'Vasútállomás / Rendezőpályaudvar', 'Víztorony / Vízmű', 'Elektromos Alállomás / Trafóház'];
+    const FENCE_BONUS_M = 40;
+    const isFenced = (type) => FENCED_TYPES.includes(type);
+
     // Kiskereskedelmi típusok: ha egy sima épületben ilyen pont (bolt) van, az épület is ezt a típust kapja
     const RETAIL_TYPES = ['Élelmiszerbolt', 'Kisbolt / Trafik', 'Barkácsáruház', 'Diszkont / Áruház', 'Ruházati bolt',
         'Drogéria / Szépségbolt', 'Üzlet / Bolt', 'Bevásárlóközpont / Pláza', 'Gyógyszertár', 'Autószerviz / Gumis'];
@@ -442,7 +447,7 @@
     function familyOf(type) { const k = FAMILY_OF[type] || 'living'; return { key: k, ...FAMILIES[k] }; }
 
     const api = {
-        BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS,
+        BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS, FENCED_TYPES, FENCE_BONUS_M, isFenced,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
         buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,

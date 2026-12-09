@@ -16,7 +16,8 @@ socket.on('player_state', (data) => {
     Object.assign(player, data.player);
     if (data.stats) applyStats(data.stats);
 
-    if (data.critical) playSound('hit');
+    // v0.1.141: harc közben nem csipog (a harcablak saját hangjai szólnak, ez a lövés előtt „pükkent”)
+    if (data.critical && !player.combat && !(window.combatAnimLeft && window.combatAnimLeft() > 0)) playSound('hit');
     if (data.leveledUp) {
         logMessage(`🎉 SZINTLÉPÉS! Elérted a(z) ${player.level}. szintet a Zónában!`);
         playSound('win');

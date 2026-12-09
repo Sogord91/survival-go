@@ -2,6 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.141', date: '2026-12-10', title: 'Kerítésen át · javítások: erő, hullazsák, súlyok', items: [
+            'Ha egy helyben állsz (főleg épületben), a GPS ugrálása többé nem számít sétának: nem fogy tőle az erőd, és közben rendesen pihensz.',
+            'A hullazsákot messzebbről is felveheted (65 m-ről), így akkor is eléred, ha egy belső udvarban lévő épületnél van.',
+            'Szétszerelés: a Szétesett Szekrény, a raklap, a törött szék és néhány más lom súlya javítva – már nem lesz nehezebb az, ami belőlük kijön.',
+            'Kerítésen át: a Csapszegvágóval a bekerített ipari helyeket (raktár, gyár, roncstelep, vasútállomás, vízmű, trafóház) 40 méterrel messzebbről is átkutathatod, ha gyalog jöttél oda. Kerítésvágásonként kopik.',
+            'Harc: letisztultabb fegyverkártyák a teljes fegyvernévvel, jól látható lőszerszámmal; harc közben elhallgatnak az állatok és az utca hangjai, és lövés előtt nem szól már a fölösleges csippanás.',
+            'A wikiben a receptekben és a tárgylistákban minden tárgy mellett ott a képe is.'
+        ] },
         { v: '0.1.140', date: '2026-12-09', title: 'Javítás a raktárból', items: [
             'Javítás a menedékben: a raktárban lévő szerszám és anyag (varrókészlet, rongy, ragasztószalag, gépolaj…) is számít, nem kell előbb kipakolni.'
         ] },

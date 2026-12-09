@@ -109,7 +109,7 @@ function renderCombatControls() {
         const empty = p.count === 0;
         const badge = p.count !== null && p.count !== undefined ? `<em>${p.count}</em>` : '';
         const sub = p.broken ? 'TÖNKREMENT' : empty ? 'PUSKATUSSAL' : p.cat;
-        return `<button type="button" class="bt-wc${empty || p.broken ? ' off' : ''}" data-slot="${slot}" onclick="combatAttack('${slot}')">${badge}${src ? `<img src="${combatEsc(src)}" alt="">` : '<img src="/images/ui/icon-gear.webp" alt="" style="opacity:.25">'}<b>${combatEsc(combatShortName(p.name))}</b><small>${sub}</small></button>`;
+        return `<button type="button" class="bt-wc${empty || p.broken ? ' off' : ''}" data-slot="${slot}" onclick="combatAttack('${slot}')">${badge}${src ? `<img src="${combatEsc(src)}" alt="">` : '<img src="/images/ui/icon-gear.webp" alt="" style="opacity:.25">'}<b>${combatEsc(p.name)}</b><small>${sub}</small></button>`;
     }).join('');
     const meds = player.inventory.filter(s => { const it = itemDatabase[s.key]; return it && it.type === 'medicine' && SurvivalStats.isConsumable(it); }).reduce((a, s) => a + s.count, 0);
     const thr = player.inventory.filter(s => { const it = itemDatabase[s.key]; return it && it.type === 'throwable'; }).reduce((a, s) => a + s.count, 0);

@@ -189,14 +189,14 @@
 .bt-turn .clk i{display:block;height:100%;background:#c9a96a}
 .bt-lbl{display:none}
 .bt-w{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.bt-wc{position:relative;aspect-ratio:1/1;max-height:118px;width:100%;margin:0 auto;border:0;padding:0;background:url(/images/hud/slot.webp) center/100% 100% no-repeat;color:#e9e1c8;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;transition:transform .08s,opacity .25s,filter .25s}
+.bt-wc{position:relative;height:108px;width:100%;margin:0 auto;padding:0;border:1px solid rgba(201,169,106,.32);border-radius:10px;background:linear-gradient(180deg,rgba(40,34,24,.9),rgba(16,14,10,.95));box-shadow:inset 0 1px 0 rgba(255,240,200,.06),0 3px 10px rgba(0,0,0,.5);color:#e9e1c8;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;transition:transform .08s,opacity .25s,filter .25s,border-color .15s}
 .bt-wc:active{transform:scale(.95)}
-.bt-wc img{position:absolute;top:16%;left:50%;transform:translateX(-50%);height:48%;max-width:72%;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.9))}
-.bt-wc b{position:relative;margin-bottom:13%;font:700 12.5px var(--sg-font);letter-spacing:.03em;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
+.bt-wc img{position:absolute;top:12px;left:44%;transform:translateX(-50%);height:46px;max-width:80%;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.9))}
+.bt-wc b{position:relative;margin-bottom:6px;font:700 12.5px/1.15 var(--sg-font);letter-spacing:.02em;max-width:92%;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 3px #000}
 .bt-wc small{display:none}
-.bt-wc em{position:absolute;top:9%;right:11%;font:800 11px var(--sg-font);font-style:normal;color:#f0d68a;text-shadow:0 1px 2px #000}
-.bt-wc.off{filter:grayscale(.9) brightness(.6)}.bt-wc.off em{color:#e0705a}
-.bt-wc.press{background-image:url(/images/hud/slot-sel.webp);transform:scale(.95)}
+.bt-wc em{position:absolute;top:6px;right:6px;min-width:26px;padding:1px 7px;border-radius:9px;font:800 16px/1.2 var(--sg-font);font-style:normal;text-align:center;color:#f6dc8e;background:rgba(0,0,0,.65);border:1px solid rgba(240,214,138,.45);text-shadow:0 1px 2px #000}
+.bt-wc.off{filter:grayscale(.9) brightness(.6)}.bt-wc.off em{color:#ff8a6a;border-color:rgba(255,120,90,.6)}
+.bt-wc.press{border-color:#f0d68a;box-shadow:0 0 16px rgba(240,200,110,.45),inset 0 0 18px rgba(240,200,110,.15);transform:scale(.95)}
 .bt-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
 .bt-row.c2{grid-template-columns:1fr 1fr}
 .bt-b{height:44px;border:0;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:6px;font:800 13px var(--sg-font);letter-spacing:.12em;color:#efe6c8;text-shadow:0 1px 2px #000;background:url(/images/hud/button-dark.webp) center/100% 100% no-repeat}
@@ -567,6 +567,7 @@
                     el.vid.oncanplay = () => { if (!S.open) return; S.vidOn = true; el.vid.style.opacity = 1; const pr = el.vid.play(); if (pr && pr.catch) pr.catch(() => { }); };
                     el.vid.src = `/images/enemies/anim/${S.foe.key}_idle.mp4`; el.vid.load();
                 } else { el.vid.oncanplay = null; el.vid.removeAttribute('src'); try { el.vid.load(); } catch (e) { /* */ } }
+                if (window.sgAmbDuck) window.sgAmbDuck(true); // v0.1.141: harc közben az állatok, utca hangjai elhallgatnak
                 preloadAtk(S.foe.key); ptInit(); ptStart(); tiltStart(); P.b0 = null;
                 if (window.sgPrefetch) window.sgPrefetch(Object.keys(SYNTH)); // a hangfájlok előre
                 setFoeImage(false);
@@ -637,6 +638,7 @@
                 S.timers.forEach(clearTimeout); S.timers = []; S.open = false; S.busyUntil = 0;
                 if (S.beat) { clearInterval(S.beat); S.beat = null; }
                 ptStop(); try { el.vid.pause(); } catch (e) { /* */ }
+                if (window.sgAmbDuck) window.sgAmbDuck(false);
                 root.classList.add('hidden'); root.classList.remove('lowhp');
                 try { el.in.getAnimations().forEach(a => a.cancel()); } catch (e) { /* */ }
             }

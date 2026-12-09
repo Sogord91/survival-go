@@ -90,7 +90,7 @@ function pvpRender(prev) {
         const cards = (s.slots || []).slice(0, 3).map(w => {
             const it = pvpItem(w.key), src = it ? (typeof itemSkinInfo === 'function' ? itemSkinInfo(it).src : null) || (it.img ? `/images/items/${it.img}.webp` : '') : '';
             const badge = w.ammo !== null && w.ammo !== undefined ? `<em>${w.ammo}</em>` : '';
-            return `<button type="button" class="bt-wc${w.noAmmo ? ' off' : ''}" data-slot="${vE(w.slot)}" onclick="pvpShoot('${vJ(w.slot || '')}')">${badge}${src ? `<img src="${vE(src)}" alt="">` : ''}<b>${vE(typeof combatShortName === 'function' ? combatShortName(w.name) : w.name)}</b><small>${w.noAmmo ? 'NINCS LŐSZER' : `${w.dmg} SEBZÉS`}</small></button>`;
+            return `<button type="button" class="bt-wc${w.noAmmo ? ' off' : ''}" data-slot="${vE(w.slot)}" onclick="pvpShoot('${vJ(w.slot || '')}')">${badge}${src ? `<img src="${vE(src)}" alt="">` : ''}<b>${vE(w.name)}</b><small>${w.noAmmo ? 'NINCS LŐSZER' : `${w.dmg} SEBZÉS`}</small></button>`;
         }).join('') || `<button type="button" class="bt-wc" onclick="pvpShoot('')"><b>PUSZTA KÉZ</b><small>ÖKÖL</small></button>`;
         const tiles = (list, act, fb) => list.slice(0, 4).map(x => `<button type="button" class="bt-b ${act === 'heal' ? 'g' : 'o'}" onclick="pvpAct('${act}',null,'${vJ(x.key)}')" title="${vE(x.name)}"><span class="inv-tile" style="width:30px;height:30px">${pvpTile(x.key, fb)}</span><em>${x.count}</em></button>`).join('');
         const heals = tiles(s.heals || [], 'heal', '💊'), throws = tiles(s.throws || [], 'throw', '💥');

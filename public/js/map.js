@@ -564,7 +564,9 @@ function lootReachMeters(b) {
     let fx = {};
     try { if (typeof SurvivalSkills !== 'undefined' && typeof player !== 'undefined') fx = SurvivalSkills.fxOf(player) || {}; } catch (e) { fx = {}; }
     const newbie = (typeof player !== 'undefined' && player && (player.level || 1) <= 3) ? 50 : 0; // v0.1.133: kezdő hatótáv a 3. szintig
-    return 30 + (fx.lootRange || 0) + ((b && SurvivalBuildings.typeInfo(b.type).lootRangeBonus) || 0) + newbie;
+    // v0.1.141: bekerített ipari helynél a Csapszegvágóval a kerítésen át (a szerver azt is nézi, hogy gyalog jöttél-e)
+    const fence = b && SurvivalBuildings.isFenced && SurvivalBuildings.isFenced(b.type) && typeof player !== 'undefined' && player && (player.inventory || []).some(s => s.key === 'bolt_cutters') ? SurvivalBuildings.FENCE_BONUS_M : 0;
+    return 30 + (fx.lootRange || 0) + ((b && SurvivalBuildings.typeInfo(b.type).lootRangeBonus) || 0) + newbie + fence;
 }
 
 function interactWithBuilding(b) {

@@ -20,7 +20,7 @@ const R = {
     FLEE: 0.85, FLEE_REFUSED_BONUS: 0.15, FLEE_GRAZE: 0.25, GRAZE_MULT: 0.5,
     TURN_MS: 20000, PICK_MS: 30000, PICKS: 3, SURRENDER_MONEY: 0.5,
     FLEE_PROTECT_MS: 10 * 60000, PAIR_COOLDOWN_MS: 30 * 60000,
-    BANDIT_MS: 30 * 60000, BAG_MS: 30 * 60000, BAG_RANGE: 30, HEAR: 500, HEAR_RADIO: 1500, HEAR_GAP_MS: 45000,
+    BANDIT_MS: 30 * 60000, BAG_MS: 30 * 60000, BAG_RANGE: 30, CORPSE_BAG_RANGE: 65, HEAR: 500, HEAR_RADIO: 1500, HEAR_GAP_MS: 45000,
     DMG_MULT: 1, MAX_ROUNDS: 40,
     BOUNTY_MIN: 10, BOUNTY_MAX: 10000 // vérdíj: 1 000 – 1 000 000 Ft (v0.1.58)
 };
@@ -529,7 +529,9 @@ function setup(ctx) {
         if (b.kind === 'corpse' && b.owner !== name) return { error: 'Ez nem a te zsákod.' };
         const e = activePlayers[name]; if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
         const dist = haversine(e.lat, e.lng, b.lat, b.lng);
-        if (dist > R.BAG_RANGE) return { error: `Menj közelebb a zsákhoz! (${Math.round(dist)} m)` };
+        // v0.1.141: a hullazsák egy épületnél van (néha belső udvarban), ezért messzebbről is elérhető
+        const range = b.kind === 'corpse' ? R.CORPSE_BAG_RANGE : R.BAG_RANGE;
+        if (dist > range) return { error: `Menj közelebb a zsákhoz! (${Math.round(dist)} m, ${range} m-en belül)` };
         return { ok: true, bag: { id: b._id, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', money: b.money || 0, until: b.until, guard: b.guard || null, blessed: !!b.blessed, items: b.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, name: (itemDatabase[s.key] || {}).name || s.key, icon: (itemDatabase[s.key] || {}).icon || '📦', img: (itemDatabase[s.key] || {}).img || null })) } };
     }
     // tárgy a zsákból a hátizsákba: a romlandó étel lejárata és a hal súlya megmarad (v0.1.55)
