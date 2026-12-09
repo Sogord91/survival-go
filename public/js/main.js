@@ -371,6 +371,8 @@ function itemKeyOf(item) {
     return sgItemKeyOf.get(item) || null;
 }
 // a tárgy képe a játékos skinjével (vagy egy előnézeti stílussal: item._style)
+// v0.1.144: a tárgy tier-besorolása (1-5) a keret színéhez: a hátizsákban, raktárban, műhelyben, piacon (CSS: .tr-t2…t5)
+function tierCls(item) { const t = item && Number(item.tier); return t >= 2 && t <= 5 ? ` tr-t${t}` : ''; }
 function itemSkinInfo(item) {
     const key = itemKeyOf(item), style = item && item._style ? item._style : (key && window.sgSkins ? window.sgSkins[key] : null);
     if (!style || !item || !item.img) return { src: item && item.img ? `/images/items/${item.img}.webp` : null, cls: '' };
@@ -384,7 +386,7 @@ function itemIconHtml(item, sizeClass) {
     if (item && item.img) {
         const alt = String(item.name || '').replace(/"/g, '&quot;');
         const sk = itemSkinInfo(item);
-        return `<img src="${sk.src}" class="${sizeClass} object-contain${sk.cls}" alt="${alt}" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">`;
+        return `<img src="${sk.src}" class="${sizeClass} object-contain${sk.cls}${tierCls(item)}" alt="${alt}" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">`;
     }
     if (emoji.includes('/') || emoji.includes('.png')) return `<img src="${emoji}" class="${sizeClass} object-contain" alt="">`;
     return `<span class="text-xl">${emoji}</span>`;
@@ -399,7 +401,7 @@ function tileIconHtml(item) {
     const emoji = (item && item.icon) || '📦';
     if (item && item.img) {
         const sk = itemSkinInfo(item);
-        return `<img src="${sk.src}" class="${sk.cls.trim()}" alt="${escapeAttr(item.name)}" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">`;
+        return `<img src="${sk.src}" class="${(sk.cls + tierCls(item)).trim()}" alt="${escapeAttr(item.name)}" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">`;
     }
     return `<span class="tile-emoji">${emoji}</span>`;
 }

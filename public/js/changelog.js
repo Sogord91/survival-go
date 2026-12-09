@@ -2,6 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.143', date: '2026-12-10', title: 'Színes tier-keretek · elfelejtett jelszó · Hibavadász', items: [
+            'Elfelejtetted a jelszavad? A belépésnél koppints az „Elfelejtetted a jelszavad?” feliratra, add meg a felhasználóneved vagy az e-mail-címed, és a regisztrációkor megadott címre küldünk egy linket. Azzal új jelszót állíthatsz be (a link 1 óráig érvényes).',
+            'Új: Menü → Jelszó módosítása. A mostani jelszavaddal bármikor újat állíthatsz be.',
+            'Biztonság: jelszócsere után a többi eszközön (másik telefon, gép) újra be kell lépni.',
+            'A tárgyak kerete mostantól mindenhol a tier-besorolásuk szerint színes, mint a ládanyitásnál: zöld (Tier 2), kék (Tier 3), lila (Tier 4), arany (Tier 5). A hátizsákban, a felszerelésnél, a raktárban és a műhely receptjeinél is első ránézésre látod, mennyire jó egy holmi.',
+            'Új jelvény: Hibavadász. Ha egy hibajelentésedből javítás lesz, az beleszámít; 10 hasznos jelzés után a profilodon ott a jelvény, mellette a jelzéseid száma. Köszönjük, hogy segítetek jobbá tenni a játékot!',
+            'Adomány a szereplőknek: most kiírja, hány forint értékű volt, amit odaadtál, és ha ez még nem ért bizalmi pontot, mennyi hiányzik a következőhöz.'
+        ] },
         { v: '0.1.142', date: '2026-12-10', title: 'Közös menedék', items: [
             'Lakótársak: a menedékedbe beköltözhet a barátod, a párod vagy egy családtagod. Menedék → LAKÓK fül: írd be a nevét, és hívd meg.',
             'Minden lakótársnak külön pótágy kell: a lakótárs-fekhely három szintje egy, kettő, majd három lakótársnak ad helyet.',

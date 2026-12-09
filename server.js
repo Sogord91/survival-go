@@ -132,7 +132,8 @@ const userSchema = new mongoose.Schema({
     email: { type: String, required: true },
     password: { type: String, required: true },
     avatar: { type: String, default: 'avatar1.png' },
-    earlySurvivor: { type: Boolean, default: false }, // "Korai túlélő" jelvény (végleges, a halál után is megmarad)
+    earlySurvivor: { type: Boolean, default: false },
+    bugHunter: { type: Number, default: 0 },          // v0.1.143: elfogadott (hasznos) hibajelentések száma – 10-től Hibavadász jelvény // "Korai túlélő" jelvény (végleges, a halál után is megmarad)
     privacyAcceptedAt: { type: Number, default: null }, // mikor fogadta el az adatkezelési tájékoztatót (v0.1.12)
     seenNotices: { type: [String], default: [] },      // az elolvasott bejelentések azonosítói (v0.1.13)
     bannedUntil: { type: Number, default: null },      // felfüggesztés vége (v0.1.13)
@@ -142,6 +143,8 @@ const userSchema = new mongoose.Schema({
     refCode: { type: String, default: null },
     cbPush: { type: mongoose.Schema.Types.Mixed, default: null },
     newsletter: { type: mongoose.Schema.Types.Mixed, default: null }, // e-mail hírlevél hozzájárulás: { on, at, src } (v0.1.113)
+    pwReset: { type: mongoose.Schema.Types.Mixed, default: null }, // v0.1.143: jelszó-visszaállító link { h, exp, at }
+    pwAt: { type: Number, default: 0 },                              // v0.1.143: utolsó jelszócsere (mp) – a korábbi munkamenetek érvénytelenek
     nlAsked: { type: Number, default: 0 },                            // mikor kérdeztük meg a játékban (v0.1.113) // „Hiányzol a Zónából” értesítések állapota: { seen, n, at } (v0.1.101)
     refBy: { type: String, default: null },
     refRewarded: { type: Boolean, default: false },
@@ -505,7 +508,7 @@ app.get('/api/session', async (req, res) => {
         }
 
         const user = await PlayerModel.findOne({ username: payload.username });
-        if (!user) {
+        if (!user || (typeof pwHooks !== 'undefined' && !pwHooks.tokenStillValid(user, payload))) { // v0.1.143: jelszócsere után a régi munkamenet lejár
             return res.status(401).json({ success: false, code: 'TOKEN_INVALID', message: 'Érvénytelen vagy lejárt munkamenet.' });
         }
         const ban = Admin.banInfo(user);
@@ -2886,8 +2889,8 @@ io.use(async (socket, next) => {
     if (typeof payload.username !== 'string') return next(new Error('AUTH_INVALID'));
 
     try {
-        const user = await PlayerModel.findOne({ username: payload.username }, 'username avatar earlySurvivor bannedUntil banReason role');
-        if (!user) return next(new Error('AUTH_INVALID'));
+        const user = await PlayerModel.findOne({ username: payload.username }, 'username avatar earlySurvivor bannedUntil banReason role pwAt');
+        if (!user || (typeof pwHooks !== 'undefined' && !pwHooks.tokenStillValid(user, payload))) return next(new Error('AUTH_INVALID')); // v0.1.143
         const ban = Admin.banInfo(user);
         if (ban) { const err = new Error('BANNED'); err.data = { message: ban.message }; return next(err); }
         socket.data.username = user.username;
@@ -2913,6 +2916,7 @@ io.on('connection', (socket) => {
     if (marketHooks) marketHooks.attach(socket, username); // bank, kereskedő, csere (v0.1.53)
     if (servicesHooks) servicesHooks.attach(socket, username);
     if (npcHooks) npcHooks.attach(socket, username); // NPC-k (v0.1.110)
+    if (typeof pwHooks !== 'undefined' && pwHooks) pwHooks.attach(socket, username); // v0.1.143: jelszócsere
     if (typeof nlHooks !== 'undefined' && nlHooks) nlHooks.attach(socket, username); // e-mail hírlevél (v0.1.113) // szolgáltatások, rejtekhely (v0.1.60)
 
     // Egy fiókhoz egyszerre egy munkamenet tartozhat: az újabb kapcsolat kidobja a régit.
@@ -6366,10 +6370,12 @@ io.on('connection', (socket) => {
 
 // ===== E-MAIL HÍRLEVÉL (v0.1.113): csak a feliratkozottaknak =====
 const nlHooks = require('./newsletter').setup({ app, PlayerModel, config, log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } } });
+// v0.1.143: elfelejtett jelszó (e-mailes link) és jelszócsere a játékban
+const pwHooks = require('./password').setup({ app, PlayerModel, config, bcrypt, mailer: nlHooks, issueToken, log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } } });
 // ===== ADMIN (v0.1.13) =====
 adminHooks = Admin.setup({
     app, io, PlayerModel, config, authToken, activePlayers, itemDatabase, bcrypt, enemies: Combat.ENEMIES,
-    withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells, newsletter: () => nlHooks, perfStats,
+    withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells, newsletter: () => nlHooks, perfStats, queueNotice,
     adminTreesLoad: async (lat, lng) => (await treesNear(lat, lng)).length, // karácsonyfák betöltése egy körzetben (v0.1.107)
     push: {
         notifyUser: (user, msg) => (pushHooks ? pushHooks.notifyUser(user, msg) : Promise.resolve(0)),

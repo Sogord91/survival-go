@@ -279,7 +279,12 @@ function setup(ctx) {
                 const tt = pts ? addTrust(p, username, d.npc, pts) : '';
                 log('npc_donate', username, { pieces, value, pts });
                 const nm = N.NPCS[d.npc].name;
-                return { message: `${nm}: „${D.thanks[d.npc] || 'Köszönöm.'}” Odaadtad: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` és még ${names.length - 4} tétel` : ''}.${pts ? ` +${pts} bizalom.` : dv.p >= D.DAY_PTS ? ` Mára már megkaptad tőle a teljes bizalmat az adományokért, de a holmit szívesen fogadja.` : ''}${tt}`, npc: d.npc };
+                // v0.1.143: mindig kiírjuk, mennyit ért az adomány, és mennyi kell még a következő bizalmi ponthoz
+                const fFt = (u) => `${Math.round(u * 100).toLocaleString('hu-HU')} Ft`;
+                const nextNeed = dv.p < D.DAY_PTS ? (dv.p + 1) * D.PER - dv.v : 0;
+                const progress = pts ? ` +${pts} bizalom.` : dv.p >= D.DAY_PTS ? ` Mára már megkaptad tőle a teljes bizalmat az adományokért (${D.DAY_PTS} pont), de a holmit szívesen fogadja.`
+                    : ` Ez még nem elég egy bizalmi ponthoz: 1 pont ${fFt(D.PER)} értékű adományért jár, a következőhöz még kb. ${fFt(Math.max(1, nextNeed))} kell ma.`;
+                return { message: `${nm}: „${D.thanks[d.npc] || 'Köszönöm.'}” Odaadtad: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` és még ${names.length - 4} tétel` : ''} (${fFt(value)} értékben).${progress}${tt}`, npc: d.npc };
             });
         }));
 

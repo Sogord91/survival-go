@@ -11,7 +11,7 @@ function setup(ctx) {
 
     async function findUser(name) {
         name = String(name || '').trim(); if (!name) return null;
-        const proj = { bounty: 1, banditUntil: 1, username: 1, avatar: 1, role: 1, earlySurvivor: 1, premium: 1, profile: 1, team: 1, dmBlocks: 1, bannedUntil: 1, _id: 1,
+        const proj = { bounty: 1, banditUntil: 1, username: 1, avatar: 1, role: 1, earlySurvivor: 1, bugHunter: 1, premium: 1, profile: 1, team: 1, dmBlocks: 1, bannedUntil: 1, _id: 1,
             'playerData.level': 1, 'playerData.xp': 1, 'playerData.stats': 1, 'playerData.season': 1, 'playerData.lastSeen': 1, 'playerData.dead': 1, 'playerData.lifeStartedAt': 1, 'playerData.quests.cells': 1, 'playerData.equipment': 1 }; // v0.1.83: a felszerelés az alakhoz
         let u = await PlayerModel.findOne({ username: name }, proj).lean();
         if (!u) {
@@ -55,7 +55,7 @@ function setup(ctx) {
         const friends = (await FriendModel.find({ a: u.username }).lean()).concat(await FriendModel.find({ b: u.username }).lean()).filter(f => f.status === 'ok').length;
         const v = await PlayerModel.findOne({ username: viewer }, { dmBlocks: 1, team: 1 }).lean();
         return {
-            name: u.username, me, avatar: u.avatar || 'avatar1.png', level: pd.level || 1, dead: !!pd.dead, early: !!u.earlySurvivor,
+            name: u.username, me, avatar: u.avatar || 'avatar1.png', level: pd.level || 1, dead: !!pd.dead, early: !!u.earlySurvivor, bug: u.bugHunter >= 10 ? u.bugHunter : 0, // v0.1.143: Hibavadász
             staff: isStaff(u.username), role: u.role || '', frame: pr.frame || '', title: pr.title || '',
             profile: prof, stats: prof.hideStats && !me ? null : stats, team, friends, friend,
             gear: prof.hideGear && !me ? null : gearOf(pd), // v0.1.77: a felszerelés az alakon

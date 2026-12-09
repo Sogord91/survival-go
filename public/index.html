@@ -68,6 +68,12 @@
         /* v0.1.80: szorosabb rács a tárgyhelyek között */
         #inventory-grid, .grid:has(> .inv-tile), .sg-sh-grid, .tr-grid, .sg-paint-grid { gap: 3px !important; }
         .inv-tile .tile-emoji, .eq-tile .tile-emoji { font-size: 1.5rem; line-height: 1; pointer-events: none; }
+        /* v0.1.144: tier szerinti keret mindenhol (2 zöld, 3 kék, 4 lila, 5 arany – mint a ládanyitásnál) */
+        .cr-res:has(> img[class*="tr-t"]) { border: 1px solid transparent; border-radius: 6px; }
+        .inv-tile:not(.selected):has(> img.tr-t2), .eq-tile:has(> img.tr-t2), .cr-res:has(> img.tr-t2) { border-color: #5fae4a; box-shadow: inset 0 0 0 2px rgba(95,174,74,.85), inset 0 0 16px rgba(95,174,74,.55); }
+        .inv-tile:not(.selected):has(> img.tr-t3), .eq-tile:has(> img.tr-t3), .cr-res:has(> img.tr-t3) { border-color: #4a8fd6; box-shadow: inset 0 0 0 2px rgba(74,143,214,.85), inset 0 0 16px rgba(74,143,214,.55); }
+        .inv-tile:not(.selected):has(> img.tr-t4), .eq-tile:has(> img.tr-t4), .cr-res:has(> img.tr-t4) { border-color: #a46ee0; box-shadow: inset 0 0 0 2px rgba(164,110,224,.85), inset 0 0 16px rgba(164,110,224,.55); }
+        .inv-tile:not(.selected):has(> img.tr-t5), .eq-tile:has(> img.tr-t5), .cr-res:has(> img.tr-t5) { border-color: #e9c45a; box-shadow: inset 0 0 0 2px rgba(233,196,90,.85), inset 0 0 16px rgba(233,196,90,.55); }
         .inv-tile.empty, .eq-tile.empty { background: rgba(2, 20, 12, 0.35); border-style: dashed; border-color: rgba(16, 185, 129, 0.2); }
         .eq-tile.empty .tile-emoji { opacity: 0.25; filter: grayscale(1); }
         /* v0.1.105: kiegészítők (6 hely) a figura mellett */
@@ -1298,6 +1304,7 @@
         .sg-pf-title { font: italic 700 14px var(--sg-font); margin-top: 1px; }
         .sg-pf-sub { margin-top: 3px; font: 700 12px var(--sg-font); letter-spacing: .06em; color: #b8b29c; text-transform: uppercase; }
         .sg-pf-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 9px 0 4px; }
+        .sg-pf-chip.sg-pf-bug { color: #1a1608; background: linear-gradient(180deg,#f0d68a,#c9a24a); border-color: #f0d68a; letter-spacing: .06em; } /* v0.1.143: Hibavadász */
         .sg-pf-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; font: 700 11px var(--sg-font); color: #e9e3cf; background: rgba(0,0,0,.35); border: 1px solid rgba(217,197,138,.3); border-radius: 12px; }
         .sg-pf-bio { margin: 10px 14px 4px; padding: 10px 12px; font: 500 14px/1.45 var(--sg-font); color: #e9e3cf; background: rgba(0,0,0,.28); border-left: 3px solid var(--sg-gold); white-space: normal; word-break: break-word; }
         .sg-pf-bio.empty { color: #8f8a7a; font-style: italic; border-left-color: rgba(143,138,122,.5); }
@@ -2420,7 +2427,7 @@
                 <div class="text-center mt-3">
                     <button id="auth-switch-btn" onclick="toggleAuthMode()" class="text-xs text-emerald-400 hover:text-emerald-300 underline font-mono">Még nincs fiókod? Regisztráció</button>
                 </div>
-                <div class="sg-auth-foot">Elfelejtetted a jelszavad? Írj a <a href="mailto:info@survivalgo.hu">info@survivalgo.hu</a> címre vagy Discordon.<br><a href="/wiki" target="_blank" rel="noopener">📖 Wiki: hogyan kell játszani?</a> · <a href="/adatvedelem.html" target="_blank" rel="noopener">Adatkezelési tájékoztató</a></div>
+                <div class="sg-auth-foot"><a href="#" onclick="openPwForgot();return false">Elfelejtetted a jelszavad?</a><br><a href="/wiki" target="_blank" rel="noopener">📖 Wiki: hogyan kell játszani?</a> · <a href="/adatvedelem.html" target="_blank" rel="noopener">Adatkezelési tájékoztató</a></div>
             </div>
         </div>
     </div>
@@ -2457,6 +2464,7 @@
                 <div class="sg-mg">
                     <button class="sg-mt" onclick="openSoundSettings()"><b>Hangok és zene</b><small>hangerő</small></button>
                     <button class="sg-mt" onclick="openNewsletter()"><b>E-mail értesítések</b><small>hírlevél</small></button>
+                    <button class="sg-mt" onclick="openPwChange()"><b>Jelszó módosítása</b><small>fiók</small></button>
                     <button id="btn-push" class="sg-mt"><b>Telefonos értesítések</b><small>bekapcsolás</small></button>
                     <button id="btn-install" class="sg-mt"><b>Letöltés a telefonra</b><small>alkalmazásként</small></button>
                 </div>
@@ -3067,6 +3075,7 @@
     <script src="js/seasonpass.js"></script>
     <script src="js/seasonpass-ui.js"></script>
     <script src="js/newsletter-ui.js"></script>
+    <script src="js/password-ui.js"></script>
     <script src="js/sound.js"></script>
     <script src="js/notices.js"></script>
     <script src="js/staff.js"></script>

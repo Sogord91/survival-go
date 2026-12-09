@@ -38,7 +38,8 @@ function nextBudapestMidnight(now) {
     return guess - off(guess);
 }
 const AnnouncementModel = mongoose.models.SurvivalAnnouncement || mongoose.model('SurvivalAnnouncement', annSchema);
-const reportSchema = new mongoose.Schema({ t: Number, user: String, text: String, ua: String, status: { type: String, default: 'open' }, note: String, at: { type: Date, expires: 365 * 86400 } });
+const BUG_HUNTER_MIN = 10; // v0.1.143: ennyi elfogadott hibajelentés után jár a Hibavadász jelvény
+const reportSchema = new mongoose.Schema({ t: Number, user: String, text: String, ua: String, status: { type: String, default: 'open' }, note: String, hunt: Boolean /* v0.1.143: hasznos jelzés (Hibavadász) */, at: { type: Date, expires: 365 * 86400 } });
 const ReportModel = mongoose.models.SurvivalReport || mongoose.model('SurvivalReport', reportSchema);
 // csevegés a stábbal (v0.1.14): játékosonként egy beszélgetés
 const supportSchema = new mongoose.Schema({ t: { type: Number, index: true }, user: { type: String, index: true }, from: String, staff: String, staffRole: String, text: String,
@@ -528,7 +529,7 @@ function setup(c) {
         if (action === 'password') {
             const pw = String(body.password || '');
             if (pw.length < config.PASSWORD_MIN || pw.length > config.PASSWORD_MAX) return res.status(400).json({ success: false, message: `A jelszó ${config.PASSWORD_MIN}-${config.PASSWORD_MAX} karakter legyen.` });
-            await PlayerModel.updateOne({ _id: u._id }, { password: await ctx.bcrypt.hash(pw, 10) });
+            await PlayerModel.updateOne({ _id: u._id }, { password: await ctx.bcrypt.hash(pw, 10), pwAt: Math.floor(Date.now() / 1000) }); // v0.1.143: a régi munkamenetek lejárnak
             audit(req, 'password', name);
             return res.json({ success: true, message: `${name} új jelszava beállítva. Közöld vele biztonságos módon.` });
         }
@@ -653,6 +654,21 @@ function setup(c) {
     route('get', '/api/admin/reports', async (req, res) => {
         res.json({ success: true, reports: await ReportModel.find({}).sort({ t: -1 }).limit(300).lean() });
     });
+    // v0.1.143: HIBAVADÁSZ – a hasznos (javítást hozó) jelentést a stáb elfogadja; aki BUG_HUNTER_MIN ilyet összegyűjt, jelvényt kap
+    route('post', '/api/admin/reports/:id/hunt', async (req, res) => {
+        const r = await ReportModel.findById(req.params.id);
+        if (!r) return res.status(404).json({ success: false, message: 'Nincs ilyen.' });
+        if (r.hunt) return res.json({ success: false, message: 'Ezt már elfogadtad.' });
+        r.hunt = true; if (r.status === 'open') r.status = 'done'; await r.save();
+        const u = await ctx.PlayerModel.findOneAndUpdate({ username: r.user }, { $inc: { bugHunter: 1 } }, { new: true, projection: { bugHunter: 1 } }).lean();
+        const n = (u && u.bugHunter) || 0, MIN = BUG_HUNTER_MIN;
+        const text = n === MIN ? `Köszönjük a hibajelentésed, segített javítani a játékot! Ez már a ${n}. hasznos jelzésed: megkaptad a Hibavadász jelvényt, ott van a profilodon.`
+            : n > MIN ? `Köszönjük a hibajelentésed, segített javítani a játékot! Hibavadász: már ${n} hasznos jelzésnél jársz.`
+                : `Köszönjük a hibajelentésed, segített javítani a játékot! Még ${MIN - n} hasznos jelzés, és megkapod a Hibavadász jelvényt.`;
+        if (ctx.queueNotice) ctx.queueNotice(r.user, text);
+        audit(req, 'report_hunt', r.user, { n });
+        res.json({ success: true, message: `Elfogadva. ${r.user}: ${n} hasznos jelzés${n >= MIN ? ' (Hibavadász)' : ` (a jelvényig még ${MIN - n})`}.` });
+    }, 'reports');
     route('post', '/api/admin/reports/:id', async (req, res) => {
         const status = ['open', 'done', 'ignored'].includes(req.body.status) ? req.body.status : 'done';
         await ReportModel.updateOne({ _id: req.params.id }, { status, note: String(req.body.note || '').slice(0, 500) });

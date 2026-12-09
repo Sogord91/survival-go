@@ -55,7 +55,7 @@ function profRender() {
         ${ti ? `<div class="sg-pf-title" style="color:${ti.color}">„${pE(ti.name)}”</div>` : ''}
         <div class="sg-pf-sub">${pE(rank)} · ${d.level}. szint${d.dead ? ' · 💀 elesett' : ''}${r ? ` · <b style="color:${r.color || '#e8c35a'}">🛡️ ${pE(r.name)}</b>` : ''}</div>
         <div class="sg-pf-chips">${d.team ? `<span class="sg-pf-chip">${typeof teamEmblemHtml === 'function' ? teamEmblemHtml(d.team.emblem, 20) : '🏕️'} [${pE(d.team.tag)}] ${pE(d.team.name)}</span>` : ''}
-          <span class="sg-pf-chip">👥 ${d.friends} barát</span>${d.joined ? `<span class="sg-pf-chip">📅 ${new Date(d.joined).toLocaleDateString('hu-HU', { year: 'numeric', month: 'short' })} óta</span>` : ''}</div></div>`;
+          ${d.bug ? `<span class="sg-pf-chip sg-pf-bug" title="Hibavadász: ${d.bug} hasznos hibajelentés, amiből javítás lett">HIBAVADÁSZ · ${d.bug}</span>` : ''}<span class="sg-pf-chip">👥 ${d.friends} barát</span>${d.joined ? `<span class="sg-pf-chip">📅 ${new Date(d.joined).toLocaleDateString('hu-HU', { year: 'numeric', month: 'short' })} óta</span>` : ''}</div></div>`;
     if (profEdit) h += profEditHtml(d);
     else {
         if (d.profile.bio) h += `<div class="sg-pf-bio">${pE(d.profile.bio).replace(/\n/g, '<br>')}</div>`;
