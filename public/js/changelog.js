@@ -2,6 +2,16 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.142', date: '2026-12-10', title: 'Közös menedék', items: [
+            'Lakótársak: a menedékedbe beköltözhet a barátod, a párod vagy egy családtagod. Menedék → LAKÓK fül: írd be a nevét, és hívd meg.',
+            'Minden lakótársnak külön pótágy kell: a lakótárs-fekhely három szintje egy, kettő, majd három lakótársnak ad helyet.',
+            'A meghívást a menedéknél állva lehet elfogadni. A közös menedéket is csak az használhatja, aki ott áll mellette, messziről senki sem nyúlhat bele.',
+            'Lakótársanként beállíthatod, mit szabad: tárgyat betenni, kivenni, pénzt betenni, kivenni, a műhelyeket használni, a kertben dolgozni. A fekhely mindenkinek jár, a lakótárs is gyorsabban pihen és gyógyul rajta.',
+            'Új kassza a menedékben: pénzt tehetsz félre, és a lakótársak is hozzájárulhatnak. A naplóban látszik, ki mikor mit tett be vagy vett ki.',
+            'Csapatbolt: felajánlani és kivenni most már a csapat központjánál is lehet, így akinek nincs menedéke, az is eléri. Lakótársként a közös menedékből is megy.',
+            'Csapatfutár: akinek még nincs menedéke, és a csapat központja is messze van, az bárhonnan felajánlhat a csapatboltba. Amit kivesz, azt a futár kb. 1 óra múlva hozza el (ha nem fér el, a vésztárolóba). Ha lesz menedéke, onnantól otthon intézi.',
+            'Egyszerre csak egy helyen lakhatsz: beköltözéskor a saját menedéked megszűnik, ezért előbb ürítsd ki a raktárát. Építeni, fejleszteni és költözni továbbra is csak a tulajdonos tud.'
+        ] },
         { v: '0.1.141', date: '2026-12-10', title: 'Kerítésen át · javítások: erő, hullazsák, súlyok', items: [
             'Ha egy helyben állsz (főleg épületben), a GPS ugrálása többé nem számít sétának: nem fogy tőle az erőd, és közben rendesen pihensz.',
             'A hullazsákot messzebbről is felveheted (65 m-ről), így akkor is eléred, ha egy belső udvarban lévő épületnél van.',

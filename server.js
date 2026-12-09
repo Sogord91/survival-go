@@ -189,6 +189,8 @@ const userSchema = new mongoose.Schema({
         magShots: { type: mongoose.Schema.Types.Mixed, default: {} },   // bővített tár számláló
         newyear: { type: Number, default: 0 },                          // szilveszteri csomag ebben az évben már megvolt (v0.1.35)
         lastSeen: { type: Number, default: null }, // utolsó online pillanat (az offline pihenéshez)
+        courier: { type: mongoose.Schema.Types.Mixed, default: [] }, // v0.1.142: csapatfutár – úton lévő csomagok [{ key, count, dur?, exp?, kg?, at }]
+        residentOf: { type: String, default: null }, // v0.1.142: lakótársként kinek a menedékében lakik (ilyenkor nincs saját menedéke)
         homeBed: { type: Number, default: 0 },     // v0.1.139: a fekhely szintje, ha legutóbb otthon (a menedéknél) volt – kilépve is gyógyul
         dead: { type: Boolean, default: false },   // halott karakter: csak az újrakezdés (respawn) engedélyezett
         equipmentDur: { type: mongoose.Schema.Types.Mixed, default: {} }, // a felvett tárgyak tartóssága: { slot: érték }
@@ -670,6 +672,8 @@ function normalizePlayerFields(p, equipment, inventory) {
         wearVersion: WEAR_VERSION,
         lastSeen: (p.lastSeen === null || p.lastSeen === undefined) ? null : num(p.lastSeen, null),
         homeBed: Math.max(0, Math.min(4, Math.floor(num(p.homeBed, 0)))),
+        residentOf: typeof p.residentOf === 'string' && p.residentOf ? p.residentOf.slice(0, 40) : null,
+        courier: (Array.isArray(p.courier) ? p.courier : []).filter(c => c && itemDatabase[c.key] && num(c.count, 0) >= 1).slice(0, 20),
         dead: !!p.dead,
         combat: p.combat && typeof p.combat === 'object' && p.combat.enemy ? p.combat : null,
         dangerUntil: activeDangerLocks(p.dangerUntil),
@@ -866,6 +870,22 @@ function perfStats() {
     try { const t = { websocket: 0, polling: 0 }; io.of('/').sockets.forEach(sk => { const n = sk.conn && sk.conn.transport && sk.conn.transport.name; if (n === 'websocket') t.websocket++; else t.polling++; }); out.transports = t; } catch (e) { /* */ }
     return out;
 }
+// v0.1.142: CSAPATFUTÁR – akinek nincs menedéke, és a csapat központja is messze van, annak a csapatbolt bárhonnan elérhető;
+// a kivett tárgyat a futár COURIER_MS múlva hozza (a hátizsákba, ha nem fér el, a vésztárolóba)
+const COURIER_MS = 60 * 60000, COURIER_FAR_M = 5000, COURIER_MAX = 10;
+function deliverCourier(p, username) {
+    if (!Array.isArray(p.courier) || !p.courier.length || p.dead) return false;
+    const now = Date.now(), due = p.courier.filter(c => num(c.at, 0) <= now);
+    if (!due.length) return false;
+    p.courier = p.courier.filter(c => num(c.at, 0) > now);
+    due.forEach(c => {
+        let where = null;
+        if ((c.kg || c.dur != null) && canAddItem(p, c.key, 1, c.kg).ok) { const { at, ...slot } = c; p.inventory.push(slot); where = 'bag'; }
+        else where = giveItem(p, c.key, c.count, 'Csapatfutár', username);
+        queueNotice(username, `Megérkezett a csapatfutár: ${c.count > 1 ? c.count + ' db ' : ''}${itemName(c.key)}${where === 'rescue' ? ' (nem fért el, a vésztárolóba került)' : ''}.`);
+    });
+    return true;
+}
 function withPlayer(username, fn) {
     const prev = playerQueues.get(username) || Promise.resolve();
     const queuedAt = Date.now();
@@ -882,6 +902,7 @@ function withPlayer(username, fn) {
         Object.defineProperty(p, '__user', { value: username, enumerable: false, configurable: true }); // csapatbónuszokhoz (v0.1.69), nem mentődik
         const before = Admin.snapshotBefore(p);
         const spoiled = spoilCheck(p); // v0.1.52: a lejárt friss étel megromlik
+        const courierDone = deliverCourier(p, username); // v0.1.142: megérkezett a csapatfutár
         if (spoiled.length) queueNotice(username, `🥩 Megromlott: ${spoiled.join(', ')}. Halcsalinak még jó!`);
         // v0.1.53: a készpénz helyet foglal; a meglévő túlélők egyszer kapnak egy vászon pénztárcát
         const walletGift = !p.walletGift && !p.dead;
@@ -889,7 +910,7 @@ function withPlayer(username, fn) {
         const result = (await fn(p)) || {};
         let sqChanged = false;
         try { sqChanged = checkShelterQuest(p, username); } catch (err) { console.error('Hiba a menedék küldetésnél:', err); }
-        if (result.save !== false || spoiled.length || walletGift || sqChanged) {
+        if (result.save !== false || spoiled.length || walletGift || sqChanged || courierDone) {
             finalizePlayer(p);
             perfSample(p);
             const update = { playerData: p };
@@ -898,6 +919,7 @@ function withPlayer(username, fn) {
             await PlayerModel.updateOne({ username }, update); // v0.1.123: updateOne, nem findOneAndUpdate (az a teljes régi dokumentumot is visszaküldte a hálózaton)
             perfNote('save', Date.now() - t2);
             Admin.onPlayerSaved(username, before, p);
+            if (p.shelter && p.shelter.residents && p.shelter.residents.length) pushHomeToResidents(username, p.shelter); // v0.1.142
             if (premiumHooks) premiumHooks.onPlayerSaved(username, before, p);
         }
         perfNote('load', t1 - t0); perfNote('wait', t0 - queuedAt); perfNote('total', Date.now() - queuedAt);
@@ -1246,7 +1268,8 @@ function fenceBonus(p, entry, building) {
     if (!building || !SurvivalBuildings.isFenced(building.type)) return 0;
     if (!(p.inventory || []).some(s => s.key === 'bolt_cutters' && s.count > 0)) return 0;
     if (!entry || !entry.lastMovedAt || Date.now() - entry.lastMovedAt > 10 * 60000) return 0;
-    if (p.shelter && typeof p.shelter.lat === 'number' && entry.lat !== null && distanceMeters(entry, p.shelter) < 300) return 0;
+    const hs = homeShelterOf(p, p.__user); // v0.1.142: a közös menedék mellől sem
+    if (hs && typeof hs.lat === 'number' && entry.lat !== null && distanceMeters(entry, hs) < 300) return 0;
     return SurvivalBuildings.FENCE_BONUS_M;
 }
 const newbieRange = (p) => (Math.floor(num(p && p.level, 1)) <= config.NEWBIE_MAX_LEVEL ? config.NEWBIE_LOOT_RANGE_EXTRA : 0);
@@ -1270,6 +1293,15 @@ function bumpStat(p, key, amount) {
 // ===================== MENEDÉK (v0.1.12) =====================
 // A játékos adataiban él (playerData.shelter), így a raktár mozgatása a leltárral együtt, egy mentéssel történik.
 // A térképes megjelenítéshez egy kis külön gyűjtemény (SurvivalShelterIndex) tartja a helyet és a szinteket.
+// v0.1.142: közös menedék – lakótárs-jogok (put: tárgyat betehet, take: kivehet, cin/cout: pénzt betehet/kivehet,
+// craft: műhelyek (barkácsasztal, kemence, szárító...), garden: veteményes/üvegház). A fekhely minden lakótársnak jár.
+const RES_PERMS = ['put', 'take', 'cin', 'cout', 'craft', 'garden'];
+const RES_DEFAULT = { put: true, take: false, cin: false, cout: false, craft: true, garden: true };
+const INVITE_TTL_MS = 7 * 86400000, SHELTER_LOG_MAX = 40;
+function normalizeResidents(raw) {
+    return (Array.isArray(raw) ? raw : []).filter(r => r && typeof r.u === 'string' && r.u).slice(0, SurvivalShelter.RESIDENT_MAX)
+        .map(r => ({ u: r.u.slice(0, 40), at: num(r.at, Date.now()), perms: Object.fromEntries(RES_PERMS.map(k => [k, r.perms && typeof r.perms[k] === 'boolean' ? r.perms[k] : RES_DEFAULT[k]])) }));
+}
 function normalizeShelter(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.lat !== 'number' || typeof raw.lng !== 'number') return null;
     const levels = {};
@@ -1293,6 +1325,11 @@ function normalizeShelter(raw) {
         space: clamp(Math.floor(num(raw.space, 0)), 0, SurvivalShelter.SPACE_PRICES.length), // pénzért vett raktárhely (v0.1.57)
         boxes: Object.fromEntries(Object.keys(SurvivalShelter.BOXES).map(k => [k, clamp(Math.floor(num(raw.boxes && raw.boxes[k], 0)), 0, SurvivalShelter.BOX_MAX)])), // beépített tárolók (v0.1.60)
         stash: normalizeItemList(raw.stash),
+        // v0.1.142: közös menedék – lakótársak (jogokkal), függő meghívások, kassza, napló
+        residents: normalizeResidents(raw.residents),
+        invites: (Array.isArray(raw.invites) ? raw.invites : []).filter(x => x && typeof x.u === 'string' && Date.now() - num(x.at, 0) < INVITE_TTL_MS).slice(0, 6).map(x => ({ u: x.u.slice(0, 40), at: num(x.at, 0) })),
+        cash: Math.max(0, Math.floor(num(raw.cash, 0))),
+        log: (Array.isArray(raw.log) ? raw.log : []).filter(x => x && typeof x.u === 'string').slice(-SHELTER_LOG_MAX).map(x => ({ t: num(x.t, 0), u: String(x.u).slice(0, 40), a: String(x.a || '').slice(0, 12), k: x.k ? String(x.k).slice(0, 60) : undefined, n: x.n ? Math.floor(num(x.n, 0)) : undefined })),
         // kert (v0.1.94): ágyások – { crop, plantedAt, wateredAt, fert }
         beds: (Array.isArray(raw.beds) ? raw.beds : []).slice(0, 8).map(b => (b && SurvivalGarden.CROPS[b.crop])
             ? { crop: b.crop, plantedAt: num(b.plantedAt, Date.now()), wateredAt: b.wateredAt ? num(b.wateredAt, 0) : 0, fert: !!b.fert } : null)
@@ -1305,12 +1342,16 @@ const shelterIndexSchema = new mongoose.Schema({
     buildingId: String, name: String, lat: Number, lng: Number,
     levels: { type: mongoose.Schema.Types.Mixed, default: {} },
     build: { type: mongoose.Schema.Types.Mixed, default: null },
+    bounds: { type: mongoose.Schema.Types.Mixed, default: null },    // v0.1.142: a lakótársak távolságához
+    residents: { type: mongoose.Schema.Types.Mixed, default: [] },  // v0.1.142: [{ u, perms }]
+    invites: { type: [String], default: [] },                       // v0.1.142: meghívott nevek
     updatedAt: Number
 });
 const ShelterIndexModel = mongoose.model('SurvivalShelterIndex', shelterIndexSchema);
 const shelterIndex = new Map(); // tulajdonos -> { owner, buildingId, name, lat, lng, levels, build }
 ShelterIndexModel.find({}).then(rows => {
-    rows.forEach(r => shelterIndex.set(r._id, { owner: r._id, buildingId: r.buildingId, name: r.name, lat: r.lat, lng: r.lng, levels: r.levels || {}, build: r.build || null }));
+    rows.forEach(r => shelterIndex.set(r._id, { owner: r._id, buildingId: r.buildingId, name: r.name, lat: r.lat, lng: r.lng, levels: r.levels || {}, build: r.build || null,
+        bounds: r.bounds || null, residents: Array.isArray(r.residents) ? r.residents : [], invites: Array.isArray(r.invites) ? r.invites : [] }));
     console.log(`🏚 Menedékek betöltve: ${rows.length}`);
 }).catch(err => console.error('Hiba a menedékek betöltésekor:', err));
 
@@ -1319,9 +1360,10 @@ function updateShelterIndex(owner, shelter) {
         shelterIndex.delete(owner);
         return ShelterIndexModel.deleteOne({ _id: owner }).catch(err => console.error('Hiba a menedék törlésekor:', err));
     }
-    const row = { owner, buildingId: shelter.buildingId, name: shelter.name, lat: shelter.lat, lng: shelter.lng, levels: shelter.levels, build: shelter.build };
+    const row = { owner, buildingId: shelter.buildingId, name: shelter.name, lat: shelter.lat, lng: shelter.lng, levels: shelter.levels, build: shelter.build,
+        bounds: shelter.bounds || null, residents: (shelter.residents || []).map(r => ({ u: r.u, perms: r.perms })), invites: (shelter.invites || []).map(x => x.u) };
     shelterIndex.set(owner, row);
-    return ShelterIndexModel.updateOne({ _id: owner }, { $set: { buildingId: row.buildingId, name: row.name, lat: row.lat, lng: row.lng, levels: row.levels, build: row.build, updatedAt: Date.now() } }, { upsert: true })
+    return ShelterIndexModel.updateOne({ _id: owner }, { $set: { buildingId: row.buildingId, name: row.name, lat: row.lat, lng: row.lng, levels: row.levels, build: row.build, bounds: row.bounds, residents: row.residents, invites: row.invites, updatedAt: Date.now() } }, { upsert: true })
         .catch(err => console.error('Hiba a menedék mentésekor:', err));
 }
 
@@ -1383,6 +1425,65 @@ function takeFromStash(shelter, key, count) {
         left -= take;
     }
     shelter.stash = shelter.stash.filter(s => s.count > 0);
+}
+
+// ===================== KÖZÖS MENEDÉK (v0.1.142) =====================
+// A menedék a tulajdonos adataiban él; a lakótárs (p.residentOf) csak a menedéknél állva nyúlhat hozzá, a tulajdonos
+// által megadott jogokkal. Az útválasztáshoz a memóriabeli index elég (melyik menedékben ki lakótárs).
+function homeOwnerOf(username) {
+    for (const row of shelterIndex.values()) if ((row.residents || []).some(r => r.u === username)) return row.owner;
+    return null;
+}
+// A lakótárs menedéke (csak a helyhez és a szintekhez – a raktár a tulajdonosnál van): { owner, sh, perms } vagy null
+function residentHome(username) {
+    const owner = homeOwnerOf(username); if (!owner) return null;
+    const row = shelterIndex.get(owner), me = (row.residents || []).find(r => r.u === username);
+    const sh = SurvivalShelter.settle({ lat: row.lat, lng: row.lng, bounds: row.bounds, levels: row.levels || {}, build: row.build }, Date.now());
+    return { owner, sh, perms: (me && me.perms) || {} };
+}
+// Ahol a játékos otthon van: a saját menedéke, vagy lakótársként a közös (a fekhelyhez, a műhelyekhez, a biztonsághoz)
+function homeShelterOf(p, username) {
+    if (p && p.shelter) return p.shelter;
+    const h = residentHome(username);
+    return h ? h.sh : null;
+}
+function residentAt(username, h) {
+    const d = shelterDistance(activePlayers[username], h && h.sh);
+    if (d.error) return d.error === 'Még nincs menedéked.' ? { error: 'Nem laksz menedékben.' } : d;
+    if (d.distance > SurvivalShelter.RANGE_METERS) return { error: `Ehhez a közös menedéknél kell lenned! (${Math.round(d.distance)} m)` };
+    return { ok: true };
+}
+// lakótárs a menedéke műhelyénél (craft joggal)
+function residentStation(username, structKey) {
+    const h = residentHome(username);
+    return !!(h && h.perms.craft && SurvivalShelter.level(h.sh, structKey) >= 1 && residentAt(username, h).ok);
+}
+function shelterLog(sh, u, a, k, n) {
+    sh.log = sh.log || [];
+    sh.log.push({ t: Date.now(), u, a, ...(k ? { k } : {}), ...(n ? { n } : {}) });
+    if (sh.log.length > SHELTER_LOG_MAX) sh.log.splice(0, sh.log.length - SHELTER_LOG_MAX);
+}
+// A lakótársnak küldött nézet (a meghívások nélkül)
+function homeView(owner, sh, viewer) {
+    const me = (sh.residents || []).find(r => r.u === viewer);
+    const { invites, ...rest } = sh;
+    return { ...rest, owner, shared: true, perms: me ? me.perms : {} };
+}
+function pushHomeToResidents(owner, sh) {
+    (sh.residents || []).forEach(r => { const e = activePlayers[r.u]; if (e && e.socketId) io.to(e.socketId).emit('home_shelter', { home: homeView(owner, sh, r.u) }); });
+}
+// stackelt betétel egy raktárba (mint a shelter_deposit)
+function stashPut(sh, slot) {
+    const stash = sh.stash;
+    if (isStackable(slot.key)) {
+        const ex = stash.find(s => s.key === slot.key && sameBatch(s, slot.exp));
+        if (!ex && stash.length >= SurvivalShelter.stashSlots(sh)) return false;
+        if (ex) { mergeExp(ex, ex.count, slot.count, slot.exp); ex.count += slot.count; } else stash.push({ ...slot });
+        return true;
+    }
+    if (stash.length >= SurvivalShelter.stashSlots(sh)) return false;
+    stash.push({ ...slot });
+    return true;
 }
 
 // A teljes, friss állapot elküldése a játékos aktív kapcsolatára
@@ -1870,22 +1971,23 @@ setInterval(() => {
             const { critical } = applySurvival(p, dt);
 
             // v0.1.139: otthon van-e (a fekhelyes menedéknél) – kilépéskor ez dönti el, gyógyul-e offline
-            const bedLv = SurvivalShelter.level(p.shelter, 'bed');
-            p.homeBed = bedLv >= 1 && entry.lat !== null && homeDistance(entry, p.shelter) <= SurvivalShelter.RANGE_METERS ? bedLv : 0;
+            const hs = homeShelterOf(p, username); // v0.1.142: lakótársként a közös menedék fekhelye
+            const bedLv = SurvivalShelter.level(hs, 'bed');
+            p.homeBed = bedLv >= 1 && entry.lat !== null && homeDistance(entry, hs) <= SurvivalShelter.RANGE_METERS ? bedLv : 0;
             // Online pihenés: ha a játékos legalább REST_IDLE_MINUTES óta egy helyben van
             if (now - entry.lastMovedAt >= config.REST_IDLE_MINUTES * 60 * 1000) {
                 // a menedék fekhelye mellett gyorsabban (v0.1.12)
                 // (pihenéskor a telefon gyakran nem küld friss GPS-t, ezért az utolsó ismert hely számít)
-                const onBed = SurvivalShelter.level(p.shelter, 'bed') >= 1 && entry.lat !== null
-                    && homeDistance(entry, p.shelter) <= SurvivalShelter.RANGE_METERS;
-                const gen = onBed && SurvivalShelter.level(p.shelter, 'generator') >= 1;
+                const onBed = SurvivalShelter.level(hs, 'bed') >= 1 && entry.lat !== null
+                    && homeDistance(entry, hs) <= SurvivalShelter.RANGE_METERS;
+                const gen = onBed && SurvivalShelter.level(hs, 'generator') >= 1;
                 const bag = !onBed && hasItem(p, 'sleeping_bag') ? 1.5 : 1; // hálózsák a szabadban (v0.1.35)
-                const bedR = SurvivalShelter.bedRest(p.shelter);
+                const bedR = SurvivalShelter.bedRest(hs);
                 restFatigue(p, dt * (gen ? Math.max(SurvivalShelter.GENERATOR_REST_MULTIPLIER, bedR * 1.5) : onBed ? bedR : bag));
                 // v0.1.139: a fekhely az életet is tölti (elég, ha nem éhezel / szomjazol; a rendes gyógyulás fölött)
                 if (onBed && !p.combat && !p.dead && p.hunger > 0 && p.thirst > 0) {
                     const maxHp = playerStats(p).maxHp, natural = p.hunger > config.REGEN_ABOVE_PERCENT && p.thirst > config.REGEN_ABOVE_PERCENT ? 1 : 0;
-                    const extra = Math.max(0, SurvivalShelter.bedHeal(p.shelter) - natural);
+                    const extra = Math.max(0, SurvivalShelter.bedHeal(hs) - natural);
                     if (extra > 0) p.hp = clamp(p.hp + extra * (dt / 60000) * maxHp / config.REGEN_FULL_MINUTES, 0, maxHp);
                 }
             }
@@ -2893,7 +2995,7 @@ io.on('connection', (socket) => {
             if (b.kind === 'perk' && st.read.includes(key)) return { save: false, error: 'Ezt már elolvastad. Odaadhatod vagy eladhatod.' };
             if (b.kind === 'sp' && st.sp >= SurvivalBooks.SP_MAX) return { save: false, error: `Ebből az életből már ${SurvivalBooks.SP_MAX} ilyen könyvet elolvastál, többet nem tanulhatsz belőle.` };
             if (!e) return { save: false, error: 'Várd meg a friss GPS pozíciót!' };
-            const home = !!(p.shelter && atShelter(activePlayers[username], p.shelter).ok);
+            const home = p.shelter ? atShelter(activePlayers[username], p.shelter).ok : !!(residentHome(username) && residentAt(username, residentHome(username)).ok); // v0.1.142
             const ms = SurvivalBooks.readMs(key, home);
             p.books = { ...(normalizeBooks(p.books) || { read: [], sp: 0 }), reading: { key, until: Date.now() + ms, at: Date.now(), lat: e.lat, lng: e.lng } };
             const mins = Math.max(1, Math.round(ms / 60000));
@@ -3246,7 +3348,7 @@ io.on('connection', (socket) => {
 
         withPlayer(username, freeOnly(async (p) => {
             // v0.1.48: műhelyben (városi vagy a menedék barkácsasztalánál) kétszer annyit javít
-            let inWorkshop = !!(p.shelter && SurvivalShelter.level(p.shelter, 'workbench') >= 1 && atShelter(activePlayers[username], p.shelter).ok);
+            let inWorkshop = !!(p.shelter && SurvivalShelter.level(p.shelter, 'workbench') >= 1 && atShelter(activePlayers[username], p.shelter).ok) || (!p.shelter && residentStation(username, 'workbench')); // v0.1.142
             let cityWorkshop = false; // v0.1.57: a városi műhelyben a műhelyes pénzért pótolja, ami hiányzik
             if (typeof data.buildingId === 'string' && SurvivalBuildings.parseBuildingId(data.buildingId)) {
                 try {
@@ -3530,7 +3632,7 @@ io.on('connection', (socket) => {
         // v0.1.47: a térképen lévő műhelyben / olvasztóban (autószerviz, géptelep, gyár, autóbontó),
         // vagy – kiváltságként – a menedék saját barkácsasztalánál / olvasztókemencéjénél
         const st = SurvivalShelter.STATIONS[station], label = SurvivalBuildings.STATION_LABELS[station] || 'Műhely';
-        let homeOk = p.shelter && SurvivalShelter.level(p.shelter, st) >= 1 && atShelter(activePlayers[username], p.shelter).ok;
+        let homeOk = (p.shelter && SurvivalShelter.level(p.shelter, st) >= 1 && atShelter(activePlayers[username], p.shelter).ok) || (!p.shelter && residentStation(username, st)); // v0.1.142: lakótársként is
         // v0.1.71: a csapatbázis műhelye / kohója is jó
         if (!homeOk && socialHooks && socialHooks.teams && socialHooks.teams.baseStation) { try { homeOk = await socialHooks.teams.baseStation(username, station); } catch (err) { homeOk = false; } }
         if (!homeOk && !SurvivalBuildings.stationTypes(station).length) return `Ehhez ${label.toLowerCase()} kell: a menedékedben építheted meg, és mellette állva készítheted (Menedék → ${label}).`; // v0.1.93: csak otthon (szárító)
@@ -3604,7 +3706,7 @@ io.on('connection', (socket) => {
             // Tűzgyújtás: gyufa (elfogy), ha nincs, a tűzgyújtó rúd (kopik)
             let fireMatch = false;
             // A menedék tűzhelyénél nem kell tüzet gyújtani (v0.1.12)
-            const atHearth = recipe.fire && SurvivalShelter.level(p.shelter, 'hearth') >= 1 && atShelter(activePlayers[username], p.shelter).ok;
+            const atHearth = recipe.fire && ((SurvivalShelter.level(p.shelter, 'hearth') >= 1 && atShelter(activePlayers[username], p.shelter).ok) || (!p.shelter && residentStation(username, 'hearth'))); // v0.1.142: lakótárs is
             // kempingfőző: nem kell tüzet gyújtani, a főző kopik 1-et (v0.1.35)
             const stove = recipe.fire && !atHearth && mostWorn(p, 'camping_stove', s => !usedTools.includes(s));
             if (stove) usedTools.push(stove);
@@ -4357,6 +4459,106 @@ io.on('connection', (socket) => {
         }).then(reply('tutorial_result')).catch(logError('Hiba a bevezetőnél:'));
     });
     // ===== KERT (v0.1.94): ültetés, öntözés, trágyázás, betakarítás – a menedéknél =====
+    // v0.1.142: lakótárs a közös kertben (a mag, a szerszám és a termés az övé, az ágyás a tulajdonosé)
+    const gEmit = (ok, message, p) => { if (p) sendPlayerState(username, p); io.to(socket.id).emit('garden_result', { success: ok, message }); };
+    const residentGarden = async (h, kind, data) => {
+        const G = SurvivalGarden;
+        if (!h.perms.garden) return gEmit(false, 'A tulajdonos nem engedte, hogy a kertben dolgozz.');
+        const ownerSh = async () => { const u = await PlayerModel.findOne({ username: h.owner }, { 'playerData.shelter': 1 }).lean(); return u && u.playerData && normalizeShelter(u.playerData.shelter); };
+        const bedsOf = (sh) => { const n = G.bedCount(sh); sh.beds = Array.from({ length: n }, (_, i) => (sh.beds && sh.beds[i]) || null); return n; };
+        const ownerStep = (fn) => withPlayer(h.owner, (p) => {
+            if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.garden)) return { save: false, error: 'Ehhez nincs jogod.' };
+            const n = bedsOf(p.shelter); if (!n) return { save: false, error: 'Ebben a menedékben nincs veteményes.' };
+            return fn(p.shelter, n);
+        });
+        if (kind === 'plant') {
+            const i = Math.floor(num(data && data.bed, -1)), seed = data && typeof data.seed === 'string' ? data.seed : '', crop = G.BY_SEED[seed];
+            let fert = false, speed = 1;
+            const a = await withPlayer(username, freeOnly((p) => {
+                const at = residentAt(username, h); if (at.error) return { save: false, error: at.error };
+                if (!crop || countItem(p, seed) < 1) return { save: false, error: 'Nincs ilyen magod.' };
+                if (!G.PLANT_TOOLS.some(k => countItem(p, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
+                removeItem(p, seed, 1);
+                fert = !!(data && data.fert) && countItem(p, 'compost') > 0; if (fert) removeItem(p, 'compost', 1);
+                speed = Math.round(Math.max(0.6, 1 - (skillFx(p).growFast || 0)) * 100) / 100;
+                return {};
+            }));
+            if (!a || a.result.error) return gEmit(false, a ? a.result.error : 'Hiba.');
+            const b = await ownerStep((sh, n) => {
+                if (i < 0 || i >= n) return { save: false, error: 'Nincs ilyen ágyás.' };
+                if (sh.beds[i]) return { save: false, error: 'Ebben az ágyásban már nő valami.' };
+                if (G.CROPS[crop].gh && !G.isGreenhouseBed(sh, i)) return { save: false, error: `${G.CROPS[crop].name} csak az üvegházban nő.` };
+                sh.beds[i] = { crop, plantedAt: Date.now(), wateredAt: 0, fert, ...(speed < 1 ? { speed } : {}) };
+                shelterLog(sh, username, 'plant', crop);
+                return { message: `Elültetted: ${G.CROPS[crop].name}${fert ? ' (trágyával)' : ''}. Ne felejtsd el megöntözni! Érés: ${Math.round(G.growMs(sh, i, crop, speed) / 3600000 * 10) / 10} óra.` };
+            });
+            if (!b || b.result.error) { const x = await withPlayer(username, (p) => { pushItem(p, seed, 1); if (fert) pushItem(p, 'compost', 1); return {}; }); return gEmit(false, b ? b.result.error : 'Hiba.', x && x.p); }
+            Admin.logEvent('garden', username, { a: 'plant', c: crop, owner: h.owner });
+            return gEmit(true, b.result.message, a.p);
+        }
+        if (kind === 'water') {
+            const sh0 = await ownerSh(); if (!sh0) return gEmit(false, 'Hiba.');
+            const now = Date.now(); bedsOf(sh0);
+            const dryN = sh0.beds.filter((b, i) => b && !b.wateredAt && ['growing', 'thirsty'].includes(G.bedState(sh0, i, now).state)).length;
+            if (!dryN) return gEmit(false, 'Most nincs mit megöntözni.');
+            let used = [];
+            const a = await withPlayer(username, freeOnly((p) => {
+                const at = residentAt(username, h); if (at.error) return { save: false, error: at.error };
+                if (countItem(p, G.WATER_TOOL) < 1) return { save: false, error: 'Locsolókanna kell az öntözéshez.' };
+                const need = chance(skillFx(p).waterSave) ? 0 : Math.ceil(dryN / 2);
+                let left = need;
+                for (const k of RecipeTools.WATER_SOURCES) { if (countItem(p, k) >= 0 && left > 0) { const c = Math.min(left, countItem(p, k)); if (c > 0) used.push([k, c]); left -= c; } }
+                if (left > 0) return { save: false, error: `Víz kell: ${need} adag (bármilyen, a szennyezett is jó).` };
+                used.forEach(([k, c]) => removeItem(p, k, c));
+                return { need };
+            }));
+            if (!a || a.result.error) return gEmit(false, a ? a.result.error : 'Hiba.');
+            const b = await ownerStep((sh) => {
+                const t = Date.now();
+                const dry = sh.beds.map((x, i) => (x && !x.wateredAt && ['growing', 'thirsty'].includes(G.bedState(sh, i, t).state) ? i : -1)).filter(i => i >= 0);
+                if (!dry.length) return { save: false, error: 'Most nincs mit megöntözni.' };
+                dry.forEach(i => { sh.beds[i].wateredAt = t; });
+                shelterLog(sh, username, 'water', null, dry.length);
+                return { message: `Megöntözted: ${dry.length} ágyás.` };
+            });
+            if (!b || b.result.error) { const x = await withPlayer(username, (p) => { used.forEach(([k, c]) => pushItem(p, k, c)); return {}; }); return gEmit(false, b ? b.result.error : 'Hiba.', x && x.p); }
+            return gEmit(true, b.result.message, a.p);
+        }
+        // betakarítás
+        const i = Math.floor(num(data && data.bed, -1));
+        const pre = await withPlayer(username, freeOnly((p) => {
+            const at = residentAt(username, h); if (at.error) return { save: false, error: at.error };
+            return { save: false };
+        }));
+        if (!pre || pre.result.error) return gEmit(false, pre ? pre.result.error : 'Hiba.');
+        const sh0 = await ownerSh(); const b0 = sh0 && sh0.beds && sh0.beds[i];
+        if (b0 && G.bedState(sh0, i, Date.now()).state === 'ready' && !G.HARVEST_TOOLS.some(k => countItem(pre.p, k) > 0)) return gEmit(false, 'Metszőolló vagy ásó kell a betakarításhoz.');
+        let got = null;
+        const b = await ownerStep((sh) => {
+            const bed = sh.beds[i]; if (!bed) return { save: false, error: 'Ez az ágyás üres.' };
+            const st = G.bedState(sh, i, Date.now());
+            if (st.state === 'withered') { sh.beds[i] = null; return { message: `A(z) ${G.CROPS[bed.crop].name} elszáradt, kitakarítottad az ágyást.` }; }
+            if (st.state !== 'ready') return { save: false, error: 'Még nem érett be.' };
+            got = bed; sh.beds[i] = null;
+            shelterLog(sh, username, 'harvest', bed.crop);
+            return {};
+        });
+        if (!b || b.result.error) return gEmit(false, b ? b.result.error : 'Hiba.');
+        if (!got) return gEmit(true, b.result.message);
+        const a = await withPlayer(username, (p) => {
+            const c = G.CROPS[got.crop], hfx = skillFx(p);
+            const cnt = c.count[0] + Math.floor(Math.random() * (c.count[1] - c.count[0] + 1)) + (got.fert ? 1 : 0) + (chance(hfx.harvestExtra) ? 1 : 0);
+            const where = giveItem(p, c.item, cnt, 'Kert', username);
+            let extra = '';
+            if (Math.random() < c.seedChance + (hfx.seedChance || 0) && giveItem(p, c.seed, 1, 'Kert', username)) extra = ` és 1 ${itemName(c.seed)}`;
+            bumpStat(p, 'herbsGathered', cnt);
+            questEvent(p, username, 'herb', { count: cnt }, qFlags());
+            grantXp(p, 5 + Math.round(c.hours));
+            Admin.logEvent('garden', username, { a: 'harvest', c: got.crop, n: cnt, owner: h.owner });
+            return { message: `Betakarítottad: ${cnt} ${itemName(c.item)}${extra}${where === 'rescue' ? ' (a vésztárolóba került)' : ''}.` };
+        });
+        gEmit(true, a ? a.result.message : 'Betakarítva.', a && a.p);
+    };
     const gardenAct = (fn) => withPlayer(username, freeOnly((p) => {
         if (!p.shelter) return { save: false, error: 'Ehhez menedék kell.' };
         const at = atShelter(activePlayers[username], p.shelter);
@@ -4367,6 +4569,7 @@ io.on('connection', (socket) => {
         return fn(p, p.shelter, n);
     })).then(reply('garden_result')).catch(logError('Hiba a kertben:'));
     socket.on('garden_plant', (data) => {
+        { const h = residentHome(username); if (h) return residentGarden(h, 'plant', data).catch(logError('Közös kert hiba:')); } // v0.1.142
         const i = Math.floor(num(data && data.bed, -1)), seed = data && typeof data.seed === 'string' ? data.seed : '';
         gardenAct((p, sh, n) => {
             const G = SurvivalGarden, crop = G.BY_SEED[seed];
@@ -4385,6 +4588,7 @@ io.on('connection', (socket) => {
         });
     });
     socket.on('garden_water', () => {
+        { const h = residentHome(username); if (h) return residentGarden(h, 'water').catch(logError('Közös kert hiba:')); } // v0.1.142
         gardenAct((p, sh, n) => {
             const G = SurvivalGarden, now = Date.now();
             const dry = sh.beds.map((b, i) => (b && !b.wateredAt && ['growing', 'thirsty'].includes(G.bedState(sh, i, now).state) ? i : -1)).filter(i => i >= 0);
@@ -4400,6 +4604,7 @@ io.on('connection', (socket) => {
         });
     });
     socket.on('garden_harvest', (data) => {
+        { const h = residentHome(username); if (h) return residentGarden(h, 'harvest', data).catch(logError('Közös kert hiba:')); } // v0.1.142
         const i = Math.floor(num(data && data.bed, -1));
         gardenAct((p, sh, n) => {
             const G = SurvivalGarden, b = sh.beds[i];
@@ -4960,7 +5165,7 @@ io.on('connection', (socket) => {
         // rajtaütés: a vérszomjas kóborló közelébe értél
         const hot = st.list.find(r => r.aggro && distanceMeters(here, r) <= RR.AGGRO_METERS);
         if (hot && !info.busy && info.level >= RR.AGGRO_MIN_LEVEL && now - (st.ambushAt || 0) >= RR.AGGRO_COOLDOWN_MIN * 60000) {
-            const safe = (p) => (p.shelter && atShelter(activePlayers[username], p.shelter).ok);
+            const safe = (p) => (p.shelter ? atShelter(activePlayers[username], p.shelter).ok : !!(residentHome(username) && residentAt(username, residentHome(username)).ok)); // v0.1.142: a közös menedéknél is
             const zone = await (async () => { try { return await marketHooks.serviceZoneAt(here); } catch (err) { return null; } })();
             if (!zone) {
                 const r = await withPlayer(username, freeOnly((p) => {
@@ -5531,6 +5736,7 @@ io.on('connection', (socket) => {
         // költözés ára (v0.1.23): az első ingyenes, utána pénz vagy kristály (admin oldalon állítható)
         const tryClaim = (crystalsPaid) => withPlayer(username, freeOnly(async (p) => {
             const now = Date.now();
+            if (homeOwnerOf(username)) return { save: false, error: 'Lakótárs vagy egy közös menedékben. Saját menedékhez előbb költözz ki (Menedék → LAKÓK).' }; // v0.1.142
             if (p.shelter && p.shelter.buildingId === buildingId) return { save: false, error: 'Ez már a menedéked.' };
             if (p.shelter) {
                 const nextMove = p.shelter.claimedAt + SurvivalShelter.MOVE_COOLDOWN_DAYS * 86400000;
@@ -5596,6 +5802,7 @@ io.on('connection', (socket) => {
     // Betevés a raktárba: a leltár egy helyéről (stackelhetőnél count darab, alapból mind)
     socket.on('shelter_deposit', (data) => {
         if (!data || !Number.isInteger(data.index)) return;
+        { const h = residentHome(username); if (h) return residentDeposit(h, data).catch(logError('Közös raktár hiba:')); } // v0.1.142
         withPlayer(username, freeOnly((p) => {
             const at = atShelter(activePlayers[username], p.shelter);
             if (at.error) return { save: false, error: at.error };
@@ -5618,6 +5825,7 @@ io.on('connection', (socket) => {
             }
             questEvent(p, username, 'stash', { count }, qFlags());
             Admin.logEvent('shelter_put', username, { key: slot.key, count }); // v0.1.136: napló
+            if (p.shelter.residents.length) shelterLog(p.shelter, username, 'put', slot.key, count); // v0.1.142
             return { message: `Raktárba tetted: ${name}${count > 1 ? ` (${count} db)` : ''}.` };
         })).then(reply('shelter_result')).catch(logError('Hiba a raktárba tételkor:'));
     });
@@ -5625,6 +5833,7 @@ io.on('connection', (socket) => {
     // Kivétel a raktárból a hátizsákba (ha elfér)
     socket.on('shelter_withdraw', (data) => {
         if (!data || !Number.isInteger(data.index)) return;
+        { const h = residentHome(username); if (h) return residentWithdraw(h, data).catch(logError('Közös raktár hiba:')); } // v0.1.142
         withPlayer(username, freeOnly((p) => {
             const at = atShelter(activePlayers[username], p.shelter);
             if (at.error) return { save: false, error: at.error };
@@ -5643,6 +5852,7 @@ io.on('connection', (socket) => {
                 p.shelter.stash.splice(data.index, 1);
             }
             Admin.logEvent('shelter_take', username, { key: slot.key, count }); // v0.1.136: napló
+            if (p.shelter.residents.length) shelterLog(p.shelter, username, 'take', slot.key, count); // v0.1.142
             return { message: `Kivetted: ${name}${count > 1 ? ` (${count} db)` : ''}.` };
         })).then(reply('shelter_result')).catch(logError('Hiba a raktárból kivételkor:'));
     });
@@ -5665,11 +5875,24 @@ io.on('connection', (socket) => {
         })).then(reply('shelter_result')).catch(logError('Hiba a gyorsításnál:'));
     });
     // CSAPAT KÖZÖS RAKTÁRA (v0.1.60): bármelyik tag a saját menedékénél éri el
+    // v0.1.142: a saját menedéknél, lakótársként a közös menedéknél, vagy a csapat központjánál (menedék nélkül is)
+    const teamStashPlace = async (p) => {
+        if (p && p.shelter && atShelter(activePlayers[username], p.shelter).ok) return true;
+        const h = residentHome(username); if (h && residentAt(username, h).ok) return true;
+        try { return !!(socialHooks && socialHooks.teams.atBase && await socialHooks.teams.atBase(username)); } catch (e) { return false; }
+    };
+    // csapatfutár jár-e: nincs menedéke (lakótársként sem), és a központ messze van (vagy nincs)
+    const teamCourier = async (p) => {
+        if (!p || p.shelter || residentHome(username) || !socialHooks || !socialHooks.teams.baseDistance) return false;
+        try { const d = await socialHooks.teams.baseDistance(username); return d !== null && d > COURIER_FAR_M; } catch (e) { return false; }
+    };
+    const TEAM_PLACE_ERR = 'A csapatboltba a menedékednél vagy a csapat központjánál tudsz felajánlani és onnan kivenni.';
     const teamStashSend = async () => {
         const id = socialHooks && await socialHooks.teams.myTeamId(username);
         const v = id ? await socialHooks.teams.stashView(id, username) : null;
-        let home = false; try { const u = await PlayerModel.findOne({ username }, { 'playerData.shelter': 1 }).lean(); const sh = u && u.playerData && u.playerData.shelter; home = !!(sh && !atShelter(activePlayers[username], normalizeShelter(sh)).error); } catch (e) { home = false; }
-        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, cost: s.cost })), merit: v.merit, shop: v.shop, home } : { error: 'Nem vagy csapatban.' });
+        let home = false, courier = false;
+        try { const u = await PlayerModel.findOne({ username }, { 'playerData.shelter': 1 }).lean(); const pp = { shelter: u && u.playerData && normalizeShelter(u.playerData.shelter) }; home = await teamStashPlace(pp); if (!home) courier = await teamCourier(pp); } catch (e) { home = false; }
+        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, cost: s.cost })), merit: v.merit, shop: v.shop, home: home || courier, courier: !home && courier } : { error: 'Nem vagy csapatban.' });
     };
     socket.on('team_stash_open', () => { teamStashSend().catch(logError('Közös raktár hiba:')); });
     socket.on('team_stash_sort', () => { (async () => { // v0.1.85: a közös raktár rendezése
@@ -5684,9 +5907,10 @@ io.on('connection', (socket) => {
             const v = await socialHooks.teams.stashView(id, username);
             if (!v || !v.slots) return io.to(socket.id).emit('team_stash', { error: 'A csapatnak még nincs csapatboltja (Csapat → Központ → Csapattároló, vagy Fejlesztések → Közös raktár).' });
             let moved = null;
+            const pNow = (await withPlayer(username, () => ({ save: false }))).p;
+            const placeOk = await teamStashPlace(pNow) || await teamCourier(pNow); // v0.1.142: a csapatfutár is viszi
             const r = await withPlayer(username, freeOnly((p) => {
-                const at = atShelter(activePlayers[username], p.shelter); // v0.1.133: felajánlani a saját menedékedből lehet
-                if (at.error) return { save: false, error: 'A csapatboltba a saját menedékednél tudsz felajánlani. ' + at.error };
+                if (!placeOk) return { save: false, error: TEAM_PLACE_ERR };
                 const i = Number(data && data.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== (data && data.key)) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
                 const n = Math.floor(Number(data && data.count)); // v0.1.83: darabszám
@@ -5707,20 +5931,30 @@ io.on('connection', (socket) => {
         (async () => {
             const id = socialHooks && await socialHooks.teams.myTeamId(username);
             if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
-            const chk = await withPlayer(username, freeOnly((p) => { const at = atShelter(activePlayers[username], p.shelter); return at.error ? { save: false, error: 'A csapatboltból a saját menedékednél tudsz kivenni. ' + at.error } : { save: false }; }));
+            const chk = await withPlayer(username, freeOnly(() => ({ save: false })));
             if (!chk || chk.result.error) return io.to(socket.id).emit('team_stash', { error: chk ? chk.result.error : 'Hiba.' });
+            let viaCourier = false;
+            if (!(await teamStashPlace(chk.p))) { // v0.1.142: csapatfutár
+                if (!(await teamCourier(chk.p))) return io.to(socket.id).emit('team_stash', { error: TEAM_PLACE_ERR });
+                if ((chk.p.courier || []).length >= COURIER_MAX) return io.to(socket.id).emit('team_stash', { error: `A futárnál már ${COURIER_MAX} csomag vár rád. Várd meg, amíg kihozza őket.` });
+                viaCourier = true;
+            }
             const t = await socialHooks.teams.stashTake(id, Number(data && data.idx), String(data && data.key), Number(data && data.count) || 0, username);
             if (t.error) return io.to(socket.id).emit('team_stash', { error: t.error });
             const s = t.slot;
-            const r = await withPlayer(username, (p) => {
+            const r = viaCourier ? await withPlayer(username, (p) => {
+                p.courier = (p.courier || []).concat({ ...s, at: Date.now() + COURIER_MS });
+                return { message: `A csapatfutár elindult: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)}${t.cost ? ` (−${t.cost} érdem)` : ''}. Kb. 1 óra múlva hozza el neked.` };
+            }) : await withPlayer(username, (p) => {
                 if (p.dead || p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
                 if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
                 return { message: `Kivetted a csapatboltból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)} ${t.cost ? ` (−${t.cost} érdem)` : ''}.` };
             });
             if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s, username, t.cost); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
-            Admin.logEvent('team_stash_take', username, { key: s.key, count: s.count || 1 }); // v0.1.119: napló
+            Admin.logEvent('team_stash_take', username, { key: s.key, count: s.count || 1, ...(viaCourier ? { courier: 1 } : {}) }); // v0.1.119: napló
             sendPlayerState(username, r.p);
+            if (viaCourier) io.to(socket.id).emit('pvp_result', { success: true, message: r.result.message }); // v0.1.142
             await teamStashSend();
         })().catch(logError('Közös raktár hiba:'));
     });
@@ -5811,6 +6045,238 @@ io.on('connection', (socket) => {
             return { message: `Elkezdted: ${def.name}. Kb. ${def.minutes >= 60 ? `${Math.round(def.minutes / 60)} óra` : `${def.minutes} perc`} múlva kész.` };
         })).then(reply('shelter_result')).catch(logError('Hiba az építéskor:'));
     });
+
+    // ===================== KÖZÖS MENEDÉK (v0.1.142) =====================
+    const homeSend = async () => {
+        const owner = homeOwnerOf(username);
+        const invites = [];
+        shelterIndex.forEach(row => { if ((row.invites || []).includes(username)) invites.push({ owner: row.owner, name: row.name }); });
+        let home = null;
+        if (owner) {
+            const u = await PlayerModel.findOne({ username: owner }, { 'playerData.shelter': 1 }).lean();
+            const sh = u && u.playerData && normalizeShelter(u.playerData.shelter);
+            if (sh && sh.residents.some(r => r.u === username)) home = homeView(owner, sh, username);
+        }
+        io.to(socket.id).emit('home_shelter', { home, invites });
+    };
+    socket.on('home_request', () => { homeSend().catch(logError('Közös menedék hiba:')); });
+    const homeErr = (msg) => io.to(socket.id).emit('shelter_result', { success: false, message: msg });
+    const homeOk = (msg, p) => { if (p) sendPlayerState(username, p); io.to(socket.id).emit('shelter_result', { success: true, message: msg }); homeSend().catch(() => { }); };
+    const findPlayerName = async (name) => {
+        name = String(name || '').trim().slice(0, 40); if (!name) return null;
+        const ex = await PlayerModel.findOne({ username: name }, { username: 1 }).lean();
+        if (ex) return ex.username;
+        const re = new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
+        const ci = await PlayerModel.findOne({ username: re }, { username: 1 }).lean();
+        return ci ? ci.username : null;
+    };
+    // meghívás (a tulajdonos; a szabad pótágyak száma szerint)
+    socket.on('shelter_invite', (data) => {
+        (async () => {
+            const target = await findPlayerName(data && data.name);
+            if (!target) return homeErr('Nincs ilyen nevű játékos.');
+            if (target === username) return homeErr('Magadat nem hívhatod meg.');
+            if (homeOwnerOf(target)) return homeErr(`${target} már lakótárs egy menedékben.`);
+            const r = await withPlayer(username, aliveOnly((p) => {
+                if (!p.shelter) return { save: false, error: 'Ehhez saját menedék kell.' };
+                const sh = p.shelter, free = SurvivalShelter.residentSlots(sh) - sh.residents.length - sh.invites.length;
+                if (sh.residents.some(r => r.u === target) || sh.invites.some(x => x.u === target)) return { save: false, error: `${target} már meghívott vagy lakótárs.` };
+                if (free <= 0) return { save: false, error: SurvivalShelter.residentSlots(sh) ? 'Nincs szabad pótágy. Fejleszd a lakótárs-fekhelyet!' : 'Előbb építs lakótárs-fekhelyet a menedékedben (LAKÓK fül).' };
+                sh.invites.push({ u: target, at: Date.now() });
+                shelterLog(sh, username, 'invite', target);
+                updateShelterIndex(username, sh);
+                return { message: `Meghívtad ${target}-t a menedékedbe. Akkor költözhet be, ha elfogadja, és közben ott áll a menedékednél.` };
+            }));
+            if (!r || r.result.error) return homeErr(r ? r.result.error : 'Hiba.');
+            queueNotice(target, `${username} meghívott a menedékébe lakótársnak. Menj oda, és a Menedék ablakban fogadd el.`);
+            const te = activePlayers[target]; if (te) withPlayer(target, () => ({ save: false })).then(x => x && sendPlayerState(target, x.p));
+            homeOk(r.result.message, r.p);
+        })().catch(logError('Meghívás hiba:'));
+    });
+    socket.on('shelter_invite_cancel', (data) => {
+        const name = String(data && data.name || '');
+        withPlayer(username, (p) => {
+            if (!p.shelter) return { save: false, error: 'Nincs menedéked.' };
+            const n = p.shelter.invites.length;
+            p.shelter.invites = p.shelter.invites.filter(x => x.u !== name);
+            if (n === p.shelter.invites.length) return { save: false, error: 'Nincs ilyen meghívás.' };
+            updateShelterIndex(username, p.shelter);
+            return { message: `Visszavontad ${name} meghívását.` };
+        }).then(r => r && (r.result.error ? homeErr(r.result.error) : homeOk(r.result.message, r.p))).catch(logError('Meghívás hiba:'));
+    });
+    // beköltözés: el kell fogadni, és közben a menedéknél kell állni. A saját menedék megszűnik (üres raktárral).
+    socket.on('shelter_join', (data) => {
+        (async () => {
+            const owner = String(data && data.owner || '');
+            const row = shelterIndex.get(owner);
+            if (!row || !(row.invites || []).includes(username)) return homeErr('Ez a meghívás már nem él.');
+            if (homeOwnerOf(username)) return homeErr('Már lakótárs vagy egy menedékben. Előbb költözz ki.');
+            const pre = await withPlayer(username, freeOnly((p) => {
+                if (p.shelter && p.shelter.residents.length) return { save: false, error: 'A menedékedben lakótársak élnek. Előbb ők költözzenek ki, vagy tedd ki őket.' };
+                if (p.shelter && p.shelter.stash.length) return { save: false, error: 'Előbb ürítsd ki a saját menedéked raktárát: beköltözéskor a saját menedéked megszűnik.' };
+                if (p.shelter && p.shelter.cash) return { save: false, error: 'Előbb vedd ki a pénzt a saját menedéked kasszájából.' };
+                if (p.shelter && p.shelter.build && p.shelter.build.until > Date.now()) return { save: false, error: 'Építkezés közben nem költözhetsz.' };
+                return { save: false };
+            }));
+            if (!pre || pre.result.error) return homeErr(pre ? pre.result.error : 'Hiba.');
+            const ro = await withPlayer(owner, (p) => {
+                const sh = p.shelter;
+                if (!sh || !sh.invites.some(x => x.u === username)) return { save: false, error: 'Ez a meghívás már nem él.' };
+                if (sh.residents.length >= SurvivalShelter.residentSlots(sh)) return { save: false, error: 'Ebben a menedékben most nincs szabad pótágy.' };
+                const at = shelterDistance(activePlayers[username], sh);
+                if (at.error) return { save: false, error: at.error };
+                if (at.distance > SurvivalShelter.RANGE_METERS) return { save: false, error: `A beköltözéshez a menedéknél kell állnod! (${Math.round(at.distance)} m)` };
+                sh.invites = sh.invites.filter(x => x.u !== username);
+                sh.residents.push({ u: username, at: Date.now(), perms: { ...RES_DEFAULT } });
+                shelterLog(sh, username, 'join');
+                updateShelterIndex(owner, sh);
+                return {};
+            });
+            if (!ro || ro.result.error) return homeErr(ro ? ro.result.error : 'Hiba.');
+            const me = await withPlayer(username, (p) => {
+                if (p.shelter && (p.shelter.stash.length || p.shelter.residents.length || p.shelter.cash)) return { save: false, error: 'A saját menedéked közben megváltozott. Próbáld újra!' };
+                if (p.shelter) { updateShelterIndex(username, null); p.shelter = null; }
+                p.residentOf = owner;
+                return {};
+            });
+            if (!me || me.result.error) { // visszacsináljuk
+                await withPlayer(owner, (p) => { if (!p.shelter) return { save: false }; p.shelter.residents = p.shelter.residents.filter(r => r.u !== username); updateShelterIndex(owner, p.shelter); return {}; });
+                return homeErr(me ? me.result.error : 'Hiba.');
+            }
+            Admin.logEvent('shelter_join', username, { owner });
+            queueNotice(owner, `${username} beköltözött a menedékedbe.`);
+            homeOk(`Beköltöztél ${owner} menedékébe. A fekhely a tiéd is; a raktárt és a műhelyeket a tulajdonos által megengedett módon használhatod.`, me.p);
+        })().catch(logError('Beköltözés hiba:'));
+    });
+    const dropResident = (owner, who, by) => withPlayer(owner, (p) => {
+        if (!p.shelter || !p.shelter.residents.some(r => r.u === who)) return { save: false, error: 'Nem lakótárs.' };
+        p.shelter.residents = p.shelter.residents.filter(r => r.u !== who);
+        shelterLog(p.shelter, by, by === who ? 'leave' : 'kick', by === who ? null : who);
+        updateShelterIndex(owner, p.shelter);
+        return {};
+    });
+    socket.on('shelter_leave', () => {
+        (async () => {
+            const owner = homeOwnerOf(username);
+            if (owner) await dropResident(owner, username, username);
+            const r = await withPlayer(username, (p) => { p.residentOf = null; return {}; });
+            if (owner) { Admin.logEvent('shelter_leave', username, { owner }); queueNotice(owner, `${username} kiköltözött a menedékedből.`); }
+            homeOk('Kiköltöztél. Új menedéket a Menedékalapító Csomaggal foglalhatsz.', r && r.p);
+        })().catch(logError('Kiköltözés hiba:'));
+    });
+    socket.on('shelter_kick', (data) => {
+        (async () => {
+            const who = String(data && data.name || '');
+            const r = await dropResident(username, who, username);
+            if (!r || r.result.error) return homeErr(r ? r.result.error : 'Hiba.');
+            await withPlayer(who, (p) => { if (p.residentOf !== username) return { save: false }; p.residentOf = null; return {}; });
+            Admin.logEvent('shelter_kick', username, { who });
+            queueNotice(who, `${username} kitett a menedékéből. Ami a raktárban maradt, az ott marad.`);
+            const e = activePlayers[who]; if (e && e.socketId) io.to(e.socketId).emit('home_shelter', { home: null, invites: [] });
+            homeOk(`Kitetted ${who}-t a menedékedből.`, r.p);
+        })().catch(logError('Kitétel hiba:'));
+    });
+    socket.on('shelter_perm', (data) => {
+        const who = String(data && data.name || ''), perm = String(data && data.perm || '');
+        if (!RES_PERMS.includes(perm)) return;
+        withPlayer(username, (p) => {
+            const r = p.shelter && p.shelter.residents.find(x => x.u === who);
+            if (!r) return { save: false, error: 'Nem lakótárs.' };
+            r.perms[perm] = !!(data && data.on);
+            updateShelterIndex(username, p.shelter);
+            return { message: 'Beállítva.' };
+        }).then(r => { if (!r) return; if (r.result.error) homeErr(r.result.error); else sendPlayerState(username, r.p); }).catch(logError('Jog hiba:'));
+    });
+    // kassza: pénz be/ki (a tulajdonos mindig; a lakótárs a jogaival, a menedéknél)
+    socket.on('shelter_cash', (data) => {
+        const dir = data && data.dir === 'out' ? 'out' : 'in', amount = Math.floor(num(data && data.amount, 0));
+        if (!(amount >= 1)) return homeErr('Adj meg egy összeget.');
+        (async () => {
+            const owner = homeOwnerOf(username);
+            if (!owner) { // saját menedék
+                const r = await withPlayer(username, freeOnly((p) => {
+                    const at = atShelter(activePlayers[username], p.shelter); if (at.error) return { save: false, error: at.error };
+                    if (dir === 'in') { if (Math.floor(p.money || 0) < amount) return { save: false, error: 'Nincs nálad ennyi pénz.' }; p.money -= amount; p.shelter.cash += amount; }
+                    else { if (p.shelter.cash < amount) return { save: false, error: 'Nincs ennyi a kasszában.' }; p.shelter.cash -= amount; p.money += amount; }
+                    shelterLog(p.shelter, username, dir === 'in' ? 'cin' : 'cout', null, amount);
+                    return { message: dir === 'in' ? `A kasszába tettél: ${ftx(amount)}.` : `Kivettél a kasszából: ${ftx(amount)}.` };
+                }));
+                return r && (r.result.error ? homeErr(r.result.error) : homeOk(r.result.message, r.p));
+            }
+            const h = residentHome(username), perm = dir === 'in' ? 'cin' : 'cout';
+            if (!h.perms[perm]) return homeErr(dir === 'in' ? 'A tulajdonos nem engedte, hogy pénzt tegyél a kasszába.' : 'A tulajdonos nem engedte, hogy pénzt vegyél ki a kasszából.');
+            if (dir === 'in') {
+                const a = await withPlayer(username, freeOnly((p) => { const at = residentAt(username, h); if (at.error) return { save: false, error: at.error }; if (Math.floor(p.money || 0) < amount) return { save: false, error: 'Nincs nálad ennyi pénz.' }; p.money -= amount; return {}; }));
+                if (!a || a.result.error) return homeErr(a ? a.result.error : 'Hiba.');
+                const b = await withPlayer(owner, (p) => { if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.cin)) return { save: false, error: 'Már nem vagy lakótárs.' }; p.shelter.cash += amount; shelterLog(p.shelter, username, 'cin', null, amount); return {}; });
+                if (!b || b.result.error) { const x = await withPlayer(username, (p) => { p.money += amount; return {}; }); if (x) sendPlayerState(username, x.p); return homeErr(b ? b.result.error : 'Hiba.'); }
+                Admin.logEvent('money', username, { kind: 'home_cash_in', amount: -amount, owner });
+                return homeOk(`A közös kasszába tettél: ${ftx(amount)}.`, a.p);
+            }
+            const pre = await withPlayer(username, freeOnly(() => { const at = residentAt(username, h); return at.error ? { save: false, error: at.error } : { save: false }; }));
+            if (!pre || pre.result.error) return homeErr(pre ? pre.result.error : 'Hiba.');
+            const b = await withPlayer(owner, (p) => { if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.cout)) return { save: false, error: 'Ehhez nincs jogod.' }; if (p.shelter.cash < amount) return { save: false, error: 'Nincs ennyi a kasszában.' }; p.shelter.cash -= amount; shelterLog(p.shelter, username, 'cout', null, amount); return {}; });
+            if (!b || b.result.error) return homeErr(b ? b.result.error : 'Hiba.');
+            const a = await withPlayer(username, (p) => { p.money += amount; return {}; });
+            Admin.logEvent('money', username, { kind: 'home_cash_out', amount, owner });
+            homeOk(`Kivettél a közös kasszából: ${ftx(amount)}.`, a && a.p);
+        })().catch(logError('Kassza hiba:'));
+    });
+    // lakótárs: tárgy be a közös raktárba / ki onnan (két játékos adata: előbb az egyiknél vesszük el, hiba esetén visszaadjuk)
+    const residentDeposit = async (h, data) => {
+        let moved = null;
+        const a = await withPlayer(username, freeOnly((p) => {
+            const at = residentAt(username, h); if (at.error) return { save: false, error: at.error };
+            if (!h.perms.put) return { save: false, error: 'A tulajdonos nem engedte, hogy tárgyat tegyél a raktárba.' };
+            const slot = p.inventory[data.index]; if (!slot) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+            const count = Number.isInteger(data.count) && data.count > 0 ? Math.min(data.count, slot.count) : slot.count;
+            if (isStackable(slot.key) && count < slot.count) { slot.count -= count; moved = { ...slot, count }; }
+            else { p.inventory.splice(data.index, 1); moved = { ...slot }; }
+            return {};
+        }));
+        if (!a || a.result.error) return homeErr(a ? a.result.error : 'Hiba.');
+        const b = await withPlayer(h.owner, (p) => {
+            if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.put)) return { save: false, error: 'Ehhez nincs jogod.' };
+            if (!stashPut(p.shelter, moved)) return { save: false, error: 'Megtelt a raktár!' };
+            shelterLog(p.shelter, username, 'put', moved.key, moved.count);
+            return {};
+        });
+        if (!b || b.result.error) {
+            const x = await withPlayer(username, (p) => { if (moved.kg || moved.dur != null || !isStackable(moved.key)) p.inventory.push(moved); else pushItem(p, moved.key, moved.count, moved.dur, moved.exp ? { exp: moved.exp } : undefined); return {}; });
+            if (x) sendPlayerState(username, x.p);
+            return homeErr(b ? b.result.error : 'Hiba.');
+        }
+        Admin.logEvent('shelter_put', username, { key: moved.key, count: moved.count, owner: h.owner });
+        homeOk(`A közös raktárba tetted: ${itemName(moved.key)}${moved.count > 1 ? ` (${moved.count} db)` : ''}.`, a.p);
+    };
+    const residentWithdraw = async (h, data) => {
+        const pre = await withPlayer(username, freeOnly(() => { const at = residentAt(username, h); return at.error ? { save: false, error: at.error } : { save: false }; }));
+        if (!pre || pre.result.error) return homeErr(pre ? pre.result.error : 'Hiba.');
+        let moved = null;
+        const b = await withPlayer(h.owner, (p) => {
+            if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.take)) return { save: false, error: 'A tulajdonos nem engedte, hogy tárgyat vegyél ki a raktárból.' };
+            const slot = p.shelter.stash[data.index];
+            if (!slot || (data.key && slot.key !== data.key)) return { save: false, error: 'Ez a tárgy már nincs a raktárban.' };
+            const count = Number.isInteger(data.count) && data.count > 0 ? Math.min(data.count, slot.count) : slot.count;
+            if (!canAddItem(pre.p, slot.key, isStackable(slot.key) ? count : 1, slot.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
+            if (isStackable(slot.key) && count < slot.count) { slot.count -= count; moved = { ...slot, count }; }
+            else { p.shelter.stash.splice(data.index, 1); moved = { ...slot }; }
+            shelterLog(p.shelter, username, 'take', moved.key, moved.count);
+            return {};
+        });
+        if (!b || b.result.error) return homeErr(b ? b.result.error : 'Hiba.');
+        const a = await withPlayer(username, (p) => {
+            if (!canAddItem(p, moved.key, isStackable(moved.key) ? moved.count : 1, moved.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
+            if (moved.kg || moved.dur != null || !isStackable(moved.key)) p.inventory.push(moved); else pushItem(p, moved.key, moved.count, undefined, moved.exp ? { exp: moved.exp } : undefined);
+            return {};
+        });
+        if (!a || a.result.error) {
+            await withPlayer(h.owner, (p) => { if (!p.shelter) return { save: false }; p.shelter.stash.push(moved); return {}; });
+            return homeErr(a ? a.result.error : 'Hiba.');
+        }
+        Admin.logEvent('shelter_take', username, { key: moved.key, count: moved.count, owner: h.owner });
+        homeOk(`Kivetted a közös raktárból: ${itemName(moved.key)}${moved.count > 1 ? ` (${moved.count} db)` : ''}.`, a.p);
+    };
 
     // A környék menedékei a térképre (mindenki látja őket)
     socket.on('shelters_request', (data) => {

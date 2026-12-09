@@ -1095,6 +1095,20 @@ function setup(ctx) {
         const e = activePlayers[username]; if (!e || typeof e.lat !== 'number') return false;
         return dist(e, d.base) <= TB.RANGE + 10;
     }
+    // v0.1.142: a csapat központjánál áll-e (a csapatbolthoz)
+    async function atBase(username) {
+        const id = await myTeamId(username); if (!id) return false;
+        const d = await TeamModel.findById(id, { base: 1 }).lean(); if (!d || !d.base || typeof d.base.lat !== 'number') return false;
+        const e = activePlayers[username]; if (!e || typeof e.lat !== 'number') return false;
+        return dist(e, d.base) <= TB.RANGE + 10;
+    }
+    // v0.1.142: milyen messze van a központ (méter; nincs központ: Infinity) – a csapatfutárhoz
+    async function baseDistance(username) {
+        const id = await myTeamId(username); if (!id) return null;
+        const d = await TeamModel.findById(id, { base: 1 }).lean(); if (!d || !d.base || typeof d.base.lat !== 'number') return Infinity;
+        const e = activePlayers[username]; if (!e || typeof e.lat !== 'number') return null;
+        return dist(e, d.base);
+    }
     // CSAPDAKERT: 6 óránként fog a közös raktárba (legfeljebb 4 kör gyűlik össze)
     function trapCatch() { const r = Math.random(); return r < 0.65 ? 'rabbit_carcass' : 'pheasant_carcass'; }
     async function baseTick() {
@@ -1135,7 +1149,7 @@ function setup(ctx) {
         }
         return perksNow(raw); // null = épp töltődik → perksNow(null) = nincs bónusz
     }
-    return { perks, baseStation, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, stashSort, shopBuy, shopRefund, shopOrder, migrate133, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
+    return { perks, baseStation, atBase, baseDistance, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, stashSort, shopBuy, shopRefund, shopOrder, migrate133, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
 }
 
 module.exports = { setup, makeModel, makeChatModel, NAME_RE, TAG_RE };

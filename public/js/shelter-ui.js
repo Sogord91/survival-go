@@ -9,12 +9,16 @@ let shelterClaimTarget = null;    // a megerősítésre váró épület
 let shelterTab = 'home'; // v0.1.79: a ház (jelenet) az alap nézet
 let shSheet = null;
 let shelterTimer = null;
+let sgHomeShelter = null; // v0.1.142: lakótársként a közös menedék (a szervertől)
 
 // ---------- Segédek ----------
 function shelterNow() { return Date.now(); }
 function myShelter() {
-    return player.shelter ? SurvivalShelter.settle(player.shelter, shelterNow()) : null;
+    if (player.shelter) return SurvivalShelter.settle(player.shelter, shelterNow());
+    return sgHomeShelter ? SurvivalShelter.settle(sgHomeShelter, shelterNow()) : null; // v0.1.142: lakótársként a közös menedék
 }
+// v0.1.142: lakótárs-jog (a saját menedékben minden szabad)
+function shCan(sh, perm) { return !sh || !sh.shared || !!(sh.perms && sh.perms[perm]); }
 function shelterDistanceToMe(sh) {
     if (!sh || typeof playerMarker === 'undefined' || !playerMarker) return null;
     const ll = playerMarker.getLatLng();
@@ -56,7 +60,7 @@ function renderShelterMarkers(me) {
     const alive = new Set();
     shelterList.forEach(sh => {
         alive.add(sh.owner);
-        const mine = sh.owner === me;
+        const mine = sh.owner === me || !!(sgHomeShelter && sh.owner === sgHomeShelter.owner); // v0.1.142
         const html = `<div class="sg-shelter-marker${mine ? ' mine' : ''}">${shelterPatchSvg(sh.levels, mine)}<span>${escapeAttr(mine ? 'MENEDÉKED' : sh.owner)}</span></div>`;
         const icon = L.divIcon({ className: 'sg-shelter-icon', html, iconSize: [46, 50], iconAnchor: [23, 46] });
         let m = shelterMarkers.get(sh.owner);
@@ -242,6 +246,7 @@ function shelterClaimToCraft() {
 // ---------- A menedék ablaka ----------
 function openShelterModal(tab) {
     if (tab) shelterTab = tab;
+    socket.emit('home_request'); // v0.1.142
     document.getElementById('shelter-modal').classList.remove('hidden');
     renderShelterModal();
     clearInterval(shelterTimer);
@@ -279,7 +284,9 @@ function shelterStructureCard(key, sh, near) {
     const icon = (next && next.img) || (cur && cur.img);
     const iconHtml = icon ? `<img src="/images/items/${icon}.webp" alt="" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">` : `<span>${def.icon}</span>`;
     let action = '';
-    if (building) {
+    if (sh.shared) { // v0.1.142: lakótárs: építeni és fejleszteni csak a tulajdonos tud
+        action = lvl > 0 ? `<span class="sg-sh-btn done">${lvl}. SZINT</span>` : '';
+    } else if (building) {
         action = `<span class="sg-sh-btn time">${fmtDuration(sh.build.until - shelterNow())}</span><button class="sg-sh-btn" onclick="if(confirm('Befejezteted most ${ftx(SurvivalShelter.rushPrice(sh.build, shelterNow()))}-ért?'))socket.emit('shelter_rush')" title="Gyorsítás pénzért">${ftx(SurvivalShelter.rushPrice(sh.build, shelterNow()))}</button>`;
     } else if (next) {
         const blocker = SurvivalShelter.buildBlocker(sh, key, shelterNow(), player.blueprints);
@@ -291,7 +298,8 @@ function shelterStructureCard(key, sh, near) {
     }
     // v0.1.48: a saját műhely / olvasztó megnyitása (a Barkács fülön csak a kézi receptek vannak)
     const homeSt = { workbench: 'workshop', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }[key];
-    if (homeSt && lvl >= 1 && !building) action = `<button class="sg-sh-btn${near ? '' : ' dim'}" ${near ? '' : 'disabled'} onclick="openHomeStation('${homeSt}')">HASZNÁL</button>`;
+    const canUse = near && shCan(sh, 'craft'); // v0.1.142
+    if (homeSt && lvl >= 1 && !building) action = `<button class="sg-sh-btn${canUse ? '' : ' dim'}" ${canUse ? '' : 'disabled'} onclick="openHomeStation('${homeSt}')">HASZNÁL</button>`;
     const title = lvl > 0 ? cur.name : def.name;
     const nextInfo = next
         ? `<div class="sg-sh-next">${building ? 'Épül' : 'Következő'}: <b>${escapeAttr(next.name)}</b> · ${escapeAttr(next.desc || '')} · ${fmtMinutes(next.minutes)}${next.hp ? ` · +${next.hp} pont` : ''}</div>
@@ -394,9 +402,9 @@ function shelterSceneHtml(sh, near) {
 function shelterSheetHtml(sh, near, k) {
     const def = SurvivalShelter.STRUCTURES[k]; if (!def) return '';
     const extra = k === 'stash' ? `<button class="bg-emerald-800 tb-wide" onclick="shSheet=null;setShelterTab('stash')">RAKTÁR MEGNYITÁSA<small>${sh.stash.length} / ${SurvivalShelter.stashSlots(sh)} hely</small></button>`
-        : (k === 'garden' || k === 'greenhouse') ? gardenHtml(sh, near) : '';
+        : (k === 'garden' || k === 'greenhouse') ? gardenHtml(sh, near && shCan(sh, 'garden')) : '';
     const still = shSheetShown === k ? ' tbs-noanim' : '';
-    return `<div class="tbs-sheet-veil${still}" onclick="shClose()"></div><div class="tbs-sheet${still}"><div class="tbs-sheet-head"><span class="tbs-sheet-art"><img class="tbs-img" src="/images/shelter/s-${k}.webp" alt=""></span><div><b>${escapeAttr(def.name)}</b><small>A menedékedben</small></div><button class="tbs-x" onclick="shClose()">✕</button></div>
+    return `<div class="tbs-sheet-veil${still}" onclick="shClose()"></div><div class="tbs-sheet${still}"><div class="tbs-sheet-head"><span class="tbs-sheet-art"><img class="tbs-img" src="/images/shelter/s-${k}.webp" alt=""></span><div><b>${escapeAttr(def.name)}</b><small>${sh.shared ? 'A közös menedékben' : 'A menedékedben'}</small></div><button class="tbs-x" onclick="shClose()">✕</button></div>
         <div class="tbs-sheet-body">${shelterStructureCard(k, sh, near)}${extra}</div></div>`;
 }
 function renderShelterModal() {
@@ -409,7 +417,7 @@ function renderShelterModal() {
         sub.textContent = 'Még nincs menedéked';
         tabs.classList.add('hidden');
         const kits = invCountClient(SurvivalShelter.CLAIM_ITEM);
-        body.innerHTML = `
+        body.innerHTML = homeInvitesHtml(false) + `
             <div class="sg-sh-empty">
                 <div class="sg-sh-hero">🏚</div>
                 <p class="sg-sh-lead">Tegyél egy valódi épületet a saját menedékeddé.</p>
@@ -432,10 +440,11 @@ function renderShelterModal() {
     tabs.classList.remove('hidden');
     tabs.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === shelterTab));
     const wallName = SurvivalShelter.STRUCTURES.wall.levels[SurvivalShelter.level(sh, 'wall')].name;
-    sub.innerHTML = `${escapeAttr(sh.name)} · <b>${escapeAttr(wallName.toUpperCase())}</b> · ${SurvivalShelter.structureHp(sh)} PONT`;
+    sub.innerHTML = sh.shared ? `${escapeAttr(sh.name)} · <b>${escapeAttr(String(sh.owner).toUpperCase())} MENEDÉKE</b> · LAKÓTÁRS VAGY`
+        : `${escapeAttr(sh.name)} · <b>${escapeAttr(wallName.toUpperCase())}</b> · ${SurvivalShelter.structureHp(sh)} PONT`;
     const dist = shelterDistanceToMe(sh);
     const near = dist !== null && dist <= SurvivalShelter.RANGE_METERS;
-    const farHtml = near ? '' : `<div class="sg-sh-far">📍 ${dist === null ? 'Várd meg a GPS-t.' : `${Math.round(dist)} m-re vagy.`} A raktárt és az építést csak a menedékednél (45 m-en belül) használhatod.</div>`;
+    const farHtml = near ? '' : `<div class="sg-sh-far">📍 ${dist === null ? 'Várd meg a GPS-t.' : `${Math.round(dist)} m-re vagy.`} ${sh.shared ? 'A közös menedéket csak ott állva (45 m-en belül) használhatod.' : 'A raktárt és az építést csak a menedékednél (45 m-en belül) használhatod.'}</div>`;
 
     let html = farHtml;
     if (shelterTab === 'stash') {
@@ -447,7 +456,7 @@ function renderShelterModal() {
             const slot = sh.stash[i];
             if (!slot) { grid += '<div class="inv-tile empty"></div>'; continue; }
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
-            grid += `<button class="inv-tile" data-src="stash" data-index="${i}" ${near ? `onclick="shelterTileClick('stash', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – kivétel">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
+            grid += `<button class="inv-tile" data-src="stash" data-index="${i}" ${near && shCan(sh, 'take') ? `onclick="shelterTileClick('stash', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – kivétel">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         let bag = '';
         const inv = player.inventory || [];
@@ -456,19 +465,21 @@ function renderShelterModal() {
             const slot = inv[i];
             if (!slot) { bag += '<div class="inv-tile empty"></div>'; continue; }
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
-            bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
+            bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near && shCan(sh, 'put') ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
-            <div class="sg-sh-sect"><span>RAKTÁR · halál után is megmarad</span><span class="mono">${sh.stash.length > 1 ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_sort')" title="Rendezés típus és név szerint">⇅ RENDEZ</button> ` : ''}${sh.stash.length} / ${cap}</span></div>
-            <div class="sg-sh-hint">Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba.</div>
+            <div class="sg-sh-sect"><span>${sh.shared ? 'KÖZÖS RAKTÁR' : 'RAKTÁR · halál után is megmarad'}</span><span class="mono">${sh.stash.length > 1 && !sh.shared ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_sort')" title="Rendezés típus és név szerint">⇅ RENDEZ</button> ` : ''}${sh.stash.length} / ${cap}</span></div>
+            <div class="sg-sh-hint">${sh.shared ? `${shCan(sh, 'take') ? 'Kivehetsz a raktárból.' : 'Kivenni nem engedte a tulajdonos.'} ${shCan(sh, 'put') ? 'Betehetsz a raktárba.' : 'Betenni nem engedte a tulajdonos.'}` : 'Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba.'}</div>
             <div class="sg-sh-grid" data-drop="stash">${grid}</div>
-            <div class="sg-sh-free">+ még ${cap - sh.stash.length} szabad hely${SurvivalShelter.spacePrice(sh) && near ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
-            ${shelterStructureCard('stash', sh, near)}
+            <div class="sg-sh-free">+ még ${cap - sh.stash.length} szabad hely${SurvivalShelter.spacePrice(sh) && near && !sh.shared ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
+            ${sh.shared ? '' : shelterStructureCard('stash', sh, near)}
             <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${inv.length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory()" title="Rendezés típus és név szerint">⇅ RENDEZ</button> ` : ''}${inv.length} / ${player.maxInv || 10}</span></div>
             <div class="sg-sh-hint">Koppints egy tárgyra, vagy húzd fel a raktárba.</div>
             <div class="sg-sh-grid" data-drop="bag">${bag}</div>${(player.maxInv || 10) > bagShown ? `<div class="sg-sh-free">+ még ${(player.maxInv || 10) - inv.length} szabad hely</div>` : ''}`;
     } else if (shelterTab === 'home') {
         html += shelterSceneHtml(sh, near);
+    } else if (shelterTab === 'people') {
+        html += shelterPeopleHtml(sh, near);
     } else if (shelterTab === 'stations') {
         html += `<div class="sg-sh-sect"><span>ÁLLOMÁSOK</span><span></span></div>
             ${shelterStructureCard('workbench', sh, near)}${shelterStructureCard('smelter', sh, near)}${shelterStructureCard('bed', sh, near)}${shelterStructureCard('hearth', sh, near)}${shelterStructureCard('rain', sh, near)}${shelterStructureCard('generator', sh, near)}
@@ -478,7 +489,7 @@ function renderShelterModal() {
             ${shelterStructureCard('wall', sh, near)}${shelterStructureCard('barricade', sh, near)}${shelterStructureCard('trap', sh, near)}
             <div class="sg-sh-note"><b>RAID-IDŐ:</b> a PvP frissítéssel szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe. A szerkezeti pontot (fal + barikád) kell lebontani hozzá.</div>`;
     }
-    html += `<button class="sg-sh-link" onclick="startShelterClaim()">Költözés másik épületbe</button>`;
+    if (!sh.shared) html += `<button class="sg-sh-link" onclick="startShelterClaim()">Költözés másik épületbe</button>`;
     if (shelterTab === 'home' && shSheet) html += shelterSheetHtml(sh, near, shSheet);
     body.innerHTML = html;
     shSheetShown = shelterTab === 'home' && shSheet ? shSheet : null; // v0.1.119: a már nyitott lap frissítéskor nem ugrik be újra
@@ -490,7 +501,8 @@ function shelterDeposit(index) { socket.emit('shelter_deposit', { index }); }
 function shelterTileClick(src, index) {
     if (window.SurvivalDrag && SurvivalDrag.justDropped()) return; // a húzás végét ne vegye koppintásnak
     // v0.1.136: halomnál megkérdezi, mennyit (1 / fele / mind / tetszőleges); egy darab azonnal mozog
-    const slot = src === 'stash' ? (player.shelter && player.shelter.stash || [])[index] : (player.inventory || [])[index];
+    const msh = myShelter(); // v0.1.142: a közös raktár is
+    const slot = src === 'stash' ? (msh && msh.stash || [])[index] : (player.inventory || [])[index];
     if (slot && slot.count > 1 && !slot.kg && typeof tsPick === 'function') { tsPick(src === 'stash' ? 'sh_take' : 'sh_put', index, slot.key, slot.count); return; }
     if (src === 'stash') shelterWithdraw(index); else shelterDeposit(index);
 }
@@ -504,6 +516,7 @@ if (window.SurvivalDrag) SurvivalDrag.bind({
     onDrop: (tile, zone) => {
         const src = tile.dataset.src, index = Number(tile.dataset.index);
         if (!zone.dataset.drop || zone.dataset.drop === src) return;
+        const msh = myShelter(); if (msh && !shCan(msh, src === 'stash' ? 'take' : 'put')) return; // v0.1.142
         if (src === 'stash') shelterWithdraw(index); else shelterDeposit(index);
     }
 });
@@ -520,6 +533,76 @@ socket.on('shelter_result', (data) => {
     renderShelterModal();
     requestShelters();
 });
+
+// ===================== KÖZÖS MENEDÉK (v0.1.142) =====================
+let homeInvites = [];
+socket.on('home_shelter', (d) => {
+    sgHomeShelter = (d && d.home) || null;
+    if (d && Array.isArray(d.invites)) homeInvites = d.invites;
+    const m = document.getElementById('shelter-modal');
+    if (m && !m.classList.contains('hidden')) renderShelterModal();
+});
+socket.on('connect', () => setTimeout(() => socket.emit('home_request'), 2200));
+const HM_PERMS = [['put', 'Tárgyat betehet'], ['take', 'Tárgyat kivehet'], ['cin', 'Pénzt betehet'], ['cout', 'Pénzt kivehet'], ['craft', 'Műhelyek'], ['garden', 'Kert']];
+const HM_ACT = { put: 'betett', take: 'kivett', cin: 'pénzt tett a kasszába', cout: 'pénzt vett ki a kasszából', join: 'beköltözött', leave: 'kiköltözött', kick: 'kitette:', invite: 'meghívta:', plant: 'ültetett:', water: 'öntözött', harvest: 'betakarított:' };
+function homeInvitesHtml(hasOwn) {
+    if (!homeInvites.length) return '';
+    return homeInvites.map(x => `<div class="sg-hm-inv"><b>${escapeAttr(x.owner)}</b> meghívott a menedékébe lakótársnak (${escapeAttr(x.name || '')}).
+        <div class="sg-sh-hint">Az elfogadáshoz a menedéknél kell állnod.${hasOwn ? ' A saját menedéked ekkor megszűnik: előbb ürítsd ki a raktárát és a kasszáját.' : ''}</div>
+        <button class="sg-sh-btn" onclick="homeJoin('${escapeAttr(x.owner)}', ${hasOwn ? 1 : 0})">ELFOGADOM, BEKÖLTÖZÖM</button></div>`).join('');
+}
+function homeJoin(owner, hasOwn) {
+    if (hasOwn && !confirm('Biztosan beköltözöl? A saját menedéked és minden építménye megszűnik.')) return;
+    socket.emit('shelter_join', { owner });
+}
+function homeCash(dir) {
+    const el = document.getElementById('hm-cash-amt'); const ft = Math.floor(Number(el && el.value) || 0);
+    if (ft < 100) { logMessage('Adj meg egy összeget (legalább 100 Ft).'); return; }
+    socket.emit('shelter_cash', { dir, amount: Math.floor(ft / 100) });
+}
+function homeLogHtml(sh) {
+    const log = (sh.log || []).slice().reverse();
+    if (!log.length) return '<div class="sg-sh-hint">Még nincs bejegyzés.</div>';
+    const t = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const what = (x) => {
+        const it = x.k && itemDatabase[x.k] ? itemDatabase[x.k].name : x.k;
+        if (x.a === 'cin' || x.a === 'cout') return `${HM_ACT[x.a]}: ${ftx(x.n || 0)}`;
+        if (x.a === 'put' || x.a === 'take') return `${HM_ACT[x.a]}: ${escapeAttr(it || '')}${x.n > 1 ? ` (${x.n} db)` : ''}`;
+        if (x.a === 'plant' || x.a === 'harvest') return `${HM_ACT[x.a]} ${escapeAttr((typeof SurvivalGarden !== 'undefined' && SurvivalGarden.CROPS[x.k] && SurvivalGarden.CROPS[x.k].name) || x.k || '')}`;
+        return `${HM_ACT[x.a] || x.a}${x.k ? ' ' + escapeAttr(x.k) : ''}`;
+    };
+    return `<div class="sg-hm-log">${log.map(x => `<div><i>${t(x.t)}</i><b>${escapeAttr(x.u)}</b> ${what(x)}</div>`).join('')}</div>`;
+}
+function shelterPeopleHtml(sh, near) {
+    const cash = `<div class="sg-hm-row"><h4><span>KASSZA</span><span class="sg-hm-cash">${ftx(sh.cash || 0)}</span></h4>
+        <div class="sg-hm-in"><input id="hm-cash-amt" type="number" min="100" step="100" placeholder="Összeg (Ft)" inputmode="numeric">
+        <button class="sg-sh-btn${near && shCan(sh, 'cin') ? '' : ' dim'}" ${near && shCan(sh, 'cin') ? '' : 'disabled'} onclick="homeCash('in')">BETESZ</button>
+        <button class="sg-sh-btn${near && shCan(sh, 'cout') ? '' : ' dim'}" ${near && shCan(sh, 'cout') ? '' : 'disabled'} onclick="homeCash('out')">KIVESZ</button></div></div>`;
+    if (sh.shared) {
+        const perms = HM_PERMS.map(([k, l]) => `<span class="sg-hm-perm${sh.perms && sh.perms[k] ? ' on' : ''}">${l}</span>`).join('');
+        const mates = (sh.residents || []).map(r => escapeAttr(r.u)).join(', ');
+        return `<div class="sg-sh-sect"><span>KÖZÖS MENEDÉK</span><span></span></div>
+            <div class="sg-hm-row"><h4><span>${escapeAttr(sh.owner)} MENEDÉKE</span></h4>
+            <div class="sg-sh-hint">Lakótársak: ${mates || '–'}. A fekhely a tiéd is. Ezeket engedte meg neked a tulajdonos:</div>
+            <div class="sg-hm-perms">${perms}</div></div>
+            ${cash}
+            <div class="sg-sh-sect"><span>NAPLÓ</span><span></span></div>${homeLogHtml(sh)}
+            <button class="sg-sh-link" onclick="if(confirm('Biztosan kiköltözöl? Amit a közös raktárban hagytál, ott marad.'))socket.emit('shelter_leave')">Kiköltözöm</button>`;
+    }
+    const slots = SurvivalShelter.residentSlots(sh), res = sh.residents || [], inv = sh.invites || [];
+    const rows = res.map(r => `<div class="sg-hm-row"><h4><span>${escapeAttr(r.u)}</span><button class="sg-sh-btn" onclick="if(confirm('Kiteszed ${escapeAttr(r.u)}-t a menedékből?'))socket.emit('shelter_kick',{name:'${escapeAttr(r.u)}'})">KITESZ</button></h4>
+        <div class="sg-hm-perms">${HM_PERMS.map(([k, l]) => `<button class="sg-hm-perm${r.perms && r.perms[k] ? ' on' : ''}" onclick="socket.emit('shelter_perm',{name:'${escapeAttr(r.u)}',perm:'${k}',on:${!(r.perms && r.perms[k])}})">${l}</button>`).join('')}</div></div>`).join('');
+    const invRows = inv.map(x => `<div class="sg-hm-row"><h4><span>${escapeAttr(x.u)} <small style="color:#8f8a7a;font-weight:600">· meghívva</small></span><button class="sg-sh-btn" onclick="socket.emit('shelter_invite_cancel',{name:'${escapeAttr(x.u)}'})">VISSZAVON</button></h4></div>`).join('');
+    const free = slots - res.length - inv.length;
+    const invite = free > 0 ? `<div class="sg-hm-in"><input id="hm-invite" type="text" maxlength="40" placeholder="Játékos neve" autocomplete="off">
+        <button class="sg-sh-btn" onclick="const v=document.getElementById('hm-invite').value.trim();if(v)socket.emit('shelter_invite',{name:v})">MEGHÍV</button></div>` : '';
+    return `${homeInvitesHtml(true)}<div class="sg-sh-sect"><span>LAKÓTÁRSAK</span><span class="mono">${res.length} / ${slots}</span></div>
+        <div class="sg-sh-hint">Barátod, párod vagy családtagod beköltözhet hozzád. Mindenkinek külön pótágy kell. A menedéket csak az használhatja, aki ott áll mellette. Lakótársanként beállíthatod, mit szabad.</div>
+        ${shelterStructureCard('guestbed', sh, near)}
+        ${rows}${invRows}${invite}
+        ${cash}
+        <div class="sg-sh-sect"><span>NAPLÓ</span><span></span></div>${homeLogHtml(sh)}`;
+}
 socket.on('shelters_list', (data) => {
     shelterList = Array.isArray(data && data.shelters) ? data.shelters : [];
     renderShelterMarkers(data && data.me);

@@ -54,6 +54,16 @@
                 { name: 'Plüssborítású franciaágy', desc: `${BED_REST[4]}× pihenés, ${BED_HEAL[4]}× gyógyulás – a Zóna legkényelmesebb ágya`, req: { wall_planks: 4, coil_spring: 6, tanned_leather: 3, feather: 20, sewing_kit: 1 }, minutes: 180 }
             ]
         },
+        // v0.1.142: közös menedék – minden lakótársnak külön fekhely kell (szintenként +1 lakótárs, legfeljebb 3)
+        guestbed: {
+            name: 'Lakótárs-fekhely', tab: 'stations', icon: '🛏',
+            levels: [
+                { name: 'Nincs lakótárs-fekhely' },
+                { name: 'Pótágy (1 lakótárs)', desc: 'Egy barátod, párod vagy családtagod beköltözhet hozzád', req: { wall_planks: 3, rag: 8, nails: 6 }, minutes: 30, requires: { bed: 1 } },
+                { name: 'Két pótágy (2 lakótárs)', desc: '+1 lakótárs', req: { wall_planks: 3, rag: 8, coil_spring: 4, cotton_cord: 2 }, minutes: 60, requires: { bed: 2 } },
+                { name: 'Emeletes ágyak (3 lakótárs)', desc: '+1 lakótárs', req: { pipe: 4, rusty_bolts: 6, iron_sheet: 1, rag: 6 }, minutes: 120, requires: { bed: 3 } }
+            ]
+        },
         // v0.1.34: a "bp" szinthez előbb el kell olvasni a tervrajzot
         trap: {
             name: 'Csapdák', tab: 'defense', icon: '💥',
@@ -205,7 +215,11 @@
         return RAID_WINDOW.days.includes(d.getDay()) && d.getHours() >= RAID_WINDOW.fromHour && d.getHours() < RAID_WINDOW.toHour;
     }
 
-    const api = { BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
+    // v0.1.142: ennyi lakótárs fér el (a lakótárs-fekhely szintje)
+    const RESIDENT_MAX = 3;
+    function residentSlots(shelter) { return Math.min(RESIDENT_MAX, level(shelter, 'guestbed')); }
+
+    const api = { RESIDENT_MAX, residentSlots, BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
         maxLevel, settle, level, stashSlots, structureHp, buildBlocker, isRaidTime };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api; // szerver (Node.js)

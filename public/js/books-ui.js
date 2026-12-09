@@ -13,7 +13,8 @@
         if (b.kind === 'perk' && st.read.includes(key)) return btn('Már elolvastad', 'bg-slate-700 opacity-50', '');
         if (b.kind === 'sp' && st.sp >= B().SP_MAX) return btn('Ebből már nem tanulhatsz', 'bg-slate-700 opacity-50', '');
         const here = typeof playerMarker !== 'undefined' && playerMarker ? playerMarker.getLatLng() : null;
-        const home = !!(player.shelter && here && dist(here, player.shelter) <= (SurvivalShelter.RANGE_METERS || 45));
+        const hsh = player.shelter || (typeof myShelter === 'function' ? myShelter() : null); // v0.1.142: a közös menedékben is
+        const home = !!(hsh && here && dist(here, hsh) <= (SurvivalShelter.RANGE_METERS || 45));
         const mins = Math.max(1, Math.round(B().readMs(key, home) / 60000));
         return btn(`Elolvasom (${mins} perc)`, 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();socket.emit('book_start',{key:'${key}'})`);
     };

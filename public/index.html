@@ -1900,6 +1900,21 @@
         .sg-sh-tabs.hidden { display: none; }
         .sg-sh-tabs button { flex: 1; padding: 7px 0; border: 2px solid var(--sg-dark); background: var(--sg-pocket); font: 800 10px var(--sg-font); letter-spacing: .16em; color: #bdb8a8; }
         .sg-sh-tabs button.on { background: #59652f; color: var(--sg-thread); }
+        /* v0.1.142: közös menedék – lakótársak, jogok, kassza, napló */
+        .sg-hm-row { margin-top: 8px; padding: 8px 9px; background: rgba(21,23,15,.42); border: 1px solid rgba(21,23,15,.85); }
+        .sg-hm-row h4 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; font: 800 12px var(--sg-font); letter-spacing: .08em; color: #e9d9a0; }
+        .sg-hm-perms { display: flex; flex-wrap: wrap; gap: 5px; }
+        .sg-hm-perm { padding: 4px 8px; font: 700 10.5px var(--sg-font); border: 1px solid rgba(217,197,138,.3); background: rgba(0,0,0,.3); color: #8f8a7a; }
+        .sg-hm-perm.on { border-color: #8fa04a; background: #3d4721; color: #eef0d8; }
+        .sg-hm-perm[disabled] { cursor: default; }
+        .sg-hm-in { display: flex; gap: 6px; margin-top: 6px; }
+        .sg-hm-in input { flex: 1; min-width: 0; padding: 6px 8px; background: rgba(0,0,0,.45); border: 1px solid rgba(217,197,138,.35); color: #eee; font: 600 13px var(--sg-font); }
+        .sg-hm-cash { font: 800 20px var(--sg-mono); color: #f0d68a; }
+        .sg-hm-log { max-height: 220px; overflow-y: auto; font: 500 11px var(--sg-font); color: #bdb8a8; }
+        .sg-hm-log div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+        .sg-hm-log i { font-style: normal; color: #8f8a7a; margin-right: 6px; font-family: var(--sg-mono); }
+        .sg-hm-inv { margin-top: 10px; padding: 10px; border: 1px solid rgba(240,214,138,.45); background: rgba(89,101,47,.25); }
+        .sg-hm-inv b { color: #f0d68a; }
         .sg-sh-sect { display: flex; justify-content: space-between; margin-top: 12px; font: 800 10px var(--sg-font); letter-spacing: .2em; color: var(--sg-muted); text-transform: uppercase; }
         .sg-sh-sect .mono { font-family: var(--sg-mono); letter-spacing: 0; }
         .sg-sh-hint { font: 500 11px var(--sg-font); color: #8f8a7a; margin: 2px 0 6px; }
@@ -2915,6 +2930,7 @@
             <div id="shelter-tabs" class="sg-sh-tabs">
                 <button data-tab="home" onclick="setShelterTab('home')">MENEDÉK</button>
                 <button data-tab="stash" onclick="setShelterTab('stash')">RAKTÁR</button>
+                <button data-tab="people" onclick="setShelterTab('people')">LAKÓK</button>
             </div>
             <div id="shelter-body" class="overflow-y-auto pr-1 flex-1"></div>
         </div>

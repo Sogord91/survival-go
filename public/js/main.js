@@ -1251,7 +1251,7 @@ const teamStationNear = () => {
 };
 // a menedék saját barkácsasztala / olvasztókemencéje (v0.1.48)
 function openHomeStation(station) {
-    craftStation = { home: true, list: ['workshop', 'smelter', 'dryer', 'compost', 'distiller', 'lab'].filter(s => SurvivalShelter.level(player.shelter, SurvivalShelter.STATIONS[s]) >= 1) };
+    craftStation = { home: true, list: ['workshop', 'smelter', 'dryer', 'compost', 'distiller', 'lab'].filter(s => SurvivalShelter.level(typeof myShelter === 'function' ? myShelter() : player.shelter, SurvivalShelter.STATIONS[s]) >= 1) }; // v0.1.142: a közös menedékben is
     const modal = document.getElementById('crafting-modal');
     if (modal) modal.classList.remove('hidden');
     renderCraftList();
@@ -1334,8 +1334,8 @@ function renderCraftList() {
         if (!r.station || !window.SurvivalShelter) return true;
         if (at && SurvivalBuildings.stationsAt(at).includes(r.station)) return true; // városi műhely / olvasztó
         if (craftStation && craftStation.team && craftStation.list.includes(r.station) && teamStationNear()) return true; // csapatbázis (v0.1.133)
-        const sh = player.shelter;
-        if (!sh || SurvivalShelter.level(sh, SurvivalShelter.STATIONS[r.station]) < 1) return false;
+        const sh = typeof myShelter === 'function' ? myShelter() : player.shelter; // v0.1.142: a közös menedék műhelye is
+        if (!sh || (sh.shared && !(sh.perms && sh.perms.craft)) || SurvivalShelter.level(sh, SurvivalShelter.STATIONS[r.station]) < 1) return false;
         const d = typeof shelterDistanceToMe === 'function' ? shelterDistanceToMe(sh) : null;
         return d !== null && d !== undefined && d <= SurvivalShelter.RANGE_METERS;
     };
