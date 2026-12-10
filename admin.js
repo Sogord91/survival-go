@@ -54,10 +54,16 @@ function checkFlow(type, user, data) {
     linkBetween(user, other).then(l => {
         if (!l) return;
         const t = Date.now();
+        const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+        const detail = type === 'trade' ? `adott: ${data.gave || 'semmit'} · kapott: ${data.got || 'semmit'}` : '';
         EventModel.create({ t, type: 'alt_flag', user, data: { with: other, kind: type, what: FLOW_NAMES[type], dev: l.dev, ip: l.ip,
-            amount: data.amount || data.price || data.money || data.gave || 0 }, at: new Date(t) }).catch(() => { });
+            amount: num(data.amount) || num(data.price) || num(data.money) || 0, detail }, at: new Date(t) }).catch(() => { });
     }).catch(() => { });
 }
+// v0.1.147: NYUGTÁZOTT fiókpárok (pl. család, lakótárs): a közös aktivitásukat külön listázzuk, nem riaszt
+const altAckSchema = new mongoose.Schema({ _id: String, a: String, b: String, by: String, t: Number, note: String }, { versionKey: false });
+const AltAckModel = mongoose.models.SurvivalAltAck || mongoose.model('SurvivalAltAck', altAckSchema);
+const pairKey = (a, b) => [String(a), String(b)].sort().join('|');
 const metricSchema = new mongoose.Schema({ t: { type: Number, index: true }, online: Number, names: [String], at: { type: Date, expires: 400 * 86400 } });
 const MetricModel = mongoose.models.SurvivalMetric || mongoose.model('SurvivalMetric', metricSchema);
 const settingSchema = new mongoose.Schema({ _id: String, value: mongoose.Schema.Types.Mixed });
@@ -725,8 +731,27 @@ function setup(c) {
         const list = Object.values(groups).map(set => [...set].sort()).filter(g => g.length > 1).map(g => ({ users: g, dev: g.some(u => why[u].has('dev')), ip: g.some(u => why[u].has('ip')),
             last: Math.max(...rows.filter(r => g.includes(r.u)).map(r => r.last)), flagged: g.some(u => flagged.has(u)) }))
             .sort((a, b) => (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
-        res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}) })) });
+        const acks = await AltAckModel.find({}).lean(), acked = new Map(acks.map(x => [x._id, x]));
+        const isAck = (u, w) => acked.has(pairKey(u, w));
+        list.forEach(g => { const pairs = []; g.users.forEach((u, i) => g.users.slice(i + 1).forEach(w => pairs.push([u, w])));
+            g.acked = pairs.length > 0 && pairs.every(([u, w]) => isAck(u, w));
+            const ak = pairs.map(([u, w]) => acked.get(pairKey(u, w))).filter(Boolean).sort((x, y) => y.t - x.t)[0];
+            if (ak) { g.ackBy = ak.by; g.ackT = ak.t; g.ackNote = ak.note || ''; }
+            g.flagged = flags.some(x => x.data && g.users.includes(x.user) && g.users.includes(x.data.with) && !isAck(x.user, x.data.with)); });
+        list.sort((a, b) => (a.acked - b.acked) || (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
+        res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}), acked: !!(x.data && isAck(x.user, x.data.with)) })) });
     }, 'view');
+    // v0.1.147: fiókcsoport vagy -pár nyugtázása / visszavonása (a közös aktivitás innentől külön listában)
+    route('post', '/api/admin/links/ack', async (req, res) => {
+        const users = Array.isArray(req.body.users) ? req.body.users.map(String).filter(Boolean).slice(0, 12) : [];
+        if (users.length < 2) return res.status(400).json({ success: false, message: 'Legalább két fiók kell.' });
+        const pairs = []; users.forEach((u, i) => users.slice(i + 1).forEach(w => { if (u !== w) pairs.push([u, w]); }));
+        if (req.body.undo) { await AltAckModel.deleteMany({ _id: { $in: pairs.map(([u, w]) => pairKey(u, w)) } }); audit(req, 'alt_unack', users.join(','), {}); return res.json({ success: true, message: 'Nyugtázás visszavonva.' }); }
+        const note = String(req.body.note || '').slice(0, 200), t = Date.now();
+        for (const [u, w] of pairs) await AltAckModel.updateOne({ _id: pairKey(u, w) }, { $set: { a: u, b: w, by: req.admin || '', t, note } }, { upsert: true });
+        audit(req, 'alt_ack', users.join(','), { note });
+        res.json({ success: true, message: 'Nyugtázva: a közös aktivitásukat innentől külön listázzuk.' });
+    }, 'ban_temp');
     // v0.1.146: hiányzó épületek és a lerakott saját házak
     route('get', '/api/admin/missing', async (req, res) => {
         const list = await MissingModel.find({}).sort({ t: -1 }).limit(300).lean();

@@ -1124,18 +1124,42 @@ async function broadcast() { const t = $('bc-text').value.trim(); if (!t || !con
 
 // ---------- hibajelentések ----------
 let REP = [];
+let ALT = null;
 async function loadAlt() {
-  const r = await api('/api/admin/links', { quiet: true }); if (!r || !r.success) return;
+  const r = await api('/api/admin/links', { quiet: true }); if (!r || !r.success) return; ALT = r; renderAlt();
+}
+function renderAlt() {
+  const r = ALT; if (!r) return;
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const why = (o) => [o.dev ? 'ugyanaz a böngésző' : '', o.ip ? 'ugyanaz a hálózat' : ''].filter(Boolean).join(' + ');
   const when = (t) => new Date(t).toLocaleString('hu-HU', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  document.getElementById('alt-flags').innerHTML = r.flags.length ? r.flags.map(f => `<div class="card" style="padding:8px 10px;margin-bottom:6px;border-left:3px solid ${f.dev ? '#e07a5f' : '#c9a94a'}">
-      <b>${esc(f.user)}</b> → <b>${esc(f.with)}</b> · ${esc(f.what || f.kind)}${f.amount ? ` · ${(Math.round(f.amount * 100)).toLocaleString('hu-HU')} Ft` : ''}<br><small class="muted">${when(f.t)} · ${why(f)}</small></div>`).join('')
-    : '<p class="muted">Nincs jelzés: kapcsolódó fiókok nem mozgattak pénzt vagy tárgyat egymás között.</p>';
-  document.getElementById('alt-groups').innerHTML = r.groups.length ? r.groups.map(g => `<div class="card" style="padding:8px 10px;margin-bottom:6px${g.flagged ? ';border-left:3px solid #e07a5f' : ''}">
-      ${g.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">${why(g)} · utoljára ${when(g.last)}${g.flagged ? ' · <b style="color:#e07a5f">mozgattak egymás között</b>' : ''}</small></div>`).join('')
-    : '<p class="muted">Nincs kapcsolódó fiók.</p>';
-  const b = document.getElementById('alt-badge'); if (b) { const n = r.flags.filter(f => Date.now() - f.t < 7 * 86400000).length; b.textContent = n; b.classList.toggle('hidden', !n); }
+  const ft = (a) => (typeof a === 'number' && a > 0) ? ` · ${(Math.round(a * 100)).toLocaleString('hu-HU')} Ft` : '';
+  const flagHtml = (f) => `<div class="card" style="padding:8px 10px;margin-bottom:6px;border-left:3px solid ${f.acked ? '#6b7a4a' : f.dev ? '#e07a5f' : '#c9a94a'}">
+      <b>${esc(f.user)}</b> → <b>${esc(f.with)}</b> · ${esc(f.what || f.kind)}${ft(f.amount)}${f.detail ? `<br><small>${esc(f.detail)}</small>` : ''}<br><small class="muted">${when(f.t)} · ${why(f)}</small>
+      ${f.acked ? '' : `<div style="margin-top:6px"><button class="btn ghost" onclick='altAck(${JSON.stringify([f.user, f.with]).replace(/'/g, '&#39;')})'>NYUGTÁZ (ismerem, rendben)</button></div>`}</div>`;
+  const open = r.flags.filter(f => !f.acked), acked = r.flags.filter(f => f.acked);
+  document.getElementById('alt-flags').innerHTML = open.length ? open.map(flagHtml).join('')
+    : '<p class="muted">Nincs új jelzés: kapcsolódó fiókok nem mozgattak pénzt vagy tárgyat egymás között (a nyugtázottakat lent, külön látod).</p>';
+  const grp = (g) => {
+    const mine = r.flags.filter(f => g.users.includes(f.user) && g.users.includes(f.with));
+    return `<div class="card" style="padding:8px 10px;margin-bottom:6px${g.flagged ? ';border-left:3px solid #e07a5f' : g.acked ? ';border-left:3px solid #6b7a4a' : ''}">
+      ${g.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">${why(g)} · utoljára ${when(g.last)}${g.flagged ? ' · <b style="color:#e07a5f">mozgattak egymás között</b>' : ''}</small>
+      ${g.acked ? `<br><small class="muted">Nyugtázta: ${esc(g.ackBy || '?')}, ${when(g.ackT)}${g.ackNote ? ' · ' + esc(g.ackNote) : ''}</small>
+        ${mine.length ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">Közös aktivitás (${mine.length})</summary>${mine.map(f => `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)">${when(f.t)} · <b>${esc(f.user)}</b> → <b>${esc(f.with)}</b> · ${esc(f.what || f.kind)}${ft(f.amount)}${f.detail ? ' · ' + esc(f.detail) : ''}</div>`).join('')}</details>` : '<br><small class="muted">Nyugtázás óta nincs közös pénz- vagy tárgymozgás.</small>'}
+        <div style="margin-top:6px"><button class="btn ghost" onclick='altAck(${JSON.stringify(g.users).replace(/'/g, '&#39;')}, true)'>NYUGTÁZÁS VISSZAVONÁSA</button></div>`
+      : `<div style="margin-top:6px"><button class="btn ghost" onclick='altAck(${JSON.stringify(g.users).replace(/'/g, '&#39;')})'>NYUGTÁZ (ismerem, rendben)</button></div>`}</div>`;
+  };
+  const gOpen = r.groups.filter(g => !g.acked), gAck = r.groups.filter(g => g.acked);
+  document.getElementById('alt-groups').innerHTML = (gOpen.length ? gOpen.map(grp).join('') : '<p class="muted">Nincs nyugtázatlan kapcsolódó fiók.</p>')
+    + (gAck.length ? `<h3 style="margin:18px 0 6px">Nyugtázott fiókcsoportok</h3><p class="muted" style="margin:0 0 8px">Ezeket ismered (pl. család, lakótársak). A közös pénz- és tárgymozgásukat itt, külön gyűjtjük, és nem számolnak a jelzések közé.</p>${gAck.map(grp).join('')}` : '');
+  const b = document.getElementById('alt-badge'); if (b) { const n = open.filter(f => Date.now() - f.t < 7 * 86400000).length; b.textContent = n; b.classList.toggle('hidden', !n); }
+}
+async function altAck(users, undo) {
+  let note = '';
+  if (!undo) { note = prompt('Rövid megjegyzés (nem kötelező), pl. „testvérek”, „egy háztartás”:', ''); if (note === null) return; }
+  else if (!confirm('Visszavonod a nyugtázást? A közös aktivitásuk újra jelzésként jelenik meg.')) return;
+  const d = await api('/api/admin/links/ack', { method: 'POST', body: { users, undo: !!undo, note } });
+  if (d) toast(d.message); loadAlt();
 }
 // ---------- hiányzó épületek, saját házak (v0.1.146) ----------
 let MISS = [], HOUSES = [];

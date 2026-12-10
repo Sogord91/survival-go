@@ -10,6 +10,7 @@
             'A 15. szinten Menedékalapító Csomagot kapsz. Ha már van menedéked, helyette két ládát.',
             'A 20. szinttől minden 5. szinten ládák és készpénz járnak, és a magasabb szinteken egyre több.',
             'Aki már magasabb szinten van, utólag mindegyik csomagot megkapja: egyenként veheted át őket a városházán. Minden jutalom csak egyszer jár: halál és újrakezdés után a már átvetteket nem kapod meg újra.',
+            'Javítva: kis képernyőn és a Facebook beépített böngészőjében a regisztrációs ablak most már görgethető, így a regisztráció gomb is elérhető.',
             'Javítva: ha lezártad a telefont, elmentél valahova (például autóval), és ott újra megnyitottad a játékot, tévesen „nagyot ugrott a GPS-pozíciód” üzenetet kaptál, és 2 percig nem kutathattál. Ez már nem fordul elő.',
             'Wiki javítás: az étel és a víz csak játék közben fogy. Ha kilépsz, megállnak, offline nem éhezel és nem halsz meg.',
             'Javítva: a kereskedőnél eladáskor a hátizsák listája nem ugrik vissza a tetejére, ha lent kijelölsz egy tárgyat.',
