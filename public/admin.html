@@ -175,6 +175,7 @@ body.embed header h1 { font-size: 15px; }
   <button data-t="prog" data-perm="events">⭐ FEJLŐDÉS</button>
   <button data-t="ref" data-perm="events">🤝 MEGHÍVÁSOK</button>
   <button data-t="teams">🏕 CSAPATOK</button>
+  <button data-t="alt">GYANÚS FIÓKOK <span id="alt-badge" class="badge hidden"></span></button>
   <button data-t="qr" data-perm="events">📮 QR</button>
   <button data-t="part" data-perm="partners">PARTNEREK</button>
   <button data-t="pvp" data-perm="events">🔫 PvP</button>
@@ -295,6 +296,15 @@ body.embed header h1 { font-size: 15px; }
   <section class="tab" id="t-rep">
     <div class="row" style="margin-bottom:8px"><select id="rep-f" onchange="renderReports()"><option value="open">nyitott</option><option value="">mind</option><option value="done">megoldva</option><option value="ignored">félretéve</option></select></div>
     <div id="rep-list"></div>
+  </section>
+
+  <!-- KAPCSOLÓDÓ FIÓKOK (v0.1.145) -->
+  <section class="tab" id="t-alt">
+    <p class="muted" style="margin:0 0 10px">Fiókok, amelyek az utóbbi 30 napban ugyanarról a hálózatról (wifi, IP) vagy ugyanabból a böngészőből léptek be. Ez csak gyanú: egy család, lakótársak vagy egy mobilszolgáltató közös IP-je is lehet mögötte. Ami igazán számít: ha ezek a fiókok pénzt vagy tárgyat mozgatnak egymás között (átutalás, csere, Zsibárus, hullazsák). A játék senkit nem büntet magától, csak jelez.</p>
+    <h3 style="margin:14px 0 6px">Jelzések: pénz- és tárgymozgás kapcsolódó fiókok között</h3>
+    <div id="alt-flags"></div>
+    <h3 style="margin:18px 0 6px">Kapcsolódó fiókcsoportok</h3>
+    <div id="alt-groups"></div>
   </section>
 
   <!-- EVENTEK -->
@@ -664,6 +674,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'map') { initMap(); setTimeout(() => map && map.invalidateSize(), 50); }
   if (curTab === 'msg') { loadAnn(); loadNl(); }
   if (curTab === 'rep') loadReports();
+  if (curTab === 'alt') loadAlt();
   if (curTab === 'log') loadLog();
   if (curTab === 'pl') loadPlayers();
   if (curTab === 'chat') loadConvs();
@@ -684,7 +695,7 @@ function showTab(t) { const b = document.querySelector(`#tabs button[data-t="${t
 // ---------- csoportok (v0.1.121): felül 6 nagy gomb, alatta csak a csoport fülei ----------
 const GROUPS = [
   { key: 'ma', name: 'MA', tabs: ['ov', 'map'] },
-  { key: 'pl', name: 'JÁTÉKOSOK', tabs: ['pl', 'chat', 'rep', 'teams', 'ref'] },
+  { key: 'pl', name: 'JÁTÉKOSOK', tabs: ['pl', 'chat', 'rep', 'alt', 'teams', 'ref'] },
   { key: 'msg', name: 'ÜZENETEK', tabs: ['msg'] },
   { key: 'game', name: 'JÁTÉK', tabs: ['evt', 'win', 'prog', 'pvp', 'qr', 'part'] },
   { key: 'num', name: 'SZÁMOK', tabs: ['ana', 'eco', 'lotto', 'prem', 'log'] },
@@ -1100,6 +1111,19 @@ async function broadcast() { const t = $('bc-text').value.trim(); if (!t || !con
 
 // ---------- hibajelentések ----------
 let REP = [];
+async function loadAlt() {
+  const r = await api('/api/admin/links', { quiet: true }); if (!r || !r.success) return;
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const why = (o) => [o.dev ? 'ugyanaz a böngésző' : '', o.ip ? 'ugyanaz a hálózat' : ''].filter(Boolean).join(' + ');
+  const when = (t) => new Date(t).toLocaleString('hu-HU', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  document.getElementById('alt-flags').innerHTML = r.flags.length ? r.flags.map(f => `<div class="card" style="padding:8px 10px;margin-bottom:6px;border-left:3px solid ${f.dev ? '#e07a5f' : '#c9a94a'}">
+      <b>${esc(f.user)}</b> → <b>${esc(f.with)}</b> · ${esc(f.what || f.kind)}${f.amount ? ` · ${(Math.round(f.amount * 100)).toLocaleString('hu-HU')} Ft` : ''}<br><small class="muted">${when(f.t)} · ${why(f)}</small></div>`).join('')
+    : '<p class="muted">Nincs jelzés: kapcsolódó fiókok nem mozgattak pénzt vagy tárgyat egymás között.</p>';
+  document.getElementById('alt-groups').innerHTML = r.groups.length ? r.groups.map(g => `<div class="card" style="padding:8px 10px;margin-bottom:6px${g.flagged ? ';border-left:3px solid #e07a5f' : ''}">
+      ${g.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">${why(g)} · utoljára ${when(g.last)}${g.flagged ? ' · <b style="color:#e07a5f">mozgattak egymás között</b>' : ''}</small></div>`).join('')
+    : '<p class="muted">Nincs kapcsolódó fiók.</p>';
+  const b = document.getElementById('alt-badge'); if (b) { const n = r.flags.filter(f => Date.now() - f.t < 7 * 86400000).length; b.textContent = n; b.classList.toggle('hidden', !n); }
+}
 async function loadReports() { REP = (await api('/api/admin/reports', { quiet: true })).reports; renderReports(); }
 function renderReports() {
   const f = $('rep-f').value;

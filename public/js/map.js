@@ -131,15 +131,29 @@ function nightMeters() { return Math.max(10, NIGHT_VISIBILITY_METERS + (Survival
 
 applyMapStyle(loadMapStyle());
 
+// v0.1.145: ALAPTÉRKÉP – a szerveren lévő saját Magyarország-térképből (PMTiles, korlátlan, ingyenes).
+// Ha a fájl még nincs a szerveren, vagy a rajzoló nem töltődött be, a régi Stadia-réteg a tartalék.
+const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+function addStadiaLayer() {
+    L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', {
+        maxZoom: 20, className: 'zone-tiles',
+        attribution: '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a>, &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> ' + OSM_ATTR
+    }).addTo(map);
+}
+function addBaseMap() {
+    const url = '/tiles/hungary.pmtiles';
+    fetch(url, { method: 'GET', headers: { Range: 'bytes=0-15' } }).then(r => {
+        if (!(r.ok || r.status === 206) || !window.protomapsL) throw new Error('nincs saját térkép');
+        const layer = protomapsL.leafletLayer({ url, flavor: 'dark', lang: 'hu', maxZoom: 20, maxDataZoom: 15, attribution: '<a href="https://protomaps.com">Protomaps</a> ' + OSM_ATTR });
+        layer.addTo(map);
+        const c = layer.getContainer && layer.getContainer(); if (c) c.classList.add('zone-tiles');
+    }).catch(() => addStadiaLayer());
+}
 function initMap(lat, lng, realPosition) {
     if (map) return;
     map = L.map('map').setView([lat, lng], 17);
     map.on('zoomend moveend', () => { if (typeof scheduleCluster === 'function') scheduleCluster(); }); // v0.1.95: jelölőcsoportok
-    L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', {
-    maxZoom: 20,
-    className: 'zone-tiles', // a térképstílus szűrője csak erre a rétegre hat (a jelölőkre nem)
-    attribution: '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a>, &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-}).addTo(map);
+    addBaseMap(); // v0.1.145: saját térkép a szerverről (Stadia csak tartaléknak)
 
     const avatarFile = player.avatar || 'avatar1.png';
     const icon = L.divIcon({

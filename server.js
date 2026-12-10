@@ -109,6 +109,9 @@ function sendIndex(req, res) {
     res.type('html').send(indexHtmlCache);
 }
 app.get(['/', '/index.html'], sendIndex);
+// v0.1.145: saját alaptérkép (PMTiles) – a fájl a szerveren, a kódtól külön (a frissítés nem törli); a böngésző darabonként (Range) kéri
+const TILES_DIR = process.env.TILES_DIR || '/var/lib/survival-go/tiles';
+app.use('/tiles', express.static(TILES_DIR, { acceptRanges: true, maxAge: '7d', fallthrough: false }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // A Render (és a legtöbb tárhely) proxy mögött fut: a valódi IP-cím az X-Forwarded-For fejlécben van
@@ -2899,6 +2902,10 @@ io.use(async (socket, next) => {
         socket.data.avatar = safeAvatar(user.avatar);
         socket.data.earlySurvivor = !!user.earlySurvivor;
         socket.data.role = Admin.roleOf(user);
+        try { // v0.1.145: kapcsolódó fiókok (titkosított hálózat- és böngészőlenyomat, csak az admin jelzéshez)
+            const xff = String(socket.handshake.headers['x-forwarded-for'] || '').split(',')[0].trim();
+            Admin.noteAccess(user.username, xff || socket.handshake.address, socket.handshake.auth && socket.handshake.auth.dev);
+        } catch (e) { /* jelzés nélkül is megy */ }
         next();
     } catch (err) {
         console.error("Hiba a socket hitelesítés közben:", err);

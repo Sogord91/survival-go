@@ -22,9 +22,17 @@ function clearAuthToken() {
 }
 
 // Minden (újra)csatlakozáskor a legfrissebb tokent küldi el.
+// v0.1.145: a böngésző véletlen azonosítója (a kapcsolódó fiókok jelzéséhez; csak titkosítva tárolja a szerver)
+function sgDeviceId() {
+    try {
+        let d = localStorage.getItem('sg_dev');
+        if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); localStorage.setItem('sg_dev', d); }
+        return d;
+    } catch (e) { return ''; }
+}
 const socket = io({
     autoConnect: false,
-    auth: (cb) => cb({ token: getAuthToken() })
+    auth: (cb) => cb({ token: getAuthToken(), dev: sgDeviceId() })
 });
 
 function connectSocket() {

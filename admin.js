@@ -23,6 +23,41 @@ const eventSchema = new mongoose.Schema({
     data: { type: mongoose.Schema.Types.Mixed, default: null }, at: { type: Date, expires: EVENT_KEEP_DAYS * 86400 }
 });
 const EventModel = mongoose.models.SurvivalEvent || mongoose.model('SurvivalEvent', eventSchema);
+// v0.1.145: KAPCSOLÓDÓ FIÓKOK – honnan lép be egy fiók (a hálózat és a böngésző titkosított lenyomata, 30 napig).
+// Csak jelzés az adminnak: ha két fiók ugyanarról a hálózatról vagy böngészőből jár, és egymás között mozgat pénzt vagy tárgyat.
+const LINK_KEEP_DAYS = 30;
+const accessSchema = new mongoose.Schema({ _id: String, u: { type: String, index: true }, ip: { type: String, index: true }, dev: { type: String, index: true },
+    first: Number, last: Number, n: Number, at: { type: Date, expires: LINK_KEEP_DAYS * 86400 } }, { versionKey: false });
+const AccessModel = mongoose.models.SurvivalAccess || mongoose.model('SurvivalAccess', accessSchema);
+const crypto = require('crypto');
+const linkSalt = () => String(process.env.JWT_SECRET || 'sg') + ':links';
+const fp = (v) => v ? crypto.createHash('sha256').update(linkSalt() + ':' + v).digest('hex').slice(0, 16) : '';
+function noteAccess(user, ip, dev) {
+    if (!user) return;
+    const ih = fp(String(ip || '').trim()), dh = fp(String(dev || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 64));
+    const t = Date.now();
+    AccessModel.updateOne({ _id: `${user}|${ih}|${dh}` }, { $set: { u: user, ip: ih, dev: dh, last: t, at: new Date(t) }, $setOnInsert: { first: t }, $inc: { n: 1 } }, { upsert: true }).catch(() => { });
+}
+// közös hálózat vagy böngésző két fiók között (az utolsó 30 napban)
+async function linkBetween(a, b) {
+    if (!a || !b || a === b) return null;
+    const rows = await AccessModel.find({ u: { $in: [a, b] } }, { u: 1, ip: 1, dev: 1 }).lean();
+    const A = rows.filter(r => r.u === a), B = rows.filter(r => r.u === b);
+    const dev = A.some(x => x.dev && B.some(y => y.dev === x.dev)), ip = A.some(x => x.ip && B.some(y => y.ip === x.ip));
+    return dev || ip ? { dev, ip } : null;
+}
+const FLOW_PARTNER = { transfer: (d) => d && d.to, trade: (d) => d && d.with, zsib_sold: (d) => d && d.buyer, pvp_loot: (d) => d && d.owner };
+const FLOW_NAMES = { transfer: 'átutalás', trade: 'csere', zsib_sold: 'Zsibárus-adásvétel', pvp_loot: 'a másik hullazsákjának kifosztása' };
+function checkFlow(type, user, data) {
+    const pick = FLOW_PARTNER[type]; if (!pick) return;
+    const other = pick(data); if (!other || other === user) return;
+    linkBetween(user, other).then(l => {
+        if (!l) return;
+        const t = Date.now();
+        EventModel.create({ t, type: 'alt_flag', user, data: { with: other, kind: type, what: FLOW_NAMES[type], dev: l.dev, ip: l.ip,
+            amount: data.amount || data.price || data.money || data.gave || 0 }, at: new Date(t) }).catch(() => { });
+    }).catch(() => { });
+}
 const metricSchema = new mongoose.Schema({ t: { type: Number, index: true }, online: Number, names: [String], at: { type: Date, expires: 400 * 86400 } });
 const MetricModel = mongoose.models.SurvivalMetric || mongoose.model('SurvivalMetric', metricSchema);
 const settingSchema = new mongoose.Schema({ _id: String, value: mongoose.Schema.Types.Mixed });
@@ -90,6 +125,7 @@ function publicEvent() {
 function logEvent(type, user, data) {
     const t = Date.now();
     EventModel.create({ t, type, user: user || null, data: data || null, at: new Date(t) }).catch(() => { });
+    if (FLOW_PARTNER[type]) checkFlow(type, user, data); // v0.1.145: kapcsolódó fiókok közti pénz- és tárgymozgás
 }
 // A játékos mentésekor: mi változott (szintlépés, halál, átkutatás, barkács, győzelem)
 function onPlayerSaved(username, before, p) {
@@ -651,6 +687,24 @@ function setup(c) {
     }, 'announce');
 
     // ---- hibajelentések ----
+    // v0.1.145: KAPCSOLÓDÓ FIÓKOK – közös hálózatú vagy böngészőjű fiókcsoportok, és a köztük történt pénz-/tárgymozgás jelzései
+    route('get', '/api/admin/links', async (req, res) => {
+        const since = Date.now() - LINK_KEEP_DAYS * 86400000;
+        const rows = await AccessModel.find({ last: { $gt: since } }, { u: 1, ip: 1, dev: 1, last: 1 }).lean();
+        // összekötjük a fiókokat, amelyek közös böngészőn vagy hálózaton osztoznak (union-find)
+        const par = {}; const f = (x) => (par[x] === undefined ? (par[x] = x) : par[x] === x ? x : (par[x] = f(par[x])));
+        const join = (a, b) => { par[f(a)] = f(b); };
+        const why = {};
+        ['dev', 'ip'].forEach(k => { const by = {}; rows.forEach(r => { if (r[k]) (by[r[k]] = by[r[k]] || new Set()).add(r.u); });
+            Object.values(by).forEach(set => { const arr = [...set]; if (arr.length < 2) return; arr.slice(1).forEach(u => { join(arr[0], u); }); arr.forEach(u => { (why[u] = why[u] || new Set()).add(k); }); }); });
+        const groups = {}; rows.forEach(r => { if (why[r.u]) (groups[f(r.u)] = groups[f(r.u)] || new Set()).add(r.u); });
+        const flags = await EventModel.find({ type: 'alt_flag', t: { $gt: since } }).sort({ t: -1 }).limit(200).lean();
+        const flagged = new Set(); flags.forEach(x => { flagged.add(x.user); if (x.data && x.data.with) flagged.add(x.data.with); });
+        const list = Object.values(groups).map(set => [...set].sort()).filter(g => g.length > 1).map(g => ({ users: g, dev: g.some(u => why[u].has('dev')), ip: g.some(u => why[u].has('ip')),
+            last: Math.max(...rows.filter(r => g.includes(r.u)).map(r => r.last)), flagged: g.some(u => flagged.has(u)) }))
+            .sort((a, b) => (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
+        res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}) })) });
+    }, 'view');
     route('get', '/api/admin/reports', async (req, res) => {
         res.json({ success: true, reports: await ReportModel.find({}).sort({ t: -1 }).limit(300).lean() });
     });
@@ -1165,7 +1219,7 @@ function setup(c) {
 
 module.exports = {
     isStaffName, refreshStaff,
-    setup, logEvent, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
+    setup, logEvent, noteAccess, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
     models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }
 };

@@ -1306,8 +1306,10 @@ function durabilityHtml(slot, item) {
 function crStore() { try { return JSON.parse(localStorage.getItem('sg_craft_ui') || '{}'); } catch (e) { return {}; } }
 function crSave(v) { try { localStorage.setItem('sg_craft_ui', JSON.stringify(v)); } catch (e) { /* */ } }
 function crOpen(cat) { const s = crStore(); return !!(s.open && s.open[cat]); }
+// v0.1.145: keresés / szűrés közben is megjegyezzük (csak erre a menetre), különben a frissítéskor minden újra kinyílt
+const crTmpOpen = {};
 function crRemember(cat, open) {
-    if (((document.getElementById('cr-search') || {}).value || '').trim() || crOnlyReady()) return; // keresés / szűrés közben nem jegyezzük meg
+    if (((document.getElementById('cr-search') || {}).value || '').trim() || crOnlyReady()) { crTmpOpen[cat] = !!open; return; }
     const s = crStore(); s.open = s.open || {}; if (open) s.open[cat] = 1; else delete s.open[cat]; crSave(s); }
 function crOnlyReady() { return !!crStore().only; }
 function crToggleOnly() { const s = crStore(); s.only = !s.only; crSave(s); renderCraftList(); }
@@ -1393,14 +1395,17 @@ function renderCraftList() {
         shown += group.length;
         const nReady = group.filter(ready).length;
         group.sort((a, b) => (ready(b) ? 1 : 0) - (ready(a) ? 1 : 0)); // ami elkészíthető, előre
-        const open = q || onlyReady || crOpen(cat);
+        const open = (q || onlyReady) ? crTmpOpen[cat] !== false : crOpen(cat);
         html += `<details class="cr-cat"${open ? ' open' : ''} data-cat="${escapeAttr(cat)}" ontoggle="crRemember(this.dataset.cat, this.open)">
             <summary>${escapeAttr(cat)}<span class="cr-cnt">${nReady ? `<b>${nReady} kész</b> · ` : ''}${group.length} recept</span></summary>
             <div class="cr-body">${crSubHtml(group, recipeHtml)}</div></details>`;
     });
     if (home) html = `<div class="cr-empty" style="padding:6px 8px;margin-bottom:6px">A menedékedben vagy: a raktárad holmija is számít, nem kell kipakolni.</div>` + html;
     if (!shown) html += `<div class="cr-empty">${q ? 'Nincs ilyen recept.' : onlyReady ? 'Most nincs olyan recept, amihez minden megvan.' : 'Nincs recept.'}</div>`;
-    craftList.innerHTML = html;
+    if (craftList.__html === html) return; // v0.1.145: ha semmi nem változott, nem rajzoljuk újra (nem ugrik el a lista)
+    const sc = craftList.closest('.overflow-y-auto') || craftList.parentElement, top = sc ? sc.scrollTop : 0;
+    craftList.innerHTML = html; craftList.__html = html;
+    if (sc) sc.scrollTop = top;
 }
 
 // v0.1.120: alcsoportok (pl. Konyha → Tűzön sütve, Fazékban…) a recept listában; az alcsoport a recept első előfordulásának sorrendjében

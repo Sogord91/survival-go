@@ -2,6 +2,12 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.145', date: '2026-12-11', title: 'Saját térkép · tisztességes játék', items: [
+            'A térkép mostantól a saját szerverünkről jön: nincs többé „Account Limit Exceeded” felirat, akárhányan játszunk.',
+            'Barkács: a „csak ami kész” szűrőnél nem nyílik ki magától minden csoport, és a lista sem ugrik el olvasás közben.',
+            'A stáb mostantól észreveszi, ha valaki a saját másik fiókjával tölti fel magát pénzzel vagy tárgyakkal. A családok és lakótársak nyugodtan játszhatnak együtt: a játék senkit nem büntet magától, csak a stáb néz rá a gyanús esetekre.',
+            'Az adatkezelési tájékoztató ennek megfelelően kiegészült.'
+        ] },
         { v: '0.1.144', date: '2026-12-11', title: 'Zsibárus Kálmán: adj-vegyél a többi túlélővel', items: [
             'Új szereplő: Zsibárus Kálmán, a bizományos. Ott találod, ahol kereskedő van (a kereskedő ablakában a Zsibárus fülön).',
             'Bármit kitehetsz nála eladásra, a saját áradon: Kálmán elteszi, és bárki megveheti az országban, bármelyik Zsibárusnál. Ha elkel, a pénz a bankszámládra kerül, és értesítést kapsz.',
