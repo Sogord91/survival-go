@@ -368,7 +368,7 @@ function setup(ctx) {
         const inv = (p.inventory || []).map((s, i) => { const it = itemDatabase[s.key] || {}; const v = zSellable(s); return { idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, name: it.name || s.key, value: v, cap: v * Z.CAP }; });
         return { buildingId: b.id, open: open.filter(l => l.seller !== username).map(l => zPub(l, username)), mine: mine.map(l => ({ ...zPub(l, username), expired: l.until <= now })),
             inv, sold, level: lv, levelName: Z.NAMES[lv], next: Z.LEVELS[lv + 1] || null, slots: Z.SLOTS[lv], fee: zFee(lv, now), baseFee: Z.FEE[lv], fair: isFairDay(now),
-            cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0), days: Z.DAYS, cap: Z.CAP, ...(extra || {}) };
+            cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0), bankOpened: !!p.bankOpened, days: Z.DAYS, cap: Z.CAP, ...(extra || {}) };
     }
     let fairAnnounced = '';
     function fairTick() {
@@ -393,8 +393,9 @@ function setup(ctx) {
         socket.on('bank_open', guard(async (d) => {
             const n = await nearService(username, d.buildingId, 'bank');
             if (n.error) return res('bank_view', { error: n.error });
-            const r = await withPlayer(username, (p) => ({ save: false, view: bankView(p, n.b) }));
-            if (r) res('bank_view', r.result.view);
+            let opened = false;
+            const r = await withPlayer(username, (p) => { if (!p.bankOpened) { p.bankOpened = true; opened = true; } return { save: opened, view: bankView(p, n.b) }; }); // v0.1.144: az első bankos látogatás megnyitja a számlát
+            if (r) res('bank_view', opened ? { ...r.result.view, message: 'Megnyitottad a bankszámládat. Mostantól Zsibárus Kálmánnál is árulhatsz: az eladásaid pénze ide érkezik.' } : r.result.view);
         }));
         socket.on('bank_move', guard(async (d) => {
             const n = await nearService(username, d.buildingId, 'bank');
@@ -727,6 +728,7 @@ function setup(ctx) {
             const r = await withPlayer(username, (p) => {
                 if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
                 if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                if (!p.bankOpened) return { save: false, error: 'Kálmán: „Hová küldjem a pénzed? Előbb nyiss bankszámlát: menj el egy bankba, és nyisd meg a bank ablakát.”' };
                 const i = Number(d.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
                 const count = Math.max(1, Math.min(s.count, Math.floor(num(d.count, 1))));

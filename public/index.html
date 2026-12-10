@@ -76,8 +76,10 @@
         .inv-tile:not(.selected):has(> img.tr-t5), .eq-tile:has(> img.tr-t5), .cr-res:has(> img.tr-t5) { border-color: #e9c45a; box-shadow: inset 0 0 0 2px rgba(233,196,90,.85), inset 0 0 16px rgba(233,196,90,.55); }
         /* v0.1.144: Zsibárus – bizományos pult */
         .tr-win.zs .tr-stats { display: none; }
+        .tr-win.zs .tr-body { background: linear-gradient(180deg, rgba(14,16,10,.45), rgba(14,16,10,.8) 30%, rgba(14,16,10,.9)), url(/images/ui/zsibarus-bg.webp) center top / cover; border-radius: 8px; padding: 4px; }
         .zs-top { display: flex; gap: 8px; align-items: center; padding: 5px 8px; margin-bottom: 6px; background: rgba(0,0,0,.28); border: 1px solid rgba(201,169,106,.3); border-radius: 8px; }
         .zs-top img { width: 26px; height: 26px; object-fit: contain; }
+        .zs-top img.zs-face { width: 46px; height: 46px; object-fit: cover; object-position: top; border-radius: 50%; border: 2px solid rgba(240,214,138,.6); background: #2a2c1e; }
         .zs-top b { color: #f0d68a; } .zs-top small { display: block; font-size: 11.5px; color: #c8bfa6; line-height: 1.4; }
         .zs-fair { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #c9a24a; color: #1a1608; font-weight: 800; font-size: 10.5px; letter-spacing: .04em; }
         .zs-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
@@ -99,6 +101,7 @@
         .zs-car { flex: none; color: #a8a390; font-size: 12px; width: 12px; }
         .zs-offers { margin-top: -6px; padding: 4px 6px 6px; border: 1px solid rgba(240,214,138,.5); border-top: 0; border-radius: 0 0 8px 8px; background: rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 4px; }
         .zs-off { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.05); } .zs-off:last-child { border-bottom: 0; }
+        .zs-warn { margin-bottom: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(240,144,122,.5); background: rgba(120,40,20,.25); color: #f3d3c6; font-size: 12.5px; line-height: 1.45; }
         .zs-form { display: flex; gap: 10px; margin: 8px 0 4px; } .zs-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #c8bfa6; } .zs-price { width: 120px; }
         .inv-tile.empty, .eq-tile.empty { background: rgba(2, 20, 12, 0.35); border-style: dashed; border-color: rgba(16, 185, 129, 0.2); }
         .eq-tile.empty .tile-emoji { opacity: 0.25; filter: grayscale(1); }

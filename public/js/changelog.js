@@ -7,6 +7,7 @@
             'Bármit kitehetsz nála eladásra, a saját áradon: Kálmán elteszi, és bárki megveheti az országban, bármelyik Zsibárusnál. Ha elkel, a pénz a bankszámládra kerül, és értesítést kapsz.',
             'A pult rendezett: kategóriák (fegyver, ruházat, eszköz, élelem, gyógyszer, alapanyag), kereső, és tárgyanként csoportosítva látod, hány ajánlat van, összesen hány darab, és mennyibe kerül darabja, a legolcsóbb elöl.',
             'Az ajánlat 3 napig él; ami nem kelt el, bármelyik Zsibárusnál visszaveheted. Az ár legfeljebb a kereskedői érték ötszöröse lehet.',
+            'Eladni csak bankszámlával lehet: a számla az első bankos látogatáskor nyílik meg (aki már használta a bankot, annak megvan). Vásárolni enélkül is tudsz.',
             'Kálmán jutalékot kér az eladásból. Minél többet adsz el nála, annál jobban ismer: több ajánlatod lehet egyszerre, és kisebb a jutalék.',
             'Vásárnap: minden héten egy meglepetésnapon fele annyi a jutalék. Aznap a rádió és a játék is szól róla.'
         ] },

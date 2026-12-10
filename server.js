@@ -207,6 +207,7 @@ const userSchema = new mongoose.Schema({
         collections: { type: mongoose.Schema.Types.Mixed, default: null }, // gyűjtőlapok: { globes: [kulcsok], postcards: [...], got: { globes: [4, 8] } } (v0.1.75)
         walletMoney: { type: Number, default: 0 },
         safe: { type: mongoose.Schema.Types.Mixed, default: null },
+        bankOpened: { type: Boolean, default: false },                    // v0.1.144: bankszámlát nyitott (a Zsibárusnál eladni csak így lehet)
         gymPass: { type: Number, default: 0 },                            // edzőtermi bérlet eddig (v0.1.60)
         refine: { type: mongoose.Schema.Types.Mixed, default: null },     // fegyverfinomítás: { slot: { key, lvl } }
         gunmods: { type: mongoose.Schema.Types.Mixed, default: null },
@@ -713,6 +714,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         newyear: Math.floor(num(p.newyear, 0)),
         strength: normalizeStrength(p.strength),
         bank: Math.max(0, Math.floor(num(p.bank, 0))),
+        bankOpened: !!p.bankOpened || num(p.bank, 0) > 0 || !!(p.safe && p.safe.slots > 0), // v0.1.144: akinek már volt pénze a bankban vagy széfje, annak megvan
         walletGift: num(p.walletGift, 0),
         collections: normalizeCollections(p.collections),
         walletMoney: Math.max(0, Math.floor(num(p.walletMoney, 0))),
@@ -6321,7 +6323,7 @@ io.on('connection', (socket) => {
             const keepCollections = p.collections || null; // a gyűjtőlapok megmaradnak (v0.1.75)
             const keepIns = { gymPass: num(p.gymPass, 0), insuredUntil: num(p.insuredUntil, 0), keep: p.insuredKeep || null }; // bérlet, biztosítás (v0.1.60)
             const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
-            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, pass: keepPass, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
+            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, pass: keepPass, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, bankOpened: !!p.bankOpened, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
             if (keepIns.keep && itemDatabase[keepIns.keep.key]) pushItem(p, keepIns.keep.key, 1, keepIns.keep.dur); // a biztosított tárgy visszajár
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }
