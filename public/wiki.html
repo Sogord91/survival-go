@@ -229,7 +229,7 @@ const GUIDES = [
     <p>Ha 0-ra csökken, a karaktered meghal (lásd <a href="#/oldal/halal">Halál és újrakezdés</a>). Az alap maximum ${R().base.maxHp}, szintenként +${R().hpPerLevel}, és egyes felszerelések is növelik.</p>
     <p><b>Magától visszatöltődik</b>, ha az étel ÉS a víz is ${R().regenAbovePercent}% felett van: 0-ról tele kb. ${R().regenFullMinutes} perc alatt. Gyorsabban gyógyítanak a <a href="#/targyak/medicine">gyógyszerek és kötszerek</a>. Szintlépéskor teljesen meggyógyulsz.</p>
     <h2>🥫 Étel és 💧 víz</h2>
-    <p>Folyamatosan fogynak, akkor is, ha nem játszol: a teli étel-csík kb. ${R().hungerFullMinutes / 60} óra, a víz kb. ${R().thirstFullMinutes / 60} óra alatt ürül ki.</p>
+    <p>Csak akkor fogynak, amikor játszol (amíg a játék nyitva van). Ha kilépsz, megállnak: offline nem éhezel, nem szomjazol, és nem halsz meg. Játék közben a teli étel-csík kb. ${R().hungerFullMinutes / 60} óra, a víz kb. ${R().thirstFullMinutes / 60} óra alatt ürül ki.</p>
     <div class="box warn">Ha az egyik csík 0, a teljes életed kb. <b>${R().starveOneMinutes} perc</b> alatt elfogy. Ha mindkettő 0, kb. <b>${R().starveBothMinutes} perc</b> alatt. ${R().warnBelowPercent}% alatt a játék figyelmeztet.</div>
     <p>Ételt a boltokban, konyhákban, házakban találsz, vizet és italokat szinte mindenhol. A szennyezett vizet <a href="#/receptek/viz-es-etel">szűrd vagy forrald fel</a>.</p>
     <h2>🥩 Romlandó étel</h2>

@@ -93,7 +93,7 @@
     function renderBank() {
         const d = view.data;
         show(`${head('🏦', 'BANK', '', d.name)}
-            <div class="mk-sum"><span>KÉSZPÉNZ</span><b>${ft(d.cash)}</b></div>
+            <div class="mk-sum"><span>KÉSZPÉNZ</span><b id="mk-bank-cash">${ft(d.cash)}</b></div>
             <div class="mk-sum bank"><span>SZÁMLÁD</span><b>${ft(d.bank)}</b></div>
             <div class="mk-row"><input id="mk-amt" type="number" inputmode="numeric" min="100" step="100" placeholder="Összeg (Ft)"><span>Ft</span></div>
             <div class="mk-quick">${[1000, 5000, 10000, 50000].map(v => `<button onclick="document.getElementById('mk-amt').value=${v}">${M().fmt(v)}</button>`).join('')}</div>
@@ -155,6 +155,7 @@
     window.openTrader = function (b) {
         if (!b) return;
         trSel = {}; trBuyKey = null; traderTab = 'sell';
+        delete modal().dataset.trTab; // v0.1.146: új megnyitás: a lista tetejéről
         view = { kind: 'trader', data: { buildingId: b.id, name: b.name || 'Kereskedő', items: null, left: 0, daily: 0, cash: 0 } };
         renderTrader();
         socket.emit('trader_open', { buildingId: b.id });
@@ -216,7 +217,12 @@
             }
         }
         const m = modal(); m.classList.add('tr-mode');
+        // v0.1.146: kijelöléskor ne ugorjon vissza a lista a tetejére (ugyanazon a fülön megtartjuk a görgetést)
+        const sameTab = m.dataset.trTab === traderTab, qs = ['.tr-body', '.tr-grid', '#mk-body', '.mk-card'];
+        const keep = sameTab ? qs.map(q => { const el = m.querySelector(q); return [q, el ? el.scrollTop : 0]; }) : [];
         show(`<div class="tr-win${zs ? ' zs' : ''}">${headHtml}<div class="tr-body">${body}</div>${foot}</div>`);
+        m.dataset.trTab = traderTab;
+        keep.forEach(([q, top]) => { if (!top) return; const el = m.querySelector(q); if (el) el.scrollTop = top; });
     }
     window.mkTraderTab = function (t) {
         traderTab = t === 'buy' ? 'buy' : t === 'zsib' ? 'zsib' : 'sell';
@@ -506,6 +512,10 @@
     };
     // ha közben változik a hátizsák (pl. felvesz valamit), a kijelölés érvénytelenné válhat: újrarajzolunk
     window.marketPlayerUpdated = function () {
+        if (view && view.kind === 'bank' && player) { // v0.1.146: lottó, biztosítás után is frissül a készpénz (újranyitás nélkül)
+            view.data.cash = player.money || 0;
+            const el = document.getElementById('mk-bank-cash'); if (el) el.textContent = ft(view.data.cash);
+        }
         if (view && view.kind === 'wallet') openWallet();
         if (trade && view && view.kind === 'trade') {
             const inv = (player && player.inventory) || [];

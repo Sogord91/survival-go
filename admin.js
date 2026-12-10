@@ -76,6 +76,18 @@ const AnnouncementModel = mongoose.models.SurvivalAnnouncement || mongoose.model
 const BUG_HUNTER_MIN = 10; // v0.1.143: ennyi elfogadott hibajelentés után jár a Hibavadász jelvény
 const reportSchema = new mongoose.Schema({ t: Number, user: String, text: String, ua: String, status: { type: String, default: 'open' }, note: String, hunt: Boolean /* v0.1.143: hasznos jelzés (Hibavadász) */, at: { type: Date, expires: 365 * 86400 } });
 const ReportModel = mongoose.models.SurvivalReport || mongoose.model('SurvivalReport', reportSchema);
+// v0.1.146: HIÁNYZÓ ÉPÜLETEK – a játékos jelzi (a saját helyén), a stáb berajzolja az OSM-be, és frissíti a környéket
+const missingSchema = new mongoose.Schema({ t: Number, user: String, lat: Number, lng: Number, acc: Number, kind: String, note: String, status: { type: String, default: 'open' }, doneBy: String, doneAt: Number, at: { type: Date, expires: 365 * 86400 } });
+const MissingModel = mongoose.models.SurvivalMissing || mongoose.model('SurvivalMissing', missingSchema);
+const MISSING_PER_DAY = 10;
+async function reportMissing(user, d) {
+    const day = Date.now() - 86400000;
+    if (await MissingModel.countDocuments({ user, t: { $gt: day } }) >= MISSING_PER_DAY) return { success: false, message: `Egy nap legfeljebb ${MISSING_PER_DAY} hiányzó épületet jelezhetsz.` };
+    const dup = await MissingModel.findOne({ status: 'open', lat: { $gt: d.lat - 0.0003, $lt: d.lat + 0.0003 }, lng: { $gt: d.lng - 0.0005, $lt: d.lng + 0.0005 } }).lean();
+    if (dup) return { success: true, message: 'Ezt a helyet már jelezték, a stáb hamarosan berajzolja. Köszönjük!' };
+    await MissingModel.create({ t: Date.now(), user, lat: d.lat, lng: d.lng, acc: d.acc, kind: d.kind, note: d.note, at: new Date() });
+    return { success: true, message: 'Köszönjük, továbbítottuk a stábnak! Ha berajzolták, értesítést kapsz.' };
+}
 // csevegés a stábbal (v0.1.14): játékosonként egy beszélgetés
 const supportSchema = new mongoose.Schema({ t: { type: Number, index: true }, user: { type: String, index: true }, from: String, staff: String, staffRole: String, text: String,
     readByStaff: { type: Boolean, default: false }, readByPlayer: { type: Boolean, default: false }, edited: Number, at: { type: Date, expires: 365 * 86400 } });
@@ -509,7 +521,7 @@ function setup(c) {
             equipment: Object.fromEntries(Object.entries(p.equipment || {}).map(([k, v]) => [k, v ? itemName(v) : null])),
             stats: p.stats || {}, tutorial: p.tutorial || null, daily: p.daily || null,
             position: activePlayers[u.username] ? { lat: activePlayers[u.username].lat, lng: activePlayers[u.username].lng } : null,
-            seenNotices: u.seenNotices || []
+            seenNotices: u.seenNotices || [], bugHunter: u.bugHunter || 0, bugHunterMin: BUG_HUNTER_MIN
         });
     });
 
@@ -534,8 +546,18 @@ function setup(c) {
         const targetRole = roleOf(u);
         if (!Roles.canActOn(req.role, targetRole)) return deny(res, `${name} rangja (${Roles.info(targetRole).name}) nem alacsonyabb a tiédnél, nem módosíthatod.`);
         const need = { ban: (num(body.hours, 0) > 0 && num(body.hours, 0) <= Roles.BAN_TEMP_MAX_HOURS) ? 'ban_temp' : 'ban_perm', unban: 'ban_temp', kick: 'kick',
-            password: 'edit_player', rename: 'edit_player', gift: 'edit_player', heal: 'edit_player', set: 'edit_player', role: 'roles' }[action];
+            password: 'edit_player', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles' }[action];
         if (need && !Roles.can(req.role, need)) return deny(res, need === 'ban_perm' ? `Legfeljebb ${Roles.BAN_TEMP_MAX_HOURS / 24} napra tilthatsz.` : 'Ehhez a művelethez nincs jogod.');
+        if (action === 'hunt') { // v0.1.146: Hibavadász pont kézzel (pl. chatben vagy Discordon jelzett hibáért)
+            const d = num(body.delta, 1) < 0 ? -1 : 1;
+            const nu = await PlayerModel.findOneAndUpdate({ _id: u._id }, { $inc: { bugHunter: d } }, { new: true, projection: { bugHunter: 1 } }).lean();
+            let n = Math.max(0, (nu && nu.bugHunter) || 0);
+            if (nu && nu.bugHunter < 0) { await PlayerModel.updateOne({ _id: u._id }, { $set: { bugHunter: 0 } }); n = 0; }
+            if (d > 0 && ctx.queueNotice) ctx.queueNotice(name, n === BUG_HUNTER_MIN ? `Köszönjük a segítséged! Ez már a ${n}. hasznos hibajelzésed: megkaptad a Hibavadász jelvényt, ott van a profilodon.`
+                : n > BUG_HUNTER_MIN ? `Köszönjük a segítséged! Hibavadász: már ${n} hasznos jelzésnél jársz.` : `Köszönjük a hibajelzésed, segített javítani a játékot! Még ${BUG_HUNTER_MIN - n} hasznos jelzés, és megkapod a Hibavadász jelvényt.`);
+            audit(req, 'hunt_manual', name, { delta: d, n });
+            return res.json({ success: true, message: `${name}: ${n} hasznos jelzés${n >= BUG_HUNTER_MIN ? ' (Hibavadász)' : ` (a jelvényig még ${BUG_HUNTER_MIN - n})`}.` });
+        }
         if (action === 'role') {
             const role = String(body.role || '');
             setTimeout(refreshStaff, 500);
@@ -705,6 +727,38 @@ function setup(c) {
             .sort((a, b) => (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
         res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}) })) });
     }, 'view');
+    // v0.1.146: hiányzó épületek és a lerakott saját házak
+    route('get', '/api/admin/missing', async (req, res) => {
+        const list = await MissingModel.find({}).sort({ t: -1 }).limit(300).lean();
+        const houses = ctx.ownHouses ? ctx.ownHouses() : [];
+        res.json({ success: true, list, houses });
+    }, 'reports');
+    route('post', '/api/admin/missing/:id', async (req, res) => {
+        const r = await MissingModel.findById(req.params.id);
+        if (!r) return res.status(404).json({ success: false, message: 'Nincs ilyen.' });
+        const action = req.body.action;
+        if (action === 'done') {
+            r.status = 'done'; r.doneBy = req.admin || ''; r.doneAt = Date.now(); await r.save();
+            if (ctx.adminAreaCells) await ctx.adminAreaCells(r.lat, r.lng, 0.4, true);
+            if (ctx.areaInvalidate) ctx.areaInvalidate(r.lat, r.lng, 0.4);
+            if (ctx.queueNotice) ctx.queueNotice(r.user, 'Berajzoltuk a hiányzó épületet, amit jeleztél: már ott van a térképen. Köszönjük!');
+            audit(req, 'missing_done', r.user, { lat: r.lat, lng: r.lng });
+            return res.json({ success: true, message: 'Kész: a környék frissült, a játékos értesítést kapott.' });
+        }
+        if (action === 'refresh') { // csak frissítés (pl. ha még nem jelent meg)
+            if (ctx.adminAreaCells) await ctx.adminAreaCells(r.lat, r.lng, 0.4, true);
+            if (ctx.areaInvalidate) ctx.areaInvalidate(r.lat, r.lng, 0.4);
+            return res.json({ success: true, message: 'A környék újratöltve.' });
+        }
+        r.status = action === 'reject' ? 'rejected' : 'open'; await r.save();
+        res.json({ success: true, message: 'Mentve.' });
+    }, 'reports');
+    route('post', '/api/admin/ownhouse/:id/delete', async (req, res) => {
+        if (!ctx.ownHouseDelete) return res.status(500).json({ success: false, message: 'Nem érhető el.' });
+        const r = await ctx.ownHouseDelete(req.params.id);
+        if (r.ok) audit(req, 'own_house_delete', r.owner || '', { id: req.params.id });
+        res.json({ success: !!r.ok, message: r.message });
+    }, 'reports');
     route('get', '/api/admin/reports', async (req, res) => {
         res.json({ success: true, reports: await ReportModel.find({}).sort({ t: -1 }).limit(300).lean() });
     });
@@ -1219,7 +1273,7 @@ function setup(c) {
 
 module.exports = {
     isStaffName, refreshStaff,
-    setup, logEvent, noteAccess, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
-    models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel },
+    setup, logEvent, noteAccess, reportMissing, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
+    models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel, MissingModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }
 };

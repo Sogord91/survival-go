@@ -41,6 +41,7 @@ const Combat = require('./combat-engine'); // körös harc szabályai
 const SurvivalSun = require('./public/js/sun'); // napkelte / napnyugta (éjszaka)
 const SurvivalTutorial = require('./public/js/tutorial'); // Első lépések (v0.1.11)
 const SurvivalShelterQuest = require('./public/js/shelterquest');
+const SurvivalLevelAid = require('./public/js/levelaid'); // v0.1.147: szintjutalom a városházán
 const SurvivalAvatars = require('./public/js/avatars');
 const SurvivalHerbs = require('./public/js/herbs'); // gyűjtés (v0.1.93)
 const SurvivalGarden = require('./public/js/garden'); // kert (v0.1.94)
@@ -211,6 +212,8 @@ const userSchema = new mongoose.Schema({
         walletMoney: { type: Number, default: 0 },
         safe: { type: mongoose.Schema.Types.Mixed, default: null },
         bankOpened: { type: Boolean, default: false },                    // v0.1.144: bankszámlát nyitott (a Zsibárusnál eladni csak így lehet)
+        ownHouse: { type: String, default: null },                        // v0.1.146: a lerakott Saját ház azonosítója (fiókonként egy)
+        aidClaimed: { type: Number, default: 0 },                         // v0.1.147: a legmagasabb átvett szintjutalom (városházi segély); halál után megmarad
         gymPass: { type: Number, default: 0 },                            // edzőtermi bérlet eddig (v0.1.60)
         refine: { type: mongoose.Schema.Types.Mixed, default: null },     // fegyverfinomítás: { slot: { key, lvl } }
         gunmods: { type: mongoose.Schema.Types.Mixed, default: null },
@@ -718,6 +721,8 @@ function normalizePlayerFields(p, equipment, inventory) {
         strength: normalizeStrength(p.strength),
         bank: Math.max(0, Math.floor(num(p.bank, 0))),
         bankOpened: !!p.bankOpened || num(p.bank, 0) > 0 || !!(p.safe && p.safe.slots > 0), // v0.1.144: akinek már volt pénze a bankban vagy széfje, annak megvan
+        ownHouse: typeof p.ownHouse === 'string' ? p.ownHouse : null,
+        aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))),
         walletGift: num(p.walletGift, 0),
         collections: normalizeCollections(p.collections),
         walletMoney: Math.max(0, Math.floor(num(p.walletMoney, 0))),
@@ -2045,9 +2050,20 @@ const buildingSchema = new mongoose.Schema({
     lockedUntil: { type: Number, default: 0 },
     lastLootedBy: { type: String, default: null },
     cache: { type: mongoose.Schema.Types.Mixed, default: null }, // otthagyott zsákmány: { owner, items, until, visitors }
-    fetchedAt: { type: Number }
+    fetchedAt: { type: Number },
+    owner: { type: String, default: null } // v0.1.146: a játékos által lerakott „Saját ház” gazdája
 });
 const BuildingModel = mongoose.model('SurvivalBuilding', buildingSchema);
+// ===== SAJÁT HÁZ (v0.1.146): ahol az OSM-ben nincs épület, a játékos lerakhatja a házát (csak menedéknek) =====
+const OWN_HOUSE_TYPE = 'Saját ház';
+const OWN_HOUSE_FREE_M = 30;     // ennyi méteren belül nem lehet más épület
+const OWN_HOUSE_MAX_ACC = 35;    // ennél pontatlanabb GPS-sel nem lehet lerakni
+const customHouses = new Map();  // id -> épület (mindig a memóriában, a környék betöltéséhez)
+BuildingModel.find({ type: OWN_HOUSE_TYPE }).lean().then(list => list.forEach(d => {
+    if (typeof d.lat === 'number') customHouses.set(d._id, { id: d._id, type: d.type, name: d.name, lat: d.lat, lng: d.lng, bounds: d.bounds || null, owner: d.owner || null });
+})).catch(e => console.error('Saját házak betöltése:', e.message));
+const ownHouseId = () => 'osm_n9' + String(Date.now()).slice(-10) + String(Math.floor(Math.random() * 10000)).padStart(4, '0'); // 15 jegy: valódi OSM pontnak nem lehet ilyen
+function customHousesIn(cellId) { const out = []; customHouses.forEach(b => { if (SurvivalBuildings.cellOf(b.lat, b.lng) === cellId) out.push(b); }); return out; }
 
 // ===== KARÁCSONYFÁK (v0.1.19): minden településen egy közös fa (OSM place pont) =====
 const treeSchema = new mongoose.Schema({
@@ -3548,10 +3564,17 @@ io.on('connection', (socket) => {
         const now = Date.now();
         const previousPosition = entry.lat === null ? null : { lat: entry.lat, lng: entry.lng };
         const previousAt = entry.positionAt;
+        // v0.1.146: újracsatlakozáskor a kliens a régi, utolsó ismert helyét küldi (pl. a telefon lezárása előttit).
+        // Ha a szerver már tud egy helyet, ezt figyelmen kívül hagyjuk; ha nem, átvesszük, de a következő valódi jel nem számít ugrásnak.
+        const staleFix = data.stale === true;
+        if (staleFix && previousPosition) return;
+        const afterStale = !!entry.staleFix;
+        entry.staleFix = staleFix;
+        if (staleFix || afterStale) entry.anchor = null; // a mozgás a valódi jeltől számít
 
         // GPS-ugrás (pl. hamisítás): pár száz méter szinte azonnal. Nem számít, és egy ideig nem lehet lootolni.
         let jumped = false;
-        if (previousPosition && previousAt) {
+        if (previousPosition && previousAt && !afterStale) {
             const jump = distanceMeters(previousPosition, data);
             const seconds = Math.max(1, (now - previousAt) / 1000);
             if (jump >= config.JUMP_MIN_METERS && (jump / seconds) * 3.6 >= config.JUMP_MIN_SPEED_KMH) {
@@ -3569,6 +3592,7 @@ io.on('connection', (socket) => {
         entry.positionAt = now;
         // v0.1.120: az utolsó jelzések a menedékhez (mediánhoz); a nagyon pontatlanokat (200 m felett) kihagyjuk
         const acc0 = typeof data.accuracy === 'number' && Number.isFinite(data.accuracy) ? data.accuracy : 999;
+        if (!staleFix) entry.acc = acc0; // v0.1.146: a Saját ház lerakásához
         if (acc0 <= 200) { (entry.fixes || (entry.fixes = [])).push({ lat: data.lat, lng: data.lng, t: now }); if (entry.fixes.length > 40) entry.fixes.shift(); }
         // Csak a közelben lévők kapnak értesítést (a régi és az új hely körül), és a mozgó játékos is a saját listáját
         sendNearby(username);
@@ -3849,6 +3873,7 @@ io.on('connection', (socket) => {
             if (err.code === 'NOT_FOUND') return { error: 'Ez az épület nem található.' };
             return { error: 'Nem sikerült azonosítani az épületet. Próbáld újra egy kicsit később!' };
         }
+        if (building.type === OWN_HOUSE_TYPE) return { error: 'Ez egy játékos saját háza: itt nincs mit átkutatni.' }; // v0.1.146
         // partnerhely (v0.1.51): csak amikor be van kapcsolva és szezon van; az alatta lévő OSM épület nem kutatható külön
         if (building.type === 'Partnerhely' && !(partnerHooks && partnerHooks.liveByBuilding(buildingId))) return { error: 'Ez a hely most zárva van.' };
         if (building.type !== 'Partnerhely' && partnerHooks && partnerHooks.isHidden(building)) return { error: 'Ez az épület nem található.' };
@@ -4230,6 +4255,7 @@ io.on('connection', (socket) => {
                 // partnerhelyek (v0.1.51): a partner jelölője bekerül, az ugyanott lévő OSM épület / pont elrejtődik
                 if (partnerHooks) list = partnerHooks.filterCell(id, list, SurvivalBuildings.cellOf);
                 assignTraders(list); // v0.1.86: ha a cella még a kereskedők betöltése előtt került a gyorsítótárba
+                { const own = customHousesIn(id); if (own.length) { const have = new Set(list.map(b => b.id)); list = list.concat(own.filter(b => !have.has(b.id))); } } // v0.1.146: saját házak
                 out[id] = list.map(b => ({ id: b.id, type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds, trader: SurvivalBuildings.TRADER_IDS.has(b.id) || undefined }));
                 list.forEach(b => ids.push(b.id));
             });
@@ -5596,6 +5622,102 @@ io.on('connection', (socket) => {
         if (!e || e.lat === null || SurvivalBuildings.distanceToBuilding(e, b) > config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS) return { error: 'Menj közelebb az edzőteremhez!' };
         return { b };
     };
+    // ===== SAJÁT HÁZ (v0.1.146): ahol a térképen nincs épület, a játékos lerakhatja a házát, és menedéknek foglalhatja =====
+    socket.on('own_house_place', () => {
+        withPlayer(username, freeOnly(async (p) => {
+            if (num(p.level, 1) < SurvivalShelterQuest.MIN_LEVEL) return { save: false, error: `Saját házat a ${SurvivalShelterQuest.MIN_LEVEL}. szinttől rakhatsz le (mint a menedéket).` };
+            if (p.ownHouse && customHouses.has(p.ownHouse)) return { save: false, error: 'Már leraktad a saját házadat. Fiókonként egy lehet.' };
+            const e = activePlayers[username];
+            if (!e || e.lat === null || !e.positionAt || Date.now() - e.positionAt > config.POSITION_MAX_AGE_SECONDS * 1000) return { save: false, error: 'Várd meg a friss GPS pozíciót!' };
+            if (!(num(e.acc, 999) <= OWN_HOUSE_MAX_ACC)) return { save: false, error: `Túl pontatlan most a GPS (${Math.round(num(e.acc, 999))} m). Állj meg a házad előtt vagy ablak mellett 1-2 percre, és próbáld újra.` };
+            const at = medianFix(e) || e, here = { lat: at.lat, lng: at.lng };
+            let near = [];
+            try { const { cells, failed } = await getCells(SurvivalBuildings.cellsAround(here.lat, here.lng, 1)); if (failed && failed.length) throw new Error('cells'); cells.forEach(list => { near = near.concat(list); }); }
+            catch (err) { return { save: false, error: 'Most nem sikerült betölteni a környéket. Próbáld újra egy kicsit később!' }; }
+            customHouses.forEach(b => near.push(b));
+            const close = near.find(b => SurvivalBuildings.distanceToBuilding(here, b) <= OWN_HOUSE_FREE_M);
+            if (close) return { save: false, error: `Itt van épület a térképen (${close.name || close.type}, ${Math.round(SurvivalBuildings.distanceToBuilding(here, close))} m). Saját házat csak ott rakhatsz le, ahol ${OWN_HOUSE_FREE_M} méteren belül nincs semmi. Ha ez a te házad, foglald el azt.` };
+            const id = ownHouseId(), dLat = 6 / 111320, dLng = 6 / (111320 * Math.cos(here.lat * Math.PI / 180));
+            const b = { id, type: OWN_HOUSE_TYPE, name: 'Saját ház', lat: here.lat, lng: here.lng, bounds: { minlat: here.lat - dLat, maxlat: here.lat + dLat, minlon: here.lng - dLng, maxlon: here.lng + dLng }, owner: username };
+            await BuildingModel.updateOne({ _id: id }, { $set: { type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds, owner: username, fetchedAt: Date.now() }, $setOnInsert: { lockedUntil: 0 } }, { upsert: true });
+            customHouses.set(id, b); rememberBuilding(b);
+            p.ownHouse = id;
+            Admin.logEvent('own_house', username, { lat: Math.round(b.lat * 1e5) / 1e5, lng: Math.round(b.lng * 1e5) / 1e5 });
+            return { message: 'Leraktad a saját házadat. Most már menedéknek foglalhatod: nyomd hosszan a házat, és válaszd az elfoglalást.', payload: { house: { id, type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds } } };
+        })).then(reply('own_house_result')).catch(logError('Hiba a saját ház lerakásakor:'));
+    });
+    socket.on('own_house_remove', () => {
+        withPlayer(username, freeOnly(async (p) => {
+            const id = p.ownHouse;
+            if (!id || !customHouses.has(id)) { p.ownHouse = null; return { message: 'Nincs lerakott saját házad.', payload: { removed: id || null } }; }
+            for (const [, row] of shelterIndex) if (row.buildingId === id) return { save: false, error: 'A saját házad menedék. Előbb költözz át egy másik épületbe, utána törölheted.' };
+            await BuildingModel.deleteOne({ _id: id });
+            customHouses.delete(id); buildingCache.delete(id);
+            p.ownHouse = null;
+            return { message: 'Törölted a saját házadat. Máshol újra lerakhatod.', payload: { removed: id } };
+        })).then(reply('own_house_result')).catch(logError('Hiba a saját ház törlésekor:'));
+    });
+    // ===== HIÁNYZÓ ÉPÜLET JELZÉSE (v0.1.146): a stáb berajzolja az OSM-be, és az adminból frissíti a környéket =====
+    let missingAt = 0;
+    socket.on('missing_building', (data) => {
+        if (!data || Date.now() - missingAt < 20000) return;
+        missingAt = Date.now();
+        const e = activePlayers[username];
+        if (!e || e.lat === null) { socket.emit('missing_result', { success: false, message: 'Várd meg a GPS pozíciót!' }); return; }
+        const kind = ['house', 'shop', 'other'].includes(data.kind) ? data.kind : 'other';
+        Admin.reportMissing(username, { lat: e.lat, lng: e.lng, acc: num(e.acc, 999), kind, note: String(data.note || '').slice(0, 300) })
+            .then(r => socket.emit('missing_result', r))
+            .catch(err => { console.error('Hiányzó épület jelzése:', err.message); socket.emit('missing_result', { success: false, message: 'Most nem sikerült elküldeni, próbáld újra később.' }); });
+    });
+    // ===== VÁROSHÁZI SEGÉLY / SZINTJUTALOM (v0.1.147): minden 5. szinten egy csomag, a városházán kell átvenni =====
+    const aidCheck = async (buildingId) => {
+        let b = null;
+        try { b = await getBuilding(buildingId); } catch (err) { b = null; }
+        if (!b || !SurvivalLevelAid.isTownhall(b.type)) return { error: 'A segélyt a városházán (polgármesteri hivatalban) veheted át.' };
+        return { b };
+    };
+    const aidNear = (p, b) => {
+        const e = activePlayers[username];
+        if (!e || e.lat === null || e.lat === undefined) return 'Várd meg a friss GPS pozíciót!';
+        const d = SurvivalBuildings.distanceToBuilding(e, b);
+        return d > config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS ? `Menj közelebb a városházához! (${Math.round(d)} m)` : null;
+    };
+    const aidView = (p, b) => {
+        const list = SurvivalLevelAid.pending(p.level, p.aidClaimed), has = !!homeShelterOf(p, username);
+        const pack = list.length ? SurvivalLevelAid.packFor(list[0], has) : null;
+        const nextL = (Math.floor(num(p.level, 1) / SurvivalLevelAid.STEP) + 1) * SurvivalLevelAid.STEP;
+        return { buildingId: b.id, name: b.name || 'Városháza', pending: list, pack, next: list.length ? null : nextL, level: Math.floor(num(p.level, 1)) };
+    };
+    socket.on('aid_open', (data) => {
+        if (!data || !SurvivalBuildings.parseBuildingId(data.buildingId)) return;
+        withPlayer(username, aliveOnly(async (p) => {
+            const c = await aidCheck(data.buildingId);
+            if (c.error) return { save: false, error: c.error };
+            const far = aidNear(p, c.b); if (far) return { save: false, error: far };
+            return { save: false, payload: { view: aidView(p, c.b) } };
+        })).then(reply('aid_result')).catch(logError('Hiba a segély megnyitásánál:'));
+    });
+    socket.on('aid_claim', (data) => {
+        if (!data || !SurvivalBuildings.parseBuildingId(data.buildingId)) return;
+        withPlayer(username, freeOnly(async (p) => {
+            const c = await aidCheck(data.buildingId);
+            if (c.error) return { save: false, error: c.error };
+            const far = aidNear(p, c.b); if (far) return { save: false, error: far };
+            const list = SurvivalLevelAid.pending(p.level, p.aidClaimed);
+            if (!list.length) return { save: false, error: 'Most nincs átvehető segélyed.', payload: { view: aidView(p, c.b) } };
+            const pack = SurvivalLevelAid.packFor(list[0], !!homeShelterOf(p, username));
+            for (const [k, n] of pack.items) {
+                if (!itemDatabase[k]) continue;
+                const r = addItem(p, k, n);
+                if (!r.ok) return { save: false, error: r.reason === 'weight' ? 'Túl nehéz lenne a csomag. Tegyél le valamit, és gyere vissza!' : 'Nem fér el a csomag a hátizsákodban. Szabadíts fel helyet, és gyere vissza!' };
+            }
+            p.money = Math.floor(num(p.money, 0)) + (pack.money || 0);
+            p.aidClaimed = pack.level;
+            Admin.logEvent('level_aid', username, { level: pack.level });
+            const got = pack.items.filter(([k]) => itemDatabase[k]).map(([k, n]) => `${n > 1 ? n + ' ' : ''}${itemDatabase[k].name}`).join(', ');
+            return { message: `Átvetted: ${pack.title} (${got}${pack.money ? ', ' + ftx(pack.money) : ''}).`, payload: { claimed: pack.level, view: aidView(p, c.b) } };
+        })).then(reply('aid_result')).catch(logError('Hiba a segély átvételénél:'));
+    });
     socket.on('train_start', (data) => {
         if (!data || !SurvivalBuildings.parseBuildingId(data.buildingId)) return;
         withPlayer(username, freeOnly(async (p) => {
@@ -6330,7 +6452,7 @@ io.on('connection', (socket) => {
             const keepCollections = p.collections || null; // a gyűjtőlapok megmaradnak (v0.1.75)
             const keepIns = { gymPass: num(p.gymPass, 0), insuredUntil: num(p.insuredUntil, 0), keep: p.insuredKeep || null }; // bérlet, biztosítás (v0.1.60)
             const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
-            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, pass: keepPass, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, bankOpened: !!p.bankOpened, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
+            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, pass: keepPass, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, bankOpened: !!p.bankOpened, aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))), ownHouse: typeof p.ownHouse === 'string' ? p.ownHouse : null, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
             if (keepIns.keep && itemDatabase[keepIns.keep.key]) pushItem(p, keepIns.keep.key, 1, keepIns.keep.dur); // a biztosított tárgy visszajár
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }
@@ -6385,6 +6507,17 @@ const pwHooks = require('./password').setup({ app, PlayerModel, config, bcrypt, 
 adminHooks = Admin.setup({
     app, io, PlayerModel, config, authToken, activePlayers, itemDatabase, bcrypt, enemies: Combat.ENEMIES,
     withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells, newsletter: () => nlHooks, perfStats, queueNotice,
+    // v0.1.146: saját házak (admin lista, törlés) és a környék frissítése a játékosoknál (hiányzó épület berajzolása után)
+    ownHouses: () => [...customHouses.values()].map(b => ({ id: b.id, owner: b.owner, lat: b.lat, lng: b.lng, shelter: [...shelterIndex.values()].some(r => r.buildingId === b.id) })),
+    ownHouseDelete: async (id) => {
+        const b = customHouses.get(id); if (!b) return { ok: false, message: 'Nincs ilyen saját ház.' };
+        for (const [, row] of shelterIndex) if (row.buildingId === id) return { ok: false, message: 'Ez a ház valakinek a menedéke. Előbb neki kell átköltöznie.' };
+        await BuildingModel.deleteOne({ _id: id }); customHouses.delete(id); buildingCache.delete(id);
+        if (b.owner) await withPlayer(b.owner, (p) => { if (p.ownHouse === id) p.ownHouse = null; return {}; }).catch(() => null);
+        io.emit('area_invalidate', { lat: b.lat, lng: b.lng, km: 0.3 });
+        return { ok: true, owner: b.owner, message: `Törölve (${b.owner || '?'} háza).` };
+    },
+    areaInvalidate: (lat, lng, km) => io.emit('area_invalidate', { lat, lng, km }),
     adminTreesLoad: async (lat, lng) => (await treesNear(lat, lng)).length, // karácsonyfák betöltése egy körzetben (v0.1.107)
     push: {
         notifyUser: (user, msg) => (pushHooks ? pushHooks.notifyUser(user, msg) : Promise.resolve(0)),

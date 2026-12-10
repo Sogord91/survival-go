@@ -176,6 +176,7 @@ body.embed header h1 { font-size: 15px; }
   <button data-t="ref" data-perm="events">🤝 MEGHÍVÁSOK</button>
   <button data-t="teams">🏕 CSAPATOK</button>
   <button data-t="alt">GYANÚS FIÓKOK <span id="alt-badge" class="badge hidden"></span></button>
+  <button data-t="miss" data-perm="reports">HIÁNYZÓ ÉPÜLETEK <span id="miss-badge" class="badge hidden"></span></button>
   <button data-t="qr" data-perm="events">📮 QR</button>
   <button data-t="part" data-perm="partners">PARTNEREK</button>
   <button data-t="pvp" data-perm="events">🔫 PvP</button>
@@ -296,6 +297,16 @@ body.embed header h1 { font-size: 15px; }
   <section class="tab" id="t-rep">
     <div class="row" style="margin-bottom:8px"><select id="rep-f" onchange="renderReports()"><option value="open">nyitott</option><option value="">mind</option><option value="done">megoldva</option><option value="ignored">félretéve</option></select></div>
     <div id="rep-list"></div>
+  </section>
+
+  <!-- HIÁNYZÓ ÉPÜLETEK (v0.1.146) -->
+  <section class="tab" id="t-miss">
+    <p class="muted" style="margin:0 0 10px">A játékosok a saját helyükről jelzik, ha egy épület nincs a térképen. Rajzold be az OpenStreetMapbe (a gomb a helyén nyitja meg a szerkesztőt), aztán nyomd meg a KÉSZ gombot: a játék azonnal újratölti azt a környéket, és a játékos értesítést kap. Ha az OSM még nem frissült (pár perc is lehet), később az ÚJRATÖLT gombbal is próbálkozhatsz.</p>
+    <select id="miss-f" onchange="renderMissing()" style="margin-bottom:8px"><option value="open">nyitott</option><option value="done">kész</option><option value="rejected">elutasítva</option><option value="">mind</option></select>
+    <div id="miss-list"></div>
+    <h3 style="margin:18px 0 6px">Lerakott saját házak</h3>
+    <p class="muted" style="margin:0 0 8px">Ahol a térképen nincs épület, a játékos (5. szinttől) lerakhatja a házát, és menedéknek foglalhatja. Fiókonként egy. Ha visszaélést látsz, törölheted (ha nem menedék).</p>
+    <div id="miss-houses"></div>
   </section>
 
   <!-- KAPCSOLÓDÓ FIÓKOK (v0.1.145) -->
@@ -675,6 +686,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'msg') { loadAnn(); loadNl(); }
   if (curTab === 'rep') loadReports();
   if (curTab === 'alt') loadAlt();
+  if (curTab === 'miss') loadMissing();
   if (curTab === 'log') loadLog();
   if (curTab === 'pl') loadPlayers();
   if (curTab === 'chat') loadConvs();
@@ -695,7 +707,7 @@ function showTab(t) { const b = document.querySelector(`#tabs button[data-t="${t
 // ---------- csoportok (v0.1.121): felül 6 nagy gomb, alatta csak a csoport fülei ----------
 const GROUPS = [
   { key: 'ma', name: 'MA', tabs: ['ov', 'map'] },
-  { key: 'pl', name: 'JÁTÉKOSOK', tabs: ['pl', 'chat', 'rep', 'alt', 'teams', 'ref'] },
+  { key: 'pl', name: 'JÁTÉKOSOK', tabs: ['pl', 'chat', 'rep', 'miss', 'alt', 'teams', 'ref'] },
   { key: 'msg', name: 'ÜZENETEK', tabs: ['msg'] },
   { key: 'game', name: 'JÁTÉK', tabs: ['evt', 'win', 'prog', 'pvp', 'qr', 'part'] },
   { key: 'num', name: 'SZÁMOK', tabs: ['ana', 'eco', 'lotto', 'prem', 'log'] },
@@ -1004,6 +1016,7 @@ async function openPlayer(name) {
       ${b('edit_player', `<button class="btn ghost" onclick="openSet()">✏️ ÉRTÉKEK</button>`)}
       ${b('kick', `<button class="btn ghost" onclick="pAct('kick', { message: prompt('Üzenet a játékosnak:', 'Az adminisztrátor kiléptetett. Lépj be újra.') })">⏏ KILÉPTET</button>`)}
       ${b('edit_player', `<button class="btn ghost" onclick="renameP()">🏷 ÁTNEVEZ</button>`)}
+      ${can('reports') ? `<span class="row" style="gap:4px;align-items:center"><button class="btn" title="Hasznos hibajelzés kézzel (pl. chatben vagy Discordon jelzett hibáért)" onclick="pAct('hunt',{delta:1})">HIBAVADÁSZ +1</button><button class="btn ghost" title="Ha tévedésből adtad" onclick="pAct('hunt',{delta:-1})">−1</button><small class="muted">${d.bugHunter || 0}/${d.bugHunterMin || 10}${(d.bugHunter || 0) >= (d.bugHunterMin || 10) ? ' · Hibavadász' : ''}</small></span>` : ''}
       ${b('edit_player', `<button class="btn ghost" onclick="pwP()">🔑 ÚJ JELSZÓ</button>`)}
       ${b('ban_temp', r.banned ? `<button class="btn" onclick="pAct('unban')">TILTÁS FELOLDÁSA</button>` : `<button class="btn red" onclick="banP()">⛔ FELFÜGGESZT</button>`)}
       ${!canEdit ? '<span class="muted">Magasabb vagy azonos rangú stábtagot nem módosíthatsz.</span>' : ''}
@@ -1124,6 +1137,22 @@ async function loadAlt() {
     : '<p class="muted">Nincs kapcsolódó fiók.</p>';
   const b = document.getElementById('alt-badge'); if (b) { const n = r.flags.filter(f => Date.now() - f.t < 7 * 86400000).length; b.textContent = n; b.classList.toggle('hidden', !n); }
 }
+// ---------- hiányzó épületek, saját házak (v0.1.146) ----------
+let MISS = [], HOUSES = [];
+async function loadMissing() { const r = await api('/api/admin/missing', { quiet: true }); if (!r || !r.success) return; MISS = r.list; HOUSES = r.houses || []; renderMissing(); }
+function renderMissing() {
+  const f = $('miss-f').value, KIND = { house: 'lakóház', shop: 'bolt, üzlet', other: 'egyéb' };
+  const ll = (r) => `${r.lat.toFixed(5)},${r.lng.toFixed(5)}`;
+  $('miss-list').innerHTML = MISS.filter(r => !f || r.status === f).map(r => `<div class="card" style="margin-bottom:8px"><div class="row"><b style="cursor:pointer" onclick="openPlayer('${esc(r.user)}')">${esc(r.user)}</b><span class="muted mono">${dt(r.t)}</span><span class="pill ${r.status === 'open' ? 'red' : 'on'}">${{ open: 'nyitott', done: 'kész', rejected: 'elutasítva' }[r.status] || r.status}</span><span class="sp" style="flex:1"></span>
+    <a class="btn gold" target="_blank" rel="noopener" href="https://www.openstreetmap.org/edit?editor=id#map=19/${r.lat.toFixed(6)}/${r.lng.toFixed(6)}">OSM SZERKESZTŐ</a><a class="btn ghost" target="_blank" rel="noopener" href="http://127.0.0.1:8111/load_and_zoom?left=${(r.lng - 0.0015).toFixed(6)}&right=${(r.lng + 0.0015).toFixed(6)}&top=${(r.lat + 0.001).toFixed(6)}&bottom=${(r.lat - 0.001).toFixed(6)}">JOSM</a>
+    ${r.status === 'open' ? `<button class="btn" onclick="setMiss('${r._id}','done')">KÉSZ, FRISSÍT</button><button class="btn ghost" onclick="setMiss('${r._id}','reject')">ELUTASÍT</button>` : `<button class="btn ghost" onclick="setMiss('${r._id}','refresh')">ÚJRATÖLT</button><button class="btn ghost" onclick="setMiss('${r._id}','open')">ÚJRANYIT</button>`}</div>
+    <div class="paper" style="margin-top:6px"><b>${KIND[r.kind] || 'egyéb'}</b>${r.note ? ' · ' + esc(r.note) : ''}</div><div class="muted mono" style="font-size:11px;margin-top:4px">${ll(r)} · GPS pontosság ${Math.round(r.acc || 0)} m${r.doneBy ? ' · kész: ' + esc(r.doneBy) : ''}</div></div>`).join('') || '<span class="muted">Nincs ilyen jelzés.</span>';
+  $('miss-houses').innerHTML = HOUSES.map(h => `<div class="card" style="padding:8px 10px;margin-bottom:6px"><div class="row"><b style="cursor:pointer" onclick="openPlayer('${esc(h.owner || '')}')">${esc(h.owner || '?')}</b><span class="muted mono">${h.lat.toFixed(5)},${h.lng.toFixed(5)}</span>${h.shelter ? '<span class="pill on">menedék</span>' : ''}<span class="sp" style="flex:1"></span>
+    <a class="btn ghost" target="_blank" rel="noopener" href="https://www.openstreetmap.org/#map=19/${h.lat.toFixed(6)}/${h.lng.toFixed(6)}">TÉRKÉP</a>${h.shelter ? '' : `<button class="btn ghost" onclick="delHouse('${esc(h.id)}')">TÖRÖL</button>`}</div></div>`).join('') || '<span class="muted">Még senki nem rakott le saját házat.</span>';
+  const b = $('miss-badge'); if (b) { const n = MISS.filter(r => r.status === 'open').length; b.textContent = n; b.classList.toggle('hidden', !n); }
+}
+async function setMiss(id, action) { const d = await api(`/api/admin/missing/${id}`, { method: 'POST', body: { action } }); toast(d.message); loadMissing(); }
+async function delHouse(id) { if (!confirm('Törlöd ezt a saját házat?')) return; const d = await api(`/api/admin/ownhouse/${encodeURIComponent(id)}/delete`, { method: 'POST', body: {} }); toast(d.message); loadMissing(); }
 async function loadReports() { REP = (await api('/api/admin/reports', { quiet: true })).reports; renderReports(); }
 function renderReports() {
   const f = $('rep-f').value;

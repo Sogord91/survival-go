@@ -2,6 +2,20 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.146', date: '2026-12-11', title: 'Városházi segély · Hiányzó épületek · javítások', items: [
+            'Nincs rajta a házad a térképen? Új: Menü → Hiányzó épület. Állj oda, ahol az épület hiányzik, és jelezd nekünk: berajzoljuk a térképre, és értesítést kapsz, ha már ott van.',
+            'Ugyanitt az 5. szinttől lerakhatod a saját házadat, ahol állsz, ha 30 méteren belül nincs épület a térképen. Ezt menedéknek foglalhatod, mint bármelyik házat. Fiókonként egy lehet, és nem kutatható át.',
+            'Új: szintjutalom. Minden 5. szint után (5., 10., 15., 20. és így tovább) segélycsomag vár rád a városházán. Sétálj el a legközelebbi polgármesteri hivatalhoz, koppints rá, és válaszd a Segély gombot.',
+            'Az 5. szinten kezdő segélycsomag jár (étel, víz, kötszer, fájdalomcsillapító), a 10. szinten egy bővebb csomag egy Túlélő Ládával.',
+            'A 15. szinten Menedékalapító Csomagot kapsz. Ha már van menedéked, helyette két ládát.',
+            'A 20. szinttől minden 5. szinten ládák és készpénz járnak, és a magasabb szinteken egyre több.',
+            'Aki már magasabb szinten van, utólag mindegyik csomagot megkapja: egyenként veheted át őket a városházán. Minden jutalom csak egyszer jár: halál és újrakezdés után a már átvetteket nem kapod meg újra.',
+            'Javítva: ha lezártad a telefont, elmentél valahova (például autóval), és ott újra megnyitottad a játékot, tévesen „nagyot ugrott a GPS-pozíciód” üzenetet kaptál, és 2 percig nem kutathattál. Ez már nem fordul elő.',
+            'Wiki javítás: az étel és a víz csak játék közben fogy. Ha kilépsz, megállnak, offline nem éhezel és nem halsz meg.',
+            'Javítva: a kereskedőnél eladáskor a hátizsák listája nem ugrik vissza a tetejére, ha lent kijelölsz egy tárgyat.',
+            'Javítva: a bankban lottóvásárlás után rögtön frissül a készpénzed, nem kell újranyitni az ablakot.',
+            'A Hibavadász jelvénybe a chatben vagy Discordon jelzett hibák is beleszámíthatnak, nem csak a hibajelentő gombbal küldöttek.'
+        ] },
         { v: '0.1.145', date: '2026-12-11', title: 'Saját térkép · tisztességes játék', items: [
             'A térkép mostantól a saját szerverünkről jön: nincs többé „Account Limit Exceeded” felirat, akárhányan játszunk.',
             'Barkács: a „csak ami kész” szűrőnél nem nyílik ki magától minden csoport, és a lista sem ugrik el olvasás közben.',

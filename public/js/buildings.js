@@ -68,7 +68,9 @@
                                                            empty: 0.40, encounter: 0.10, lootRangeBonus: 20 },
         // Partnerhely (v0.1.51): valódi üzlet, amellyel együttműködünk. A zsákmányát és a kinézetét a partners.js adja
         // (az admin panelben állítható), ezért nincs loot-csoportja; nincs benne ellenség. A wikiben külön oldalon van.
-        'Partnerhely':                                   { icon: '⭐', color: '#e8c35a', groups: [], empty: 0.25, encounter: 0, partner: true, hidden: true }
+        'Partnerhely':                                   { icon: '⭐', color: '#e8c35a', groups: [], empty: 0.25, encounter: 0, partner: true, hidden: true },
+        // Saját ház (v0.1.146): a játékos rakta le, mert a térképen (OSM) nincs rajta a háza. Csak menedéknek jó, nem kutatható.
+        'Saját ház':                                     { icon: '🏠', color: '#c9a66b', groups: [], empty: 1, encounter: 0, own: true, hidden: true }
     };
 
     // v0.1.141: bekerített (ipari) helyek – a Csapszegvágóval a kerítésen át messzebbről is átkutathatók, ha gyalog jöttél
@@ -441,7 +443,7 @@
         'Elhagyatott raktár': 'industry', 'Ipari létesítmény / Gyár': 'industry', 'Autószerviz / Gumis': 'industry', 'Autóbontó / Roncstelep': 'industry', 'Garázs': 'industry', 'Vasútállomás / Rendezőpályaudvar': 'industry',
         'Benzinkút / Kút': 'industry', 'Víztorony / Vízmű': 'industry', 'Elektromos Alállomás / Trafóház': 'industry',
         'Mezőgazdasági Géptelep / Téesz': 'farm', 'Malom / Gabonasiló': 'farm', 'Állatfarm / Lovarda': 'farm',
-        'Romos ház': 'living', 'Szálloda / Hotel / Panzió': 'living', 'Motel / Kamionos pihenő': 'living',
+        'Romos ház': 'living', 'Saját ház': 'living', 'Szálloda / Hotel / Panzió': 'living', 'Motel / Kamionos pihenő': 'living',
         'Sportcsarnok / Edzőterem': 'sport', 'Stadion / Futballpálya': 'sport', 'Strand / Uszoda': 'sport'
     };
     function familyOf(type) { const k = FAMILY_OF[type] || 'living'; return { key: k, ...FAMILIES[k] }; }

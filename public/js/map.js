@@ -366,11 +366,22 @@ if (typeof socket !== 'undefined' && socket) {
         updateAreaIndicator();
     });
 
+    // v0.1.146: a stáb berajzolt egy hiányzó épületet (vagy töröltek egy saját házat): az a környék újratöltődik
+    socket.on('area_invalidate', (d) => {
+        if (!d || typeof d.lat !== 'number' || typeof d.lng !== 'number') return;
+        const r = Math.max(100, Math.min(3000, (Number(d.km) || 0.4) * 1000)) + 200, drop = new Set();
+        areaCells.forEach((st, id) => { const c = SurvivalBuildings.cellCenter(id); if (c && SurvivalBuildings.haversine(c.lat, c.lng, d.lat, d.lng) <= r) drop.add(id); });
+        if (!drop.size) return;
+        drop.forEach(id => areaCells.delete(id));
+        savedBuildings = savedBuildings.filter(b => !drop.has(b.cell));
+        refreshMapMarkers();
+        if (areaPosition) updateArea(areaPosition.lat, areaPosition.lng);
+    });
     // (Újra)csatlakozáskor a félbemaradt kéréseket újraküldjük
     socket.on('connect', () => {
         areaCells.forEach((st, id) => { if (st.state === 'pending') areaCells.delete(id); });
         if (areaPosition) {
-            sendMyPosition(areaPosition.lat, areaPosition.lng, null);
+            sendMyPosition(areaPosition.lat, areaPosition.lng, null, true); // lezárt telefon után ez már régi hely lehet
             updateArea(areaPosition.lat, areaPosition.lng);
         }
     });
@@ -600,10 +611,14 @@ function interactWithBuilding(b) {
 
     // Menedék kiválasztása (v0.1.12): ilyenkor a koppintás nem átkutat, hanem elfoglal
     if (typeof shelterClaimIntercept === 'function' && shelterClaimIntercept(b)) return;
+    if (b.type === 'Saját ház') { // v0.1.146: játékos által lerakott ház: nem kutatható, csak menedéknek jó
+        logMessage(player && player.ownHouse === b.id ? 'Ez a saját házad. Menedéknek a Menedék gombbal vagy hosszú nyomással foglalhatod el.' : 'Egy túlélő saját háza. Itt nincs mit átkutatni.');
+        return;
+    }
 
     // v0.1.47: műhely / olvasztó / edzőterem: körmenü (átkutatás, műhely, olvasztó, edzés)
     const tInfo = SurvivalBuildings.typeInfo(b.type);
-    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type) || (typeof npcActionsFor === 'function' && npcActionsFor(b).length > 0); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60)
+    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type) || (typeof npcActionsFor === 'function' && npcActionsFor(b).length > 0) || (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type)); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60), városháza (v0.1.147)
     if (!b.__direct && (SurvivalBuildings.stationsAt(b).length || tInfo.gym || svc) && typeof radialMenu === 'function') { buildingActions(b, tInfo); return; }
     b.__direct = false;
 
@@ -681,6 +696,7 @@ function buildingActions(b, info) {
     if (SurvivalBuildings.isBank(b.type)) items.push({ ic: '🏦', t: 'Bank', js: 'openBank(window.__actB)' });
     if (SurvivalBuildings.traderAt(b)) items.push({ ic: '💰', t: 'Kereskedő', js: 'openTrader(window.__actB)' });
     if (SurvivalBuildings.isHospital(b.type)) items.push({ ic: '🏥', t: 'Orvos', js: 'doctorVisit(window.__actB)' });
+    if (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type)) { const n = SurvivalLevelAid.pending(player.level, player.aidClaimed).length; items.push({ ic: '<img src="/images/icons/cardboard-box.webp" alt="" style="width:24px;height:24px;display:inline-block">', t: n ? `Segély (${n})` : 'Segély', js: 'openLevelAid(window.__actB)' }); } // v0.1.147
     if (SurvivalBuildings.isHospital(b.type) && window.SurvivalStats && SurvivalStats.addictionPts(player) >= 10) items.push({ ic: '💉', t: 'Méregtelenítés', js: 'doctorDetox(window.__actB)' }); // v0.1.96
     if (typeof npcActionsFor === 'function') npcActionsFor(b).forEach(x => items.push(x)); // NPC-k (v0.1.110)
     items.push({ ic: '❌', t: 'Mégse', js: '' });
@@ -796,12 +812,13 @@ const LOOT_PENDING_TIMEOUT_MS = 45000; // a leghosszabb kutatás (30 mp) + a sze
 
 
 // Saját pozíció küldése a szervernek
-function sendMyPosition(lat, lng, accuracy) {
+function sendMyPosition(lat, lng, accuracy, stale) {
     if (typeof socket !== 'undefined' && socket) {
         socket.emit('update_position', {
             lat: lat,
             lng: lng,
-            accuracy: typeof accuracy === 'number' ? accuracy : null
+            accuracy: typeof accuracy === 'number' ? accuracy : null,
+            stale: !!stale // v0.1.146: újracsatlakozáskor a régi (utolsó ismert) hely: nem számít GPS-ugrásnak
         });
     }
 }

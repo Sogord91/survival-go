@@ -23,6 +23,7 @@ socket.on('player_state', (data) => {
         playSound('win');
         // Új rang: előléptetés kártya (a rang 5 szintenként változik)
         if (shownRankIndex !== null && rankIndexForLevel(player.level) > shownRankIndex) showPromotion(player.level);
+        if (window.SurvivalLevelAid && player.level % SurvivalLevelAid.STEP === 0) logMessage(`Segélycsomag vár rád a városházán (${player.level}. szintes jutalom). Keresd meg a legközelebbi polgármesteri hivatalt!`); // v0.1.147
     }
     (data.notices || []).forEach(n => logMessage('🔦 ' + n));
     (data.warnings || []).forEach(w => {
