@@ -441,6 +441,9 @@
 
         /* Belépés: vászonlap, nagy névszalag */
         #auth-modal { background: rgba(8, 9, 6, 0.94); }
+        /* v0.1.145b: kis képernyőn (pl. Facebook beépített böngészője) a regisztráció görgethető legyen */
+        #auth-modal { align-items: flex-start; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 12px 0 calc(24px + env(safe-area-inset-bottom)); }
+        #auth-modal > .hud-panel { margin: auto; }
         #auth-modal .hud-panel h2 { display: block; text-align: center; }
         /* ===== ELSŐ LÉPÉSEK (v0.1.11) ===== */
         #intro-modal, #quest-modal { position: fixed; inset: 0; }
