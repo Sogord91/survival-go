@@ -1205,12 +1205,12 @@ function initBuildingSyncListener() {
     }, 60000);
 })();
 
-// v0.1.153: SAJÁT HATÓTÁV – halvány kék kör a karakter körül: ezen belül kutathatsz át egy épületet
+// v0.1.153: SAJÁT HATÓTÁV – halvány kék kör a karakter körül: ha egy épület bármelyik része (nem csak a jele) a körön belül van, átkutathatod
 // (a méret a képességekkel és a kezdő bónusszal együtt nő; a nagy épületeknél és a kerítésnél ennél messzebbről is megy)
 let myReachRing = null;
 setInterval(() => {
     if (typeof map === 'undefined' || !map || typeof L === 'undefined' || typeof playerMarker === 'undefined' || !playerMarker) return;
-    let r = 30; try { r = lootReachMeters(null); } catch (e) { r = 30; }
+    let r = 45; try { r = lootReachMeters(null) + 15; } catch (e) { r = 45; } // v0.1.157: a GPS-tűrés (15 m) is benne, mint a szerveren
     const ll = playerMarker.getLatLng();
     if (!myReachRing) myReachRing = L.circle(ll, { radius: r, color: '#7cc4ff', weight: 1.5, opacity: 0.55, fillColor: '#7cc4ff', fillOpacity: 0.06, interactive: false }).addTo(map);
     else { myReachRing.setLatLng(ll); if (myReachRing.getRadius() !== r) myReachRing.setRadius(r); }

@@ -464,7 +464,7 @@
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; const b = $('sgx-install'); if (b) b.classList.remove('hidden'); });
     window.sgxInstall = function () {
         if (installEvt) { installEvt.prompt(); installEvt = null; return; }
-        alert(/iphone|ipad/i.test(navigator.userAgent) ? 'Safari: lent a Megosztás gomb → „Hozzáadás a főképernyőhöz”.' : 'Chrome: jobb felső ⋮ menü → „Hozzáadás a kezdőképernyőhöz” / „Alkalmazás telepítése”.');
+        alert(/iphone|ipad/i.test(navigator.userAgent) ? 'Safari: lent a Megosztás gomb → „Hozzáadás a főképernyőhöz”.' : 'Ha a játékból nyitottad (felül X és a böngésző neve látszik): ⋮ menü → „Megnyitás a böngészőben”. Utána a böngészőben: ⋮ menü → „Alkalmazás telepítése” vagy „Hozzáadás a kezdőképernyőhöz”.');
     };
     document.addEventListener('DOMContentLoaded', () => {
         const hdr = document.querySelector('header'); if (!hdr || $('sgx-install')) return;

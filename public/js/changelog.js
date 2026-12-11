@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.157', date: '2026-12-13', title: 'Pontosabb hatótáv-kör', items: [
+            'A térképen a kék hatótáv-kör mostantól pontosan akkora, amilyen messziről tényleg át tudsz kutatni egy épületet. Az épület bármelyik része számít, nem csak a jele: ha a ház fala a körön belül van, akkor is átkutathatod, ha a jele kint látszik.'
+        ] },
         { v: '0.1.156', date: '2026-12-12', title: 'Fejlesztés, kéziszerszámok, javítások', items: [
             'Az erősítés új neve: Fejlesztés. A tárgy lapján csak két kis gomb van (Kiegészítők, Fejlesztés), az összesítés csak akkor látszik, ha a tárgy fejlesztett vagy van rajta kiegészítő.',
             'Mostantól a kés, a balta, a macséta, a feszítővas és az ásó is fejleszthető. A fejlesztett változat ugyanúgy szerszám marad (favágás, nyúzás, kert, barkácsolás).',
