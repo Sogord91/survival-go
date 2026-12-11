@@ -277,6 +277,11 @@
         .sg-log-tg { position: absolute; z-index: 951; left: 14px; bottom: calc(var(--sg-safe-b) + 282px); padding: 2px 8px; border-radius: 6px; font: 700 9.5px var(--sg-font); letter-spacing: .08em; color: #e9e3cf; background: rgba(10,12,8,.7); border: 1px solid rgba(233,227,207,.3); }
         body.log-open .sg-log-tg { bottom: calc(var(--sg-safe-b) + 362px); }
         body:has(#search-panel:not(.hidden)) .sg-log-tg { visibility: hidden; }
+        #btn-inv-auto.on { background: #b45309 !important; color: #fff !important; border-color: #f5b83d !important; }
+        .sg-help-q { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%; vertical-align: middle;
+            background: rgba(0,0,0,.35); border: 1.5px solid rgba(233,227,207,.55); color: #e9e3cf; font: 900 12px/1 var(--sg-font); padding: 0; cursor: pointer; }
+        .sg-help-q:active { transform: scale(.9); }
+        .sg-map-help { position: absolute; z-index: 951; right: 22px; bottom: calc(var(--sg-safe-b) + 222px); width: 34px; height: 34px; border-radius: 50%; background: rgba(10,12,8,.75); border: 2px solid rgba(233,227,207,.45); color: #e9e3cf; font: 900 16px var(--sg-font); }
         .sg-mini { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; z-index: 99990; display: flex; gap: 3px; background: #000; padding: 1px 0; pointer-events: none; }
         .sg-mini i { flex: 1; background: #4a4a46; position: relative; overflow: hidden; }
         .sg-mini b { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transition: width .4s; }
@@ -2677,6 +2682,7 @@
             <div>Üdv a Zónában!</div>
         </div>
         <button id="log-toggle" class="sg-log-tg" onclick="toggleGameLog()">NAPLÓ ▴</button>
+        <button class="sg-map-help" onclick="sgHelp('terkep')" title="Mit jelentenek a térkép jelei?" aria-label="Térkép súgó">?</button>
         <!-- v0.1.153: vékony állapotcsík a képernyő legalján, ablakok fölött is látszik (élet, étel, víz, erő) -->
         <div id="mini-stats" class="sg-mini"><i><b id="mini-hp" style="background:#d6453a"></b></i><i><b id="mini-hunger" style="background:#e0a238"></b></i><i><b id="mini-thirst" style="background:#5b9bd0"></b></i><i><b id="mini-fatigue" style="background:#b5c25a"></b></i></div>
 
@@ -2770,9 +2776,10 @@
         <!-- ALSÓ SZEKCIÓ: HÁTIZSÁK TARTALMA (Rácsos elrendezésben) -->
         <div class="bg-emerald-950/40 border border-emerald-600/40 rounded-xl p-3 flex flex-col flex-1">
             <div class="flex justify-between items-center mb-2">
-                <span class="text-xs font-bold text-emerald-300">📦 HÁTIZSÁK <span class="text-[11px] text-emerald-400 font-mono font-normal">(<span id="inv-count">0</span> / <span id="inv-max">10</span>)</span></span>
+                <span class="text-xs font-bold text-emerald-300" data-help="suly">📦 HÁTIZSÁK <span class="text-[11px] text-emerald-400 font-mono font-normal">(<span id="inv-count">0</span> / <span id="inv-max">10</span>)</span></span>
                 <span class="flex gap-1.5">
                     <button id="btn-inv-sort" onclick="sortInventory()" class="inv-tool-btn" title="Rendezés típus szerint">⇅ Rendez</button>
+                    <button id="btn-inv-auto" onclick="toggleInvAuto()" class="inv-tool-btn" title="Automatikus rendezés: az új tárgyak elöl">AUTO</button>
                     <button id="btn-inv-dropmode" onclick="toggleDropMode()" class="inv-tool-btn" title="Több tárgy kidobása egyszerre">🗑️ Kidobás</button>
                 </span>
             </div>
@@ -2949,7 +2956,7 @@
     <div id="skills-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-3 z-[3000]">
         <div class="hud-panel w-full max-w-md rounded-2xl p-4 flex flex-col max-h-[90vh] clipped-panel shadow-2xl relative">
             <div class="flex justify-between items-center mb-1">
-                <h2 class="text-sm font-bold text-emerald-400 tracking-wider">⭐ KÉPESSÉGEK</h2>
+                <h2 class="text-sm font-bold text-emerald-400 tracking-wider" data-help="kepessegek">⭐ KÉPESSÉGEK</h2>
                 <button onclick="closeSkills()" class="text-emerald-500 text-lg font-bold">✕</button>
             </div>
             <div id="skills-body" class="overflow-y-auto pr-1 flex-1" style="min-height:0"></div>
@@ -2972,7 +2979,7 @@
     <div id="quest-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-3 z-[3000]">
         <div class="hud-panel w-full max-w-md rounded-2xl p-4 flex flex-col max-h-[90vh] clipped-panel shadow-2xl">
             <div class="flex justify-between items-center mb-1">
-                <h2 class="text-sm font-bold text-emerald-400 tracking-wider">📜 KÜLDETÉSEK</h2>
+                <h2 class="text-sm font-bold text-emerald-400 tracking-wider" data-help="kuldetesek">📜 KÜLDETÉSEK</h2>
                 <button onclick="closeQuestModal()" class="text-emerald-500 text-lg font-bold">✕</button>
             </div>
             <div id="quest-body" class="overflow-y-auto pr-1 flex-1"></div>
@@ -2983,7 +2990,7 @@
     <div id="shelter-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-3 z-[3000]">
         <div class="hud-panel w-full max-w-md rounded-2xl p-4 flex flex-col max-h-[90vh] clipped-panel shadow-2xl">
             <div class="flex justify-between items-center mb-1">
-                <h2 class="text-sm font-bold text-emerald-400 tracking-wider">🏚 MENEDÉK</h2>
+                <h2 class="text-sm font-bold text-emerald-400 tracking-wider" data-help="menedek">🏚 MENEDÉK</h2>
                 <button onclick="closeShelterModal()" class="text-emerald-500 text-lg font-bold">✕</button>
             </div>
             <div id="shelter-sub" class="sg-sh-sub"></div>
@@ -3017,7 +3024,7 @@
     <div id="crafting-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3000]">
         <div class="hud-panel w-full max-w-md rounded-2xl p-5 flex flex-col max-h-[80vh] clipped-panel shadow-2xl">
             <div class="flex justify-between items-center mb-4 border-b border-emerald-500/30 pb-2">
-                <h2 class="text-sm font-bold text-emerald-400 tracking-wider">🛠️ BARKÁCS</h2>
+                <h2 class="text-sm font-bold text-emerald-400 tracking-wider" data-help="barkacs">🛠️ BARKÁCS</h2>
                 <button id="btn-close-crafting" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button>
             </div>
             <!-- v0.1.64: keresés és szűrő (a lista újrarajzolásakor sem veszik el) -->
@@ -3141,6 +3148,7 @@
     <script src="js/levelaid-ui.js"></script>
     <script src="js/mapfix-ui.js"></script>
     <script src="js/relics-ui.js"></script>
+    <script src="js/help-ui.js"></script>
     <script src="js/changelog.js"></script>
     <script src="js/changelog-ui.js"></script>
     <script src="js/tutorial-ui.js"></script>

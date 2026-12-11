@@ -21,7 +21,7 @@
         return m;
     }
     const head = (title, sub) => `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
-        <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${title}</h2><div class="text-[11px] text-emerald-300/80">${sub}</div></div>
+        <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${title}${typeof sgHelpBtn === 'function' ? sgHelpBtn('trofeak') : ''}</h2><div class="text-[11px] text-emerald-300/80">${sub}</div></div>
         <button onclick="rlClose()" class="sg-hub-x shrink-0 ml-2" style="margin-right:6px" aria-label="Bezár">✕</button></div>`;
     const card = (k, line, btn) => `<div class="flex items-center gap-2 p-2 rounded-xl bg-black/30 border border-emerald-800/60">
         <div class="inv-tile shrink-0" style="width:2.5rem">${tile(k)}</div>
@@ -46,7 +46,7 @@
             const cur = v.relic ? card(v.relic, `${E(Rr.RELICS[v.relic].plus)} · <span class="text-red-300">${E(Rr.RELICS[v.relic].minus)}</span>`, `<button class="${BTN}" onclick="rlEquip(null)">LEVESZ</button>`) : '<div class="text-[11px] text-emerald-300/70 mb-1">Most nincs rajtad relikvia.</div>';
             const bag = Object.keys(Rr.RELICS).filter(k => have(k) > 0).map(k => card(k, `${E(Rr.RELICS[k].plus)} · <span class="text-red-300">${E(Rr.RELICS[k].minus)}</span>`, `<button class="${BTN}" onclick="rlEquip('${J(k)}')">FELVESZ</button>`)).join('');
             const all = Object.entries(Rr.RELICS).map(([k, r]) => `<div class="text-[10px] text-emerald-200/80"><b class="text-amber-200">${E((item(k) || {}).name || r.name)}:</b> ${E(r.plus)}, de ${E(r.minus)}</div>`).join('');
-            body = `<div class="text-[11px] text-emerald-200/90 mb-2">A ritka relikviák egyikét viselheted: erős hatás, de mindegyiknek ára van. Bármikor cserélheted. Halálkor a hullazsákba kerül.</div>
+            body = `<div class="text-[11px] text-emerald-200/90 mb-2">Egy relikviát viselhetsz: erős hatás, de ára van.</div>
                 <div class="mk-sub">VISELT RELIKVIA</div><div class="flex flex-col gap-2 mb-2">${cur}</div>
                 ${bag ? `<div class="mk-sub">A HÁTIZSÁKODBAN</div><div class="flex flex-col gap-2 mb-2">${bag}</div>` : ''}
                 <div class="mk-sub">MIND A NÉGY RELIKVIA</div><div class="flex flex-col gap-1 mb-1">${all}</div>`;
@@ -64,7 +64,7 @@
                 return `<div class="mb-3"><div class="flex justify-between items-baseline"><div class="mk-sub">${d.place}</div><div class="text-[10px] text-amber-200">${on.length} / ${all.length} · ${on.length ? `most ${E(d.label.replace(/\d+/, n => String(n * on.length)))}` : `${E(d.label)} / db`}</div></div>
                     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${slots}</div></div>`;
             }).join('');
-            body = `<div class="text-[11px] text-emerald-200/90 mb-2">A saját menedékedben kiállíthatod, amit összegyűjtöttél. Minden fajtából egy darab tehető ki, és ami kint van, az végleg ott marad és bónuszt ad. A szürke helyek még üresek, a sárga szaggatott keretes tárgy nálad van: koppints rá a kitételhez.</div>
+            body = `<div class="text-[11px] text-emerald-200/90 mb-2">Ami kint van, végleg ott marad és bónuszt ad. Sárga keret: nálad van, koppints rá.</div>
                 ${!v.hasShelter ? '<div class="text-[11px] text-amber-200/80 mb-2">Ehhez saját menedék kell.</div>' : !v.atShelter ? '<div class="text-[11px] text-amber-200/80 mb-2">Kitenni a menedékednél állva tudsz.</div>' : ''}
                 ${shelves}`;
         } else {
@@ -118,7 +118,7 @@
                         <button ${v.atHome && ok ? `onclick="rlReinf('${rfSel}')"` : 'disabled'} style="width:100%;padding:10px;border-radius:10px;font:800 12px var(--sg-font);letter-spacing:.08em;${v.atHome && ok ? 'background:#b45309;color:#fff;border:2px solid #f5b83d' : 'background:#374151;color:#9ca3af;border:2px solid #4b5563'}">MEGERŐSÍTEM (+${lvl + 1})</button>`;
                 }
             }
-            body = `<div class="text-[11px] text-emerald-200/90 mb-2">A felvett fegyvereidet, ruháidat és táskádat erősítheted meg a menedékedben, +5-ig. A szint a tárgyé: ha eladod, elcseréled vagy meghalsz, vele megy. Fegyver: +8% sebzés, ruha: +1 védelem, táska: +1 hely és +2 kg szintenként.</div>
+            body = `<div class="text-[11px] text-emerald-200/90 mb-2">A felvett tárgyaidat erősítheted, +5-ig. A szint a tárgyé.</div>
                 ${summary}
                 <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px">${grid}</div>
                 <div style="padding:10px;border-radius:14px;background:rgba(0,0,0,.4);border:1px solid rgba(245,184,61,.45)">

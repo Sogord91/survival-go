@@ -1854,7 +1854,7 @@ function capacityProblem(p) {
 }
 
 // A fáradtságot a játékos "Energia"-ként látja (100-ról fogy), ezért annak előjele fordított
-const EFFECT_LABELS = { hunger: 'Éhség', thirst: 'Szomjúság', hp: 'Élet', fatigue: 'Energia' };
+const EFFECT_LABELS = { hunger: 'Étel', thirst: 'Víz', hp: 'Élet', fatigue: 'Erő' };
 function describeChanges(changes) {
     return Object.entries(changes)
         .map(([key, raw]) => {
@@ -4334,10 +4334,10 @@ io.on('connection', (socket) => {
     // A válasz eseménylistája (events) a harcnapló és később az animációk alapja.
     let lastCombatAction = 0; // v0.1.136: a gyors egymás utáni koppintások ne fussanak le mind (a felület is vár, ez csak biztosíték)
     socket.on('combat_action', (data) => {
-        if (!data || !['attack', 'heal', 'flee', 'throw'].includes(data.action)) return;
+        if (!data || !['attack', 'heal', 'flee', 'throw', 'equip'].includes(data.action)) return;
         if (Date.now() - lastCombatAction < 250) return;
         lastCombatAction = Date.now();
-        if ((data.action === 'heal' || data.action === 'throw') && typeof data.itemKey !== 'string') return;
+        if ((data.action === 'heal' || data.action === 'throw' || data.action === 'equip') && typeof data.itemKey !== 'string') return;
         if (data.action === 'attack' && data.slot !== undefined && !Combat.WEAPON_SLOTS.includes(data.slot)) return;
         let release = null;
         let cacheNotice = null; // győzelem után: a térképen 📦 jelzi az otthagyható zsákmányt
@@ -4360,6 +4360,25 @@ io.on('connection', (socket) => {
                     if (hItem.leaves && itemDatabase[hItem.leaves]) giveItem(p, hItem.leaves, 1, hItem.name, username);
                     if (step.events && step.events[0] && note) step.events[0].note = note.trim();
                 }
+            }
+            else if (data.action === 'equip') { // v0.1.153: fegyver előkapása harc közben: egy kör, utána az ellenfél jön
+                const it = itemDatabase[data.itemKey];
+                if (!it || it.type !== 'weapon') return { save: false, error: 'Harc közben csak fegyvert vehetsz elő.' };
+                const wslot = SurvivalStats.equipSlot(it);
+                if (!Combat.WEAPON_SLOTS.includes(wslot)) return { save: false, error: 'Ezt harc közben nem veheted elő.' };
+                let idx = -1; p.inventory.forEach((sl, i) => { if (sl.key === data.itemKey && (idx < 0 || (sl.dur ?? Infinity) > (p.inventory[idx].dur ?? Infinity))) idx = i; });
+                if (idx < 0) return { save: false, error: 'Nincs ilyen fegyvered.' };
+                const taken = p.inventory[idx];
+                if (taken.count > 1) taken.count -= 1; else p.inventory.splice(idx, 1);
+                const cur = p.equipment[wslot];
+                if (cur) { pushItem(p, cur, 1, p.equipmentDur[wslot]); modsBack(p, wslot); }
+                p.equipment[wslot] = data.itemKey;
+                if (it.durability) p.equipmentDur[wslot] = taken.dur === undefined ? it.durability : clamp(Number(taken.dur), 0, it.durability); else delete p.equipmentDur[wslot];
+                p.markModified && p.markModified('equipment');
+                const events = [{ actor: 'player', type: 'equip', item: it.name }];
+                const ph = Combat.enemyPhase(p, combat, itemDatabase, Math.random, events);
+                combat.round += 1;
+                step = { events, outcome: ph === 'won' ? 'won' : (p.hp <= 0 ? 'lost' : null) };
             }
             else if (data.action === 'throw') step = Combat.throwItem(p, combat, itemDatabase, data.itemKey, Math.random);
             else step = Combat.flee(p, combat, itemDatabase);

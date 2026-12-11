@@ -97,7 +97,8 @@ socket.on('tree_result', (d) => {
         if (hero) { hero.classList.remove('hung'); void hero.offsetWidth; hero.classList.add('hung'); }
         if (typeof playSound === 'function') playSound('win');
         // a díszért járó ajándék: rögtön kipörög a kerék (v0.1.20)
-        setTimeout(() => { openWheel(); setTimeout(() => { if (!wheelSpinning && !wheelPendingResult && SurvivalWinter.spinStatus(player.winter, Date.now(), SurvivalWheel.DAILY_MAX).available > 0) wheelGo(); }, 500); }, 1100);
+        // v0.1.153: a kerék nem nyílik és nem pörög magától – csak szólunk, hogy van pörgetés (a fánál a SZERENCSEKERÉK gombbal)
+        setTimeout(() => { try { const n = SurvivalWinter.spinStatus(player.winter, Date.now(), SurvivalWheel.DAILY_MAX).available; if (n > 0 && typeof showToast === 'function') showToast(`Kaptál egy pörgetést a szerencsekeréken! (${n} pörgetésed van) Akkor pörgess, amikor kedved tartja: SZERENCSEKERÉK gomb a fánál.`); } catch (e) { } }, 900);
     }
     setTimeout(renderTree, 0);
 });

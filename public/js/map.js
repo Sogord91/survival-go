@@ -555,6 +555,18 @@ function clusterMarkers() {
     });
 }
 function scheduleCluster() { clearTimeout(clusterTimer); clusterTimer = setTimeout(clusterMarkers, 120); }
+// v0.1.153: összevont épületek listája – egy tag átkutatása után a lista magától visszajön (ne kelljen újra megkeresni)
+let clusterReturn = null;
+function reopenClusterList(delay) {
+    const c = clusterReturn; if (!c || Date.now() - c.at > 10 * 60000) { clusterReturn = null; return; }
+    setTimeout(() => {
+        if (clusterReturn !== c) return;
+        const busy = ['loot-modal', 'combat-modal'].some(id => { const m = document.getElementById(id); return m && !m.classList.contains('hidden'); });
+        if (busy || document.getElementById('sg-clist')) return;
+        openClusterList(c.items); clusterReturn = c; c.at = Date.now();
+    }, delay || 400);
+}
+window.reopenClusterList = reopenClusterList;
 function closeClusterList() { const el = document.getElementById('sg-clist'); if (el) el.remove(); }
 function openClusterList(items) {
     closeClusterList();
@@ -577,10 +589,11 @@ function openClusterList(items) {
         b.addEventListener('touchstart', start, { passive: true }); b.addEventListener('touchend', stop); b.addEventListener('touchmove', stop, { passive: true });
         b.addEventListener('mousedown', start); b.addEventListener('mouseup', stop); b.addEventListener('mouseleave', stop);
         b.addEventListener('contextmenu', (e) => e.preventDefault());
-        b.addEventListener('click', () => { if (long) return; closeClusterList(); interactWithBuilding(r.o); });
+        b.addEventListener('click', () => { if (long) return; closeClusterList(); clusterReturn = { items, at: Date.now() }; interactWithBuilding(r.o); });
         list.appendChild(b);
     });
-    el.querySelector('.cl-veil').onclick = closeClusterList; el.querySelector('.cl-x').onclick = closeClusterList;
+    const closeAll = () => { clusterReturn = null; closeClusterList(); };
+    el.querySelector('.cl-veil').onclick = closeAll; el.querySelector('.cl-x').onclick = closeAll;
     document.body.appendChild(el);
 }
 
@@ -1096,6 +1109,7 @@ if (typeof socket !== 'undefined' && socket) {
         } else if (!data.message && !data.encounter) {
             logMessage('Semmi hasznosat nem találtál.');
         }
+        if (!(data.cache && data.cache.items && data.cache.items.length) && !data.encounter) reopenClusterList(1500); // v0.1.153
 
         // Épület zárolása lokálisan is (a többiek a building_looted_update üzenetből tudják meg)
         applyBuildingLock(data.buildingId, data.lockedUntil);
@@ -1126,3 +1140,14 @@ function initBuildingSyncListener() {
         sum = 0; n = 0; max = 0;
     }, 60000);
 })();
+
+// v0.1.153: SAJÁT HATÓTÁV – halvány kék kör a karakter körül: ezen belül kutathatsz át egy épületet
+// (a méret a képességekkel és a kezdő bónusszal együtt nő; a nagy épületeknél és a kerítésnél ennél messzebbről is megy)
+let myReachRing = null;
+setInterval(() => {
+    if (typeof map === 'undefined' || !map || typeof L === 'undefined' || typeof playerMarker === 'undefined' || !playerMarker) return;
+    let r = 30; try { r = lootReachMeters(null); } catch (e) { r = 30; }
+    const ll = playerMarker.getLatLng();
+    if (!myReachRing) myReachRing = L.circle(ll, { radius: r, color: '#7cc4ff', weight: 1.5, opacity: 0.55, fillColor: '#7cc4ff', fillOpacity: 0.06, interactive: false }).addTo(map);
+    else { myReachRing.setLatLng(ll); if (myReachRing.getRadius() !== r) myReachRing.setRadius(r); }
+}, 1000);

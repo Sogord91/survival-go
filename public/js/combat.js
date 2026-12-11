@@ -117,6 +117,7 @@ function renderCombatControls() {
     B.setControls(`<div class="bt-lbl">KOPPINTS A FEGYVERRE A TÁMADÁSHOZ</div><div class="bt-w">${cards}</div>
         <div class="bt-row"><button type="button" class="bt-b g${!meds || healed ? ' off' : ''}" onclick="combatOpenBag('heal')">GYÓGYÍT <em>${meds}</em></button>
         <button type="button" class="bt-b o${!thr ? ' off' : ''}" onclick="combatOpenBag('throw')">DOBÁS <em>${thr}</em></button>
+        ${(() => { const ws = player.inventory.filter(s => { const it = itemDatabase[s.key]; return it && it.type === 'weapon' && COMBAT_SLOTS.includes(SurvivalStats.equipSlot(it)); }).length; return ws && !c.hunt ? `<button type="button" class="bt-b" onclick="combatOpenBag('equip')">FEGYVER <em>${ws}</em></button>` : ''; })()}
         <button type="button" class="bt-b" onclick="combatRun()">${c.hunt ? 'ELENGEDEM' : 'MENEKÜLÉS'}</button></div>`);
     if (!combatBusy) B.setTurn('me', c.hunt ? 'TE LÉPSZ' : 'TE JÖSSZ');
 }
@@ -169,6 +170,13 @@ function useCombatMedicine(index) {
 }
 
 // Dobható fegyver harcban (v0.1.34)
+// Fegyver előkapása harc közben (v0.1.153): egy kör, utána az ellenfél üt
+function useCombatEquip(index) {
+    const slot = player.inventory[index];
+    if (!slot) return;
+    sendCombatAction('equip', slot.key);
+    document.getElementById('combat-heal-modal').classList.add('hidden');
+}
 function useCombatThrowable(index) {
     const slot = player.inventory[index];
     if (!slot) return;
@@ -189,6 +197,7 @@ function describeCombatEvent(ev, enemyName) {
         case 'hit': return [ev.noAmmo ? `Nincs lőszered, puskatussal ütsz: ${ev.amount} sebzés.` : `Találat! ${ev.weapon}: ${ev.amount} sebzés.${ev.recovered ? ` (+1 ${ev.recovered})` : ''}`, 'text-yellow-300'];
         case 'crit': return [`KRITIKUS TALÁLAT! ${ev.weapon}: ${ev.amount} sebzés.`, 'text-yellow-300 font-bold'];
         case 'heal': return [`Bevetted: ${ev.item} (+${ev.amount} élet). Ez nem vett el kört.`, 'text-emerald-400'];
+        case 'equip': return [`Előkaptad: ${ev.item}.`, 'text-sky-300'];
         case 'flee': return [ev.whistle ? 'Belefújtál a mentősípba, a támadó megtorpant: sikerült elmenekülnöd!' : 'Sikerült elmenekülnöd!', 'text-emerald-300'];
         case 'flee_fail': return ['A menekülés nem sikerült!', 'text-red-400'];
         default: return ['', ''];
@@ -208,6 +217,7 @@ function combatNormalize(ev) {
         case 'smoke': return { who: 'me', k: 'smoke' };
         case 'flee': return { who: 'me', k: 'flee' };
         case 'flee_fail': return { who: 'me', k: 'flee_fail' };
+        case 'equip': return null;
         default: return null;
     }
 }

@@ -181,6 +181,18 @@
         npcOpen(wand.npc, { wid: wand.id });
     }
 
+    // v0.1.153: hol kaptad a megbízást – jelölő a térképen (10 percig, vagy amíg oda nem érsz)
+    let npcPin = null;
+    window.npcShowOnMap = function (k) {
+        const a = (st().a || {})[k], n = N().NPCS[k];
+        if (!a || !Number.isFinite(a.lat) || typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+        const qm = document.getElementById('quest-modal'); if (qm) qm.classList.add('hidden');
+        if (npcPin) { map.removeLayer(npcPin); npcPin = null; }
+        npcPin = L.marker([a.lat, a.lng], { zIndexOffset: 900, icon: L.divIcon({ className: 'custom-icon', html: `<div style="transform:translate(-50%,-100%);position:absolute;white-space:nowrap;padding:4px 8px;border-radius:8px;background:#b45309;color:#fff;font:800 11px var(--sg-font);border:2px solid #f5b83d;box-shadow:0 2px 6px #000">📍 ${E(n.name)} itt adta a megbízást</div>`, iconSize: [0, 0] }) }).addTo(map);
+        map.setView([a.lat, a.lng], Math.max(map.getZoom(), 17));
+        if (typeof showToast === 'function') showToast(`Itt adta a megbízást ${n.name}. ${n.wander ? '' : `Megtalálod bármelyik ilyen helyen is: ${n.place}.`}`);
+        const pin = npcPin; setTimeout(() => { if (npcPin === pin && map) { map.removeLayer(pin); npcPin = null; } }, 10 * 60000);
+    };
     // ---------- Küldetés ablak: folyamatban lévő megbízások ----------
     window.npcQuestsHtml = function () {
         if (!N() || !player) return '';
@@ -190,7 +202,8 @@
             const n = N().NPCS[k], ready = a.s >= q.steps.length;
             const where = ready ? (n.wander ? '' : `Kész! Menj vissza ${n.to} (${n.place}) a jutalomért.`) : '';
             return `<div class="npc-ql">${portrait(k, 'npc-qpic')}<div style="flex:1;min-width:0"><div class="sg-q-t">${E(q.title)} <small class="npc-qn">· ${E(n.name)}</small></div>
-                ${ready ? `<div class="sg-q-h">${E(where)}</div>` : stepsHtml(k, q, a)}</div></div>`;
+                ${ready ? `<div class="sg-q-h">${E(where)}</div>` : stepsHtml(k, q, a)}
+                ${!n.wander && Number.isFinite(a.lat) ? `<button class="sg-sh-btn" style="margin-top:5px" onclick="npcShowOnMap('${k}')">MUTASD A TÉRKÉPEN, HOL KAPTAM</button>` : ''}</div></div>`;
         }).join('') + '<div style="height:12px"></div>';
     };
 })();

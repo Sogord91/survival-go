@@ -2,7 +2,7 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
-        { v: '0.1.153', date: '2026-12-11', title: 'Favágás és fafeldolgozás', items: [
+        { v: '0.1.153', date: '2026-12-12', title: 'Favágás és fafeldolgozás', items: [
             'Favágás: kidőlt fák jelennek meg a közeledben a térképen (erdőben, parkban több). Menj oda, koppints rá, és fejszével (Tűzoltó Balta, Kovácsolt Fejsze, Kőbalta) vagy láncfűrésszel feldarabolod: rönk, faág, néha fenyőgyanta, ritkán tölgyrönk. A szerszám kopik közben.',
             'Új Barkács kategória, Fafeldolgozás: rönkből hasított fa, gerenda és tűzifa; tölgyből gyalult deszka és fejszenyél; fűrészporból és gyantából gyújtós; tűzifából faszén; gyantából és faszénből erős ragasztó.',
             'Új szerszámok: Gyalu, Vésőkészlet, Szorító, és ritka zsákmányként a Láncfűrész (+1 rönk fánként, fűrésznek is jó).',
@@ -11,10 +11,18 @@
             'Menedék, kiállítóhelyek: a trófeákhoz Trófeafal, az értéktárgyakhoz Vitrin, a ritkaságokhoz Ritkaságpolc kell. Ezeket gyalult deszkából építheted meg.',
             'Olvasás: a könyv címkéjén látszik, hány százaléknál tartasz, és mennyi van még hátra.',
             'Tárgykereső: a Készletben és a menedék raktárában beírhatod, mit keresel (ékezet nélkül is jó, pl. reszelo). A találatok kiemelve látszanak, a többi elhalványul.',
+            'Megbízások: a Küldetés ablakban a MUTASD A TÉRKÉPEN gombbal megnézheted, hol kaptad a megbízást, így oda tudsz menni a jutalomért.',
+            'Összevont épületek: ha a listából kiválasztasz egy épületet és átkutatod, utána a lista magától visszajön, folytathatod a többivel.',
+            'Az ételek és italok leírásában mostantól Étel, Víz és Erő szerepel (ahogy a csíkokon), nem Éhség és Szomjúság: +40 Étel azt jelenti, hogy az étel-csíkod nő.',
+            'Készlet: új AUTO gomb. Bekapcsolva az utóbbi 15 percben szerzett tárgyak elöl vannak (a legújabb legelöl), a többi magától típus és név szerint rendeződik.',
+            'Harc közben előkaphatsz egy fegyvert a hátizsákból (FEGYVER gomb). Ez egy kör, utána az ellenfél üt.',
+            'A térképen halvány kék kör mutatja a saját hatótávodat: ezen belül kutathatsz át egy épületet.',
+            'Súgó: kis ? gombok a fontos ablakokban (Készlet, Menedék, Barkács, Küldetések, Képességek, Kereskedő, Trófeák) és a térképen. A wiki megfelelő oldalát nyitják meg a játékon belül, VISSZA gombbal. A wikibe új oldalak kerültek: Trófeák, Favágás, A térkép jelei.',
+            'Karácsonyfa: díszítés után a szerencsekerék már nem nyílik meg és nem pörög magától. Csak szól, hogy kaptál egy pörgetést, és akkor pörgetsz, amikor akarsz.',
             'A képernyő legalján egy vékony csík mutatja az életet, az ételt, a vizet és az erőt. Ablakok fölött is látszik, így a hátizsákban pakolva is tudod, mennyire vagy szomjas.',
             'Napló a térképen: a NAPLÓ gombbal kinyitható, görgethető, és a hosszú üzenetek is végig olvashatók. A felugró üzenetek tovább maradnak kint, ha hosszúak, és koppintásra eltűnnek.'
         ] },
-        { v: '0.1.152', date: '2026-12-11', title: 'Relikviák, trófeafal, erősítés, Gyűjtő', items: [
+        { v: '0.1.152', date: '2026-12-12', title: 'Relikviák, trófeafal, erősítés, Gyűjtő', items: [
             'Mostantól a ritka és értékes tárgyaknak is van értelme, nem csak eladni lehet őket. Új gomb az alsó sorban: Trófeák (és a menedékedben is). A relikviát a Készletben koppintva is felveheted.',
             'Az alsó sor átrendezve: Csapat, Barkács, Küldetés, Készlet, Trófeák, Ranglista, Menü. A Menü gomb a jobb felső sarokból a sor végére került.',
             'Relikviák: a négy ritka relikvia egyikét viselheted. Mindegyik erős hatást ad, de ára is van (pl. a Gravi +8 kg teherbírást ad, de −10 max HP-t). Bármikor cserélheted; halálkor a hullazsákba kerül.',

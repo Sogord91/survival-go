@@ -24,7 +24,7 @@
     function show(html) { const m = modal(); if (!view || view.kind !== 'trader') m.classList.remove('tr-mode'); document.getElementById('mk-body').innerHTML = html; m.classList.remove('hidden'); }
     function head(icon, title, closeJs, sub) { // v0.1.55: ugyanolyan fejléc, mint a Zsákmány ablakban
         return `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
-            <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${icon} ${E(title)}</h2>${sub ? `<div class="text-[11px] text-emerald-300/80 truncate">${E(sub)}</div>` : ''}</div>
+            <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${icon} ${E(title)}${typeof sgHelpBtn === 'function' ? sgHelpBtn('penz') : ''}</h2>${sub ? `<div class="text-[11px] text-emerald-300/80 truncate">${E(sub)}</div>` : ''}</div>
             <button onclick="${closeJs || 'mkClose()'}" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>`;
     }
     window.mkClose = function () { view = null; const m = document.getElementById('mk-modal'); if (m) m.classList.add('hidden'); };
@@ -171,7 +171,7 @@
         const usedPct = d.daily ? Math.max(0, Math.min(100, Math.round((d.daily - d.left) / d.daily * 100))) : 0;
         const headHtml = `<div class="tr-head">
                 <div class="tr-portrait"><img src="${zs ? '/images/npcs/kalman.webp' : '/images/ui/trader.webp'}" onerror="this.onerror=null;this.src='/images/icons/shop.webp';this.classList.add('ic')" alt=""></div>
-                <div class="tr-id"><h2>${zs ? 'ZSIBÁRUS' : 'KERESKEDŐ'}</h2><small>${E(d.name)} · biztonságos zóna</small></div>
+                <div class="tr-id"><h2>${zs ? 'ZSIBÁRUS' : 'KERESKEDŐ'}${typeof sgHelpBtn === 'function' ? sgHelpBtn('penz') : ''}</h2><small>${E(d.name)} · biztonságos zóna</small></div>
                 <button class="sg-hub-x" onclick="mkClose()" aria-label="Bezár">✕</button></div>
             <div class="tr-stats">
                 <div class="tr-stat"><img src="/images/icons/coins.webp" alt=""><div><small>NÁLAD</small><b>${ft(d.cash)}</b></div></div>

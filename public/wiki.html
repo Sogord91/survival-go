@@ -105,6 +105,8 @@ ol li, ul li { margin: 4px 0; }
 <script src="/js/winter.js"></script>
 <script src="/js/newyear.js"></script>
 <script src="/js/hunting.js"></script>
+<script src="/js/relics.js"></script>
+<script src="/js/trees.js"></script>
 <script src="/js/herbs.js"></script>
 <script src="/js/garden.js"></script>
 <script src="/js/gifts.js"></script>
@@ -834,6 +836,48 @@ const GUIDES = [
       <li>A HUD-on, az óra alatt egy címke jelzi, ha sóvárogsz vagy elvonási tüneteid vannak.</li></ul>
     <h2>Füvesember képességek</h2>
     <p>A Képességek között új ág: <b>Füvesember</b>. Gyorsabb érés, több termés és mag, dupla adag szer, tartósabb hatás, rövidebb mellékhatás, kevesebb függőség, és eggyel több harci szer naponta.</p>`; } },
+  { slug: 'trofeak', title: 'Trófeák, relikviák, erősítés', group: 'Útmutatók', render: () => {
+    const R = window.SurvivalRelics, I = (k) => itemLink(k);
+    const cat = (c) => Object.keys(R.WALL_ITEMS).filter(k => R.WALL_ITEMS[k] === c).map(I).join(', ');
+    return `<h1>Trófeák, relikviák, erősítés</h1>
+    <p class="lead">A ritka és értékes tárgyaknak nem csak az eladás a sorsuk. Az alsó sor <b>Trófeák</b> gombja alatt három fül van.</p>
+    <h2>Kiállítás</h2>
+    <p>A saját menedékedben kiállíthatod, amit összegyűjtöttél. Minden fajtából egy darab tehető ki. Ami kint van, végleg ott marad, és végleges bónuszt ad. Mindegyikhez előbb meg kell építeni a kiállítóhelyet a menedékben.</p>
+    <ul>${Object.entries(R.WALL_CAT).map(([c, d]) => `<li><b>${esc(d.needName)}</b> → ${esc(d.name.toLowerCase())}: ${esc(d.label)} darabonként. Kitehető: ${cat(c)}</li>`).join('')}</ul>
+    <p>Trófeát vadászatkor (nyúzáskor) és ritkán erős szörnyektől kapsz: ghoulok, Fenevad, Árnyék, Ködlény, Csontrágó, Falkavezér, Fészekanya, A Hangoló.</p>
+    <h2>Relikvia</h2>
+    <p>Egyszerre egy ritka relikviát viselhetsz. Mindegyik erős hatást ad, de ára is van. Bármikor cserélheted (a Készletben koppints rá). Halálkor a hullazsákba kerül.</p>
+    <ul>${Object.entries(R.RELICS).map(([k, r]) => `<li>${I(k)}: ${esc(r.plus)}, de ${esc(r.minus)}</li>`).join('')}</ul>
+    <h2>Erősítés</h2>
+    <p>A felvett fegyvert, ruhát és táskát a menedékedben anyagokból és pénzből erősítheted, legfeljebb +${R.REINF_MAX}-ig. A szint a tárgyé: ha eladod, elcseréled vagy meghalsz, vele megy. A jobb tárgy erősítése drágább.</p>
+    <ul><li>Fegyver: +8% sebzés szintenként</li><li>Ruha: +1 védelem szintenként</li><li>Táska: +1 hely és +2 kg szintenként</li></ul>
+    <h2>A Gyűjtő</h2>
+    <p>A kereskedőknél (körmenü → Gyűjtő) minden héten 3 kérése van: trófea, értéktárgy, ritkaság vagy bőr. Legalább kétszer annyit fizet, mint a kereskedő, és ha mindhármat teljesíted, egy ládát is ad. A kérések hétfőnként változnak, és mindenkinek ugyanazok.</p>`;
+  } },
+  { slug: 'favagas', title: 'Favágás és fafeldolgozás', group: 'Útmutatók', render: () => {
+    const T = window.SurvivalTrees.T, I = (k) => itemLink(k);
+    const recs = RECIPES.filter(r => r.cat === 'Fafeldolgozás').map(r => `<tr><td>${I(r.result || r.key)}${r.count > 1 ? ' ×' + r.count : ''}</td><td>${Object.entries(r.req).map(([k, n]) => n + ' ' + I(k)).join(', ')}</td><td>${(r.tools || []).map(t => (Array.isArray(t) ? t : [t]).map(I).join(' / ')).join(', ')}</td></tr>`).join('');
+    return `<h1>Favágás és fafeldolgozás</h1>
+    <p class="lead">Kidőlt fák jelennek meg a közeledben a térképen, erdőben és parkban több. Menj oda ${T.RANGE} méteren belülre, és koppints rá.</p>
+    <ul><li>Kell hozzá: ${T.TOOLS.map(I).join(', ')}. A szerszám vágás közben kopik.</li>
+      <li>Egy fából ${T.LOGS[0]}–${T.LOGS[1]} ${I('wood_log')} és faág lesz, néha ${I('pine_resin')}, ritkán ${I('oak_log')}. Láncfűrésszel +1 rönk.</li>
+      <li>Egy kidőlt fa egyszer vágható ki. Utána ${T.RESPAWN_MIN} percenként dől ki új a közeledben.</li></ul>
+    <h2>Kályha</h2>
+    <p>A menedékbe építhető kályha tűzifával fűt: a fekhely mellett 30%-kal gyorsabban pihensz és gyógyulsz. 2 óránként egy ${I('firewood')} köteget éget el (előbb a raktárból, aztán a hátizsákodból).</p>
+    <h2>Receptek (Barkács → Fafeldolgozás)</h2>
+    <div class="tbl"><table><tr><th>Mi lesz</th><th>Miből</th><th>Szerszám</th></tr>${recs}</table></div>`;
+  } },
+  { slug: 'terkep', title: 'A térkép jelei', group: 'Útmutatók', render: () => `<h1>A térkép jelei</h1>
+    <p class="lead">Mit jelentenek a körök és jelölők a térképen.</p>
+    <h2>Körök</h2>
+    <ul><li><b>Zöld szaggatott kör egy bank vagy kereskedő körül:</b> biztonságos zóna (kb. ${(B.SERVICE_ZONE_METERS || 120)} m). Itt nem támadnak rád a kóborlók.</li>
+      <li><b>Halvány kék kör a karaktered körül:</b> a saját hatótávod. Ezen belül kutathatsz át egy épületet (a képességek és a nagy épületek növelik).</li>
+      <li><b>Türkiz szaggatott forma egy épület körül:</b> koppintás után mutatja, honnan érhető el az épület.</li>
+      <li><b>Sárga szaggatott kör:</b> partnerhely (kuponos hely) vagy QR-kód nyoma.</li>
+      <li><b>Piros kör:</b> lövés vagy támadás (PvP) helye.</li></ul>
+    <h2>Jelölők</h2>
+    <ul><li>Épületek: a színes keret a fajtát jelzi; piros lakat: nemrég kifosztották.</li>
+      <li>Virágos folt: gyógynövény. Kidőlt fa: favágás. Állatok: vadászat. Kóborlók: ellenség (piros keret: rád támad).</li></ul>` },
   { slug: 'konyvek', title: 'Könyvek és olvasás', group: 'Útmutatók', render: () => {
     const BK = window.SurvivalBooks, I = (k) => itemLink(k);
     const rows = (kind) => Object.entries(BK.BOOKS).filter(([, b]) => b.kind === kind).map(([k, b]) => `<tr><td>${I(k)}</td><td>${esc(b.text)}</td><td class="n">${b.min} p</td></tr>`).join('');
@@ -1086,7 +1130,7 @@ function notFound() { return '<h1>Nincs ilyen oldal</h1><p><a href="#/">← Viss
 function searchPage(q) {
   const n = (s) => String(s).toLocaleLowerCase('hu').normalize('NFD').replace(/[̀-ͯ]/g, '');
   const t = n(q);
-  const items = Object.entries(ITEMS).filter(([k, it]) => n(it.name).includes(t) || n(it.desc || '').includes(t) || k.includes(t));
+  const items = Object.entries(ITEMS).filter(([k, it]) => !it.plus && (n(it.name).includes(t) || n(it.desc || '').includes(t) || k.includes(t)));
   const recs = RECIPES.filter(r => n(r.name).includes(t) || n(r.desc || '').includes(t));
   const ens = W.enemies.filter(e => n(e.name).includes(t));
   const bs = Object.keys(B.BUILDING_TYPES).filter(x => n(x).includes(t));

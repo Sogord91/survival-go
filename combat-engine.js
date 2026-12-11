@@ -439,4 +439,4 @@ function rewards(combat, random) {
     return { xp: 15 + 10 * lvl, money: 5 * lvl + Math.floor(random() * 11), drop, trophy };
 }
 
-module.exports = { fatigueDmg, ENEMIES, RULES, WEAPON_SLOTS, THREAT, threatOf, scaleEnemy, habitatTop, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };
+module.exports = { enemyPhase, fatigueDmg, ENEMIES, RULES, WEAPON_SLOTS, THREAT, threatOf, scaleEnemy, habitatTop, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };

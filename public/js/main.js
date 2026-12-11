@@ -473,9 +473,9 @@ function itemStatLines(item) {
     if (typeof item.fatigueRate === 'number' && item.fatigueRate !== 1) lines.push(`${signed(Math.round((item.fatigueRate - 1) * 100))}% fáradás`);
     const fx = item.effects || {};
     if (fx.hp) lines.push(`${signed(fx.hp)} Élet`);
-    if (fx.hunger) lines.push(`${signed(fx.hunger)} Éhség`);
-    if (fx.thirst) lines.push(`${signed(fx.thirst)} Szomjúság`);
-    if (fx.fatigue) lines.push(`${signed(-fx.fatigue)} Energia`); // a fáradtság csökkenése = energia nő
+    if (fx.hunger) lines.push(`${signed(fx.hunger)} Étel`);
+    if (fx.thirst) lines.push(`${signed(fx.thirst)} Víz`);
+    if (fx.fatigue) lines.push(`${signed(-fx.fatigue)} Erő`); // a fáradtság csökkenése = energia nő
     if (item.light) lines.push('Fényforrás');
     return lines;
 }
@@ -568,6 +568,7 @@ function closeLootWindow() {
     }
     lootWindow = null;
     if (lootTimer) { clearInterval(lootTimer); lootTimer = null; }
+    if (typeof reopenClusterList === 'function') reopenClusterList(); // v0.1.153: vissza az összevont épületek listájához
 }
 
 function lootMinutesLeft() {
@@ -1053,6 +1054,32 @@ let dropMode = false;
 let dropSelection = new Set();  // kijelölt leltárhelyek (index)
 let dropConfirmArmed = false;   // a "Kidob" gombot kétszer kell megnyomni
 
+// v0.1.153: AUTOMATIKUS RENDEZÉS a Készletben (csak a megjelenítés sorrendje; a tárgyak helye nem változik)
+// Az utóbbi 15 percben szerzett tárgyak elöl (a legújabb legelöl), a többi típus és név szerint.
+const INV_TYPE_ORDER = ['weapon', 'ammo', 'throwable', 'attachment', 'helmet', 'torso', 'armor', 'legs', 'shoes', 'gloves', 'backpack', 'blueprint', 'book',
+    'medicine', 'food', 'drink', 'tool', 'event', 'curio', 'carcass', 'trophy', 'material', 'mod', 'valuable', 'collectible', 'artifact'];
+let invAuto = false; try { invAuto = localStorage.getItem('sgInvAuto') === '1'; } catch (e) { invAuto = false; }
+const invSeen = new Map(), invArrived = new Map();
+function invDisplayOrder() {
+    const inv = player.inventory || [], now = Date.now();
+    const counts = new Map(); inv.forEach(s => counts.set(s.key, (counts.get(s.key) || 0) + s.count));
+    const first = invSeen.size === 0;
+    counts.forEach((n, k) => { if (!first && n > (invSeen.get(k) || 0)) invArrived.set(k, now); });
+    invSeen.clear(); counts.forEach((n, k) => invSeen.set(k, n));
+    const idx = inv.map((s, i) => i);
+    const ab = document.getElementById('btn-inv-auto'); if (ab) ab.classList.toggle('on', invAuto);
+    if (!invAuto) return idx;
+    const recent = (s) => { const t = invArrived.get(s.key) || 0; return now - t < 15 * 60000 ? t : 0; };
+    const rank = (s) => { const it = itemDatabase[s.key]; const r = it ? INV_TYPE_ORDER.indexOf(it.type) : -1; return r < 0 ? INV_TYPE_ORDER.length : r; };
+    const name = (s) => (itemDatabase[s.key] ? itemDatabase[s.key].name : s.key);
+    return idx.sort((a, b) => { const A = inv[a], B = inv[b]; return (recent(B) - recent(A)) || (rank(A) - rank(B)) || name(A).localeCompare(name(B), 'hu') || (a - b); });
+}
+function toggleInvAuto() {
+    invAuto = !invAuto; try { localStorage.setItem('sgInvAuto', invAuto ? '1' : '0'); } catch (e) { }
+    const b = document.getElementById('btn-inv-auto'); if (b) b.classList.toggle('on', invAuto);
+    if (typeof showToast === 'function') showToast(invAuto ? 'Automatikus rendezés bekapcsolva: az új tárgyak elöl, a többi típus szerint.' : 'Automatikus rendezés kikapcsolva.');
+    updateUI();
+}
 function sortInventory() {
     dropSelection = new Set(); dropConfirmArmed = false; // a helyek sorrendje megváltozik
     if (typeof socket !== 'undefined' && socket) socket.emit('sort_inventory');
@@ -1151,7 +1178,9 @@ function updateUI() {
     const invGrid = document.getElementById('inventory-grid');
     const capacity = Math.max(player.maxInv || 10, used);
     let invHtml = '';
-    for (let index = 0; index < capacity; index++) {
+    const invOrder = invDisplayOrder(); // v0.1.153: automatikus rendezés (új tárgy elöl), ha be van kapcsolva
+    for (let pos = 0; pos < capacity; pos++) {
+        const index = pos < player.inventory.length ? invOrder[pos] : pos;
         const slot = player.inventory[index];
         const cash = !slot && cashTiles[index - player.inventory.length];
         if (cash) { invHtml += `<button class="inv-tile sg-cash-tile" onclick="openWallet()" title="${cash[0]} Ft"><img src="/images/money/${cash[0]}.webp" alt="${cash[0]} Ft">${cash[1] > 1 ? `<span class="tile-count">×${cash[1]}</span>` : ''}</button>`; continue; }
@@ -1173,9 +1202,17 @@ function updateUI() {
         combatHealList.innerHTML = '';
         // v0.1.137: az új harcablakból külön nyílik a gyógyszer (heal) és a dobható (throw) lista
         const chMode = (document.getElementById('combat-heal-modal') || {}).dataset ? document.getElementById('combat-heal-modal').dataset.mode || '' : '';
-        const chT = document.getElementById('combat-heal-title'); if (chT) chT.textContent = chMode === 'heal' ? 'GYÓGYSZER' : chMode === 'throw' ? 'DOBHATÓ FEGYVER' : 'GYÓGYSZER ÉS DOBHATÓ';
+        const chT = document.getElementById('combat-heal-title'); if (chT) chT.textContent = chMode === 'heal' ? 'GYÓGYSZER' : chMode === 'throw' ? 'DOBHATÓ FEGYVER' : chMode === 'equip' ? 'FEGYVER ELŐKAPÁSA' : 'GYÓGYSZER ÉS DOBHATÓ';
         const healedNow = !!(player.combat && player.combat.healedRound !== undefined && player.combat.healedRound === player.combat.round); // v0.1.122: körönként egy gyógyítás
         if (healedNow && chMode !== 'throw') combatHealList.innerHTML += `<div class="text-[11px] text-amber-300 text-center py-1">Ebben a körben már gyógyultál. Támadás után újra vehetsz be gyógyszert.</div>`;
+        if (chMode === 'equip') { // v0.1.153: fegyver előkapása harc közben (egy kör)
+            combatHealList.innerHTML += `<div class="text-[11px] text-amber-300 text-center py-1">Az előkapás egy kör: utána az ellenfél üt.</div>`;
+            player.inventory.forEach((slot, index) => {
+                const item = itemDatabase[slot.key];
+                if (!item || item.type !== 'weapon' || !COMBAT_SLOTS.includes(SurvivalStats.equipSlot(item))) return;
+                combatHealList.innerHTML += `<div class="bg-gray-800 border border-sky-500/50 p-2 rounded-xl flex items-center justify-between"><div class="flex items-center gap-2">${itemIconHtml(item, 'w-7 h-7')}<div><div class="text-xs font-bold text-white">${item.name}</div><div class="text-[10px] text-sky-300">${item.dmg ? '+' + item.dmg + ' sebzés' : ''}${item.reqAmmo ? (() => { const n = player.inventory.reduce((t, x) => t + (x.key === item.reqAmmo ? x.count : 0), 0); return ` · <span style="color:${n ? '#a7f3d0' : '#fca5a5'}">${n ? n + ' db ' + escapeAttr((itemDatabase[item.reqAmmo] || {}).name || 'lőszer') : 'nincs hozzá lőszer'}</span>`; })() : ''}</div></div></div><button onclick="useCombatEquip(${index})" class="bg-sky-600 text-white px-2 py-1 rounded text-[10px] font-bold">Előveszem</button></div>`;
+            });
+        } else
         player.inventory.forEach((slot, index) => {
             const item = itemDatabase[slot.key];
             if (chMode !== 'throw' && item && item.type === 'medicine' && SurvivalStats.isConsumable(item)) {
@@ -1196,7 +1233,7 @@ function updateUI() {
         // dobható fegyverek (v0.1.34)
         player.inventory.forEach((slot, index) => {
             const item = itemDatabase[slot.key];
-            if (chMode !== 'heal' && item && item.type === 'throwable') combatHealList.innerHTML += `
+            if (chMode !== 'heal' && chMode !== 'equip' && item && item.type === 'throwable') combatHealList.innerHTML += `
                     <div class="bg-gray-800 border border-amber-500/50 p-2 rounded-xl flex items-center justify-between">
                         <div class="flex items-center gap-2">${itemIconHtml(item, 'w-7 h-7')}
                             <div><div class="text-xs font-bold text-white">${item.name} (x${slot.count})</div><div class="text-[10px] text-amber-300">${item.desc}</div></div></div>

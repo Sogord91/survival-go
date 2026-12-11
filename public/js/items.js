@@ -25,49 +25,49 @@
 
 const itemDatabase = {
     // --- ÉTEL ---
-    'canned_food': { name: 'Babkonzerv', type: 'food', icon: '🥫', img: 'SURV-0164_canned_beans', desc: '+40 Éhség', effects: { hunger: 40 }, weight: 0.4, stackable: true, loot: { grocery: 10, smallgoods: 6, household: 4, military: 3, kitchen: 3 } },
-    'tuna_can': { name: 'Tonhalkonzerv', type: 'food', icon: '🐟', img: 'drawn_tuna_can', desc: '+45 Éhség', effects: { hunger: 45 }, weight: 0.4, stackable: true, loot: { grocery: 8, smallgoods: 4, household: 2 } },
-    'mre_ration': { name: 'Katonai MRE Adag', type: 'food', icon: '📦', img: 'SURV-0183_cured_meat_rations', desc: '+80 Éhség, -25 Fáradtság', effects: { hunger: 80, fatigue: -25 }, weight: 0.8, stackable: true, loot: { military: 8, police: 2 } },
-    'energy_bar': { name: 'Energiaszelet', type: 'food', icon: '🍫', img: 'SURV-0185_survival_granola_bars', desc: '+25 Éhség, -20 Fáradtság', effects: { hunger: 25, fatigue: -20 }, weight: 0.1, stackable: true, loot: { smallgoods: 8, grocery: 5, sport: 6, office: 2 } },
-    'canned_bacon': { name: 'Zónás Disznósajt Konzerv', type: 'food', icon: '🥩', img: 'SURV-0172_salted_pork_belly', desc: '+60 Éhség, zsíros katonai falat', effects: { hunger: 60 }, weight: 0.5, stackable: true, loot: { grocery: 4, military: 3, household: 2 } },
-    'mutant_steak': { name: 'Sült Mutáns Hús', type: 'food', icon: '🍖', img: 'SURV-0119_pan_seared_steak', desc: '+55 Éhség', effects: { hunger: 55 }, weight: 0.6, stackable: true, loot: { kitchen: 3 } },
-    'dry_galette': { name: 'Katonai Keksz', type: 'food', icon: '🍘', img: 'SURV-0200_graham_crackers', desc: '+20 Éhség, száraz de tartós', effects: { hunger: 20 }, weight: 0.2, stackable: true, loot: { military: 6, grocery: 3 } },
-    'canned_peaches': { name: 'Barackbefőtt Konzerv', type: 'food', icon: '🍑', img: 'SURV-0173_canned_peaches', desc: '+30 Éhség, +10 Szomjúság', effects: { hunger: 30, thirst: 10 }, weight: 0.5, stackable: true, loot: { grocery: 6, household: 2 } },
-    'canned_beans_rice': { name: 'Babos Rizs Konzerv', type: 'food', icon: '🥫', img: 'SURV-0178_canned_beans_and_rice', desc: '+50 Éhség', effects: { hunger: 50 }, weight: 0.5, stackable: true, loot: { grocery: 5, military: 2 } },
-    'pemmican': { name: 'Pemmikán', type: 'food', icon: '🥓', img: 'SURV-0179_pemmican', desc: '+55 Éhség', effects: { hunger: 55 }, weight: 0.3, stackable: true, loot: { military: 2, household: 0.5 } },
-    'trail_mix': { name: 'Diós Müzlikeverék', type: 'food', icon: '🥜', img: 'SURV-0180_trail_mix_with_nuts', desc: '+25 Éhség, -5 Fáradtság', effects: { hunger: 25, fatigue: -5 }, weight: 0.2, stackable: true, loot: { smallgoods: 5, sport: 4 } },
-    'salmon_jerky': { name: 'Szárított Lazac', type: 'food', icon: '🐟', img: 'SURV-0182_smoked_salmon_jerky', desc: '+35 Éhség', effects: { hunger: 35 }, weight: 0.2, stackable: true, loot: { grocery: 3, smallgoods: 3 } },
-    'soup_packets': { name: 'Zacskós Leves', type: 'food', icon: '🍜', img: 'SURV-0181_dehydrated_soup_packets', desc: '+30 Éhség', effects: { hunger: 30 }, weight: 0.1, stackable: true, loot: { grocery: 6, household: 3, office: 2 } },
-    'instant_oatmeal': { name: 'Instant Zabkása', type: 'food', icon: '🥣', img: 'SURV-0184_instant_oatmeal_with_dried_fruits', desc: '+30 Éhség', effects: { hunger: 30 }, weight: 0.2, stackable: true, loot: { grocery: 5, household: 3 } },
-    'bread_loaf': { name: 'Teljes Kiőrlésű Kenyér', type: 'food', icon: '🍞', img: 'SURV-0159_whole_wheat_bread', desc: '+35 Éhség', effects: { hunger: 35 }, weight: 0.5, stackable: true, loot: { grocery: 7, kitchen: 4 } },
-    'tortilla': { name: 'Tortilla Lap', type: 'food', icon: '🫓', img: 'SURV-0158_tortilla', desc: '+20 Éhség', effects: { hunger: 20 }, weight: 0.1, stackable: true, loot: { grocery: 4, kitchen: 3 } },
-    'ham_slices': { name: 'Sonkaszeletek', type: 'food', icon: '🥩', img: 'SURV-0169_cured_ham_slices', desc: '+30 Éhség', effects: { hunger: 30 }, weight: 0.3, stackable: true, loot: { grocery: 4, kitchen: 3 } },
-    'dried_fruit': { name: 'Aszalt Gyümölcs', type: 'food', icon: '🍇', img: 'SURV-0177_dried_fruit_mix', desc: '+20 Éhség', effects: { hunger: 20 }, weight: 0.2, stackable: true, loot: { grocery: 4, smallgoods: 3 } },
-    'potato': { name: 'Krumpli', type: 'food', icon: '🥔', img: 'SURV-0024_potato', desc: '+15 Éhség', effects: { hunger: 15 }, weight: 0.3, stackable: true, loot: { grocery: 6, farm: 6, household: 2 } },
-    'tomato': { name: 'Paradicsom', type: 'food', icon: '🍅', img: 'SURV-0028_tomato', desc: '+10 Éhség, +5 Szomjúság', effects: { hunger: 10, thirst: 5 }, weight: 0.2, stackable: true, loot: { grocery: 5, farm: 5 } },
-    'carrot': { name: 'Sárgarépa', type: 'food', icon: '🥕', img: 'SURV-0017_carrot', desc: '+10 Éhség', effects: { hunger: 10 }, weight: 0.15, stackable: true, loot: { grocery: 5, farm: 5 } },
-    'cookies': { name: 'Mogyoróvajas Keksz', type: 'food', icon: '🍪', img: 'SURV-0197_peanut_butter_cookies', desc: '+15 Éhség, -5 Fáradtság', effects: { hunger: 15, fatigue: -5 }, weight: 0.15, stackable: true, loot: { smallgoods: 6, grocery: 4, office: 2 } },
-    'muffin': { name: 'Csokis Muffin', type: 'food', icon: '🧁', img: 'SURV-0198_chocolate_chip_muffins', desc: '+20 Éhség', effects: { hunger: 20 }, weight: 0.15, stackable: true, loot: { kitchen: 5, smallgoods: 3 } },
-    'chili_pot': { name: 'Csilis Bab (adag)', type: 'food', icon: '🍲', img: 'SURV-0195_campfire_chili', desc: '+60 Éhség', effects: { hunger: 60 }, weight: 0.6, stackable: true, loot: { kitchen: 4 } },
-    'fish_and_chips': { name: 'Hal és Sült Krumpli', type: 'food', icon: '🍟', img: 'SURV-0137_fish_and_chips_box', desc: '+60 Éhség', effects: { hunger: 60 }, weight: 0.4, stackable: true, loot: { kitchen: 5 } },
-    'sausages': { name: 'Grillkolbász', type: 'food', icon: '🌭', img: 'SURV-0120_barbecue_sausages', desc: '+35 Éhség', effects: { hunger: 35 }, weight: 0.3, stackable: true, loot: { kitchen: 4, grocery: 2 } },
+    'canned_food': { name: 'Babkonzerv', type: 'food', icon: '🥫', img: 'SURV-0164_canned_beans', desc: '+40 Étel', effects: { hunger: 40 }, weight: 0.4, stackable: true, loot: { grocery: 10, smallgoods: 6, household: 4, military: 3, kitchen: 3 } },
+    'tuna_can': { name: 'Tonhalkonzerv', type: 'food', icon: '🐟', img: 'drawn_tuna_can', desc: '+45 Étel', effects: { hunger: 45 }, weight: 0.4, stackable: true, loot: { grocery: 8, smallgoods: 4, household: 2 } },
+    'mre_ration': { name: 'Katonai MRE Adag', type: 'food', icon: '📦', img: 'SURV-0183_cured_meat_rations', desc: '+80 Étel, +25 Erő', effects: { hunger: 80, fatigue: -25 }, weight: 0.8, stackable: true, loot: { military: 8, police: 2 } },
+    'energy_bar': { name: 'Energiaszelet', type: 'food', icon: '🍫', img: 'SURV-0185_survival_granola_bars', desc: '+25 Étel, +20 Erő', effects: { hunger: 25, fatigue: -20 }, weight: 0.1, stackable: true, loot: { smallgoods: 8, grocery: 5, sport: 6, office: 2 } },
+    'canned_bacon': { name: 'Zónás Disznósajt Konzerv', type: 'food', icon: '🥩', img: 'SURV-0172_salted_pork_belly', desc: '+60 Étel, zsíros katonai falat', effects: { hunger: 60 }, weight: 0.5, stackable: true, loot: { grocery: 4, military: 3, household: 2 } },
+    'mutant_steak': { name: 'Sült Mutáns Hús', type: 'food', icon: '🍖', img: 'SURV-0119_pan_seared_steak', desc: '+55 Étel', effects: { hunger: 55 }, weight: 0.6, stackable: true, loot: { kitchen: 3 } },
+    'dry_galette': { name: 'Katonai Keksz', type: 'food', icon: '🍘', img: 'SURV-0200_graham_crackers', desc: '+20 Étel, száraz de tartós', effects: { hunger: 20 }, weight: 0.2, stackable: true, loot: { military: 6, grocery: 3 } },
+    'canned_peaches': { name: 'Barackbefőtt Konzerv', type: 'food', icon: '🍑', img: 'SURV-0173_canned_peaches', desc: '+30 Étel, +10 Víz', effects: { hunger: 30, thirst: 10 }, weight: 0.5, stackable: true, loot: { grocery: 6, household: 2 } },
+    'canned_beans_rice': { name: 'Babos Rizs Konzerv', type: 'food', icon: '🥫', img: 'SURV-0178_canned_beans_and_rice', desc: '+50 Étel', effects: { hunger: 50 }, weight: 0.5, stackable: true, loot: { grocery: 5, military: 2 } },
+    'pemmican': { name: 'Pemmikán', type: 'food', icon: '🥓', img: 'SURV-0179_pemmican', desc: '+55 Étel', effects: { hunger: 55 }, weight: 0.3, stackable: true, loot: { military: 2, household: 0.5 } },
+    'trail_mix': { name: 'Diós Müzlikeverék', type: 'food', icon: '🥜', img: 'SURV-0180_trail_mix_with_nuts', desc: '+25 Étel, +5 Erő', effects: { hunger: 25, fatigue: -5 }, weight: 0.2, stackable: true, loot: { smallgoods: 5, sport: 4 } },
+    'salmon_jerky': { name: 'Szárított Lazac', type: 'food', icon: '🐟', img: 'SURV-0182_smoked_salmon_jerky', desc: '+35 Étel', effects: { hunger: 35 }, weight: 0.2, stackable: true, loot: { grocery: 3, smallgoods: 3 } },
+    'soup_packets': { name: 'Zacskós Leves', type: 'food', icon: '🍜', img: 'SURV-0181_dehydrated_soup_packets', desc: '+30 Étel', effects: { hunger: 30 }, weight: 0.1, stackable: true, loot: { grocery: 6, household: 3, office: 2 } },
+    'instant_oatmeal': { name: 'Instant Zabkása', type: 'food', icon: '🥣', img: 'SURV-0184_instant_oatmeal_with_dried_fruits', desc: '+30 Étel', effects: { hunger: 30 }, weight: 0.2, stackable: true, loot: { grocery: 5, household: 3 } },
+    'bread_loaf': { name: 'Teljes Kiőrlésű Kenyér', type: 'food', icon: '🍞', img: 'SURV-0159_whole_wheat_bread', desc: '+35 Étel', effects: { hunger: 35 }, weight: 0.5, stackable: true, loot: { grocery: 7, kitchen: 4 } },
+    'tortilla': { name: 'Tortilla Lap', type: 'food', icon: '🫓', img: 'SURV-0158_tortilla', desc: '+20 Étel', effects: { hunger: 20 }, weight: 0.1, stackable: true, loot: { grocery: 4, kitchen: 3 } },
+    'ham_slices': { name: 'Sonkaszeletek', type: 'food', icon: '🥩', img: 'SURV-0169_cured_ham_slices', desc: '+30 Étel', effects: { hunger: 30 }, weight: 0.3, stackable: true, loot: { grocery: 4, kitchen: 3 } },
+    'dried_fruit': { name: 'Aszalt Gyümölcs', type: 'food', icon: '🍇', img: 'SURV-0177_dried_fruit_mix', desc: '+20 Étel', effects: { hunger: 20 }, weight: 0.2, stackable: true, loot: { grocery: 4, smallgoods: 3 } },
+    'potato': { name: 'Krumpli', type: 'food', icon: '🥔', img: 'SURV-0024_potato', desc: '+15 Étel', effects: { hunger: 15 }, weight: 0.3, stackable: true, loot: { grocery: 6, farm: 6, household: 2 } },
+    'tomato': { name: 'Paradicsom', type: 'food', icon: '🍅', img: 'SURV-0028_tomato', desc: '+10 Étel, +5 Víz', effects: { hunger: 10, thirst: 5 }, weight: 0.2, stackable: true, loot: { grocery: 5, farm: 5 } },
+    'carrot': { name: 'Sárgarépa', type: 'food', icon: '🥕', img: 'SURV-0017_carrot', desc: '+10 Étel', effects: { hunger: 10 }, weight: 0.15, stackable: true, loot: { grocery: 5, farm: 5 } },
+    'cookies': { name: 'Mogyoróvajas Keksz', type: 'food', icon: '🍪', img: 'SURV-0197_peanut_butter_cookies', desc: '+15 Étel, +5 Erő', effects: { hunger: 15, fatigue: -5 }, weight: 0.15, stackable: true, loot: { smallgoods: 6, grocery: 4, office: 2 } },
+    'muffin': { name: 'Csokis Muffin', type: 'food', icon: '🧁', img: 'SURV-0198_chocolate_chip_muffins', desc: '+20 Étel', effects: { hunger: 20 }, weight: 0.15, stackable: true, loot: { kitchen: 5, smallgoods: 3 } },
+    'chili_pot': { name: 'Csilis Bab (adag)', type: 'food', icon: '🍲', img: 'SURV-0195_campfire_chili', desc: '+60 Étel', effects: { hunger: 60 }, weight: 0.6, stackable: true, loot: { kitchen: 4 } },
+    'fish_and_chips': { name: 'Hal és Sült Krumpli', type: 'food', icon: '🍟', img: 'SURV-0137_fish_and_chips_box', desc: '+60 Étel', effects: { hunger: 60 }, weight: 0.4, stackable: true, loot: { kitchen: 5 } },
+    'sausages': { name: 'Grillkolbász', type: 'food', icon: '🌭', img: 'SURV-0120_barbecue_sausages', desc: '+35 Étel', effects: { hunger: 35 }, weight: 0.3, stackable: true, loot: { kitchen: 4, grocery: 2 } },
 
     // --- ITAL ---
-    'water_bottle': { name: 'Vizespalack', type: 'drink', icon: '💧', img: 'SURV-0248_spring_water_bottle', desc: '+50 Szomjúság', effects: { thirst: 50 }, weight: 1.5, stackable: true, loot: { drinks: 10, grocery: 6, smallgoods: 6, sport: 6, household: 3, utility: 6, office: 2 } },
-    'kvass': { name: 'Hűtött Kvasz', type: 'drink', icon: '🍺', img: 'SURV-0207_ceramic_stopper_bottle', desc: '+40 Szomjúság, kicsit fáraszt (-2 Energia)', effects: { thirst: 40, fatigue: 2 }, weight: 0.5, stackable: true, loot: { drinks: 6 } },
-    'vodka': { name: 'Zóna Vodka', type: 'drink', icon: '🥃', img: 'SURV-0208_glass_swing_top_bottle', desc: '+30 Szomjúság, de elálmosít (-10 Energia)', effects: { thirst: 30, fatigue: 10 }, weight: 0.5, stackable: true, loot: { drinks: 4, household: 2 } },
-    'energy_drink': { name: 'Monster Energiaital', type: 'drink', icon: '⚡', img: 'drawn_energy_drink', desc: '+20 Szomjúság, -30 Fáradtság', effects: { thirst: 20, fatigue: -30 }, weight: 0.3, stackable: true, loot: { drinks: 6, smallgoods: 6, sport: 4 } },
-    'coffee': { name: 'Fekete Kávé', type: 'drink', icon: '☕', img: 'SURV-0278_roasted_chicory_coffee', desc: '-40 Fáradtság', effects: { fatigue: -40 }, weight: 0.2, stackable: true, loot: { kitchen: 6, office: 5, grocery: 3 } },
-    'moonshine': { name: 'Házi Főzésű Szesz (Pálinka)', type: 'drink', icon: '🧪', img: 'SURV-0216_corked_clay_bottle', desc: '+35 Szomjúság, de nagyon elálmosít (-15 Energia)', effects: { thirst: 35, fatigue: 15 }, weight: 0.5, stackable: true, loot: { household: 2, farm: 3, drinks: 1 } },
-    'dirty_water': { name: 'Szennyezett Csapvíz', type: 'drink', icon: '🚰', img: 'SURV-0242_murky_water_bottle', desc: '+25 Szomjúság', effects: { thirst: 25 }, weight: 1, stackable: true, loot: { household: 4, utility: 4, industrial: 2 } },
-    'mineral_water': { name: 'Ásványvíz', type: 'drink', icon: '💧', img: 'SURV-0244_mineral_water_flask', desc: '+45 Szomjúság', effects: { thirst: 45 }, weight: 1, stackable: true, loot: { drinks: 8, grocery: 4, sport: 4 } },
-    'distilled_water': { name: 'Desztillált Víz', type: 'drink', icon: '🧴', img: 'SURV-0250_distilled_water_flask', desc: '+70 Szomjúság', effects: { thirst: 70 }, weight: 1, stackable: true, loot: { hospital: 3, hazmat: 2 } },
-    'cranberry_juice': { name: 'Áfonyalé', type: 'drink', icon: '🧃', img: 'SURV-0290_cranberry_juice', desc: '+5 Éhség, +35 Szomjúság', effects: { hunger: 5, thirst: 35 }, weight: 0.6, stackable: true, loot: { drinks: 5, grocery: 4 } },
-    'pineapple_juice': { name: 'Ananászlé', type: 'drink', icon: '🍍', img: 'SURV-0291_pineapple_juice', desc: '+5 Éhség, +35 Szomjúság', effects: { hunger: 5, thirst: 35 }, weight: 0.6, stackable: true, loot: { drinks: 4, grocery: 3 } },
-    'coconut_water': { name: 'Kókuszvíz', type: 'drink', icon: '🥥', img: 'SURV-0292_coconut_water', desc: '+40 Szomjúság', effects: { thirst: 40 }, weight: 0.5, stackable: true, loot: { drinks: 3, sport: 3 } },
-    'hot_cocoa': { name: 'Forró Kakaó', type: 'drink', icon: '☕', img: 'SURV-0280_hot_cocoa_mug', desc: '+10 Éhség, +15 Szomjúság, -10 Fáradtság', effects: { hunger: 10, thirst: 15, fatigue: -10 }, weight: 0.4, stackable: true, loot: { kitchen: 4, office: 3 } },
-    'mint_tea': { name: 'Mentatea', type: 'drink', icon: '🍵', img: 'SURV-0277_mint_herbal_tea', desc: '+20 Szomjúság, -5 Fáradtság', effects: { thirst: 20, fatigue: -5 }, weight: 0.3, stackable: true, loot: { kitchen: 3, office: 3, household: 2 } },
-    'honey_water': { name: 'Mézes Víz', type: 'drink', icon: '🍯', img: 'SURV-0285_warm_honey_water', desc: '+5 Éhség, +25 Szomjúság', effects: { hunger: 5, thirst: 25 }, weight: 0.5, stackable: true, loot: { household: 2, farm: 2 } },
+    'water_bottle': { name: 'Vizespalack', type: 'drink', icon: '💧', img: 'SURV-0248_spring_water_bottle', desc: '+50 Víz', effects: { thirst: 50 }, weight: 1.5, stackable: true, loot: { drinks: 10, grocery: 6, smallgoods: 6, sport: 6, household: 3, utility: 6, office: 2 } },
+    'kvass': { name: 'Hűtött Kvasz', type: 'drink', icon: '🍺', img: 'SURV-0207_ceramic_stopper_bottle', desc: '+40 Víz, kicsit fáraszt (-2 Energia)', effects: { thirst: 40, fatigue: 2 }, weight: 0.5, stackable: true, loot: { drinks: 6 } },
+    'vodka': { name: 'Zóna Vodka', type: 'drink', icon: '🥃', img: 'SURV-0208_glass_swing_top_bottle', desc: '+30 Víz, de elálmosít (-10 Energia)', effects: { thirst: 30, fatigue: 10 }, weight: 0.5, stackable: true, loot: { drinks: 4, household: 2 } },
+    'energy_drink': { name: 'Monster Energiaital', type: 'drink', icon: '⚡', img: 'drawn_energy_drink', desc: '+20 Víz, +30 Erő', effects: { thirst: 20, fatigue: -30 }, weight: 0.3, stackable: true, loot: { drinks: 6, smallgoods: 6, sport: 4 } },
+    'coffee': { name: 'Fekete Kávé', type: 'drink', icon: '☕', img: 'SURV-0278_roasted_chicory_coffee', desc: '+40 Erő', effects: { fatigue: -40 }, weight: 0.2, stackable: true, loot: { kitchen: 6, office: 5, grocery: 3 } },
+    'moonshine': { name: 'Házi Főzésű Szesz (Pálinka)', type: 'drink', icon: '🧪', img: 'SURV-0216_corked_clay_bottle', desc: '+35 Víz, de nagyon elálmosít (-15 Energia)', effects: { thirst: 35, fatigue: 15 }, weight: 0.5, stackable: true, loot: { household: 2, farm: 3, drinks: 1 } },
+    'dirty_water': { name: 'Szennyezett Csapvíz', type: 'drink', icon: '🚰', img: 'SURV-0242_murky_water_bottle', desc: '+25 Víz', effects: { thirst: 25 }, weight: 1, stackable: true, loot: { household: 4, utility: 4, industrial: 2 } },
+    'mineral_water': { name: 'Ásványvíz', type: 'drink', icon: '💧', img: 'SURV-0244_mineral_water_flask', desc: '+45 Víz', effects: { thirst: 45 }, weight: 1, stackable: true, loot: { drinks: 8, grocery: 4, sport: 4 } },
+    'distilled_water': { name: 'Desztillált Víz', type: 'drink', icon: '🧴', img: 'SURV-0250_distilled_water_flask', desc: '+70 Víz', effects: { thirst: 70 }, weight: 1, stackable: true, loot: { hospital: 3, hazmat: 2 } },
+    'cranberry_juice': { name: 'Áfonyalé', type: 'drink', icon: '🧃', img: 'SURV-0290_cranberry_juice', desc: '+5 Étel, +35 Víz', effects: { hunger: 5, thirst: 35 }, weight: 0.6, stackable: true, loot: { drinks: 5, grocery: 4 } },
+    'pineapple_juice': { name: 'Ananászlé', type: 'drink', icon: '🍍', img: 'SURV-0291_pineapple_juice', desc: '+5 Étel, +35 Víz', effects: { hunger: 5, thirst: 35 }, weight: 0.6, stackable: true, loot: { drinks: 4, grocery: 3 } },
+    'coconut_water': { name: 'Kókuszvíz', type: 'drink', icon: '🥥', img: 'SURV-0292_coconut_water', desc: '+40 Víz', effects: { thirst: 40 }, weight: 0.5, stackable: true, loot: { drinks: 3, sport: 3 } },
+    'hot_cocoa': { name: 'Forró Kakaó', type: 'drink', icon: '☕', img: 'SURV-0280_hot_cocoa_mug', desc: '+10 Étel, +15 Víz, +10 Erő', effects: { hunger: 10, thirst: 15, fatigue: -10 }, weight: 0.4, stackable: true, loot: { kitchen: 4, office: 3 } },
+    'mint_tea': { name: 'Mentatea', type: 'drink', icon: '🍵', img: 'SURV-0277_mint_herbal_tea', desc: '+20 Víz, +5 Erő', effects: { thirst: 20, fatigue: -5 }, weight: 0.3, stackable: true, loot: { kitchen: 3, office: 3, household: 2 } },
+    'honey_water': { name: 'Mézes Víz', type: 'drink', icon: '🍯', img: 'SURV-0285_warm_honey_water', desc: '+5 Étel, +25 Víz', effects: { hunger: 5, thirst: 25 }, weight: 0.5, stackable: true, loot: { household: 2, farm: 2 } },
 
     // --- GYÓGYSZER ---
     'rag_bandage': { name: 'Rongy Kötés', type: 'medicine', icon: '📜', img: 'SURV-0306_triangular_bandage', desc: '+15 Élet', effects: { hp: 15 }, weight: 0.1, stackable: true, loot: { household: 4, medical: 2 } },
@@ -89,7 +89,7 @@ const itemDatabase = {
     'first_aid_pouch': { name: 'Elsősegély-tasak', type: 'medicine', icon: '👝', img: 'SURV-0381_compact_first_aid_pouch', desc: '+60 Élet', effects: { hp: 60 }, weight: 0.5, stackable: false, loot: { household: 1, office: 2, auto: 2, sport: 1 } },
     'hiker_med_kit': { name: 'Túra-elsősegélycsomag', type: 'medicine', icon: '🧰', img: 'SURV-0382_hiker_medical_kit', desc: '+75 Élet', effects: { hp: 75 }, weight: 0.8, stackable: false, loot: { sport: 1.5, medical: 1 } },
     'willow_tonic': { name: 'Fűzfakéreg Tinktúra', type: 'medicine', icon: '🌿', img: 'SURV-0391_willow_bark_tonic', desc: '+20 Élet', effects: { hp: 20 }, weight: 0.1, stackable: true, loot: { medical: 3, culture: 1 } },
-    'honey_syrup': { name: 'Mézes Köhögés Elleni Szirup', type: 'medicine', icon: '🍯', img: 'SURV-0400_honey_throat_syrup', desc: '+5 Szomjúság, +12 Élet', effects: { thirst: 5, hp: 12 }, weight: 0.2, stackable: true, loot: { medical: 4, household: 2 } },
+    'honey_syrup': { name: 'Mézes Köhögés Elleni Szirup', type: 'medicine', icon: '🍯', img: 'SURV-0400_honey_throat_syrup', desc: '+5 Víz, +12 Élet', effects: { thirst: 5, hp: 12 }, weight: 0.2, stackable: true, loot: { medical: 4, household: 2 } },
 
     // --- FEGYVEREK ---
     'knife': { name: 'Katonai Harci Kés', type: 'weapon', slot: 'melee', tier: 1, icon: '🗡️', img: 'weapon_knife', desc: 'Tier 1 - Közelharci fegyver (+8 Sebzés)', dmg: 8, weight: 0.6, stackable: false, loot: { household: 3, kitchen: 3, military: 2 } },
@@ -349,22 +349,22 @@ const itemDatabase = {
     'empty_casing': { name: 'Üres Hüvely', type: 'material', icon: '🥉', img: 'drawn_empty_casing', desc: 'Lövés után összeszedett hüvely, újratöltéshez', weight: 0.01, stackable: true, lootCount: [3, 8], loot: { police: 2, military: 3 } },
 
     // ===== v0.1.35: MAGYAROS ÉLELEM, ITAL, ORVOSSÁG =====
-    'teli_szalami': { name: 'Téli Szalámi Rúd', type: 'food', icon: '🥫', img: 'new/teli_szalami', desc: '+45 Éhség. Sokáig eláll', effects: { hunger: 45 }, weight: 0.4, stackable: true, loot: { grocery: 2, smallgoods: 1.5, household: 1, kitchen: 1 } },
-    'lecso_jar': { name: 'Lecsós Befőttesüveg', type: 'food', icon: '🥫', img: 'new/lecso_jar', desc: '+35 Éhség, +10 Szomjúság. Az üveg megmarad', effects: { hunger: 35, thirst: 10 }, leaves: 'empty_jar', weight: 0.7, stackable: true, loot: { household: 2, kitchen: 2, farm: 1.5 } },
-    'pogacsa': { name: 'Tepertős Pogácsa', type: 'food', icon: '🥫', img: 'new/pogacsa', desc: '+20 Éhség', effects: { hunger: 20 }, weight: 0.1, stackable: true, lootCount: [2, 5], loot: { grocery: 2, kitchen: 1.5, smallgoods: 1 } },
-    'kolbasz': { name: 'Házi Füstölt Kolbász', type: 'food', icon: '🥫', img: 'new/kolbasz', desc: '+40 Éhség', effects: { hunger: 40 }, weight: 0.4, stackable: true, loot: { farm: 3, household: 1, kitchen: 1 } },
-    'paprika_string': { name: 'Szárított Paprikafüzér', type: 'food', icon: '🥫', img: 'new/paprika_string', desc: '+10 Éhség, -5 Fáradtság (csíp!)', effects: { hunger: 10, fatigue: -5 }, weight: 0.2, stackable: true, loot: { farm: 2.5, household: 1 } },
-    'pickled_cucumber': { name: 'Kovászos Uborka', type: 'food', icon: '🥫', img: 'new/pickled_cucumber', desc: '+15 Éhség, +15 Szomjúság. Az üveg megmarad', effects: { hunger: 15, thirst: 15 }, leaves: 'empty_jar', weight: 0.8, stackable: true, loot: { household: 1.5, kitchen: 1.5, farm: 1 } },
-    'lentil_can': { name: 'Lencsefőzelék Konzerv', type: 'food', icon: '🥫', img: 'new/lentil_can', desc: '+45 Éhség. Újévkor szerencsét hoz', effects: { hunger: 45 }, leaves: 'empty_can', weight: 0.5, stackable: true, loot: { grocery: 2, smallgoods: 1, military: 0.5 } },
-    'instant_noodles': { name: 'Instant Tészta', type: 'food', icon: '🥫', img: 'new/instant_noodles', desc: '+25 Éhség', effects: { hunger: 25 }, weight: 0.1, stackable: true, loot: { grocery: 3, smallgoods: 3, office: 1 } },
-    'bodza_syrup': { name: 'Házi Bodzaszörp', type: 'drink', icon: '🥃', img: 'new/bodza_syrup', desc: '+35 Szomjúság', effects: { thirst: 35 }, weight: 0.6, stackable: true, loot: { household: 2, farm: 2, kitchen: 1 } },
-    'iso_drink': { name: 'Nyúlcipő Izoital', type: 'drink', icon: '🥃', img: 'new/iso_drink', desc: '+40 Szomjúság, -10 Fáradtság', effects: { thirst: 40, fatigue: -10 }, weight: 0.5, stackable: true, loot: { sport: 3, smallgoods: 2, drinks: 2 } },
-    'zona_keseru': { name: 'Zóna-Keserű', type: 'drink', icon: '🥃', img: 'new/zona_keseru', desc: '+10 Szomjúság, +8 Élet. Gyógynövényes gyomorkeserű', effects: { thirst: 10, hp: 8 }, weight: 0.5, stackable: true, loot: { drinks: 2, household: 1, culture: 0.5 } },
-    'forest_mushrooms': { name: 'Erdei Gomba', type: 'food', icon: '🥫', img: 'new/forest_mushrooms', desc: '+12 Éhség. Nyersen is ehető (ezek legalábbis)', effects: { hunger: 12 }, weight: 0.2, stackable: true, loot: { farm: 1.5, cemetery: 1 } },
+    'teli_szalami': { name: 'Téli Szalámi Rúd', type: 'food', icon: '🥫', img: 'new/teli_szalami', desc: '+45 Étel. Sokáig eláll', effects: { hunger: 45 }, weight: 0.4, stackable: true, loot: { grocery: 2, smallgoods: 1.5, household: 1, kitchen: 1 } },
+    'lecso_jar': { name: 'Lecsós Befőttesüveg', type: 'food', icon: '🥫', img: 'new/lecso_jar', desc: '+35 Étel, +10 Víz. Az üveg megmarad', effects: { hunger: 35, thirst: 10 }, leaves: 'empty_jar', weight: 0.7, stackable: true, loot: { household: 2, kitchen: 2, farm: 1.5 } },
+    'pogacsa': { name: 'Tepertős Pogácsa', type: 'food', icon: '🥫', img: 'new/pogacsa', desc: '+20 Étel', effects: { hunger: 20 }, weight: 0.1, stackable: true, lootCount: [2, 5], loot: { grocery: 2, kitchen: 1.5, smallgoods: 1 } },
+    'kolbasz': { name: 'Házi Füstölt Kolbász', type: 'food', icon: '🥫', img: 'new/kolbasz', desc: '+40 Étel', effects: { hunger: 40 }, weight: 0.4, stackable: true, loot: { farm: 3, household: 1, kitchen: 1 } },
+    'paprika_string': { name: 'Szárított Paprikafüzér', type: 'food', icon: '🥫', img: 'new/paprika_string', desc: '+10 Étel, +5 Erő (csíp!)', effects: { hunger: 10, fatigue: -5 }, weight: 0.2, stackable: true, loot: { farm: 2.5, household: 1 } },
+    'pickled_cucumber': { name: 'Kovászos Uborka', type: 'food', icon: '🥫', img: 'new/pickled_cucumber', desc: '+15 Étel, +15 Víz. Az üveg megmarad', effects: { hunger: 15, thirst: 15 }, leaves: 'empty_jar', weight: 0.8, stackable: true, loot: { household: 1.5, kitchen: 1.5, farm: 1 } },
+    'lentil_can': { name: 'Lencsefőzelék Konzerv', type: 'food', icon: '🥫', img: 'new/lentil_can', desc: '+45 Étel. Újévkor szerencsét hoz', effects: { hunger: 45 }, leaves: 'empty_can', weight: 0.5, stackable: true, loot: { grocery: 2, smallgoods: 1, military: 0.5 } },
+    'instant_noodles': { name: 'Instant Tészta', type: 'food', icon: '🥫', img: 'new/instant_noodles', desc: '+25 Étel', effects: { hunger: 25 }, weight: 0.1, stackable: true, loot: { grocery: 3, smallgoods: 3, office: 1 } },
+    'bodza_syrup': { name: 'Házi Bodzaszörp', type: 'drink', icon: '🥃', img: 'new/bodza_syrup', desc: '+35 Víz', effects: { thirst: 35 }, weight: 0.6, stackable: true, loot: { household: 2, farm: 2, kitchen: 1 } },
+    'iso_drink': { name: 'Nyúlcipő Izoital', type: 'drink', icon: '🥃', img: 'new/iso_drink', desc: '+40 Víz, +10 Erő', effects: { thirst: 40, fatigue: -10 }, weight: 0.5, stackable: true, loot: { sport: 3, smallgoods: 2, drinks: 2 } },
+    'zona_keseru': { name: 'Zóna-Keserű', type: 'drink', icon: '🥃', img: 'new/zona_keseru', desc: '+10 Víz, +8 Élet. Gyógynövényes gyomorkeserű', effects: { thirst: 10, hp: 8 }, weight: 0.5, stackable: true, loot: { drinks: 2, household: 1, culture: 0.5 } },
+    'forest_mushrooms': { name: 'Erdei Gomba', type: 'food', icon: '🥫', img: 'new/forest_mushrooms', desc: '+12 Étel. Nyersen is ehető (ezek legalábbis)', effects: { hunger: 12 }, weight: 0.2, stackable: true, loot: { farm: 1.5, cemetery: 1 } },
     'splint': { name: 'Sínrögzítő', type: 'medicine', icon: '🩹', img: 'new/splint', desc: '+30 Élet', effects: { hp: 30 }, weight: 0.3, stackable: true, loot: { medical: 2, hospital: 2, fire: 1.5, sport: 0.5 } },
-    'vitamin_pills': { name: 'Vitamintabletta', type: 'medicine', icon: '💊', img: 'new/vitamin_pills', desc: '+10 Élet, -15 Fáradtság', effects: { hp: 10, fatigue: -15 }, weight: 0.05, stackable: true, loot: { medical: 3, household: 1.5, sport: 1 } },
+    'vitamin_pills': { name: 'Vitamintabletta', type: 'medicine', icon: '💊', img: 'new/vitamin_pills', desc: '+10 Élet, +15 Erő', effects: { hp: 10, fatigue: -15 }, weight: 0.05, stackable: true, loot: { medical: 3, household: 1.5, sport: 1 } },
     'burn_ointment': { name: 'Égési Kenőcs', type: 'medicine', icon: '💊', img: 'new/burn_ointment', desc: '+25 Élet', effects: { hp: 25 }, weight: 0.1, stackable: true, loot: { medical: 2, hospital: 1.5, fire: 2 } },
-    'adrenaline_shot': { name: 'Adrenalin Injekció', type: 'medicine', icon: '💊', img: 'new/adrenaline_shot', desc: '+40 Élet, -30 Fáradtság', effects: { hp: 40, fatigue: -30 }, weight: 0.05, stackable: true, loot: { hospital: 0.6, military: 0.4, medical: 0.3 } },
+    'adrenaline_shot': { name: 'Adrenalin Injekció', type: 'medicine', icon: '💊', img: 'new/adrenaline_shot', desc: '+40 Élet, +30 Erő', effects: { hp: 40, fatigue: -30 }, weight: 0.05, stackable: true, loot: { hospital: 0.6, military: 0.4, medical: 0.3 } },
     // ===== v0.1.35: ESZKÖZÖK, ALAPANYAGOK, ÉRTÉKEK, ÉRDEKESSÉGEK =====
     'whetstone': { name: 'Fenőkő', type: 'material', icon: '🪨', img: 'new/whetstone', desc: 'Pengék élezéséhez és barkácsoláshoz', weight: 0.3, stackable: true, loot: { hardware: 2, farm: 1.5, kitchen: 1 } },
     'blowtorch': { name: 'Forrasztólámpa', type: 'tool', icon: '🔥', img: 'new/blowtorch', desc: 'Műhelyben fém munkákhoz (kopik)', durability: 30, wear: true, weight: 0.8, stackable: false, loot: { hardware: 1, industrial: 1, auto: 0.6 } },
@@ -385,8 +385,8 @@ const itemDatabase = {
     // ===== v0.1.35: SZILVESZTER (csak dec. 31. – jan. 1. között esik) =====
     'firework_rocket': { name: 'Tűzijáték Rakéta', type: 'event', special: 'firework', icon: '💥', img: 'new/firework_rocket', desc: 'Lődd fel! A közelben (3 km) mindenki látja a térképen', weight: 0.3, stackable: true, eventLoot: { household: 1.5, smallgoods: 2, grocery: 1, sport: 1 } },
     'firework_battery': { name: 'Tűzijáték Telep', type: 'event', special: 'firework', big: true, icon: '💥', img: 'new/firework_battery', desc: 'Nagy, színes tűzijáték-sorozat. A közelben (3 km) mindenki látja', weight: 1.2, stackable: true, eventLoot: { smallgoods: 0.6, household: 0.3, warehouse: 0.5 } },
-    'sparkler': { name: 'Csillagszóró', type: 'event', special: 'sparkler', icon: '✨', img: 'new/sparkler', desc: 'Gyújtsd meg: szikrázik, és egy kicsit jobb kedved lesz (-10 Fáradtság)', weight: 0.02, stackable: true, eventLoot: { household: 2, smallgoods: 2, grocery: 1 } },
-    'champagne': { name: 'Zónai Pezsgő', type: 'drink', icon: '🥃', img: 'new/champagne', desc: '+20 Szomjúság, -15 Fáradtság. Koccintásra!', effects: { thirst: 20, fatigue: -15 }, weight: 0.9, stackable: true, eventLoot: { drinks: 3, grocery: 1, household: 0.8 } },
+    'sparkler': { name: 'Csillagszóró', type: 'event', special: 'sparkler', icon: '✨', img: 'new/sparkler', desc: 'Gyújtsd meg: szikrázik, és egy kicsit jobb kedved lesz (+10 Erő)', weight: 0.02, stackable: true, eventLoot: { household: 2, smallgoods: 2, grocery: 1 } },
+    'champagne': { name: 'Zónai Pezsgő', type: 'drink', icon: '🥃', img: 'new/champagne', desc: '+20 Víz, +15 Erő. Koccintásra!', effects: { thirst: 20, fatigue: -15 }, weight: 0.9, stackable: true, eventLoot: { drinks: 3, grocery: 1, household: 0.8 } },
     'lucky_pig': { name: 'Szerencsemalac Persely', type: 'curio', special: 'piggy', icon: '🥫', img: 'new/lucky_pig', desc: 'Újévi szerencsemalac. Törd fel: aprópénz és egy kis szerencse lapul benne', weight: 0.4, stackable: true, eventLoot: { household: 1.2, smallgoods: 1, grocery: 0.5 } },
     'chimney_sweep': { name: 'Kéményseprő Figura', type: 'curio', passive: true, icon: '🍀', img: 'new/chimney_sweep', desc: 'Szerencsehozó: ha nálad van, kicsivel több eséllyel találsz valamit', weight: 0.05, stackable: false, eventLoot: { household: 0.5, culture: 0.6, smallgoods: 0.3 } },
     'party_hat': { name: 'Szilveszteri Csákó', type: 'helmet', tier: 1, icon: '🎉', img: 'new/party_hat', desc: 'Szilveszteri emlék (+1 Véd.)', def: 1, hpBonus: 1, weight: 0.05, stackable: false, eventLoot: { household: 0.8, smallgoods: 0.8 } },
@@ -395,7 +395,7 @@ const itemDatabase = {
     'votive_candle': { name: 'Mécses', type: 'material', icon: '🕯', img: 'new/votive_candle', desc: 'Pici fény egy üvegben. Barkácsoláshoz (viasz, kanóc)', weight: 0.1, stackable: true, lootCount: [1, 3], loot: { church: 3, cemetery: 3 } },
     'church_cross': { name: 'Aranyozott Feszület', type: 'valuable', icon: '💎', img: 'new/church_cross', desc: 'Régi, aranyozott kereszt. Értékes a kereskedőknél', weight: 0.4, stackable: true, loot: { church: 1.5, museum: 0.3 } },
     'collection_box': { name: 'Templomi Persely', type: 'curio', special: 'coinbox', icon: '🪙', img: 'new/collection_box', desc: 'Lezárt fa persely. Feltörve aprópénz van benne', weight: 0.8, stackable: true, loot: { church: 1.2 } },
-    'communion_wine': { name: 'Miseboros Palack', type: 'drink', icon: '🥃', img: 'new/communion_wine', desc: '+20 Szomjúság, -5 Fáradtság', effects: { thirst: 20, fatigue: -5 }, weight: 0.8, stackable: true, loot: { church: 2, kitchen: 0.2 } },
+    'communion_wine': { name: 'Miseboros Palack', type: 'drink', icon: '🥃', img: 'new/communion_wine', desc: '+20 Víz, +5 Erő', effects: { thirst: 20, fatigue: -5 }, weight: 0.8, stackable: true, loot: { church: 2, kitchen: 0.2 } },
     'bayonet': { name: 'Régi Szurony', type: 'weapon', slot: 'melee', tier: 2, icon: '🗡', img: 'new/bayonet', desc: 'Tier 2 - Közelharci fegyver (+16 Sebzés). Múzeumi darab, de még éles', dmg: 16, weight: 0.4, stackable: false, loot: { museum: 2, military: 0.4 } },
     'knight_helmet': { name: 'Lovagi Sisak', type: 'helmet', tier: 3, icon: '🪖', img: 'new/knight_helmet', desc: 'Tier 3 (+9 Véd.). Nehéz, de régen is bevált', def: 9, hpBonus: 6, weight: 3.2, stackable: false, loot: { museum: 0.8 } },
     'ancient_coin': { name: 'Római Érme', type: 'valuable', icon: '🪙', img: 'new/ancient_coin', desc: 'Kopott ezüst érme egy császár arcával', weight: 0.01, stackable: true, loot: { museum: 2.5, cemetery: 0.4, farm: 0.1 } },
@@ -409,20 +409,20 @@ const itemDatabase = {
     'cooler_bag': { name: 'Hűtőtáska', type: 'backpack', tier: 1, icon: '🎒', img: 'new/cooler_bag', desc: 'Tier 1 (+8 hely, +4 kg). Vállon hordható', bonusSlots: 8, maxWeightBonus: 4, weight: 0.7, stackable: false, loot: { beach: 1.5, sport: 0.3, household: 0.3 } },
     'lifeguard_tube': { name: 'Mentőbója', type: 'curio', icon: '🏊', img: 'new/lifeguard_tube', desc: 'Piros-fehér mentőbója kötéllel. Szétszedve kötél', weight: 1, stackable: false, loot: { beach: 1.2 } },
     // ===== v0.1.41: FARM ÉS KONYHA (nyers hús, a vadászat alapjai) =====
-    'raw_pork': { name: 'Nyers Disznóhús', type: 'food', icon: '🥩', img: 'new/raw_pork', desc: '+8 Éhség, -4 Élet nyersen. Süsd meg! (Barkács)', effects: { hunger: 8, hp: -4 }, weight: 0.6, stackable: true, loot: { farm: 2, kitchen: 1 } },
-    'raw_chicken': { name: 'Nyers Csirke', type: 'food', icon: '🍖', img: 'new/raw_chicken', desc: '+6 Éhség, -5 Élet nyersen. Süsd meg, vagy főzz belőle paprikást, pörköltet, levest (Barkács → Konyha)', effects: { hunger: 6, hp: -5 }, weight: 0.5, stackable: true, loot: { farm: 2.5, kitchen: 1 } },
-    'raw_mutant_meat': { name: 'Nyers Mutánshús', type: 'food', icon: '🥩', img: 'new/raw_mutant_meat', desc: '+5 Éhség, -8 Élet nyersen. Megsütve már jobb', effects: { hunger: 5, hp: -8 }, weight: 0.7, stackable: true, loot: { farm: 1.5 } },
-    'eggs': { name: 'Tojás', type: 'food', icon: '🥫', img: 'new/eggs', desc: '+5 Éhség nyersen. Sütve sokkal jobb', effects: { hunger: 5 }, weight: 0.1, stackable: true, lootCount: [2, 6], loot: { farm: 3, kitchen: 0.8 } },
-    'fresh_milk': { name: 'Kanna Tej', type: 'drink', icon: '🫙', img: 'new/fresh_milk', desc: '+20 Szomjúság, +8 Éhség', effects: { thirst: 20, hunger: 8 }, weight: 1, stackable: true, loot: { farm: 2 } },
+    'raw_pork': { name: 'Nyers Disznóhús', type: 'food', icon: '🥩', img: 'new/raw_pork', desc: '+8 Étel, -4 Élet nyersen. Süsd meg! (Barkács)', effects: { hunger: 8, hp: -4 }, weight: 0.6, stackable: true, loot: { farm: 2, kitchen: 1 } },
+    'raw_chicken': { name: 'Nyers Csirke', type: 'food', icon: '🍖', img: 'new/raw_chicken', desc: '+6 Étel, -5 Élet nyersen. Süsd meg, vagy főzz belőle paprikást, pörköltet, levest (Barkács → Konyha)', effects: { hunger: 6, hp: -5 }, weight: 0.5, stackable: true, loot: { farm: 2.5, kitchen: 1 } },
+    'raw_mutant_meat': { name: 'Nyers Mutánshús', type: 'food', icon: '🥩', img: 'new/raw_mutant_meat', desc: '+5 Étel, -8 Élet nyersen. Megsütve már jobb', effects: { hunger: 5, hp: -8 }, weight: 0.7, stackable: true, loot: { farm: 1.5 } },
+    'eggs': { name: 'Tojás', type: 'food', icon: '🥫', img: 'new/eggs', desc: '+5 Étel nyersen. Sütve sokkal jobb', effects: { hunger: 5 }, weight: 0.1, stackable: true, lootCount: [2, 6], loot: { farm: 3, kitchen: 0.8 } },
+    'fresh_milk': { name: 'Kanna Tej', type: 'drink', icon: '🫙', img: 'new/fresh_milk', desc: '+20 Víz, +8 Étel', effects: { thirst: 20, hunger: 8 }, weight: 1, stackable: true, loot: { farm: 2 } },
     'lard': { name: 'Bödön Zsír', type: 'material', icon: '🫙', img: 'new/lard', desc: 'Sütéshez és tartósításhoz', weight: 0.5, stackable: true, loot: { farm: 1.5, kitchen: 1, household: 0.3 } },
     'salt': { name: 'Konyhasó', type: 'material', icon: '🫙', img: 'new/salt', desc: 'Hús tartósításához', weight: 0.5, stackable: true, loot: { kitchen: 2, grocery: 1.5, household: 0.6, farm: 0.5 } },
-    'roast_pork': { name: 'Sült Hús', type: 'food', icon: '🍖', img: 'new/roast_pork', desc: '+40 Éhség', effects: { hunger: 40 }, weight: 0.5, stackable: true },
-    'fried_eggs': { name: 'Rántotta', type: 'food', icon: '🍲', img: 'new/fried_eggs', desc: '+28 Éhség', effects: { hunger: 28 }, weight: 0.3, stackable: true },
-    'cured_meat': { name: 'Sózott Szárított Hús', type: 'food', icon: '🥓', img: 'new/cured_meat', desc: '+35 Éhség. Sokáig eláll', effects: { hunger: 35 }, weight: 0.3, stackable: true },
+    'roast_pork': { name: 'Sült Hús', type: 'food', icon: '🍖', img: 'new/roast_pork', desc: '+40 Étel', effects: { hunger: 40 }, weight: 0.5, stackable: true },
+    'fried_eggs': { name: 'Rántotta', type: 'food', icon: '🍲', img: 'new/fried_eggs', desc: '+28 Étel', effects: { hunger: 28 }, weight: 0.3, stackable: true },
+    'cured_meat': { name: 'Sózott Szárított Hús', type: 'food', icon: '🥓', img: 'new/cured_meat', desc: '+35 Étel. Sokáig eláll', effects: { hunger: 35 }, weight: 0.3, stackable: true },
     // ===== v0.1.41: GYÓGYSZERTÁR ÉS KÓRHÁZ =====
-    'strong_painkiller': { name: 'Erős Fájdalomcsillapító', type: 'medicine', icon: '💊', img: 'new/strong_painkiller', desc: '+30 Élet, -10 Fáradtság', effects: { hp: 30, fatigue: -10 }, weight: 0.05, stackable: true, loot: { medical: 1.5, hospital: 1.5 } },
+    'strong_painkiller': { name: 'Erős Fájdalomcsillapító', type: 'medicine', icon: '💊', img: 'new/strong_painkiller', desc: '+30 Élet, +10 Erő', effects: { hp: 30, fatigue: -10 }, weight: 0.05, stackable: true, loot: { medical: 1.5, hospital: 1.5 } },
     'blood_bag': { name: 'Vérkonzerv', type: 'medicine', icon: '🩸', img: 'new/blood_bag', desc: '+60 Élet', effects: { hp: 60 }, weight: 0.5, stackable: true, loot: { hospital: 0.8 } },
-    'saline_bag': { name: 'Infúziós Zacskó', type: 'medicine', icon: '💧', img: 'new/saline_bag', desc: '+25 Élet, +30 Szomjúság', effects: { hp: 25, thirst: 30 }, weight: 0.6, stackable: true, loot: { hospital: 1.5, medical: 0.5 } },
+    'saline_bag': { name: 'Infúziós Zacskó', type: 'medicine', icon: '💧', img: 'new/saline_bag', desc: '+25 Élet, +30 Víz', effects: { hp: 25, thirst: 30 }, weight: 0.6, stackable: true, loot: { hospital: 1.5, medical: 0.5 } },
     'charcoal_tablets': { name: 'Orvosi Szén', type: 'medicine', icon: '💊', img: 'new/charcoal_tablets', desc: '+12 Élet. Ha rossz volt a nyers hús', effects: { hp: 12 }, weight: 0.05, stackable: true, loot: { medical: 2, household: 0.3 } },
     'thermometer': { name: 'Higanyos Lázmérő', type: 'material', icon: '🧪', img: 'new/thermometer', desc: 'Szétszedve üveg és egy csepp higany', weight: 0.21, stackable: true, loot: { medical: 1.5, hospital: 1, household: 0.3 } },
     'stethoscope': { name: 'Sztetoszkóp', type: 'valuable', icon: '💎', img: 'new/stethoscope', desc: 'Orvosi eszköz, a kereskedők szívesen veszik', weight: 0.3, stackable: true, loot: { hospital: 1 } },
@@ -433,7 +433,7 @@ const itemDatabase = {
     'deer_carcass': { name: 'Őztetem', type: 'carcass', icon: '🥩', img: 'new/deer_carcass', desc: 'Koppints rá → Megnyúzom (kés kell): hús, bunda, csont, néha trófea', weight: 16, stackable: false },
     'boar_carcass': { name: 'Vaddisznótetem', type: 'carcass', icon: '🥩', img: 'new/boar_carcass', desc: 'Koppints rá → Megnyúzom (kés kell): hús, bunda, csont, néha trófea', weight: 22, stackable: false },
     'hound_carcass': { name: 'Mutáns Kopó Teteme', type: 'carcass', icon: '🥩', img: 'new/hound_carcass', desc: 'Koppints rá → Megnyúzom (kés kell): hús, bunda, csont, néha trófea', weight: 9, stackable: false },
-    'raw_game_meat': { name: 'Nyers Vadhús', type: 'food', icon: '🥩', img: 'new/raw_game_meat', desc: '+7 Éhség, -4 Élet nyersen. Süsd meg! Csalinak is jó', effects: { hunger: 7, hp: -4 }, weight: 0.5, stackable: true },
+    'raw_game_meat': { name: 'Nyers Vadhús', type: 'food', icon: '🥩', img: 'new/raw_game_meat', desc: '+7 Étel, -4 Élet nyersen. Süsd meg! Csalinak is jó', effects: { hunger: 7, hp: -4 }, weight: 0.5, stackable: true },
     'bones': { name: 'Csont', type: 'material', icon: '🦷', img: 'new/bones', desc: 'Nyílhegy, horog, ragasztó főzhető belőle', weight: 0.3, stackable: true, loot: { cemetery: 0.6, farm: 0.4 } },
     'feather': { name: 'Toll', type: 'material', icon: '🪶', img: 'new/feather', desc: 'Nyílvesszőhöz kell', weight: 0.01, stackable: true, lootCount: [1, 4], loot: { farm: 1.5 } },
     'hunting_knife': { name: 'Vadászkés', type: 'weapon', slot: 'melee', tier: 2, icon: '🔪', img: 'new/hunting_knife', desc: 'Tier 2 - Közelharci fegyver (+18 Sebzés). Nyúzásnál +1 hús', dmg: 18, weight: 0.3, stackable: false, loot: { sport: 0.8, farm: 0.6, household: 0.3, military: 0.4 } },
@@ -442,8 +442,8 @@ const itemDatabase = {
     'goat_carcass': { name: 'Kecsketetem', type: 'carcass', icon: '🥩', img: 'new/goat_carcass', desc: 'Koppints rá → Megnyúzom (kés kell): hús, bőr, csont', weight: 12, stackable: false },
     'pig_carcass': { name: 'Disznótetem', type: 'carcass', icon: '🥩', img: 'new/pig_carcass', desc: 'Nehéz! Koppints rá → Megnyúzom: rengeteg hús, zsír, bőr', weight: 25, stackable: false },
     'cow_carcass': { name: 'Tehéntetem', type: 'carcass', icon: '🥩', img: 'new/cow_carcass', desc: 'Nagyon nehéz! Koppints rá → Megnyúzom: rengeteg marhahús, bőr, csont', weight: 35, stackable: false },
-    'raw_beef': { name: 'Nyers Marhahús', type: 'food', icon: '🥩', img: 'new/raw_beef', desc: '+7 Éhség, -4 Élet nyersen. Süsd meg! (Barkács → Vadászat)', effects: { hunger: 7, hp: -4 }, weight: 0.6, stackable: true, loot: { kitchen: 0.6, grocery: 0.4 } },
-    'roast_beef': { name: 'Marhapörkölt', type: 'food', icon: '🍲', img: 'new/roast_beef', desc: '+50 Éhség, +5 Élet. Igazi magyar ebéd', effects: { hunger: 50, hp: 5 }, weight: 0.6, stackable: true },
+    'raw_beef': { name: 'Nyers Marhahús', type: 'food', icon: '🥩', img: 'new/raw_beef', desc: '+7 Étel, -4 Élet nyersen. Süsd meg! (Barkács → Vadászat)', effects: { hunger: 7, hp: -4 }, weight: 0.6, stackable: true, loot: { kitchen: 0.6, grocery: 0.4 } },
+    'roast_beef': { name: 'Marhapörkölt', type: 'food', icon: '🍲', img: 'new/roast_beef', desc: '+50 Étel, +5 Élet. Igazi magyar ebéd', effects: { hunger: 50, hp: 5 }, weight: 0.6, stackable: true },
     'fishing_line': { name: 'Damil', type: 'material', icon: '🧵', img: 'new/fishing_line', desc: 'Horgászzsinór egy kis orsón', weight: 0.05, stackable: true, loot: { sport: 1.5, household: 0.5, hardware: 0.6, farm: 0.3 } },
     'fish_hook': { name: 'Horog', type: 'material', icon: '🪝', img: 'new/fish_hook', desc: 'Horgászbothoz', weight: 0.01, stackable: true, lootCount: [1, 3], loot: { sport: 1.5, household: 0.4, hardware: 0.5 } },
     'rabbit_fur': { name: 'Nyúlprém', type: 'material', icon: '🧶', img: 'new/rabbit_fur', desc: 'Puha prém. Kicserezve bőr lesz, a kereskedők is megveszik', weight: 0.2, stackable: true },
@@ -471,7 +471,7 @@ const itemDatabase = {
     'fish_carp': { name: 'Ponty', type: 'food', icon: '🐟', img: 'new/fish_carp', desc: '0,8–14 kg. Minél nagyobb, annál több adag sült hal lesz belőle', effects: { hunger: 10, hp: -2 }, weight: 2, kg: true, stackable: false },
     'fish_pike': { name: 'Csuka', type: 'food', icon: '🐟', img: 'new/fish_pike', desc: 'Ragadozó, 0,8–12 kg. Erősen küzd. Sütve sok adag', effects: { hunger: 12, hp: -2 }, weight: 2, kg: true, stackable: false },
     'fish_catfish': { name: 'Harcsa', type: 'food', icon: '🐟', img: 'new/fish_catfish', desc: 'Ritka óriás, 3–35 kg! Nehéz kifárasztani és cipelni is', effects: { hunger: 15, hp: -2 }, weight: 8, kg: true, stackable: false },
-    'grilled_fish': { name: 'Sült Hal', type: 'food', icon: '🐟', img: 'new/grilled_fish', desc: '+30 Éhség, +5 Élet', effects: { hunger: 30, hp: 5 }, weight: 0.3, stackable: true },
+    'grilled_fish': { name: 'Sült Hal', type: 'food', icon: '🐟', img: 'new/grilled_fish', desc: '+30 Étel, +5 Élet', effects: { hunger: 30, hp: 5 }, weight: 0.3, stackable: true },
     'old_boot': { name: 'Ócska Csizma', type: 'material', icon: '👞', img: 'new/old_boot', desc: 'Kifogtad... Szétszedve bőr', weight: 0.8, stackable: true },
     // ===== v0.1.35: ÚJ FEGYVEREK (fantázia márkák) =====
     'hussar_saber': { name: 'Rozsdás Huszárszablya', type: 'weapon', slot: 'melee', tier: 2, icon: '🔪', img: 'new/hussar_saber', desc: 'Tier 2 - Közelharci fegyver (+16 Sebzés)', dmg: 16, weight: 1.4, stackable: false, loot: { culture: 1, farm: 1 } },
@@ -751,8 +751,8 @@ Object.assign(itemDatabase, {
     // grillezés, füstölés
     add('grill_grate', { name: 'Grillrács', type: 'tool', durability: 40, icon: '🍽', img: 'new/grill_grate', desc: 'Tűz fölé: a hús grillezve laktatóbb (Barkács → Vadászat)', weight: 0.8, stackable: false, loot: { kitchen: 1, household: 0.8, farm: 0.4 } });
     add('smoker_box', { name: 'Füstölőláda', type: 'tool', durability: 30, icon: '🔥', img: 'new/smoker_box', desc: 'A füstölt hús nem romlik meg (Barkács → Vadászat)', weight: 3, stackable: false, loot: { farm: 0.5, household: 0.2 } });
-    add('grilled_steak', { name: 'Grillezett Hús', type: 'food', icon: '🥩', img: 'new/grilled_steak', desc: '+45 Éhség. Rácson sütve, szaftos', effects: { hunger: 45 }, weight: 0.4, stackable: true, shelfH: 48 });
-    add('smoked_meat', { name: 'Füstölt Hús', type: 'food', icon: '🥓', img: 'new/smoked_meat', desc: '+35 Éhség. Füstölve: nem romlik meg', effects: { hunger: 35 }, weight: 0.3, stackable: true });
+    add('grilled_steak', { name: 'Grillezett Hús', type: 'food', icon: '🥩', img: 'new/grilled_steak', desc: '+45 Étel. Rácson sütve, szaftos', effects: { hunger: 45 }, weight: 0.4, stackable: true, shelfH: 48 });
+    add('smoked_meat', { name: 'Füstölt Hús', type: 'food', icon: '🥓', img: 'new/smoked_meat', desc: '+35 Étel. Füstölve: nem romlik meg', effects: { hunger: 35 }, weight: 0.3, stackable: true });
     // csapdák: kihelyezed a térképen, pár óra múlva megnézed, van-e benne valami
     add('rabbit_snare', { name: 'Nyúlcsapda', type: 'tool', trap: 'snare', icon: '🪤', img: 'new/rabbit_snare', desc: 'Helyezd ki bárhol (a tárgy lapján: Kihelyezem). 2 óra múlva nézd meg: nyúl vagy fácán lehet benne. 5-ször használható.', weight: 0.2, stackable: true, loot: { farm: 1, sport: 0.4, household: 0.3 } });
     add('fish_trap', { name: 'Varsa', type: 'tool', trap: 'fish', icon: '🐟', img: 'new/fish_trap', desc: 'Víz mellé helyezd ki. 3 óra múlva nézd meg: hal lehet benne. 5-ször használható.', weight: 1, stackable: true, loot: { farm: 0.6, sport: 0.4 } });
@@ -909,11 +909,11 @@ Object.keys(itemDatabase).forEach(key => {
     ING('rice', 'Rizs', 'Töltött káposztába', { grocery: 2, kitchen: 1 }, { weight: 0.5 });
     ING('soup_pasta', 'Levestészta', 'Lebbencslevesbe', { grocery: 2, kitchen: 1.5 }, { weight: 0.3 });
     const RAW = (key, name, desc, effects, loot, shelfH) => add(key, { name, type: 'food', icon: '🥬', img: 'new/' + key, desc, effects, weight: 0.3, stackable: true, loot, shelfH });
-    RAW('onion', 'Vöröshagyma', '+3 Éhség nyersen. Szinte minden ételbe kell', { hunger: 3 }, { grocery: 3, farm: 4, kitchen: 1.5, household: 0.5 }, 504);
-    RAW('bell_pepper', 'Friss Paprika', '+6 Éhség, +3 Szomjúság. Lecsóba!', { hunger: 6, thirst: 3 }, { grocery: 2, farm: 3 }, 168);
-    RAW('cabbage', 'Fejes Káposzta', '+8 Éhség. Töltött káposztához', { hunger: 8 }, { farm: 3, grocery: 1.5 }, 336);
-    RAW('apple', 'Alma', '+8 Éhség, +4 Szomjúság. Rétesbe is', { hunger: 8, thirst: 4 }, { farm: 3, grocery: 2, household: 0.5 }, 336);
-    RAW('plums', 'Szilva', '+6 Éhség, +4 Szomjúság. Lekvárnak is jó', { hunger: 6, thirst: 4 }, { farm: 3, household: 0.3 }, 168);
+    RAW('onion', 'Vöröshagyma', '+3 Étel nyersen. Szinte minden ételbe kell', { hunger: 3 }, { grocery: 3, farm: 4, kitchen: 1.5, household: 0.5 }, 504);
+    RAW('bell_pepper', 'Friss Paprika', '+6 Étel, +3 Víz. Lecsóba!', { hunger: 6, thirst: 3 }, { grocery: 2, farm: 3 }, 168);
+    RAW('cabbage', 'Fejes Káposzta', '+8 Étel. Töltött káposztához', { hunger: 8 }, { farm: 3, grocery: 1.5 }, 336);
+    RAW('apple', 'Alma', '+8 Étel, +4 Víz. Rétesbe is', { hunger: 8, thirst: 4 }, { farm: 3, grocery: 2, household: 0.5 }, 336);
+    RAW('plums', 'Szilva', '+6 Étel, +4 Víz. Lekvárnak is jó', { hunger: 6, thirst: 4 }, { farm: 3, household: 0.3 }, 168);
     // eszközök
     const TOOL = (key, name, desc, loot, extra) => add(key, Object.assign({ name, type: 'tool', icon: '🍳', img: 'new/' + key, desc, weight: 0.5, stackable: false, loot }, extra || {}));
     TOOL('tripod', 'Bográcsállvány', 'Erre akasztod a bográcsot a tűz fölé. Bográcsos ételekhez kell', { farm: 0.6, hardware: 0.4, household: 0.2 }, { weight: 2.5 });
@@ -947,33 +947,33 @@ Object.keys(itemDatabase).forEach(key => {
     };
     // v0.1.99: az ételhatás kétszer olyan sokáig tart (legfeljebb 3 óra), hogy megérje a főzés
     const DISH = (key, name, desc, effects, buff, shelfH, img) => (buff = buff ? { ...buff, min: Math.min(180, buff.min * 2) } : buff, add(key, { name, type: 'food', icon: '🍲', img: 'new/' + (img || key), desc: desc + fx(buff || {}), effects, buff: buff || undefined, weight: 0.4, stackable: true, shelfH }));
-    DISH('lebbencs_soup', 'Lebbencsleves', '+40 Éhség, +25 Szomjúság.', { hunger: 40, thirst: 25 }, { min: 60, needs: 0.1 }, 48);
-    DISH('bogracs_gulyas', 'Bográcsgulyás', '+55 Éhség, +15 Szomjúság.', { hunger: 55, thirst: 15 }, { min: 60, maxHp: 0.1 }, 48);
-    DISH('mutans_gulyas', 'Mutánsgulyás', '+45 Éhség, +15 Szomjúság. Zóna-recept: ha nincs marha, ez is megteszi.', { hunger: 45, thirst: 15 }, { min: 45, maxHp: 0.06, needs: 0.05 }, 48, 'bogracs_gulyas');
-    DISH('halaszle', 'Halászlé', '+45 Éhség, +20 Szomjúság.', { hunger: 45, thirst: 20 }, { min: 60, regen: 0.1 }, 48);
-    DISH('bab_gulyas', 'Babgulyás', '+50 Éhség, +10 Szomjúság.', { hunger: 50, thirst: 10 }, { min: 45, fatigue: 0.07 }, 48);
-    DISH('lencsefozelek', 'Lencsefőzelék', '+40 Éhség, +10 Szomjúság. Laktató, sokáig eláll.', { hunger: 40, thirst: 10 }, { min: 45, regen: 0.06 }, 72); // v0.1.97: a lencsének is legyen haszna
-    DISH('kordon_babgulyas', 'Kordon-babgulyás', '+45 Éhség. Zóna-recept konzervből, ahogy a kordonon főzték.', { hunger: 45, thirst: 5 }, { min: 40, fatigue: 0.05 }, 72, 'bab_gulyas');
-    DISH('lecso', 'Lecsó', '+35 Éhség, +10 Szomjúság.', { hunger: 35, thirst: 10 }, { min: 30, fatigue: 0.08 }, 48);
-    DISH('paprikas_krumpli', 'Paprikás Krumpli', '+50 Éhség.', { hunger: 50 }, { min: 60, needs: 0.05 }, 48);
-    DISH('rakott_krumpli', 'Rakott Krumpli', '+55 Éhség.', { hunger: 55 }, { min: 60, maxHp: 0.07 }, 48);
-    DISH('toltott_kaposzta', 'Töltött Káposzta', '+60 Éhség.', { hunger: 60 }, { min: 90, maxHp: 0.08 }, 72);
-    DISH('vadporkolt', 'Vadpörkölt', '+55 Éhség.', { hunger: 55 }, { min: 60, dmg: 0.05 }, 48);
-    DISH('gombapaprikas', 'Gombapaprikás', '+35 Éhség.', { hunger: 35 }, { min: 30, night: 20 }, 48);
-    DISH('langos', 'Lángos', '+40 Éhség. Fokhagymával, tejföllel.', { hunger: 40 }, { min: 30, regen: 0.05 }, 24);
-    DISH('palacsinta', 'Palacsinta', '+15 Éhség, -5 Fáradtság.', { hunger: 15, fatigue: -5 }, null, 72);
-    DISH('almas_retes', 'Almás Rétes', '+25 Éhség, -15 Fáradtság. Gyors energia.', { hunger: 25, fatigue: -15 }, null, 96);
-    DISH('fustolt_kolbasz', 'Füstölt Kolbász', '+40 Éhség. Füstölve: nem romlik meg.', { hunger: 40 }, null, undefined);
-    DISH('szilvalekvar', 'Szilvalekvár', '+20 Éhség, +5 Szomjúság, -10 Fáradtság. Nem romlik meg, az üveg megmarad.', { hunger: 20, thirst: 5, fatigue: -10 }, null, undefined);
+    DISH('lebbencs_soup', 'Lebbencsleves', '+40 Étel, +25 Víz.', { hunger: 40, thirst: 25 }, { min: 60, needs: 0.1 }, 48);
+    DISH('bogracs_gulyas', 'Bográcsgulyás', '+55 Étel, +15 Víz.', { hunger: 55, thirst: 15 }, { min: 60, maxHp: 0.1 }, 48);
+    DISH('mutans_gulyas', 'Mutánsgulyás', '+45 Étel, +15 Víz. Zóna-recept: ha nincs marha, ez is megteszi.', { hunger: 45, thirst: 15 }, { min: 45, maxHp: 0.06, needs: 0.05 }, 48, 'bogracs_gulyas');
+    DISH('halaszle', 'Halászlé', '+45 Étel, +20 Víz.', { hunger: 45, thirst: 20 }, { min: 60, regen: 0.1 }, 48);
+    DISH('bab_gulyas', 'Babgulyás', '+50 Étel, +10 Víz.', { hunger: 50, thirst: 10 }, { min: 45, fatigue: 0.07 }, 48);
+    DISH('lencsefozelek', 'Lencsefőzelék', '+40 Étel, +10 Víz. Laktató, sokáig eláll.', { hunger: 40, thirst: 10 }, { min: 45, regen: 0.06 }, 72); // v0.1.97: a lencsének is legyen haszna
+    DISH('kordon_babgulyas', 'Kordon-babgulyás', '+45 Étel. Zóna-recept konzervből, ahogy a kordonon főzték.', { hunger: 45, thirst: 5 }, { min: 40, fatigue: 0.05 }, 72, 'bab_gulyas');
+    DISH('lecso', 'Lecsó', '+35 Étel, +10 Víz.', { hunger: 35, thirst: 10 }, { min: 30, fatigue: 0.08 }, 48);
+    DISH('paprikas_krumpli', 'Paprikás Krumpli', '+50 Étel.', { hunger: 50 }, { min: 60, needs: 0.05 }, 48);
+    DISH('rakott_krumpli', 'Rakott Krumpli', '+55 Étel.', { hunger: 55 }, { min: 60, maxHp: 0.07 }, 48);
+    DISH('toltott_kaposzta', 'Töltött Káposzta', '+60 Étel.', { hunger: 60 }, { min: 90, maxHp: 0.08 }, 72);
+    DISH('vadporkolt', 'Vadpörkölt', '+55 Étel.', { hunger: 55 }, { min: 60, dmg: 0.05 }, 48);
+    DISH('gombapaprikas', 'Gombapaprikás', '+35 Étel.', { hunger: 35 }, { min: 30, night: 20 }, 48);
+    DISH('langos', 'Lángos', '+40 Étel. Fokhagymával, tejföllel.', { hunger: 40 }, { min: 30, regen: 0.05 }, 24);
+    DISH('palacsinta', 'Palacsinta', '+15 Étel, +5 Erő.', { hunger: 15, fatigue: -5 }, null, 72);
+    DISH('almas_retes', 'Almás Rétes', '+25 Étel, +15 Erő. Gyors energia.', { hunger: 25, fatigue: -15 }, null, 96);
+    DISH('fustolt_kolbasz', 'Füstölt Kolbász', '+40 Étel. Füstölve: nem romlik meg.', { hunger: 40 }, null, undefined);
+    DISH('szilvalekvar', 'Szilvalekvár', '+20 Étel, +5 Víz, +10 Erő. Nem romlik meg, az üveg megmarad.', { hunger: 20, thirst: 5, fatigue: -10 }, null, undefined);
     itemDatabase.szilvalekvar.leaves = 'empty_jar';
     // v0.1.120: csirkés ételek
-    DISH('paprikas_csirke', 'Paprikás Csirke', '+55 Éhség, +5 Szomjúság.', { hunger: 55, thirst: 5 }, { min: 60, maxHp: 0.08 }, 48);
-    DISH('csirkeporkolt', 'Csirkepörkölt', '+50 Éhség.', { hunger: 50 }, { min: 45, dmg: 0.04 }, 48);
-    DISH('tyukhusleves', 'Tyúkhúsleves', '+35 Éhség, +30 Szomjúság.', { hunger: 35, thirst: 30 }, { min: 60, regen: 0.12 }, 48);
-    DISH('rantott_csirke', 'Rántott Csirke', '+50 Éhség.', { hunger: 50 }, { min: 30, regen: 0.05 }, 24);
-    add('sult_csirke', { name: 'Sült Csirke', type: 'food', icon: '🍗', img: 'new/sult_csirke', desc: '+35 Éhség. Tűzön sütött csirke', effects: { hunger: 35 }, weight: 0.4, stackable: true, shelfH: 48 });
-    add('grilled_chicken', { name: 'Rácson Sült Csirke', type: 'food', icon: '🍗', img: 'new/grilled_chicken', desc: '+40 Éhség. Rácson sütve, ropogós bőrrel', effects: { hunger: 40 }, weight: 0.4, stackable: true, shelfH: 48 });
-    add('smoked_chicken', { name: 'Füstölt Csirke', type: 'food', icon: '🍗', img: 'new/smoked_chicken', desc: '+30 Éhség. Füstölve: nem romlik meg', effects: { hunger: 30 }, weight: 0.3, stackable: true });
+    DISH('paprikas_csirke', 'Paprikás Csirke', '+55 Étel, +5 Víz.', { hunger: 55, thirst: 5 }, { min: 60, maxHp: 0.08 }, 48);
+    DISH('csirkeporkolt', 'Csirkepörkölt', '+50 Étel.', { hunger: 50 }, { min: 45, dmg: 0.04 }, 48);
+    DISH('tyukhusleves', 'Tyúkhúsleves', '+35 Étel, +30 Víz.', { hunger: 35, thirst: 30 }, { min: 60, regen: 0.12 }, 48);
+    DISH('rantott_csirke', 'Rántott Csirke', '+50 Étel.', { hunger: 50 }, { min: 30, regen: 0.05 }, 24);
+    add('sult_csirke', { name: 'Sült Csirke', type: 'food', icon: '🍗', img: 'new/sult_csirke', desc: '+35 Étel. Tűzön sütött csirke', effects: { hunger: 35 }, weight: 0.4, stackable: true, shelfH: 48 });
+    add('grilled_chicken', { name: 'Rácson Sült Csirke', type: 'food', icon: '🍗', img: 'new/grilled_chicken', desc: '+40 Étel. Rácson sütve, ropogós bőrrel', effects: { hunger: 40 }, weight: 0.4, stackable: true, shelfH: 48 });
+    add('smoked_chicken', { name: 'Füstölt Csirke', type: 'food', icon: '🍗', img: 'new/smoked_chicken', desc: '+30 Étel. Füstölve: nem romlik meg', effects: { hunger: 30 }, weight: 0.3, stackable: true });
     // a bolti / tanyai helyeken a kész étel is ritkán előfordul
     [['lebbencs_soup', { kitchen: 0.3 }], ['fustolt_kolbasz', { farm: 0.6, kitchen: 0.3 }], ['szilvalekvar', { farm: 0.5, household: 0.3 }], ['palacsinta', { kitchen: 0.3 }]]
         .forEach(([k, l]) => { itemDatabase[k].loot = l; });
@@ -1006,10 +1006,10 @@ Object.keys(itemDatabase).forEach(key => {
         if (herb && herb.after) desc += ` Utána ${herb.after.min} percig: ${fxText(herb.after)}.`;
         add(key, Object.assign({ name, type: 'drink', icon: '🍵', img: 'new/' + key, desc, effects, herb: herb || undefined, herbal: true, weight: 0.3, stackable: true }, extra || {}));
     };
-    DRUG('chamomile_tea', 'Kamillatea', '+15 Élet, +20 Szomjúság, -5 Fáradtság. Nyugtat.', { hp: 15, thirst: 20, fatigue: -5 }, null, { shelfH: 24 });
-    DRUG('nettle_brew', 'Csalánfőzet', '+10 Szomjúság. Erősítő főzet.', { thirst: 10 }, { min: 30, regen: 0.25 }, { shelfH: 72 });
-    DRUG('silent_tea', 'Csendfű-tea', '-25 Fáradtság, +10 Szomjúság. Gyorsan pihentet.', { fatigue: -25, thirst: 10 }, { min: 1, after: { min: 30, night: -15 } }, { shelfH: 24 });
-    DRUG('silent_incense', 'Csendfű-füstölő', '-5 Fáradtság. Meggyújtva a füstje elriasztja a mutánsokat.', { fatigue: -5 }, { min: 15, calm: 0.5, after: { min: 30, rest: -0.3 } }, { type: 'medicine', icon: '🕯️', weight: 0.1 });
+    DRUG('chamomile_tea', 'Kamillatea', '+15 Élet, +20 Víz, +5 Erő. Nyugtat.', { hp: 15, thirst: 20, fatigue: -5 }, null, { shelfH: 24 });
+    DRUG('nettle_brew', 'Csalánfőzet', '+10 Víz. Erősítő főzet.', { thirst: 10 }, { min: 30, regen: 0.25 }, { shelfH: 72 });
+    DRUG('silent_tea', 'Csendfű-tea', '+25 Erő, +10 Víz. Gyorsan pihentet.', { fatigue: -25, thirst: 10 }, { min: 1, after: { min: 30, night: -15 } }, { shelfH: 24 });
+    DRUG('silent_incense', 'Csendfű-füstölő', '+5 Erő. Meggyújtva a füstje elriasztja a mutánsokat.', { fatigue: -5 }, { min: 15, calm: 0.5, after: { min: 30, rest: -0.3 } }, { type: 'medicine', icon: '🕯️', weight: 0.1 });
 })();
 
 // --- KERT (v0.1.94, Zóna-szerek 2. lépés): magok, új növények, kerti eszközök, új szerek ---
@@ -1045,9 +1045,9 @@ Object.keys(itemDatabase).forEach(key => {
     add('compost', { name: 'Trágya', type: 'material', icon: '🟤', img: 'new/compost', desc: 'Komposztálóban készül. Ültetéskor az ágyásba téve +1 termés', weight: 1, stackable: true, loot: { farm: 1 } });
     add('bp_greenhouse', { name: 'Tervrajz: Üvegház', type: 'blueprint', learn: 'shelter:greenhouse', icon: '📜', img: 'new/blueprint_shelter', desc: 'Ritka! Elolvasva a menedékedhez üvegházat építhetsz: +2 ágyás, gyorsabb érés, ritka növények.', weight: 0.05, stackable: true, loot: { farm: 0.15, hardware: 0.08, culture: 0.05 } });
     // szerek
-    add('rust_powder', { name: 'Rozsdapor', type: 'medicine', icon: '🟠', img: 'new/rust_powder', desc: '-5 Fáradtság. Hatás 20 percig: +15% esély kitérni az ütés elől. Utána 30 percig 30%-kal gyorsabban éhezel.', effects: { fatigue: -5 }, herb: { min: 20, dodge: 0.15, after: { min: 30, needs: -0.3 } }, herbal: true, weight: 0.05, stackable: true });
-    add('poppy_syrup', { name: 'Vérpipacs-szirup', type: 'medicine', icon: '🩸', img: 'new/poppy_syrup', desc: '+60 Élet, de álmosít (+10 Fáradtság). A fiola megmarad.', effects: { hp: 60, fatigue: 10 }, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
-    add('bone_tonic', { name: 'Csonttonik', type: 'drink', icon: '🦴', img: 'new/bone_tonic', desc: '+10 Szomjúság. Hatás 90 percig: +15% max élet, de 15%-kal gyorsabban szomjazol.', effects: { thirst: 10 }, herb: { min: 90, maxHp: 0.15, needs: -0.15 }, herbal: true, weight: 0.3, stackable: true });
+    add('rust_powder', { name: 'Rozsdapor', type: 'medicine', icon: '🟠', img: 'new/rust_powder', desc: '+5 Erő. Hatás 20 percig: +15% esély kitérni az ütés elől. Utána 30 percig 30%-kal gyorsabban éhezel.', effects: { fatigue: -5 }, herb: { min: 20, dodge: 0.15, after: { min: 30, needs: -0.3 } }, herbal: true, weight: 0.05, stackable: true });
+    add('poppy_syrup', { name: 'Vérpipacs-szirup', type: 'medicine', icon: '🩸', img: 'new/poppy_syrup', desc: '+60 Élet, de álmosít (−10 Erő). A fiola megmarad.', effects: { hp: 60, fatigue: 10 }, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
+    add('bone_tonic', { name: 'Csonttonik', type: 'drink', icon: '🦴', img: 'new/bone_tonic', desc: '+10 Víz. Hatás 90 percig: +15% max élet, de 15%-kal gyorsabban szomjazol.', effects: { thirst: 10 }, herb: { min: 90, maxHp: 0.15, needs: -0.15 }, herbal: true, weight: 0.3, stackable: true });
 })();
 
 // --- LABOR ÉS FÜGGŐSÉG (v0.1.96, Zóna-szerek 3. lépés): lepárló, laborasztal, harci szerek, Keserű elixír ---
@@ -1060,7 +1060,7 @@ Object.keys(itemDatabase).forEach(key => {
     add('iron_will', { name: 'Vasakarat Tabletta', type: 'medicine', icon: '💊', img: 'new/iron_will', desc: 'Harci szer. Hatás 15 percig: a fáradtság nem gyengít harcban. Utána 30 percig 40%-kal gyorsabban fáradsz.', effects: { fatigue: -10 }, herb: { min: 15, nofatigue: 1, after: { min: 30, fatigue: -0.4 } }, combatDrug: true, addict: 25, herbal: true, weight: 0.02, stackable: true });
     add('k7_injection', { name: 'K-7 Stimulánsinjekció', type: 'medicine', icon: '💉', img: 'new/k7_injection', desc: 'Harci szer, harc közben is beadható. +80 élet, és harcban az ellenség következő két ütése csak fél sebzést okoz. Utána 1 óráig felével lassabban gyógyulsz.', effects: { hp: 80 }, herb: { min: 1, after: { min: 60, regen: -0.5 } }, combatDrug: true, k7: true, addict: 25, herbal: true, weight: 0.05, stackable: true });
     add('bitter_elixir', { name: 'Keserű Elixír', type: 'drink', icon: '🧉', img: 'new/bitter_elixir', desc: 'A függőség ellenszere: megszünteti a sóvárgást és az elvonást, és sokat csökkent a függőségen. Utána 10 percig gyorsabban éhezel (keserű). A fiola megmarad.', effects: { thirst: 5 }, herb: { min: 1, after: { min: 10, needs: -0.3 } }, cure: 60, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
-    add('lily_balm', { name: 'Liliombalzsam', type: 'medicine', icon: '🌸', img: 'new/lily_balm', desc: 'Hullámliliomból. +100 élet, -40 fáradtság, és elmulasztja az épp ható szer mellékhatását. A fiola megmarad.', effects: { hp: 100, fatigue: -40 }, clearSide: true, addict: 12, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
+    add('lily_balm', { name: 'Liliombalzsam', type: 'medicine', icon: '🌸', img: 'new/lily_balm', desc: 'Hullámliliomból. +100 élet, +40 Erő, és elmulasztja az épp ható szer mellékhatását. A fiola megmarad.', effects: { hp: 100, fatigue: -40 }, clearSide: true, addict: 12, herbal: true, leaves: 'glass_vial', weight: 0.1, stackable: true });
     add('bp_distiller', { name: 'Tervrajz: Lepárló', type: 'blueprint', learn: 'shelter:distiller', icon: '📜', img: 'new/blueprint_shelter', desc: 'Elolvasva a menedékedben lepárlót építhetsz (kivonatok, elixír). Lepárló a térképen is akad: kocsmákban, géptelepeken, gyárakban.', weight: 0.05, stackable: true, loot: { farm: 0.12, industrial: 0.1, drinks: 0.05 } });
     add('bp_lab', { name: 'Tervrajz: Laborasztal', type: 'blueprint', learn: 'shelter:lab', icon: '📜', img: 'new/blueprint_shelter', desc: 'Ritka! Elolvasva a menedékedben laborasztalt építhetsz (cseppek, tabletták, injekciók). Labor a térképen is akad: kórházakban, gyógyszertárakban.', weight: 0.05, stackable: true, loot: { hospital: 0.06, hazmat: 0.08, school: 0.02 } });
     add('bp_iron_will', { name: 'Tervrajz: Vasakarat Tabletta', type: 'blueprint', learn: 'iron_will', icon: '📜', img: 'new/blueprint', desc: 'Ritka! Elolvasva a laborban Vasakarat tablettát készíthetsz.', weight: 0.05, stackable: true, loot: { hospital: 0.05, hazmat: 0.06, military: 0.04 } });
