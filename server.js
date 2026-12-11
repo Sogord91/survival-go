@@ -36,6 +36,9 @@ const NO_CRAFT_BONUS = (() => {
 })();
 const itemDatabase = require('./public/js/items');
 const ItemKeys = globalThis.ItemKeys; // v0.1.155: tárgykulcsok (erősítés, kiegészítők a fegyveren)
+const baseKeyOf = (k) => (k ? ItemKeys.base(k) : k); // v0.1.156: a fejlesztett (+1..+5) tárgy szerszámként ugyanaz, mint az alap
+const plusKeys = (k) => [k, 1, 2, 3, 4, 5].map((n, i) => (i === 0 ? k : `${k}__p${n}`)).filter(x => itemDatabase[x]);
+const countTool = (p, k) => plusKeys(k).reduce((t, x) => t + countItem(p, x), 0);
 const SurvivalStats = require('./public/js/stats'); // közös számítások (a kliens is ezt használja)
 const SurvivalBuildings = require('./public/js/buildings'); // közös épülettípusok és loot-sorsolás
 const Combat = require('./combat-engine'); // körös harc szabályai
@@ -1850,12 +1853,12 @@ function butcherCarcass(p, key) {
     const sk = SurvivalHunting.SKIN[key];
     if (!sk) return { error: 'Ezt nem lehet feldarabolni.' };
     // kés a hátizsákban, vagy a felvett közelharci fegyver (pl. a kezdő kés)
-    const eqMelee = p.equipment && SurvivalHunting.SKIN_TOOLS.includes(p.equipment.melee) && !SurvivalStats.isBroken(p, 'melee') ? { key: p.equipment.melee, equipped: true } : null;
-    const knife = SurvivalHunting.SKIN_TOOLS.map(k => mostWorn(p, k)).find(Boolean) || eqMelee;
+    const eqMelee = p.equipment && SurvivalHunting.SKIN_TOOLS.includes(baseKeyOf(p.equipment.melee)) && !SurvivalStats.isBroken(p, 'melee') ? { key: p.equipment.melee, equipped: true } : null;
+    const knife = [].concat(...SurvivalHunting.SKIN_TOOLS.map(plusKeys)).map(k => mostWorn(p, k)).find(Boolean) || eqMelee;
     if (!knife) return { error: 'Kés kell hozzá (vadászkés, kés, bárd, bozótvágó vagy zsebszerszám).' };
     const fx = skillFx(p);
     let meat = sk.meat[1];
-    if (knife.key === 'hunting_knife' || knife.key === 'forged_knife') meat += 1; // vadászkés, kovácsolt kés
+    if (['hunting_knife', 'forged_knife'].includes(baseKeyOf(knife.key))) meat += 1; // vadászkés, kovácsolt kés
     if (chance(fx.skinBonus)) meat += 1;               // Nyúzómester
     const out = [[sk.meat[0], meat]];
     if (sk.pelt) out.push([sk.pelt, 1]);
@@ -3867,10 +3870,10 @@ io.on('connection', (socket) => {
             const usedTools = [];
             for (const entry of recipe.tools || []) {
                 const options = RecipeTools.toolOptions(entry);
-                const candidates = p.inventory.concat(SurvivalStats.beltList(p), home ? p.shelter.stash : []).filter(s => options.includes(s.key) && s.count > 0 && !usedTools.includes(s) && s !== chosen); // a kiegészítők is (v0.1.105)
+                const candidates = p.inventory.concat(SurvivalStats.beltList(p), home ? p.shelter.stash : []).filter(s => (options.includes(s.key) || options.includes(baseKeyOf(s.key))) && s.count > 0 && !usedTools.includes(s) && s !== chosen); // a kiegészítők is (v0.1.105)
                 // v0.1.95: a kézben (felszerelésben) lévő tárgy is számít szerszámnak (pl. a tűzoltó balta fegyverként)
                 if (candidates.length === 0) {
-                    const eqSlot = Object.keys(p.equipment || {}).find(sl => options.includes(p.equipment[sl]) && !usedTools.some(u => u.equipSlot === sl)
+                    const eqSlot = Object.keys(p.equipment || {}).find(sl => (options.includes(p.equipment[sl]) || options.includes(baseKeyOf(p.equipment[sl]))) && !usedTools.some(u => u.equipSlot === sl)
                         && !(itemDatabase[p.equipment[sl]] && itemDatabase[p.equipment[sl]].durability && (p.equipmentDur || {})[sl] <= 0));
                     if (eqSlot) { usedTools.push({ equipSlot: eqSlot, key: p.equipment[eqSlot] }); continue; }
                 }
@@ -3929,7 +3932,7 @@ io.on('connection', (socket) => {
                 if (count < recipe.servings) servingNote = ` (${count} adag: ${plates < recipe.servings - 1 ? 'több tányérral' : ''}${plates < recipe.servings - 1 && cap < recipe.servings ? ' és ' : ''}${cap < recipe.servings ? 'merőkanállal' : ''} többet szedhetsz)`;
             }
             // nyúzás vadászkéssel: +1 hús (v0.1.42)
-            if (recipe.cat === 'Vadászat' && usedTools.some(sl => sl.key === 'hunting_knife') && recipe.extra) count += 1;
+            if (recipe.cat === 'Vadászat' && usedTools.some(sl => baseKeyOf(sl.key) === 'hunting_knife') && recipe.extra) count += 1;
             const added = addItem(p, result, count);
             if (!added.ok) return { save: false, error: CAPACITY_MESSAGES[added.reason] };
             // több termék egy receptből (pl. nyúzás: hús + bőr + csont)
@@ -4693,7 +4696,7 @@ io.on('connection', (socket) => {
             const a = await withPlayer(username, freeOnly((p) => {
                 const at = residentAt(username, h); if (at.error) return { save: false, error: at.error };
                 if (!crop || countItem(p, seed) < 1) return { save: false, error: 'Nincs ilyen magod.' };
-                if (!G.PLANT_TOOLS.some(k => countItem(p, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
+                if (!G.PLANT_TOOLS.some(k => countTool(p, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
                 removeItem(p, seed, 1);
                 fert = !!(data && data.fert) && countItem(p, 'compost') > 0; if (fert) removeItem(p, 'compost', 1);
                 speed = Math.round(Math.max(0.6, 1 - (skillFx(p).growFast || 0)) * 100) / 100;
@@ -4748,7 +4751,7 @@ io.on('connection', (socket) => {
         }));
         if (!pre || pre.result.error) return gEmit(false, pre ? pre.result.error : 'Hiba.');
         const sh0 = await ownerSh(); const b0 = sh0 && sh0.beds && sh0.beds[i];
-        if (b0 && G.bedState(sh0, i, Date.now()).state === 'ready' && !G.HARVEST_TOOLS.some(k => countItem(pre.p, k) > 0)) return gEmit(false, 'Metszőolló vagy ásó kell a betakarításhoz.');
+        if (b0 && G.bedState(sh0, i, Date.now()).state === 'ready' && !G.HARVEST_TOOLS.some(k => countTool(pre.p, k) > 0)) return gEmit(false, 'Metszőolló vagy ásó kell a betakarításhoz.');
         let got = null;
         const b = await ownerStep((sh) => {
             const bed = sh.beds[i]; if (!bed) return { save: false, error: 'Ez az ágyás üres.' };
@@ -4793,7 +4796,7 @@ io.on('connection', (socket) => {
             if (sh.beds[i]) return { save: false, error: 'Ebben az ágyásban már nő valami.' };
             if (!crop || countItem(p, seed) < 1) return { save: false, error: 'Nincs ilyen magod.' };
             if (G.CROPS[crop].gh && !G.isGreenhouseBed(sh, i)) return { save: false, error: `${G.CROPS[crop].name} csak az üvegházban nő.` };
-            if (!G.PLANT_TOOLS.some(k => countItem(p, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
+            if (!G.PLANT_TOOLS.some(k => countTool(p, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
             removeItem(p, seed, 1);
             const fert = !!(data && data.fert) && countItem(p, 'compost') > 0;
             if (fert) removeItem(p, 'compost', 1);
@@ -4828,7 +4831,7 @@ io.on('connection', (socket) => {
             const st = G.bedState(sh, i, Date.now());
             if (st.state === 'withered') { sh.beds[i] = null; return { message: `A(z) ${G.CROPS[b.crop].name} elszáradt, kitakarítottad az ágyást.` }; }
             if (st.state !== 'ready') return { save: false, error: 'Még nem érett be.' };
-            if (!G.HARVEST_TOOLS.some(k => countItem(p, k) > 0)) return { save: false, error: 'Metszőolló vagy ásó kell a betakarításhoz.' };
+            if (!G.HARVEST_TOOLS.some(k => countTool(p, k) > 0)) return { save: false, error: 'Metszőolló vagy ásó kell a betakarításhoz.' };
             const c = G.CROPS[b.crop];
             const hfx = skillFx(p);
             const cnt = c.count[0] + Math.floor(Math.random() * (c.count[1] - c.count[0] + 1)) + (b.fert ? 1 : 0) + (chance(hfx.harvestExtra) ? 1 : 0); // Bő termés (v0.1.96)
@@ -5949,12 +5952,12 @@ io.on('connection', (socket) => {
             if (t.src === 'eq' && R.REINF_SLOTS[t.slot]) { key = p.equipment[t.slot]; set = (nk) => { p.equipment[t.slot] = nk; p.markModified && p.markModified('equipment'); }; }
             else if (t.src === 'inv' && Number.isInteger(t.index) && p.inventory[t.index]) { const sl = p.inventory[t.index]; key = sl.key; set = (nk) => { sl.key = nk; }; }
             const it = key && itemDatabase[key];
-            if (!it || !R.groupOf(it) || !['weapon', 'helmet', 'torso', 'armor', 'legs', 'gloves', 'shoes', 'backpack'].includes(it.type)) return { save: false, error: 'Ezt a tárgyat nem lehet megerősíteni.' };
-            if (!(await atWorkbench(p, data.buildingId))) return { save: false, error: 'Erősíteni a menedéked barkácsasztalánál vagy egy városi műhelyben lehet.' };
+            if (!it || !R.groupOf(it) || !['weapon', 'helmet', 'torso', 'armor', 'legs', 'gloves', 'shoes', 'backpack'].includes(it.type)) return { save: false, error: 'Ezt a tárgyat nem lehet fejleszteni.' };
+            if (!(await atWorkbench(p, data.buildingId))) return { save: false, error: 'Fejleszteni a menedéked barkácsasztalánál vagy egy városi műhelyben lehet.' };
             const lvl = it.plus || 0;
-            if (lvl >= R.REINF_MAX) return { save: false, error: 'Ez már a legerősebb szint.' };
+            if (lvl >= R.REINF_MAX) return { save: false, error: 'Ez már a legmagasabb szint.' };
             const nk = R.nextKey(itemDatabase, key);
-            if (!nk || !itemDatabase[nk]) return { save: false, error: 'Ezt a tárgyat nem lehet megerősíteni.' };
+            if (!nk || !itemDatabase[nk]) return { save: false, error: 'Ezt a tárgyat nem lehet fejleszteni.' };
             const cost = R.reinfCostFor(it, lvl + 1);
             const boosts = {}; Object.keys(R.REINF_BOOSTS).forEach(k => { if (data.boosts && data.boosts[k]) boosts[k] = true; });
             const need = { ...cost.items }; Object.keys(boosts).forEach(k => { need[k] = (need[k] || 0) + 1; });
@@ -5976,7 +5979,7 @@ io.on('connection', (socket) => {
     // a régi (helyből) hívás: a felvett tárgyra, ugyanazokkal a szabályokkal
     socket.on('reinforce', (data) => {
         const slot = data && data.slot; if (!SurvivalRelics.REINF_SLOTS[slot]) return;
-        socket.emit('relic_result', { success: false, message: 'Az erősítés átköltözött: a menedéked barkácsasztalánál vagy egy városi műhelyben tudsz erősíteni (Barkács → Műhely → ERŐSÍTÉS).' });
+        socket.emit('relic_result', { success: false, message: 'A fejlesztés átköltözött: a menedéked barkácsasztalánál vagy egy városi műhelyben tudsz fejleszteni (Barkács → Műhely → FEJLESZTÉS).' });
     });
     // ===== GYŰJTŐ (v0.1.152): heti 3 kérés a kereskedőknél =====
     const collectorCheck = async (buildingId) => {

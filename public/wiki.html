@@ -849,29 +849,29 @@ const GUIDES = [
     <p>Egyszerre egy ritka relikviát viselhetsz. Mindegyik erős hatást ad, de ára is van. Bármikor cserélheted (a Készletben koppints rá). Halálkor a hullazsákba kerül.</p>
     <ul>${Object.entries(R.RELICS).map(([k, r]) => `<li>${I(k)}: ${esc(r.plus)}, de ${esc(r.minus)}</li>`).join('')}</ul>
     <h2>Erősítés</h2>
-    <p>A fegyvert, ruhát és táskát a barkácsasztalnál vagy műhelyben erősítheted, legfeljebb +${R.REINF_MAX}-ig. Részletek: <a href="#/oldal/erosites">Erősítés és kiegészítők</a>.</p>
+    <p>A fegyvert, ruhát és táskát a barkácsasztalnál vagy műhelyben fejlesztheted, legfeljebb +${R.REINF_MAX}-ig. Részletek: <a href="#/oldal/erosites">Fejlesztés és kiegészítők</a>.</p>
     <ul><li>Fegyver: +8% sebzés szintenként</li><li>Ruha: +1 védelem szintenként</li><li>Táska: +1 hely és +2 kg szintenként</li></ul>
     <h2>A Gyűjtő</h2>
     <p>A kereskedőknél (körmenü → Gyűjtő) minden héten 3 kérése van: trófea, értéktárgy, ritkaság vagy bőr. Legalább kétszer annyit fizet, mint a kereskedő, és ha mindhármat teljesíted, egy ládát is ad. A kérések hétfőnként változnak, és mindenkinek ugyanazok.</p>`;
   } },
-  { slug: 'erosites', title: 'Erősítés és kiegészítők', group: 'Útmutatók', render: () => {
+  { slug: 'erosites', title: 'Fejlesztés és kiegészítők', group: 'Útmutatók', render: () => {
     const R = window.SurvivalRelics, G = window.SurvivalGunsmith, I = (k) => itemLink(k);
     const ch = R.REINF_CHANCE.slice(1).map((c, i) => `<tr><td>+${i + 1}</td><td>${Math.round(c * 100)}%</td><td>${Math.round(Math.min(R.REINF_CAP, c + 0.36) * 100)}%</td></tr>`).join('');
     const att = Object.entries(G.ATTACH).map(([k, a]) => `<tr><td>${I(k)}</td><td>${esc(G.MOUNTS[a.mount])}</td><td>${esc(a.text)}</td></tr>`).join('');
-    return `<h1>Erősítés és kiegészítők</h1>
+    return `<h1>Fejlesztés és kiegészítők</h1>
     <p class="lead">A fegyvered, ruhád és táskád szintet léphet (+1-től +5-ig), a lőfegyveredre pedig kiegészítőket szerelhetsz. Mindkettő a tárgyon marad: eladáskor, cserénél, a raktárban és a hullazsákban is vele megy.</p>
     <h2>Mit látsz a tárgyon?</h2>
-    <ul><li>Az ikon sarkában az arany <b>+szám</b> az erősítés szintje.</li><li>Alul a kis ikonok a felszerelt kiegészítők.</li><li>A tárgyra koppintva látod, mennyit ad az erősítés és egy-egy kiegészítő, és mennyi az összesen.</li></ul>
-    <h2>Erősítés</h2>
-    <p>A menedéked <b>barkácsasztalánál</b> vagy egy városi <b>műhelyben</b> (Barkács → Műhely → ERŐSÍTÉS, vagy a tárgy lapján az ERŐSÍTÉS gomb). Bármelyik fegyver, ruha vagy táska jó, ami rajtad vagy a hátizsákodban van.</p>
+    <ul><li>Az ikon sarkában az arany <b>+szám</b> a fejlesztés szintje.</li><li>Alul a kis ikonok a felszerelt kiegészítők.</li><li>A tárgyra koppintva látod, mennyit ad a fejlesztés és egy-egy kiegészítő, és mennyi az összesen.</li></ul>
+    <h2>Fejlesztés</h2>
+    <p>A menedéked <b>barkácsasztalánál</b> vagy egy városi <b>műhelyben</b> (Barkács → Műhely → FEJLESZTÉS, vagy a tárgy lapján a Fejlesztés gomb). Bármelyik fegyver (a balta, kés, macséta is), ruha vagy táska jó, ami rajtad vagy a hátizsákodban van. A fejlesztett szerszám ugyanúgy szerszám marad.</p>
     <ul><li>Fegyver: +8% sebzés szintenként</li><li>Ruha: +1 védelem szintenként</li><li>Táska: +1 hely és +2 kg szintenként</li></ul>
-    <p>Az erősítésnek <b>esélye</b> van. Ha nem sikerül, az anyag és a pénz elvész, de a tárgy marad a szintjén, nem romlik vissza. A magasabb szint több anyagot és pénzt kér (a +4 és +5 fegyverhez ${I('gun_spring')} is kell).</p>
+    <p>A fejlesztésnek <b>esélye</b> van. Ha nem sikerül, az anyag és a pénz elvész, de a tárgy marad a szintjén, nem romlik vissza. A magasabb szint több anyagot és pénzt kér (a +4 és +5 fegyverhez ${I('gun_spring')} is kell).</p>
     <div class="tbl"><table><tr><th>Szint</th><th>Alap esély</th><th>Mindennel együtt</th></tr>${ch}</table></div>
     <p>Ami növeli az esélyt:</p>
     <ul><li><b>Fegyvermester</b> és <b>Szabómester</b> képesség (Mesterember ág): rangonként +4%, legfeljebb +12%</li>
       <li>Könyv: ${I('book_gunsmith')} (fegyver) és ${I('book_tailor')} (ruha, táska): +4%</li>
       <li>${I('wave_stone')}: +10%, ritka a Zónában, elhasználódik</li><li>${I('blessed_oil')}: +10%, templomokban találni, elhasználódik</li></ul>
-    <p>Egy erősítés esélye legfeljebb ${Math.round(R.REINF_CAP * 100)}% lehet. Az erősebb felszerelés erősebb ellenfeleket is vonz.</p>
+    <p>Egy fejlesztés esélye legfeljebb ${Math.round(R.REINF_CAP * 100)}% lehet. Az erősebb felszerelés erősebb ellenfeleket is vonz.</p>
     <h2>Kiegészítők</h2>
     <p>Lőfegyverre szerelhetők, asztal nélkül, bárhol. A fegyverre koppintva a KIEGÉSZÍTŐK gombbal öt hely közül választhatsz: irányzék, csőtorkolat, alsó sín, oldalsín, tár. Leszereléskor a kiegészítő kopik (10% állapot), és ha elfogy, tönkremegy.</p>
     <div class="tbl"><table><tr><th>Kiegészítő</th><th>Hely</th><th>Hatás</th></tr>${att}</table></div>`;

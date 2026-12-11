@@ -2,8 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
-        { v: '0.1.156', date: '2026-12-12', title: 'Javítás', items: [
-            'Javítva: ha egy fegyver lapja után másik tárgyra koppintottál (pl. egy ládára), alatta még a fegyver sebzése és a KIEGÉSZÍTŐK / ERŐSÍTÉS gomb látszott.'
+        { v: '0.1.156', date: '2026-12-12', title: 'Fejlesztés, kéziszerszámok, javítások', items: [
+            'Az erősítés új neve: Fejlesztés. A tárgy lapján csak két kis gomb van (Kiegészítők, Fejlesztés), az összesítés csak akkor látszik, ha a tárgy fejlesztett vagy van rajta kiegészítő.',
+            'Mostantól a kés, a balta, a macséta, a feszítővas és az ásó is fejleszthető. A fejlesztett változat ugyanúgy szerszám marad (favágás, nyúzás, kert, barkácsolás).',
+            'A szettek leírásában nem sorolja fel külön a fejlesztett (+1…+5) változatokat, és a fejlesztett darab is beleszámít a szettbe.',
+            'Javítva: ha egy fegyver lapja után másik tárgyra koppintottál (pl. egy ládára), alatta még a fegyver sebzése és a KIEGÉSZÍTŐK / FEJLESZTÉS gomb látszott.'
         ] },
         { v: '0.1.155', date: '2026-12-12', title: 'Erősítés a barkácsasztalnál, kiegészítők a fegyveren', items: [
             'Erősítés a barkácsasztalnál: a menedéked barkácsasztalánál vagy egy városi műhelyben bármelyik fegyvert, ruhát és táskát erősítheted, ami rajtad vagy a hátizsákodban van (Barkács → Műhely → ERŐSÍTÉS, vagy a tárgy lapján).',

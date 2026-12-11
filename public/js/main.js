@@ -795,9 +795,10 @@ function refreshItemSheet() {
 // meleg szettek (v0.1.73): melyik szett, hány darab van rajtad, mit ad 3 és 5 darab
 function itemSetHtml(item) {
     const S = item && item.set && SurvivalStats.SETS && SurvivalStats.SETS[item.set]; if (!S) return '';
-    const pieces = Object.entries(itemDatabase).filter(([, it]) => it.set === item.set);
-    const eq = player.equipment || {};
-    const worn = pieces.filter(([k]) => Object.values(eq).includes(k)).length;
+    const pieces = Object.entries(itemDatabase).filter(([, it]) => it.set === item.set && !it.plus && !it.attOf); // v0.1.156: a fejlesztett változatok nem külön darabok
+    const eqB = Object.values(player.equipment || {}).filter(Boolean).map(k => (window.ItemKeys ? ItemKeys.base(k) : k));
+    const eq = { ...eqB };
+    const worn = pieces.filter(([k]) => eqB.includes(k)).length;
     return `<div class="sg-set"><b>${escapeAttr(S.name)} · ${worn} / ${pieces.length} rajtad</b>
         <div class="${worn >= 3 ? 'on' : ''}">3 darab: ${escapeAttr(SurvivalStats.SET_TEXT(S.half))}</div><div class="${worn >= 5 ? 'on' : ''}">5 darab: ${escapeAttr(SurvivalStats.SET_TEXT(S.full))}</div>
         <small>${pieces.map(([k, it]) => `<span class="${Object.values(eq).includes(k) ? 'on' : ''}">${escapeAttr(it.name)}</span>`).join(' · ')}</small></div>`;
@@ -1426,7 +1427,8 @@ function renderCraftList() {
     const hasFire = (recipe) => !recipe.fire || fire.some(k => have(k) > 0) || have('camping_stove') > 0;
     const waters = (window.RecipeTools && RecipeTools.WATER_SOURCES) || ['dirty_water'];
     const hasWater = (recipe) => !recipe.water || waters.some(k => have(k) >= recipe.water + (recipe.req[k] || 0));
-    const haveTool = (k) => have(k) > 0 || Object.values(player.equipment || {}).includes(k) || (SurvivalStats.beltHas && SurvivalStats.beltHas(player, k)); // v0.1.95: a kézben lévő is jó, v0.1.105: a kiegészítő is
+    const baseK = (k) => (window.ItemKeys ? ItemKeys.base(k) : k); // v0.1.156: a fejlesztett (+1..+5) szerszám is jó
+    const haveTool = (k) => have(k) > 0 || Object.values(player.equipment || {}).some(e => e && (e === k || baseK(e) === k)) || (player.inventory || []).some(s => s.key !== k && baseK(s.key) === k) || (SurvivalStats.beltHas && SurvivalStats.beltHas(player, k)); // v0.1.95: a kézben lévő is jó, v0.1.105: a kiegészítő is
     const hasTools = (recipe) => hasFire(recipe) && (recipe.tools || []).every(entry => toolOptions(entry).some(haveTool));
     const hasMaterials = (recipe) => Object.entries(recipe.req).every(([mat, qty]) => have(mat) >= qty);
 

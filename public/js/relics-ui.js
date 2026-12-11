@@ -117,10 +117,10 @@
                         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:6px">${mats}
                             <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:62px;padding:0 4px"><div style="white-space:nowrap;font:800 13px var(--sg-font);color:${mOk ? '#6ee7b7' : '#fca5a5'}">${E(ft(cost.money))}</div><div style="font:600 8.5px var(--sg-font);color:#d1d5db">pénz</div></div></div>
                         ${why ? `<div style="text-align:center;font:600 10.5px var(--sg-font);color:#fcd34dcc;margin-bottom:6px">${why}</div>` : ''}
-                        <button onclick="rlReinf('${rfSel}')" style="width:100%;padding:10px;border-radius:10px;font:800 12px var(--sg-font);letter-spacing:.08em;${ok ? 'background:#b45309;color:#fff;border:2px solid #f5b83d' : 'background:#374151;color:#9ca3af;border:2px solid #4b5563'}">ERŐSÍTÉS (+${lvl + 1}) · ESÉLY</button>`;
+                        <button onclick="rlReinf('${rfSel}')" style="width:100%;padding:10px;border-radius:10px;font:800 12px var(--sg-font);letter-spacing:.08em;${ok ? 'background:#b45309;color:#fff;border:2px solid #f5b83d' : 'background:#374151;color:#9ca3af;border:2px solid #4b5563'}">FEJLESZTÉS (+${lvl + 1}) · ESÉLY</button>`;
                 }
             }
-            body = `<div class="sg-tip text-[11px] text-emerald-200/90 mb-2">Erősíteni a barkácsasztalnál vagy városi műhelyben lehet.</div>
+            body = `<div class="sg-tip text-[11px] text-emerald-200/90 mb-2">Fejleszteni a barkácsasztalnál vagy városi műhelyben lehet.</div>
                 ${summary}
                 <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px">${grid}</div>
                 <div style="padding:10px;border-radius:14px;background:rgba(0,0,0,.4);border:1px solid rgba(245,184,61,.45)">

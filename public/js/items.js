@@ -1296,10 +1296,10 @@ itemDatabase.baby_rattle = { name: 'Ezüst Babacsörgő (egyedi)', unique: true,
 
 // ERŐSÍTÉS SZEREI (v0.1.155): a barkácsasztalnál, erősítéskor felhasználva növelik a siker esélyét (elhasználódnak)
 itemDatabase.wave_stone = { name: 'Hullámkő', type: 'material', icon: '💠', img: 'new/wave_stone', weight: 0.2, stackable: true,
-    desc: 'A Hullám nyomát őrző, halványan derengő kő. Erősítéskor a barkácsasztalnál felhasználva +10% esélyt ad a sikerre. Elhasználódik.',
+    desc: 'A Hullám nyomát őrző, halványan derengő kő. Fejlesztéskor a barkácsasztalnál felhasználva +10% esélyt ad a sikerre. Elhasználódik.',
     loot: { hazmat: 0.05, military: 0.015 } };
 itemDatabase.blessed_oil = { name: 'Áldott Olaj', type: 'material', icon: '🫙', img: 'new/blessed_oil', weight: 0.2, stackable: true,
-    desc: 'Szilvánusz atya áldását hordozó fegyverolaj. Erősítéskor a barkácsasztalnál felhasználva +10% esélyt ad a sikerre. Elhasználódik.',
+    desc: 'Szilvánusz atya áldását hordozó fegyverolaj. Fejlesztéskor a barkácsasztalnál felhasználva +10% esélyt ad a sikerre. Elhasználódik.',
     loot: { church: 0.05, cemetery: 0.015 } };
 
 // ERŐSÍTETT TÁRGYAK (v0.1.152): minden fegyvernek, ruhának és táskának van +1..+5 változata (kulcs: <alap>__p<n>).
@@ -1307,7 +1307,7 @@ itemDatabase.blessed_oil = { name: 'Áldott Olaj', type: 'material', icon: '🫙
 // Kimaradnak a receptekben szerszámként keresett tárgyak és az éjjellátó (azt a nevén keresi a játék).
 const PLUS_MAX = 5;
 const PLUS_TYPES = ['weapon', 'helmet', 'torso', 'armor', 'legs', 'gloves', 'shoes', 'backpack'];
-const PLUS_SKIP = ['knife', 'machete', 'crowbar', 'axe', 'shovel', 'hunting_knife', 'forged_knife', 'forged_axe', 'night_vision'];
+const PLUS_SKIP = ['night_vision']; // v0.1.156: a szerszámként is használt kéziszerszám-fegyverek is fejleszthetők (a szerszám-ellenőrzés a fejlesztett változatot is elfogadja)
 Object.keys(itemDatabase).forEach(k => {
     const b = itemDatabase[k];
     if (!b || !PLUS_TYPES.includes(b.type) || b.plus || PLUS_SKIP.includes(b.baseKey || k)) return;
@@ -1315,7 +1315,7 @@ Object.keys(itemDatabase).forEach(k => {
         const v = Object.assign({}, b);
         delete v.loot; delete v.eventLoot; delete v._pendingLoot; delete v._pendingEvent; delete v.crateOnly; delete v.shopPrice;
         Object.assign(v, { name: `${b.name} +${n}`, plus: n, plusOf: k, baseKey: b.baseKey || k, stackable: false,
-            desc: `${b.desc || ''} Megerősítve: +${n}.` });
+            desc: `${b.desc || ''} Fejlesztve: +${n}.` });
         if (b.type === 'weapon') { if (Number(b.dmg) > 0) v.dmg = Math.max(Number(b.dmg) + n, Math.round(Number(b.dmg) * (1 + 0.08 * n))); }
         else if (b.type === 'backpack') { v.bonusSlots = Number(b.bonusSlots || 0) + n; v.maxWeightBonus = Number(b.maxWeightBonus || 0) + 2 * n; }
         else v.def = Number(b.def || 0) + n;

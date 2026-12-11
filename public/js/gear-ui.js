@@ -2,7 +2,7 @@
 // - A tárgy ikonján: arany +szint, alatta a felszerelt kiegészítők kis ikonjai (mindenhol, ahol tárgyikon van).
 // - A tárgy lapján: a sebzés / védelem összetétele, KIEGÉSZÍTŐK és ERŐSÍTÉS gomb.
 // - Kiegészítők ablak: öt rögzítési hely, asztal nélkül fel- és leszerelhető (leszereléskor a kiegészítő kopik).
-// - Barkácsasztal → Erősítés: bármelyik fegyver, ruha, táska a felszerelésből vagy a hátizsákból, sikeresélyel.
+// - Barkácsasztal → Fejlesztés: bármelyik fegyver, ruha, táska a felszerelésből vagy a hátizsákból, sikeresélyel.
 // A magyarázat a „?” mögött (wiki: erosites), az ablakokban nincs apró betűs szöveg.
 (function () {
     const E = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,6 +61,10 @@
     .sg-gw-res.ok { background: #213016; color: #b6e07a; border: 1px solid #5f8a35; } .sg-gw-res.no { background: #301a16; color: #f09a82; border: 1px solid #8a3a2a; }
     .sg-gear-box { margin-top: 8px; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.35); border: 1px solid #5a4d22; }
     .sg-gear-box .sg-row { font-size: 12px; padding: 3px 0; }
+    .sg-gear-box.bare { background: none; border: 0; padding: 0; margin-top: 4px; }
+    .sg-chips { display: flex; gap: 6px; margin-top: 4px; } .sg-gear-box:not(.bare) .sg-chips { margin-top: 6px; }
+    .sg-chip { padding: 3px 10px; border-radius: 999px; border: 1.5px solid #6f8a3a; background: rgba(0,0,0,.3); color: #cfe3a8; font: 700 11.5px var(--sg-font, sans-serif); letter-spacing: .04em; }
+    .sg-chip.gold { border-color: #c9a24a; color: #f3c75a; }
     `;
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -111,18 +115,17 @@
         const meta = document.getElementById('item-sheet-meta'); if (!meta) return;
         let box = document.getElementById('sg-gear-box'); if (!box) { box = document.createElement('div'); box.id = 'sg-gear-box'; box.className = 'sg-gear-box'; meta.parentNode.insertBefore(box, meta.nextSibling); }
         const base = DB(K().base(key)), s0 = statOf(base), s1 = statOf(it);
+        const gi = isGun ? gunInfo(key) : null, hasAtt = gi && gi.list.length;
         let rows = '';
-        if (s0 && s1) {
-            rows += `<div class="sg-row"><span>${s1.label}: alap</span><span>${s0.v}</span></div>`;
-            if (it.plus) rows += `<div class="sg-row"><span>Erősítés +${it.plus}</span><b>+${s1.v - s0.v}</b></div>`;
+        if (it.plus || hasAtt) { // csak akkor, ha van mit összeadni
+            if (s0 && s1) rows += `<div class="sg-row"><span>${s1.label} (alap)</span><span>${s0.v}</span></div>`;
+            if (it.plus && s0 && s1) rows += `<div class="sg-row"><span>Fejlesztés +${it.plus}</span><b>+${s1.v - s0.v}</b></div>`;
+            if (hasAtt) gi.list.forEach(a => rows += `<div class="sg-row"><span>${E(DB(a.k).name)}</span><b>${[a.A.dmg ? '+' + pc(a.A.dmg) + ' sebz.' : '', a.A.crit ? '+' + pc(a.A.crit) + ' krit.' : '', a.A.quiet ? 'csendes' : '', a.A.ammoEvery ? `minden ${a.A.ammoEvery}. lövés ingyen` : '', a.A.flee ? (a.A.flee > 0 ? '+' : '') + pc(a.A.flee) + ' menekülés' : '', a.A.hit ? 'pontosabb PvP' : ''].filter(Boolean).join(' · ')}</b></div>`);
+            if (s1) rows += `<div class="sg-row tot"><span>Összesen</span><b>${isGun ? Math.round(s1.v * (1 + gi.dmgPct)) + ' sebzés' + (gi.crit ? ' · ' + pc(gi.crit) + ' krit.' : '') : s1.v + (s1.extra ? ' · ' + s1.extra : '')}</b></div>`;
         }
-        if (isGun) {
-            const gi = gunInfo(key);
-            gi.list.forEach(a => rows += `<div class="sg-row"><span>${E(DB(a.k).name)}</span><b>${[a.A.dmg ? '+' + pc(a.A.dmg) + ' sebz.' : '', a.A.crit ? '+' + pc(a.A.crit) + ' krit.' : '', a.A.quiet ? 'csendes' : '', a.A.ammoEvery ? `minden ${a.A.ammoEvery}. lövés ingyen` : '', a.A.flee ? (a.A.flee > 0 ? '+' : '') + pc(a.A.flee) + ' menekülés' : '', a.A.hit ? 'pontosabb PvP' : ''].filter(Boolean).join(' · ')}</b></div>`);
-            if (s1) rows += `<div class="sg-row tot"><span>Összesen</span><b>${Math.round(s1.v * (1 + gi.dmgPct))} sebzés${gi.crit ? ' · ' + pc(gi.crit) + ' krit.' : ''}</b></div>`;
-        } else if (s1 && it.plus) rows += `<div class="sg-row tot"><span>Összesen</span><b>${s1.v}${s1.extra ? ' · ' + s1.extra : ''}</b></div>`;
         const tg = ref.source === 'eq' ? `{src:'eq',slot:'${ref.slot}'}` : `{src:'inv',index:${ref.index}}`;
-        const btns = `<div style="display:flex;gap:6px;margin-top:6px">${isGun ? `<button class="sg-gbtn" style="flex:1" onclick="sgAttachOpen(${tg})">KIEGÉSZÍTŐK${it.atts ? ` (${Object.keys(it.atts).length}/5)` : ''}</button>` : ''}${reinforceable ? `<button class="sg-gbtn gold" style="flex:1" onclick="sgReinfOpen(${tg})">ERŐSÍTÉS</button>` : ''}</div>`;
+        const btns = `<div class="sg-chips">${isGun ? `<button class="sg-chip" onclick="sgAttachOpen(${tg})">Kiegészítők${it.atts ? ` ${Object.keys(it.atts).length}/5` : ''}</button>` : ''}${reinforceable ? `<button class="sg-chip gold" onclick="sgReinfOpen(${tg})">Fejlesztés</button>` : ''}</div>`;
+        box.className = rows ? 'sg-gear-box' : 'sg-gear-box bare';
         box.innerHTML = rows + btns;
     }
     // a régi „Kiegészítők” gomb a tárgy lapján is az új ablakot nyitja
@@ -189,8 +192,8 @@
         const list = candidates();
         if (rfT) { const k = targetKey(rfT); if (k !== rfKey) { const f = list.find(c => c.k === rfKey); rfT = f ? f.t : null; } }
         if (!rfT && list.length) rfT = list[0].t;
-        const b = win('sg-reinf', 'ERŐSÍTÉS', 'erosites');
-        if (!list.length) { b.innerHTML = '<div class="sg-gw-card" style="text-align:center">Nincs nálad erősíthető fegyver, ruha vagy táska.</div>'; return; }
+        const b = win('sg-reinf', 'FEJLESZTÉS', 'erosites');
+        if (!list.length) { b.innerHTML = '<div class="sg-gw-card" style="text-align:center">Nincs nálad fejleszthető fegyver, ruha vagy táska.</div>'; return; }
         const key = targetKey(rfT), it = DB(key); rfKey = key;
         const nk = R().nextKey(itemDatabase, key), nit = DB(nk), n = (it.plus || 0) + 1;
         const cost = R().reinfCostFor(it, n), fx = window.SurvivalSkills ? SurvivalSkills.fxOf(player) : {};
@@ -200,7 +203,7 @@
         const val = (k) => (window.SurvivalMarket && SurvivalMarket.baseValue ? SurvivalMarket.baseValue(itemDatabase, k) : null);
         let h = '';
         if (rfLast) h += `<div class="sg-gw-res ${rfLast.ok ? 'ok' : 'no'}">${E(rfLast.text)}</div>`;
-        h += `<div class="sg-gw-card"><div class="sg-gw-t">Mit erősítesz?</div><div class="sg-rf-items">${list.map(c => `<button class="${JSON.stringify(c.t) === JSON.stringify(rfT) ? 'on' : ''}${c.eq ? ' eq' : ''}" onclick='sgReinfPick(${JSON.stringify(c.t)})'><img src="${img(K().parse(c.k).pre)}" alt="">${badges(DB(c.k))}</button>`).join('')}</div></div>`;
+        h += `<div class="sg-gw-card"><div class="sg-gw-t">Mit fejlesztesz?</div><div class="sg-rf-items">${list.map(c => `<button class="${JSON.stringify(c.t) === JSON.stringify(rfT) ? 'on' : ''}${c.eq ? ' eq' : ''}" onclick='sgReinfPick(${JSON.stringify(c.t)})'><img src="${img(K().parse(c.k).pre)}" alt="">${badges(DB(c.k))}</button>`).join('')}</div></div>`;
         h += `<div class="sg-gw-card"><div class="sg-rf-arrow"><div><img src="${img(K().parse(key).pre)}" alt="">${badges(it)}</div><b>➜</b><div class="to"><img src="${img(K().parse(key).pre)}" alt="">${badges(nit)}</div></div>
             <div style="text-align:center;font-weight:800;color:#f3c75a;margin-bottom:4px">${E(nit.name)}</div>
             ${s0 && s1 ? `<div class="sg-row"><span>${s0.label}</span><span>${s0.v} ➜ <b>${s1.v}</b>${s1.extra ? ` · ${E(s1.extra)}` : ''}</span></div>` : ''}
@@ -218,7 +221,7 @@
             <div class="sg-rf-bo${bk > 0.001 ? '' : ' off'}"><span>${bk > 0.001 ? '✓' : ''}</span><span>Könyv: ${bookName}</span>${bk > 0.001 ? `<b>+${pc(bk)}</b>` : '<span>–</span>'}</div>
             ${Object.entries(R().REINF_BOOSTS).map(([k, v]) => { const have = cnt(k); return `<div class="sg-rf-bo${have ? '' : ' off'}"><label><input type="checkbox" ${rfBoost[k] ? 'checked' : ''} ${have ? '' : 'disabled'} onchange="sgReinfBoost('${k}',this.checked)"><span><img src="${img(k)}" alt="" style="vertical-align:middle"> ${E(DB(k).name)} · van ${have}</span><b>+${pc(v)}</b></label></div>`; }).join('')}
             </div>`;
-        h += `<button class="sg-gbtn gold" style="width:100%;padding:12px;font-size:15px" onclick="sgReinfGo(this)">ERŐSÍTÉS · ${pc(ch.total)}</button>`;
+        h += `<button class="sg-gbtn gold" style="width:100%;padding:12px;font-size:15px" onclick="sgReinfGo(this)">FEJLESZTÉS · ${pc(ch.total)}</button>`;
         b.innerHTML = h;
     }
     window.sgReinfPick = function (t) { rfT = t; rfKey = targetKey(t); rfLast = null; renderReinf(); };
@@ -226,7 +229,7 @@
     window.sgReinfGo = function (btn) {
         if (!rfT) return;
         if (!btn.dataset.sure) { btn.dataset.sure = '1'; btn.textContent = 'BIZTOS? KOPPINTS ÚJRA'; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.sure; renderReinf(); } }, 4000); return; }
-        btn.disabled = true; btn.textContent = 'ERŐSÍTÉS…';
+        btn.disabled = true; btn.textContent = 'FEJLESZTÉS…';
         const at = typeof craftAtNear === 'function' ? craftAtNear() : null;
         socket.emit('reinforce_item', { target: rfT, boosts: rfBoost, ...(at ? { buildingId: at.id } : {}) });
     };
@@ -259,7 +262,7 @@
                 const list = document.getElementById('crafting-list');
                 if (list && typeof craftStation !== 'undefined' && craftStation && craftStation.list && craftStation.list.includes('workshop') && !document.getElementById('sg-rf-entry')) {
                     const d = document.createElement('div'); d.id = 'sg-rf-entry'; d.style.cssText = 'margin:4px 0 8px';
-                    d.innerHTML = '<button class="sg-gbtn gold" style="width:100%;padding:11px;font-size:14px" onclick="sgReinfOpen()">ERŐSÍTÉS · fegyver, ruha, táska</button>';
+                    d.innerHTML = '<button class="sg-gbtn gold" style="width:100%;padding:11px;font-size:14px" onclick="sgReinfOpen()">FEJLESZTÉS · fegyver, ruha, táska</button>';
                     list.parentNode.insertBefore(d, list);
                 } else if ((!craftStation || !craftStation.list || !craftStation.list.includes('workshop')) && document.getElementById('sg-rf-entry')) document.getElementById('sg-rf-entry').remove();
             } catch (e) { }

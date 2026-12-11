@@ -25,8 +25,8 @@
         book_firearms:   { kind: 'perk', name: 'Fegyverismeret',            fx: { dmgRanged: 0.03 },    text: '+3% lőfegyver- és íjsebzés',                  min: 12, loot: { police: 0.25, military: 0.25 } },
         book_selfdef:    { kind: 'perk', name: 'Önvédelem',                 fx: { dmgMelee: 0.03 },     text: '+3% közelharci sebzés',                       min: 10, loot: { sport: 0.2, police: 0.15 } },
         book_orient:     { kind: 'perk', name: 'Tájékozódás és Térképolvasás', fx: { walkXp: 0.04 },    text: '+4% XP a sétáért',                            min: 10, loot: { school: 0.3, culture: 0.15, military: 0.1 } },
-        book_gunsmith:   { kind: 'perk', name: 'Fegyverkovács Kézikönyv',   fx: { reinfW: 0.04 },       text: '+4% esély a fegyver erősítésére',             min: 14, loot: { military: 0.12, police: 0.12, hardware: 0.05 } }, // v0.1.155
-        book_tailor:     { kind: 'perk', name: 'Szabó- és Bőrösmesterség',  fx: { reinfA: 0.04 },       text: '+4% esély a ruha és a táska erősítésére',     min: 12, loot: { culture: 0.12, household: 0.04 } }, // v0.1.155
+        book_gunsmith:   { kind: 'perk', name: 'Fegyverkovács Kézikönyv',   fx: { reinfW: 0.04 },       text: '+4% esély a fegyver fejlesztésére',             min: 14, loot: { military: 0.12, police: 0.12, hardware: 0.05 } }, // v0.1.155
+        book_tailor:     { kind: 'perk', name: 'Szabó- és Bőrösmesterség',  fx: { reinfA: 0.04 },       text: '+4% esély a ruha és a táska fejlesztésére',     min: 12, loot: { culture: 0.12, household: 0.04 } }, // v0.1.155
         book_scout:      { kind: 'perk', name: 'Felderítők Kézikönyve',     fx: { emptySave: 0.03 },    text: '3%-kal ritkábban üres az épület',             min: 12, loot: { military: 0.25, police: 0.2 } },
         // sorozat: mind a 3 kötet után extra bónusz
         book_zone1:      { kind: 'perk', name: 'Zóna-kalauz I. – A Csend', series: 'zone', fx: { encounterSave: 0.02 }, text: '2%-kal ritkábban támadnak rád az épületekben', min: 10, loot: { culture: 0.12, hazmat: 0.15, military: 0.06 } },
