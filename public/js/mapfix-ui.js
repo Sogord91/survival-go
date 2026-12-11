@@ -44,7 +44,7 @@
     window.openMissingBuilding = function () {
         if (typeof closeSettings === 'function') try { closeSettings(); } catch (e) { /* */ }
         const s = document.getElementById('settings-modal'); if (s) s.classList.add('hidden');
-        kind = 'house'; render(); modal().classList.remove('hidden');
+        kind = 'house'; const m = modal(); render(); m.classList.remove('hidden'); // v0.1.149: előbb az ablak, utána a tartalma
     };
     window.mfSend = function () {
         const el = document.getElementById('mf-note');

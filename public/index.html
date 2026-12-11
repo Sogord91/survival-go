@@ -3034,6 +3034,27 @@
         </div>
     </div>
 
+    <script>
+    // v0.1.149: lassú netnél (pl. a Facebook böngészőjében) a gombok a scriptek előtt is megnyomhatók; és ha egy script
+    // nem töltődik be, ne maradjon némán félig működő oldal: szólunk, és egy gombbal újratölthető.
+    (function () {
+        function bar(msg, btn) {
+            var b = document.getElementById('sg-load-bar');
+            if (!b) { b = document.createElement('div'); b.id = 'sg-load-bar'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:12px;z-index:99999;background:#2a2418;color:#f1ead2;border:2px solid #c9a94a;border-radius:10px;padding:10px 12px;font:14px/1.35 sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.6)'; document.body.appendChild(b); }
+            b.innerHTML = '<span style="flex:1">' + msg + '</span>' + (btn ? '<button onclick="location.reload()" style="background:#5b6b2e;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:bold">Újratöltés</button>' : '');
+            if (!btn) setTimeout(function () { if (b && b.parentNode && !window.__sgLoadFail) b.parentNode.removeChild(b); }, 4000);
+        }
+        window.handleAuthSubmit = window.toggleAuthMode = function () { bar(window.__sgLoadFail ? 'A játék nem töltődött be teljesen. Töltsd újra az oldalt.' : 'Még töltődik a játék, várj pár másodpercet, és próbáld újra.', !!window.__sgLoadFail); };
+        window.addEventListener('error', function (ev) {
+            var t = ev && ev.target;
+            if (t && t.tagName === 'SCRIPT' && t.src && t.src.indexOf(location.host) >= 0 && !window.__sgLoadFail) {
+                window.__sgLoadFail = true;
+                var show = function () { bar('A játék egy része nem töltődött be (gyenge net vagy a Facebook böngészője). Töltsd újra az oldalt, vagy nyisd meg Chrome-ban / Safariban.', true); };
+                if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+            }
+        }, true);
+    })();
+    </script>
     <script src="js/pwa.js"></script>
     <script src="js/socket.js"></script>
     <script src="js/player.js"></script>

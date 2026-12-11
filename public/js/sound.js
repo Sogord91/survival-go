@@ -57,7 +57,7 @@
     }
     function load(file) {
         if (buffers[file] !== undefined) return buffers[file];
-        buffers[file] = fetch('/audio/' + file).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+        buffers[file] = fetch('/audio/' + file).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => { const pr = ctx.decodeAudioData(ab, res, rej); if (pr && pr.catch) pr.catch(rej); }))
             .then(b => { buffers[file] = b; return b; }).catch(() => { buffers[file] = null; return null; });
         return buffers[file];
     }

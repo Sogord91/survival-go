@@ -4,6 +4,8 @@
     const CHANGELOG = [
         { v: '0.1.148', date: '2026-12-12', title: 'Éjjellátó · apró javítások', items: [
             'A PNV-10T Éjjellátó Készülék végre tudja, amire való: ha a fejeden viseled, éjszaka is ugyanolyan messzire látsz, mint nappal, lámpa nélkül, és a lámpád sem fogy közben.',
+            'Javítva: a Menü → Hiányzó épület gomb nem nyitotta meg az ablakot.',
+            'Ha gyenge netnél vagy a Facebook böngészőjében a játék egy része nem töltődik be, most szól, és egy gombbal újratölthető. A belépés gomb sem „néma” többé, ha még töltődik az oldal.',
             'Javítva (még egyszer): a telefon feloldása után a régi, elavult GPS-jelek miatt néha még mindig megjelent a „nagyot ugrott a GPS-pozíciód” üzenet. Most a játék kiszűri a régi jeleket, és a feloldás vagy újracsatlakozás utáni első másodpercekben nem figyeli az ugrást.',
             'Javítva: a közös menedékbe szóló meghívás most azonnal megjelenik a meghívottnál, nem csak újraindítás után. Elfogadni úgy a legegyszerűbb, ha a menedéknél állva rákoppintasz a térképen: megnyílik a meghívás.',
             'Javítva: a Csapatboltban, a banknál, a kocsmában és a többi szolgáltatásnál, valamint a Városházi segély és a Hiányzó épület ablakban a bezáró X ugyanakkora, mint máshol, és nem lóg bele a görgetősáv.'

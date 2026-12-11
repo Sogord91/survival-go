@@ -17,7 +17,10 @@
     const seen = new Set();
     function report(msg, src, line, col, stack) {
         msg = String(msg || '').slice(0, 300);
-        if (!msg || /ResizeObserver loop|Script error\.?$|tailwind|chrome-extension|moz-extension/i.test(msg + ' ' + (src || ''))) return;
+        if (!msg || /ResizeObserver loop|tailwind|chrome-extension|moz-extension/i.test(msg + ' ' + (src || ''))) return;
+        // v0.1.149: a Facebook / Instagram beépített böngészőjének saját hibái és a forrás nélküli „Script error.”: nem a játéké
+        if (/^Script error\.?$|Java object is gone|_AutofillCallbackHandler|navigation_performance_logger/i.test(msg + ' ' + (src || ''))) return;
+        if (/Unable to decode audio data|EncodingError/i.test(msg)) return; // régi telefonokon egy-egy hangfájl nem játszható le: nem baj
         const k = msg + '|' + line;
         if (seen.has(k) || seen.size > 10) return;
         seen.add(k);
