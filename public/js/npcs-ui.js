@@ -183,12 +183,13 @@
 
     // v0.1.153: hol kaptad a megbízást – jelölő a térképen (10 percig, vagy amíg oda nem érsz)
     let npcPin = null;
+    window.npcPinClose = function () { if (npcPin && typeof map !== 'undefined' && map) map.removeLayer(npcPin); npcPin = null; }; // v0.1.157: kiikszelhető
     window.npcShowOnMap = function (k) {
         const a = (st().a || {})[k], n = N().NPCS[k];
         if (!a || !Number.isFinite(a.lat) || typeof map === 'undefined' || !map || typeof L === 'undefined') return;
         const qm = document.getElementById('quest-modal'); if (qm) qm.classList.add('hidden');
         if (npcPin) { map.removeLayer(npcPin); npcPin = null; }
-        npcPin = L.marker([a.lat, a.lng], { zIndexOffset: 900, icon: L.divIcon({ className: 'custom-icon', html: `<div style="transform:translate(-50%,-100%);position:absolute;white-space:nowrap;padding:4px 8px;border-radius:8px;background:#b45309;color:#fff;font:800 11px var(--sg-font);border:2px solid #f5b83d;box-shadow:0 2px 6px #000">📍 ${E(n.name)} itt adta a megbízást</div>`, iconSize: [0, 0] }) }).addTo(map);
+        npcPin = L.marker([a.lat, a.lng], { zIndexOffset: 900, icon: L.divIcon({ className: 'custom-icon', html: `<div style="transform:translate(-50%,-100%);position:absolute;white-space:nowrap;padding:4px 8px;border-radius:8px;background:#b45309;color:#fff;font:800 11px var(--sg-font);border:2px solid #f5b83d;box-shadow:0 2px 6px #000;pointer-events:auto;display:flex;align-items:center;gap:8px">${E(n.name)} itt adta a megbízást<b onclick="event.stopPropagation();npcPinClose()" style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#0006;border:1.5px solid #f5b83d;cursor:pointer;font-size:12px">✕</b></div>`, iconSize: [0, 0] }) }).addTo(map);
         map.setView([a.lat, a.lng], Math.max(map.getZoom(), 17));
         if (typeof showToast === 'function') showToast(`Itt adta a megbízást ${n.name}. ${n.wander ? '' : `Megtalálod bármelyik ilyen helyen is: ${n.place}.`}`);
         const pin = npcPin; setTimeout(() => { if (npcPin === pin && map) { map.removeLayer(pin); npcPin = null; } }, 10 * 60000);
