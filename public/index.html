@@ -271,6 +271,15 @@
         .sg-log > div:nth-last-child(3) { opacity: .45; } .sg-log > div:nth-last-child(2) { opacity: .72; }
         .sg-log > div:nth-last-child(n+4) { display: none; }
         body:has(#search-panel:not(.hidden)) .sg-log { visibility: hidden; }
+        /* v0.1.153: a napló kinyitható: görgethető, a hosszú sorok is teljesen olvashatók */
+        .sg-log.open { max-height: 132px; overflow-y: auto; pointer-events: auto; justify-content: flex-start; background: rgba(10,12,8,.82); border: 1px solid rgba(233,227,207,.25); border-radius: 8px; padding: 5px 8px; }
+        .sg-log.open > div { white-space: normal; opacity: 1 !important; display: block !important; padding: 2px 0; border-bottom: 1px dashed rgba(233,227,207,.12); }
+        .sg-log-tg { position: absolute; z-index: 951; left: 14px; bottom: calc(var(--sg-safe-b) + 282px); padding: 2px 8px; border-radius: 6px; font: 700 9.5px var(--sg-font); letter-spacing: .08em; color: #e9e3cf; background: rgba(10,12,8,.7); border: 1px solid rgba(233,227,207,.3); }
+        body.log-open .sg-log-tg { bottom: calc(var(--sg-safe-b) + 362px); }
+        body:has(#search-panel:not(.hidden)) .sg-log-tg { visibility: hidden; }
+        .sg-mini { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; z-index: 99990; display: flex; gap: 3px; background: #000; padding: 1px 0; pointer-events: none; }
+        .sg-mini i { flex: 1; background: #4a4a46; position: relative; overflow: hidden; }
+        .sg-mini b { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transition: width .4s; }
         .sg-gps { position: absolute; z-index: 1100; left: 12px; right: 12px; bottom: calc(var(--sg-safe-b) + 222px); padding: 12px; border: 2px solid var(--sg-dark);
             box-shadow: 0 8px 20px rgba(0,0,0,.7); font: 600 12px/1.4 var(--sg-font); letter-spacing: .03em; color: var(--sg-thread); }
         .sg-gps-title { font-weight: 800; letter-spacing: .12em; color: #e9c45a; margin-bottom: 4px; }
@@ -316,14 +325,14 @@
         .toast-item.leaving { opacity: 0; transform: translateY(-6px); }
 
         /* Alsó menüsor: teljes szélességű vászoncsík, varrással */
-        .nav-bar { position: absolute; z-index: 1000; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr 1.25fr 1fr 1fr;
+        .nav-bar { position: absolute; z-index: 1000; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr 1fr 1fr 1fr; /* v0.1.152: 3 + Készlet + 3 */
             padding: 8px 2px calc(var(--sg-safe-b) + 6px); border-top: 2px solid var(--sg-dark); box-shadow: 0 -4px 12px rgba(0,0,0,.5); }
         .nav-bar:before { content: ''; position: absolute; left: 0; right: 0; top: 4px; border-top: 1px dashed rgba(233,227,207,.32); pointer-events: none; }
         .nav-btn { position: relative; background: transparent; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 0;
             transition: transform 0.1s; -webkit-tap-highlight-color: transparent; }
-        .nav-btn img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.75)); pointer-events: none; } /* v0.1.27.5: színes festett ikonok */
+        .nav-btn img { width: 32px; height: 32px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.75)); pointer-events: none; } /* v0.1.27.5: színes festett ikonok */
         .nav-btn { min-width: 0; }
-        .nav-btn span { max-width: 100%; overflow: hidden; text-overflow: clip; font: 700 10.5px var(--sg-font); letter-spacing: .05em; color: #cfc9b6; text-transform: uppercase; white-space: nowrap; }
+        .nav-btn span { max-width: 100%; overflow: hidden; text-overflow: clip; font: 700 8.5px var(--sg-font); letter-spacing: 0; color: #cfc9b6; text-transform: uppercase; white-space: nowrap; }
         .nav-btn:active { transform: scale(0.92); }
         .nav-btn.soon img { opacity: 0.45; }
         .nav-btn.soon span { color: rgba(207, 201, 182, 0.45); }
@@ -338,7 +347,7 @@
         .sg-marker-other { background: #6b2a1f; }
         .sg-marker-rank { position: absolute; right: -7px; bottom: -8px; width: 17px; height: 20px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.8)); }
         .sg-marker-rank svg { width: 100%; height: 100%; display: block; }
-        @media (max-width: 370px) { .nav-btn img { width: 30px; height: 30px; } .nav-btn span { font-size: 8px; letter-spacing: .02em; } .sg-watch { width: 136px; } .sg-lcd-time { font-size: 22px; } .sg-wd { display: none; } }
+        @media (max-width: 370px) { .nav-btn img { width: 27px; height: 27px; } .nav-btn span { font-size: 7.5px; letter-spacing: 0; } .sg-watch { width: 136px; } .sg-lcd-time { font-size: 22px; } .sg-wd { display: none; } }
         /* ===== ABLAKOK (v0.1.11): ugyanaz a vászon anyag, mint a HUD. A régi zöld Tailwind-színeket itt képezzük át,
            így a JS-ben generált tartalom is egységes lesz anélkül, hogy minden sort át kellene írni. ===== */
         .hud-panel { background-color: var(--sg-canvas) !important; backdrop-filter: none;
@@ -2619,7 +2628,6 @@
                 <button id="addict-chip" class="hidden sg-foodbuff addict" onclick="addictInfo()"></button>
                 <button id="book-chip" class="hidden sg-foodbuff book" onclick="bookChipInfo()"></button>
                 <button id="mag-chip" class="hidden sg-foodbuff book" onclick="magChipInfo()"></button>
-                <button id="btn-open-settings" class="sg-menu-btn" aria-label="Menü"><img src="/images/ui/icon-gear.webp" alt=""><b id="nav-menu-badge" class="nav-badge hidden">0</b></button>
             </div>
         </div>
 
@@ -2668,16 +2676,20 @@
         <div id="game-log" class="sg-log">
             <div>Üdv a Zónában!</div>
         </div>
+        <button id="log-toggle" class="sg-log-tg" onclick="toggleGameLog()">NAPLÓ ▴</button>
+        <!-- v0.1.153: vékony állapotcsík a képernyő legalján, ablakok fölött is látszik (élet, étel, víz, erő) -->
+        <div id="mini-stats" class="sg-mini"><i><b id="mini-hp" style="background:#d6453a"></b></i><i><b id="mini-hunger" style="background:#e0a238"></b></i><i><b id="mini-thirst" style="background:#5b9bd0"></b></i><i><b id="mini-fatigue" style="background:#b5c25a"></b></i></div>
 
     <!-- ALSÓ MENÜSOR: vászoncsík, cérnaszínű ikonok (képek: public/images/ui/nav-*.svg) -->
         <nav id="nav-bar" class="nav-bar sg-canvas">
             <!-- v0.1.27: a Készlet, Képességek, Profil, Barátok és Üzenetek az avatarra koppintva nyílnak (js/hub.js) -->
             <button id="btn-open-team" class="nav-btn" onclick="openSocial('team')"><img src="/images/ui/icon-team.webp" alt=""><span>Csapat</span><b id="nav-team-badge" class="nav-badge hidden">0</b></button>
             <button id="btn-open-crafting" class="nav-btn"><img src="/images/ui/icon-craft.webp" alt=""><span>Barkács</span></button>
-            <!-- v0.1.27.4: a Készlet nagy, kerek gomb középen -->
-            <button id="btn-open-inv" class="nav-btn sg-nav-orb" onclick="hubOpen('inv')"><i class="sg-orb"><img src="/images/ui/icon-backpack.webp" alt=""></i><span>Készlet</span></button>
-            <button id="btn-open-leaderboard" class="nav-btn" style="position:relative"><img src="/images/ui/icon-trophy.webp" alt=""><span>Ranglista</span><b id="pass-nav-badge" class="sp-nav-badge hidden">0</b></button>
             <button id="btn-open-quests" class="nav-btn"><img src="/images/ui/icon-quests.webp" alt=""><span>Küldetés</span><b id="nav-quest-badge" class="nav-badge hidden">0</b></button>
+            <button id="btn-open-inv" class="nav-btn sg-nav-orb" onclick="hubOpen('inv')"><i class="sg-orb"><img src="/images/ui/icon-backpack.webp" alt=""></i><span>Készlet</span></button>
+            <button id="btn-open-relics" class="nav-btn" onclick="openRelics()"><img src="/images/items/new/fox_trophy.webp" alt=""><span>Trófeák</span></button>
+            <button id="btn-open-leaderboard" class="nav-btn" style="position:relative"><img src="/images/ui/icon-trophy.webp" alt=""><span>Ranglista</span><b id="pass-nav-badge" class="sp-nav-badge hidden">0</b></button>
+            <button id="btn-open-settings" class="nav-btn" aria-label="Menü"><img src="/images/ui/icon-gear.webp" alt=""><span>Menü</span><b id="nav-menu-badge" class="nav-badge hidden">0</b></button>
         </nav>
 
     <!-- ÁTKUTATÁS FOLYAMATBAN (map.js: startSearchProgress) -->
@@ -2764,6 +2776,7 @@
                     <button id="btn-inv-dropmode" onclick="toggleDropMode()" class="inv-tool-btn" title="Több tárgy kidobása egyszerre">🗑️ Kidobás</button>
                 </span>
             </div>
+            <input id="inv-search" class="sg-item-search" type="search" placeholder="Keresés a tárgyak között…" oninput="sgSearchSet(this.value)" autocomplete="off" enterkeyhint="search" style="width:100%;margin:0 0 6px;padding:7px 10px;border-radius:8px;background:rgba(0,0,0,.45);border:1px solid rgba(233,227,207,.3);color:#e9e3cf;font:600 12px var(--sg-font)">
             <div id="rescue-bar" class="hidden"></div>
             <div id="inventory-grid" class="grid grid-cols-5 gap-2 overflow-y-auto max-h-[42vh] pr-1"></div>
             <div id="drop-bar" class="hidden mt-2 flex items-center gap-2">
@@ -3064,6 +3077,7 @@
     <script src="js/socket.js"></script>
     <script src="js/player.js"></script>
     <script src="js/money.js"></script>
+    <script src="js/relics.js"></script>
     <script src="js/books.js"></script>
     <script src="js/gunsmith.js"></script>
     <script src="js/items.js"></script>
@@ -3075,6 +3089,7 @@
     <script src="js/sun.js"></script>
     <script src="js/avatars.js"></script>
     <script src="js/herbs.js"></script>
+    <script src="js/trees.js"></script>
     <script src="js/herbquest.js"></script>
     <script src="js/garden.js"></script>
     <script src="js/tutorial.js"></script>
@@ -3102,6 +3117,7 @@
     <script src="js/books-ui.js"></script>
     <script src="js/analytics-ui.js"></script>
     <script src="js/herbs-ui.js"></script>
+    <script src="js/trees-ui.js"></script>
     <script src="js/skills-ui.js"></script>
     <script src="js/leaderboard-ui.js"></script>
     <script src="js/teams.js"></script>
@@ -3124,6 +3140,7 @@
     <script src="js/services-ui.js"></script>
     <script src="js/levelaid-ui.js"></script>
     <script src="js/mapfix-ui.js"></script>
+    <script src="js/relics-ui.js"></script>
     <script src="js/changelog.js"></script>
     <script src="js/changelog-ui.js"></script>
     <script src="js/tutorial-ui.js"></script>

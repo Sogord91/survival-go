@@ -67,7 +67,9 @@ const FIXED = {
     gold_ring: 80, porcelain_vase: 90, church_cross: 100, jade_pendant: 100, pocket_watch: 120, ancient_coin: 120,
     pearl_strand: 150, rolex_watch: 250, diamond_gem: 300, gold_bar: 500,
     book_notes: 200, mag_hiking: 3, mag_guns: 3, mag_diy: 3, mag_outdoor: 3, mag_treasure: 3, mag_quiet: 3, // könyvek (v0.1.97)
-    rabbit_foot: 20, fox_trophy: 60, hound_trophy: 80, boar_trophy: 120, deer_trophy: 150
+    rabbit_foot: 20, fox_trophy: 60, hound_trophy: 80, boar_trophy: 120, deer_trophy: 150,
+    wood_log: 6, oak_log: 25, firewood: 3, sawdust: 1, pine_resin: 6, planed_plank: 8, charcoal: 6, fire_starter: 2, resin_glue: 12, axe_handle: 15, hand_plane: 40, wood_chisel: 40, wood_clamp: 30, chainsaw: 150, wood_shelf: 40, wood_cabinet: 90, // v0.1.153
+    pheasant_plume: 30, ghoul_skull: 140, beast_fang: 160, shade_mask: 200, bonecrusher_jaw: 220, alpha_pelt: 260, nest_eye: 300, tuner_crown: 400 // v0.1.152
 };
 const TREASURE = ['valuable', 'trophy', 'artifact']; // ezek nem számítanak a kereskedő napi keretébe
 const GEAR = ['weapon', 'helmet', 'torso', 'legs', 'shoes', 'armor', 'backpack', 'gloves'];
@@ -82,6 +84,7 @@ function baseValue(itemDb, key, seen) {
     const it = itemDb[key];
     if (!it) return 0;
     if (it.type === 'event' || it.ornament || it.eventLoot || key === 'spoiled_food' || it.noSell) return 0;
+    if (it.plus && it.plusOf && itemDb[it.plusOf]) { const pv = Math.max(1, Math.round(baseValue(itemDb, it.plusOf, seen) * (1 + 0.35 * it.plus))); baseMemo.set(key, pv); return pv; } // erősített tárgy (v0.1.152)
     if (it.baseKey && itemDb[it.baseKey]) { const bv = Math.max(1, Math.round(1.3 * baseValue(itemDb, it.baseKey, seen))); baseMemo.set(key, bv); return bv; } // kiadás (v0.1.133): az alaptárgynál kicsit többet ér
     seen = seen || new Set();
     if (seen.has(key)) return TYPE_BASE[it.type] || 2;

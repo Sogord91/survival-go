@@ -148,13 +148,13 @@
     // ---------- KERESKEDŐ (v0.1.73: új ablak) ----------
     // Egy rácsban a teljes hátizsák: koppintással kijelölöd, amit eladnál (minden csempén ott az ár), alul egy gombbal eladod.
     // A Vesz fülön ugyanígy rács: koppints a tárgyra, alul megveheted.
-    let traderTab = 'sell';
+    let traderTab = 'sell', trOrder = []; // trOrder: a kijelölés sorrendje (v0.1.152)
     let trSel = {};          // inventory index -> darab
     let trBuyKey = null;     // a kijelölt bolti tárgy
     let trBuyN = 1;          // ennyit venne belőle (v0.1.74)
     window.openTrader = function (b) {
         if (!b) return;
-        trSel = {}; trBuyKey = null; traderTab = 'sell';
+        trSel = {}; trOrder = []; trBuyKey = null; traderTab = 'sell';
         delete modal().dataset.trTab; // v0.1.146: új megnyitás: a lista tetejéről
         view = { kind: 'trader', data: { buildingId: b.id, name: b.name || 'Kereskedő', items: null, left: 0, daily: 0, cash: 0 } };
         renderTrader();
@@ -196,7 +196,8 @@
                 body = `<div class="tr-sec"><span>HÁTIZSÁK <small>${items.length} tárgy · koppints, amit eladnál</small></span><button class="tr-mini" onclick="trPickAll(${allSel ? 0 : 1})">${allSel ? 'SEMMIT' : 'MINDET'}</button></div>
                     <div class="tr-grid">${cells.join('')}</div>
                     <div class="tr-legend"><span class="tr-price">1 200</span> ár / darab · <span class="tr-price gold">kincs</span> nem számít a keretbe · <span class="tr-price">–</span> nem veszi meg</div>`;
-                const sel = Object.entries(trSel).map(([i, n]) => ({ it: items.find(x => x.idx === Number(i)), n })).filter(x => x.it);
+                const sel = Object.entries(trSel).map(([i, n]) => ({ it: items.find(x => x.idx === Number(i)), n })).filter(x => x.it)
+                    .sort((a, b) => trOrder.indexOf(b.it.idx) - trOrder.indexOf(a.it.idx)); // v0.1.152: a legutóbb kijelölt van legfelül
                 const t = trSelTotal();
                 foot = `<div class="tr-foot">${sel.length ? `<div class="tr-chips">${sel.map(({ it, n }) => `<div class="tr-chip"><span class="tr-chip-ic">${tile(it.key, it.icon)}</span><b>${E(it.name)}</b>${it.count > 1 ? `<input class="tr-num" type="number" min="1" max="${it.count}" value="${n}" inputmode="numeric" enterkeyhint="done" onfocus="this.select()" onchange="trQtySet(${it.idx},this.value)" onkeydown="if(event.key==='Enter')this.blur()"><small class="tr-of">/ ${it.count}</small>` : ''}<em>${ft(it.price * n)}</em><button class="tr-rm" onclick="trPick(${it.idx})">✕</button></div>`).join('')}</div>` : '<div class="tr-hint">Jelöld ki a rácsban, amit eladnál. Amit eladsz, azt a kereskedő megtartja.</div>'}
                     <button class="tr-go bg-amber-600" ${t.pcs ? '' : 'disabled'} onclick="trSellNow()">ELADOM${t.pcs ? ` · ${ft(t.total)}` : ''}</button></div>`;
@@ -314,8 +315,10 @@
         if (!view || view.kind !== 'trader') return;
         const it = (view.data.items || []).find(x => x.idx === idx); if (!it) return;
         if (!it.price) return toast('Ezt a kereskedő nem veszi meg.');
-        if (trSel[idx]) delete trSel[idx]; else trSel[idx] = it.count;
+        trOrder = trOrder.filter(x => x !== idx);
+        if (trSel[idx]) delete trSel[idx]; else { trSel[idx] = it.count; trOrder.push(idx); }
         renderTrader();
+        const ch = document.querySelector('.tr-chips'); if (ch) ch.scrollTop = 0; // az új kijelölés látszódjon
     };
     window.trPickAll = function (on) {
         if (!view || view.kind !== 'trader') return;
@@ -353,7 +356,7 @@
     socket.on('trader_view', (d) => {
         if (!view || view.kind !== 'trader') { if (d && d.error) toast(d.error); return; }
         if (d.error) { toast(d.error); return; }
-        if (d.sold) trSel = {}; // eladás után új helyek: a kijelölés törlődik
+        if (d.sold) { trSel = {}; trOrder = []; } // eladás után új helyek: a kijelölés törlődik
         else { // a meglévő kijelölés maradjon, ha a tárgy még ott van
             const keep = {}; Object.entries(trSel).forEach(([i, n]) => { const it = (d.items || []).find(x => x.idx === Number(i)); const old = (view.data.items || []).find(x => x.idx === Number(i)); if (it && old && it.key === old.key) keep[i] = Math.min(n, it.count); }); trSel = keep;
         }
@@ -420,14 +423,14 @@
     socket.on('trade_state', (d) => {
         const fresh = !trade || trade.id !== d.id;
         trade = d;
-        if (fresh) { pick = {}; pickMoney = 0; typedMoney = null; }
+        if (fresh) { pick = {}; pickMoney = 0; typedMoney = null; qtyIdx = null; }
         view = { kind: 'trade' };
         renderTrade();
     });
     socket.on('trade_closed', (d) => {
         if (d && d.info) { toast(d.message); return; }
         const wasTrade = !!trade || (view && (view.kind === 'trade' || view.kind === 'invite'));
-        trade = null; pick = {}; pickMoney = 0;
+        trade = null; pick = {}; pickMoney = 0; qtyIdx = null;
         if (wasTrade && view && (view.kind === 'trade' || view.kind === 'invite')) mkClose();
         if (d && d.message) toast(d.message);
         if (d && d.done && typeof playSound === 'function') try { playSound('loot'); } catch (e) { /* */ }
@@ -458,6 +461,7 @@
         if (!trade) return;
         // v0.1.118: gépelés közben a pénzmezőt nem rajzoljuk újra (a régi mező marad a helyén: nem ugrik a billentyűzet, nem vész el a fókusz)
         const oldIn = document.getElementById('mk-tmoney'), focused = !!(oldIn && document.activeElement === oldIn);
+        const oldQ = document.getElementById('mk-tqty'), qFocused = !!(oldQ && document.activeElement === oldQ);
         // v0.1.117: frissítéskor ne ugorjon vissza a hátizsák (és az ablak) a tetejére
         const keep = ['.mk-pick', '#mk-body', '.mk-card'].map(q => { const el = document.querySelector('#mk-modal ' + q) || (q === '#mk-body' ? document.getElementById('mk-body') : null); return [q, el ? el.scrollTop : 0]; });
         const inv = (typeof player !== 'undefined' && player.inventory) || [];
@@ -475,11 +479,34 @@
                 </div>
                 <div class="tw-note">${other.ready ? `<b>${E(other.name)} már jóváhagyta.</b> ` : ''}A saját tárgyadra koppintva visszaveszed, a másikéra a leírását látod. Ha bárki módosít, újra jóvá kell hagyni. Nálad: ${ft((player && player.money) || 0)}.</div>
             </div>
-            <div class="mk-sub">A HÁTIZSÁKOD <small>koppints arra, amit odaadnál (többször: több darab)</small></div>
+            <div class="mk-sub">A HÁTIZSÁKOD <small>koppints arra, amit odaadnál</small></div>${qtyBar(inv)}
             <div class="sg-pv-grid mk-pick">${grid || '<span class="sg-pv-empty">Üres a hátizsákod.</span>'}</div>`);
         keep.forEach(([q, top]) => { if (!top) return; const el = q === '#mk-body' ? document.getElementById('mk-body') : document.querySelector('#mk-modal ' + q); if (el) el.scrollTop = top; });
         if (focused) { const el = document.getElementById('mk-tmoney'); if (el && el !== oldIn) el.replaceWith(oldIn); }
+        if (qFocused) { const el = document.getElementById('mk-tqty'); if (el && el !== oldQ) el.replaceWith(oldQ); }
     }
+    // v0.1.152: darabszám beírása (a halmokra koppintva jön fel, nem kell darabonként kattintani)
+    let qtyIdx = null;
+    function qtyBar(inv) {
+        const s = qtyIdx !== null && inv[qtyIdx];
+        if (!s || s.count < 2) { qtyIdx = null; return ''; }
+        const n = pick[qtyIdx] || 0, name = (itemOf(s.key) || {}).name || s.key;
+        const b = 'style="padding:8px 10px;border-radius:8px;font:800 12px var(--sg-font);background:#3f4a2a;color:#e9e3cf;border:2px solid #59652f"';
+        return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 8px;padding:8px;border-radius:10px;background:rgba(0,0,0,.4);border:1px solid rgba(245,184,61,.5)">
+            <span class="tr-chip-ic" style="width:34px;height:34px">${tile(s.key)}</span>
+            <b style="flex:1;min-width:90px;font:800 12px var(--sg-font);color:#fde68a">${E(name)}<small style="display:block;color:#a7a28f;font-weight:600">nálad ${s.count} db · hányat adsz?</small></b>
+            <input id="mk-tqty" class="tr-num" type="number" min="0" max="${s.count}" value="${n || s.count}" inputmode="numeric" enterkeyhint="done" onfocus="this.select()" onkeydown="if(event.key==='Enter'){event.preventDefault();mkQtyOk()}" style="width:64px">
+            <button ${b} onclick="document.getElementById('mk-tqty').value=${s.count};mkQtyOk()">MIND</button>
+            <button ${b.replace('#3f4a2a', '#b45309').replace('#59652f', '#f5b83d')} onclick="mkQtyOk()">OK</button>
+            ${n ? `<button ${b} onclick="document.getElementById('mk-tqty').value=0;mkQtyOk()">KIVESZ</button>` : ''}</div>`;
+    }
+    window.mkQtyOk = function () {
+        const inv = (player && player.inventory) || [], s = qtyIdx !== null && inv[qtyIdx]; if (!s) return;
+        const el = document.getElementById('mk-tqty'); const v = Math.max(0, Math.min(s.count, Math.floor(Number(el && el.value) || 0)));
+        if (v) pick[qtyIdx] = v; else delete pick[qtyIdx];
+        qtyIdx = null; if (el) el.blur();
+        mkTradeSend();
+    };
     // v0.1.66: a beírt összeg nem vész el, ha közben frissül az ablak, és rövid szünet után magától elmegy
     let typedMoney = null, moneyTimer = null;
     window.mkMoneyInput = function (v) {
@@ -492,6 +519,7 @@
     };
     window.mkPick = function (i) {
         const inv = (player && player.inventory) || [], s = inv[i]; if (!s) return;
+        if (s.count > 1) { qtyIdx = qtyIdx === i ? null : i; renderTrade(); setTimeout(() => { const el = document.getElementById('mk-tqty'); if (el) { el.focus(); el.select(); } }, 30); return; } // v0.1.152: halomnál beírható a darabszám
         const n = (pick[i] || 0) + 1;
         if (n > s.count) delete pick[i]; else pick[i] = n;
         mkTradeSend();
@@ -520,7 +548,7 @@
         if (trade && view && view.kind === 'trade') {
             const inv = (player && player.inventory) || [];
             Object.keys(pick).forEach(i => { if (!inv[i] || pick[i] > inv[i].count) delete pick[i]; });
-            if (document.activeElement && document.activeElement.id === 'mk-tmoney') return; // gépelés közben nem rajzoljuk újra
+            if (document.activeElement && (document.activeElement.id === 'mk-tmoney' || document.activeElement.id === 'mk-tqty')) return; // gépelés közben nem rajzoljuk újra
             renderTrade();
         }
     };

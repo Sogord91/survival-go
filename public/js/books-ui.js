@@ -45,7 +45,10 @@
         const r = st.reading;
         if (r) {
             const left = r.until - now;
-            chip('book-chip', left > 0 ? `${Math.max(1, Math.ceil(left / 60000))} p · OLVASÁS` : 'OLVASÁS KÉSZ', true);
+            const pct = r.at && r.until > r.at ? Math.max(0, Math.min(100, Math.round((now - r.at) / (r.until - r.at) * 100))) : 0;
+            chip('book-chip', left > 0 ? `OLVASÁS ${pct}% · még ${Math.max(1, Math.ceil(left / 60000))} p` : 'OLVASÁS KÉSZ', true);
+            const bc = document.getElementById('book-chip'); // v0.1.153: haladásjelző csík a címke hátterében
+            if (bc) bc.style.background = `linear-gradient(90deg, rgba(160,135,60,.75) ${left > 0 ? pct : 100}%, rgba(20,20,14,.85) ${left > 0 ? pct : 100}%)`;
             if (left <= 0 && now - finishSent > 15000) { finishSent = now; socket.emit('book_finish'); }
             // elkalandozás figyelmeztetés
             if (typeof playerMarker !== 'undefined' && playerMarker) {

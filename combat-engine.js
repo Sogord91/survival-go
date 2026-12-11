@@ -19,17 +19,17 @@ const ENEMIES = {
                       habitat: ['kitchen', 'warehouse', 'grocery', 'farm', 'household', 'utility'] },
     mutant:         { name: 'Kóbor Mutáns',           avatar: '🧟', lvl: 2, hp: 110, dmg: 10, drops: ['mutant_steak', 'rag', 'leather'],
                       habitat: ['household', 'industrial', 'scrap', 'auto', 'utility', 'cemetery', 'warehouse'] },
-    ghoul:          { name: 'Sugárzott Ghoul',        avatar: '👹', lvl: 3, hp: 150, dmg: 13, drops: ['rag', 'old_battery', 'radio_parts'], nightWeight: 2,
+    ghoul:          { name: 'Sugárzott Ghoul',        avatar: '👹', lvl: 3, hp: 150, dmg: 13, drops: ['rag', 'old_battery', 'radio_parts'], trophy: ['ghoul_skull', 0.03], nightWeight: 2,
                       habitat: ['household', 'culture', 'cemetery', 'office', 'industrial', 'smallgoods'] },
     dogpack:        { name: 'Kóbor Kutyafalka',       avatar: '🐕', lvl: 2, hp: 100, dmg: 10, drops: ['mutant_steak', 'leather'], nightWeight: 2,
                       habitat: ['household', 'farm', 'sport', 'scrap', 'cemetery', 'auto'] },
-    hospital_ghoul: { name: 'Kórházi Ghoul',          avatar: '🧟', lvl: 4, hp: 230, dmg: 24, drops: ['bandage', 'painkillers', 'iodine', 'antiseptic_wipes'], nightWeight: 2,
+    hospital_ghoul: { name: 'Kórházi Ghoul',          avatar: '🧟', lvl: 4, hp: 230, dmg: 24, drops: ['bandage', 'painkillers', 'iodine', 'antiseptic_wipes'], trophy: ['ghoul_skull', 0.03], nightWeight: 2,
                       habitat: ['medical', 'hospital'] },
     bandit:         { name: 'Zóna Bandita',           avatar: '🦹', lvl: 3, hp: 150, dmg: 14, drops: ['ammo_9mm', 'canned_food', 'bandage', 'copper_coins'],
                       habitat: ['grocery', 'smallgoods', 'drinks', 'auto', 'warehouse', 'valuables', 'household'] },
-    beast:          { name: 'Mutáns Fenevad',         avatar: '🐺', lvl: 4, hp: 250, dmg: 28, drops: ['mutant_steak', 'leather'],
+    beast:          { name: 'Mutáns Fenevad',         avatar: '🐺', lvl: 4, hp: 250, dmg: 28, drops: ['mutant_steak', 'leather'], trophy: ['beast_fang', 0.04],
                       habitat: ['farm', 'scrap', 'sport', 'utility', 'cemetery', 'industrial'] },
-    shade:          { name: 'Árnyék',                 avatar: '👤', lvl: 5, hp: 220, dmg: 36, drops: ['old_battery', 'silver_necklace'], night: true,
+    shade:          { name: 'Árnyék',                 avatar: '👤', lvl: 5, hp: 220, dmg: 36, drops: ['old_battery', 'silver_necklace'], trophy: ['shade_mask', 0.04], night: true,
                       habitat: [] }, // éjjel bárhol felbukkanhat (lásd enemyPoolFor)
     wavewalker:     { name: 'Hullámjáró',             avatar: '☢️', lvl: 5, hp: 340, dmg: 34, drops: ['antirad_pills', 'old_battery', 'radio_parts'],
                       habitat: ['hazmat', 'industrial', 'utility'] },
@@ -44,25 +44,25 @@ const ENEMIES = {
                       habitat: ['police', 'military', 'warehouse', 'auto', 'grocery'] },
     rust_hunter:    { name: 'Rozsdás Vadász',         avatar: '🗡️', lvl: 7, hp: 480, dmg: 44, drops: ['metal_scrap', 'rusty_bolts', 'duct_tape', 'leather'],
                       habitat: ['scrap', 'industrial', 'auto', 'utility', 'hardware'] },
-    swamp_ghoul:    { name: 'Mocsári Ghoul',          avatar: '🧟', lvl: 8, hp: 530, dmg: 49, drops: ['bones', 'rag', 'iodine'], nightWeight: 2,
+    swamp_ghoul:    { name: 'Mocsári Ghoul',          avatar: '🧟', lvl: 8, hp: 530, dmg: 49, drops: ['bones', 'rag', 'iodine'], trophy: ['ghoul_skull', 0.04], nightWeight: 2,
                       habitat: ['farm', 'utility', 'beach', 'cemetery'] },
-    bonecrusher:    { name: 'Csontrágó',              avatar: '👹', lvl: 8, hp: 600, dmg: 53, drops: ['mutant_steak', 'bones', 'leather'],
+    bonecrusher:    { name: 'Csontrágó',              avatar: '👹', lvl: 8, hp: 600, dmg: 53, drops: ['mutant_steak', 'bones', 'leather'], trophy: ['bonecrusher_jaw', 0.05],
                       habitat: ['farm', 'scrap', 'industrial', 'warehouse'] },
     prophet:        { name: 'Szektás Próféta',        avatar: '🕯️', lvl: 8, hp: 500, dmg: 54, drops: ['silver_necklace', 'candle', 'old_battery'],
                       habitat: ['church', 'culture', 'cemetery', 'museum'] },
-    fogling:        { name: 'Ködlény',                avatar: '👤', lvl: 9, hp: 570, dmg: 61, drops: ['old_battery', 'silver_necklace', 'antirad_pills'], night: true,
+    fogling:        { name: 'Ködlény',                avatar: '👤', lvl: 9, hp: 570, dmg: 61, drops: ['old_battery', 'silver_necklace', 'antirad_pills'], trophy: ['shade_mask', 0.05], night: true,
                       habitat: [] }, // éjjel bárhol (csak az erősebb túlélőknél)
-    riot_ghoul:     { name: 'Páncélos Ghoul',         avatar: '🧟', lvl: 9, hp: 670, dmg: 55, drops: ['ammo_9mm', 'tourniquet', 'bandage'],
+    riot_ghoul:     { name: 'Páncélos Ghoul',         avatar: '🧟', lvl: 9, hp: 670, dmg: 55, drops: ['ammo_9mm', 'tourniquet', 'bandage'], trophy: ['ghoul_skull', 0.04],
                       habitat: ['police', 'fire', 'industrial', 'school'] },
     flame_merc:     { name: 'Tüzes Zsoldos',          avatar: '🔥', lvl: 10, hp: 750, dmg: 61, drops: ['gasoline_can', 'ammo_762', 'mre_ration'],
                       habitat: ['military', 'hazmat', 'industrial'] },
     test_subject:   { name: 'Kísérleti Alany',        avatar: '🧪', lvl: 10, hp: 650, dmg: 67, drops: ['antirad_pills', 'painkillers', 'adrenaline_shot', 'medkit'],
                       habitat: ['hospital', 'hazmat', 'medical'] },
-    pack_alpha:     { name: 'Falkavezér',             avatar: '🐺', lvl: 11, hp: 780, dmg: 70, drops: ['mutant_steak', 'leather', 'bones'], nightWeight: 2,
+    pack_alpha:     { name: 'Falkavezér',             avatar: '🐺', lvl: 11, hp: 780, dmg: 70, drops: ['mutant_steak', 'leather', 'bones'], trophy: ['alpha_pelt', 0.05], nightWeight: 2,
                       habitat: ['farm', 'sport', 'cemetery', 'scrap'] },
-    nest_mother:    { name: 'Fészekanya',             avatar: '👾', lvl: 12, hp: 880, dmg: 76, drops: ['mutant_steak', 'bones', 'old_battery', 'silver_necklace'],
+    nest_mother:    { name: 'Fészekanya',             avatar: '👾', lvl: 12, hp: 880, dmg: 76, drops: ['mutant_steak', 'bones', 'old_battery', 'silver_necklace'], trophy: ['nest_eye', 0.06],
                       habitat: ['warehouse', 'utility', 'scrap', 'industrial'] },
-    tuner:          { name: 'A Hangoló',              avatar: '🧠', lvl: 8, hp: 700, dmg: 60, drops: ['antirad_pills', 'medkit'], redZoneOnly: true,
+    tuner:          { name: 'A Hangoló',              avatar: '🧠', lvl: 8, hp: 700, dmg: 60, drops: ['antirad_pills', 'medkit'], trophy: ['tuner_crown', 0.08], redZoneOnly: true,
                       habitat: [] },
     // VADÁSZAT (v0.1.42): az állatok csak a térképen, becserkészve jönnek (épületben soha: üres a habitat)
     rabbit:         { name: 'Mezei Nyúl',             avatar: '🏹', lvl: 1, hp: 25,  dmg: 1,  drops: [], animal: true, habitat: [] },
@@ -435,7 +435,8 @@ function rewards(combat, random) {
     const lvl = combat.enemy.lvl;
     if (base.animal) return { xp: 8 + 8 * lvl, money: 0, drop: null }; // vadászat: a jutalom a tetem
     const drop = random() < RULES.DROP_CHANCE ? pick(base.drops, random) : null;
-    return { xp: 15 + 10 * lvl, money: 5 * lvl + Math.floor(random() * 11), drop };
+    const trophy = base.trophy && random() < base.trophy[1] ? base.trophy[0] : null; // v0.1.152: ritka szörnytrófea
+    return { xp: 15 + 10 * lvl, money: 5 * lvl + Math.floor(random() * 11), drop, trophy };
 }
 
 module.exports = { fatigueDmg, ENEMIES, RULES, WEAPON_SLOTS, THREAT, threatOf, scaleEnemy, habitatTop, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };

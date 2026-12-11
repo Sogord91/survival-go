@@ -23,7 +23,7 @@ function toolOptions(entry) {
     if (options.some(k => TOOLBOX_REPLACES.includes(k)) && !options.includes('toolbox')) options.push('toolbox');
     return options;
 }
-const CRAFT_CATEGORIES = ['Elsősegély', 'Víz és étel', 'Konyha', 'Füvek és szerek', 'Fegyverek', 'Fegyverkészítés', 'Lőszer', 'Harci eszközök', 'Eszközök és fény', 'Ruha és táska', 'Menedék', 'Vadászat', 'Alapanyag', 'Szilveszter', 'Szétszerelés'];
+const CRAFT_CATEGORIES = ['Elsősegély', 'Víz és étel', 'Konyha', 'Füvek és szerek', 'Fegyverek', 'Fegyverkészítés', 'Lőszer', 'Harci eszközök', 'Eszközök és fény', 'Ruha és táska', 'Menedék', 'Vadászat', 'Alapanyag', 'Szilveszter', 'Szétszerelés', 'Fafeldolgozás'];
 
 const craftingRecipes = [
     // --- ELSŐSEGÉLY ---
@@ -141,6 +141,8 @@ const craftingRecipes = [
     { key: 'storage_crate', cat: 'Menedék', name: 'Tárolóláda', desc: 'A menedék raktárába: +10 hely', req: { wall_planks: 2, nails: 10 }, tools: ['claw_hammer'] }, // v0.1.60
     { key: 'metal_locker', cat: 'Menedék', station: 'workshop', name: 'Fémszekrény', desc: 'A menedék raktárába: +20 hely', req: { iron_sheet: 4, hinge_latch: 1, nails: 10 }, tools: ['claw_hammer'] },
     { key: 'gun_safe', cat: 'Menedék', station: 'workshop', name: 'Páncélszekrény', desc: 'A menedék raktárába: +30 hely', req: { steel_plate: 3, iron_sheet: 2, hinge_latch: 2 }, tools: ['claw_hammer'] },
+    { key: 'tarp_crate', cat: 'Menedék', station: 'workshop', name: 'Ponyvás Raktárláda', desc: 'A menedék raktárába: +40 hely', req: { wall_planks: 6, timber_beam: 2, canvas_roll: 2, nails: 20 }, tools: ['claw_hammer'] }, // v0.1.152
+    { key: 'army_chest', cat: 'Menedék', station: 'workshop', name: 'Vasalt Konténerláda', desc: 'A menedék raktárába: +60 hely', req: { steel_plate: 5, iron_sheet: 4, hinge_latch: 2, sliding_bolt: 1 }, tools: ['claw_hammer'] }, // v0.1.152
     { key: 'hideout_box', cat: 'Menedék', name: 'Rejtekhely Láda', desc: 'Elásható titkos láda (12 hely)', req: { wall_planks: 1, nails: 6, duct_tape: 1 }, tools: ['shovel'] },
     { key: 'bear_trap_part', cat: 'Menedék', station: 'workshop', bp: 'shelter:trap', name: 'Medvecsapda', desc: 'Fogazott acélpofák, erős rugó', req: { iron_sheet: 2, coil_spring: 2, iron_chain: 1 }, tools: ['claw_hammer'] },
     { key: 'rain_barrel', cat: 'Menedék', station: 'workshop', bp: 'shelter:rain', name: 'Esővizes Hordó', desc: 'Összeragasztott palackokból, csővel', req: { plastic_bottle: 6, duct_tape: 2, glue: 1, pipe: 1 } },
@@ -192,8 +194,25 @@ const craftingRecipes = [
 
     // --- MENEDÉK (v0.1.12): a falak, a barikád és a raktár elemei ---
     { key: 'shelter_kit', cat: 'Menedék', name: 'Menedékalapító Csomag', desc: 'Deszka, szög és zár: ezzel foglalhatsz el egy épületet', req: { wall_planks: 2, nails: 6, sliding_bolt: 1 }, tools: ['claw_hammer'] },
-    { key: 'saw_planks', cat: 'Menedék', result: 'wall_planks', count: 2, name: 'Deszka Fűrészelése', desc: 'Hasított fából két deszkacsomag', req: { split_timber: 1 }, tools: ['bow_saw'] },
-    { key: 'saw_beam', cat: 'Menedék', result: 'timber_beam', name: 'Gerenda Fűrészelése', desc: 'Hasított fából egy gerenda', req: { split_timber: 1 }, tools: ['bow_saw'] },
+    { key: 'saw_planks', cat: 'Menedék', result: 'wall_planks', count: 2, name: 'Deszka Fűrészelése', desc: 'Hasított fából két deszkacsomag', req: { split_timber: 1 }, tools: [['bow_saw', 'chainsaw']] },
+    { key: 'saw_beam', cat: 'Menedék', result: 'timber_beam', name: 'Gerenda Fűrészelése', desc: 'Hasított fából egy gerenda', req: { split_timber: 1 }, tools: [['bow_saw', 'chainsaw']] },
+    // --- FAFELDOLGOZÁS (v0.1.153) ---
+    { key: 'log_split', cat: 'Fafeldolgozás', result: 'split_timber', count: 2, extra: { sawdust: 1 }, name: 'Rönk Hasítása', desc: 'Egy rönkből két hasított fa köteg és fűrészpor', req: { wood_log: 1 }, tools: [['bow_saw', 'chainsaw']] },
+    { key: 'log_beam', cat: 'Fafeldolgozás', result: 'timber_beam', count: 2, extra: { sawdust: 1 }, name: 'Gerenda Rönkből', desc: 'Egy rönkből két gerenda', req: { wood_log: 1 }, tools: [['bow_saw', 'chainsaw']] },
+    { key: 'log_firewood', cat: 'Fafeldolgozás', result: 'firewood', count: 3, name: 'Tűzifa Hasítása', desc: 'Egy rönkből három köteg tűzifa', req: { wood_log: 1 }, tools: [['axe', 'forged_axe', 'stone_axe', 'chainsaw']] },
+    { key: 'oak_planks', cat: 'Fafeldolgozás', result: 'planed_plank', count: 4, extra: { sawdust: 1 }, name: 'Tölgy Deszkázása', desc: 'Tölgyrönkből négy gyalult deszka', req: { oak_log: 1 }, tools: [['bow_saw', 'chainsaw'], 'hand_plane'] },
+    { key: 'plane_planks', cat: 'Fafeldolgozás', result: 'planed_plank', count: 1, extra: { sawdust: 1 }, name: 'Deszka Gyalulása', desc: 'Két durva deszkából egy gyalult', req: { wall_planks: 2 }, tools: ['hand_plane'] },
+    { key: 'fire_starter', cat: 'Fafeldolgozás', count: 3, name: 'Gyújtós', desc: 'Fűrészporból és gyantából három gyújtós', req: { sawdust: 2, pine_resin: 1 } },
+    { key: 'charcoal', cat: 'Fafeldolgozás', count: 2, name: 'Faszénégetés', desc: 'Lassan, kevés levegővel égetett tűzifa', req: { firewood: 3, fire_starter: 1 } },
+    { key: 'resin_glue', cat: 'Fafeldolgozás', name: 'Gyantaragasztó', desc: 'Gyanta és faszén összefőzve: erős, vízálló ragasztó', req: { pine_resin: 2, charcoal: 1 } },
+    { key: 'resin_torch', cat: 'Eszközök és fény', name: 'Gyantás Fáklya', desc: 'Gyantába mártott rongy egy boton: 60 percig ég', req: { stick: 1, rag: 1, pine_resin: 1 } },
+    { key: 'axe_handle', cat: 'Fafeldolgozás', count: 2, name: 'Fejszenyél Faragása', desc: 'Tölgyrönkből két nyél', req: { oak_log: 1 }, tools: ['wood_chisel'] },
+    { key: 'renew_axe', cat: 'Fafeldolgozás', result: 'axe', name: 'Tűzoltó Balta Felújítása', desc: 'Új nyél a kopott baltára: teljesen újjá válik', req: { axe: 1, axe_handle: 1, resin_glue: 1 }, tools: ['wood_chisel'] },
+    { key: 'renew_forged_axe', cat: 'Fafeldolgozás', result: 'forged_axe', name: 'Kovácsolt Fejsze Felújítása', desc: 'Új nyél a kopott fejszére: teljesen újjá válik', req: { forged_axe: 1, axe_handle: 1, resin_glue: 1 }, tools: ['wood_chisel'] },
+    { key: 'renew_sledgehammer', cat: 'Fafeldolgozás', result: 'sledgehammer', name: 'Kalapács Felújítása', desc: 'Új nyél a kopott kalapácsra: teljesen újjá válik', req: { sledgehammer: 1, axe_handle: 1, resin_glue: 1 }, tools: ['wood_chisel'] },
+    { key: 'ash_bow', cat: 'Fegyverkészítés', name: 'Kőrisfa Íj', desc: 'Kézzel faragott, erős vadászíj (+50 sebzés)', req: { planed_plank: 2, resin_glue: 1, cotton_cord: 3, leather: 1 }, tools: ['wood_chisel', 'hand_plane'] },
+    { key: 'wood_shelf', cat: 'Fafeldolgozás', name: 'Fapolc', desc: 'A menedék raktárába: +20 hely', req: { planed_plank: 3, nails: 10 }, tools: ['claw_hammer'] },
+    { key: 'wood_cabinet', cat: 'Fafeldolgozás', name: 'Faszekrény', desc: 'A menedék raktárába: +35 hely', req: { planed_plank: 6, timber_beam: 2, resin_glue: 1, hinge_latch: 2 }, tools: ['claw_hammer', 'wood_chisel', 'wood_clamp'] },
     { key: 'palisade_stake', cat: 'Menedék', count: 2, name: 'Kihegyezett Karó', desc: 'Egy gerendából két karó', req: { timber_beam: 1 }, tools: [['axe', 'forged_axe', 'machete', 'bow_saw']] },
     { key: 'storm_shutter', cat: 'Menedék', name: 'Viharzsalu', desc: 'Deszkából zsanéros ablaktábla', req: { wall_planks: 1, hinge_latch: 1, nails: 4 }, tools: ['claw_hammer'] },
     { key: 'plank_door', cat: 'Menedék', name: 'Deszkaajtó', desc: 'A fa barakk ajtaja, tolózárral', req: { wall_planks: 2, timber_beam: 1, hinge_latch: 1, sliding_bolt: 1, nails: 6 }, tools: ['claw_hammer'] },

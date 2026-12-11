@@ -41,7 +41,7 @@
     // NYÚZÁS (koppints a tetemre → Megnyúzom). meat: [tárgy, db]; pelt: bunda/bőr; trophy: [tárgy, esély]
     const SKIN = {
         rabbit_carcass:   { meat: ['raw_game_meat', 1], pelt: 'rabbit_fur', bones: 0, trophy: ['rabbit_foot', 0.2] },
-        pheasant_carcass: { meat: ['raw_game_meat', 1], extra: { feather: 4 }, bones: 0 },
+        pheasant_carcass: { meat: ['raw_game_meat', 1], extra: { feather: 4 }, bones: 0, trophy: ['pheasant_plume', 0.2] },
         fox_carcass:      { meat: ['raw_game_meat', 1], pelt: 'fox_fur', bones: 1, trophy: ['fox_trophy', 0.35] },
         deer_carcass:     { meat: ['raw_game_meat', 3], pelt: 'deer_hide', bones: 3, trophy: ['deer_trophy', 0.5] },
         boar_carcass:     { meat: ['raw_pork', 3], pelt: 'boar_hide', bones: 3, extra: { lard: 1 }, trophy: ['boar_trophy', 0.5] },

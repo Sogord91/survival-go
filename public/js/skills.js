@@ -161,9 +161,15 @@
         if (typeof window !== 'undefined' && window.SurvivalBooks) return window.SurvivalBooks;
         try { return require('./books'); } catch (e) { return null; }
     }
+    function relicsApi() {
+        if (typeof window !== 'undefined' && window.SurvivalRelics) return window.SurvivalRelics;
+        try { return require('./relics'); } catch (e) { return null; }
+    }
     function fxOf(player) {
         const out = effects(player && player.skills), B = player && player.books ? booksApi() : null;
         if (B) Object.entries(B.fx(player)).forEach(([k, v]) => { out[k] = (out[k] || 0) + v; });
+        const R = player && (player.relic || player.reinforce || (player.shelter && player.shelter.wall)) ? relicsApi() : null; // v0.1.152: relikvia, trófeafal, erősítés
+        if (R) Object.entries(R.fx(player)).forEach(([k, v]) => { out[k] = (out[k] || 0) + v; });
         return out;
     }
 

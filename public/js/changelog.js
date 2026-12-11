@@ -2,6 +2,33 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.153', date: '2026-12-11', title: 'Favágás és fafeldolgozás', items: [
+            'Favágás: kidőlt fák jelennek meg a közeledben a térképen (erdőben, parkban több). Menj oda, koppints rá, és fejszével (Tűzoltó Balta, Kovácsolt Fejsze, Kőbalta) vagy láncfűrésszel feldarabolod: rönk, faág, néha fenyőgyanta, ritkán tölgyrönk. A szerszám kopik közben.',
+            'Új Barkács kategória, Fafeldolgozás: rönkből hasított fa, gerenda és tűzifa; tölgyből gyalult deszka és fejszenyél; fűrészporból és gyantából gyújtós; tűzifából faszén; gyantából és faszénből erős ragasztó.',
+            'Új szerszámok: Gyalu, Vésőkészlet, Szorító, és ritka zsákmányként a Láncfűrész (+1 rönk fánként, fűrésznek is jó).',
+            'Új tárgyak fából: Kőrisfa Íj (+50 sebzés), Gyantás Fáklya (60 percig ég), Fapolc (+20 raktárhely) és Faszekrény (+35 raktárhely). A kopott balta, fejsze és kalapács új nyéllel teljesen felújítható.',
+            'Menedék, Kályha: tűzifával fűt, a fekhely mellett 30%-kal gyorsabb pihenés és gyógyulás. 2 óránként egy köteg tűzifát éget el a raktárból vagy a hátizsákodból.',
+            'Menedék, kiállítóhelyek: a trófeákhoz Trófeafal, az értéktárgyakhoz Vitrin, a ritkaságokhoz Ritkaságpolc kell. Ezeket gyalult deszkából építheted meg.',
+            'Olvasás: a könyv címkéjén látszik, hány százaléknál tartasz, és mennyi van még hátra.',
+            'Tárgykereső: a Készletben és a menedék raktárában beírhatod, mit keresel (ékezet nélkül is jó, pl. reszelo). A találatok kiemelve látszanak, a többi elhalványul.',
+            'A képernyő legalján egy vékony csík mutatja az életet, az ételt, a vizet és az erőt. Ablakok fölött is látszik, így a hátizsákban pakolva is tudod, mennyire vagy szomjas.',
+            'Napló a térképen: a NAPLÓ gombbal kinyitható, görgethető, és a hosszú üzenetek is végig olvashatók. A felugró üzenetek tovább maradnak kint, ha hosszúak, és koppintásra eltűnnek.'
+        ] },
+        { v: '0.1.152', date: '2026-12-11', title: 'Relikviák, trófeafal, erősítés, Gyűjtő', items: [
+            'Mostantól a ritka és értékes tárgyaknak is van értelme, nem csak eladni lehet őket. Új gomb az alsó sorban: Trófeák (és a menedékedben is). A relikviát a Készletben koppintva is felveheted.',
+            'Az alsó sor átrendezve: Csapat, Barkács, Küldetés, Készlet, Trófeák, Ranglista, Menü. A Menü gomb a jobb felső sarokból a sor végére került.',
+            'Relikviák: a négy ritka relikvia egyikét viselheted. Mindegyik erős hatást ad, de ára is van (pl. a Gravi +8 kg teherbírást ad, de −10 max HP-t). Bármikor cserélheted; halálkor a hullazsákba kerül.',
+            'Kiállítás a menedékben, három helyen: trófeafal (12 féle trófea, darabonként +1% sebzés), vitrin (16 féle értéktárgy, darabonként +1% XP) és polc (8 féle ritkaság, darabonként +2 max HP). Minden fajtából egy darab tehető ki, és ami kint van, az végleg ott marad. A még hiányzó darabok szürkén látszanak, így látod, mi van még hátra.',
+            'Új trófeák: a ghoulok, a Fenevad, az Árnyék, a Ködlény, a Csontrágó, a Falkavezér, a Fészekanya és A Hangoló ritkán trófeát hagy maga után. A fácánból is lehet trófea.',
+            'Erősítés: a felvett fegyvereidet, ruháidat és táskádat a menedékedben megerősítheted anyagokból és pénzből, +5-ig (pl. AK-47 +3). Fegyver: +8% sebzés, ruha: +1 védelem, táska: +1 hely és +2 kg szintenként. A szint a tárgyé: ha eladod, elcseréled vagy meghalsz, vele megy. A jobb tárgy erősítése drágább.',
+            'A Gyűjtő: a kereskedőknél minden héten 3 kérése van (trófea, értéktárgy, ritkaság vagy bőr), és jól megfizeti őket: többet ad, mint a kereskedő. Ha mindhármat teljesíted, egy Túlélő Ládát is kapsz.',
+            'Javítva: a lakótárs-meghívást most már a meghívó menedékére koppintva is el lehet fogadni a térképen (eddig csak a saját Menedék ablak LAKÓK fülén látszott).',
+            'Javítva: a Csapszegvágó most már kopik, amikor a kerítésen át kutatsz vele (a kutatás közbeni mozgástér miatt eddig nem kopott).',
+            'Kereskedő: eladáskor a legutóbb kijelölt tárgy kerül az eladási lista tetejére, így mindig látod, mit tettél hozzá.',
+            'Csere: ha egy halomra koppintasz (pl. 25 érme), beírhatod, hányat adsz belőle, vagy a MIND gombbal az egészet. Nem kell darabonként kattintgatni.',
+            'Több hely: a hátizsák alapból 18 helyes (eddig 15), és 70 kg-ot bírsz (eddig 60).',
+            'A menedékbe két új, nagyobb tároló építhető a műhelyben (és ritkán találni is): Ponyvás Raktárláda (+40 hely) és Vasalt Konténerláda (+60 hely). Minden tárolóból fajtánként 3 építhető be (eddig 2).'
+        ] },
         { v: '0.1.151', date: '2026-12-12', title: 'Karácsonyi segélygyűjtés', items: [
             'Új világesemény január 6-ig: karácsonyi segélygyűjtés. A városházán felajánlhatod a fölösleget: ételt, vizet, kötszert, rongyot, gyertyát, lőszert és még sok mást. Koppints a városházára, és válaszd a Gyűjtés gombot.',
             'Közös, országos cél: ha összegyűlik 6000 pont, minden adományozó, aki legalább 20 ponttal hozzájárult, átvehet egy Téli Ládát a városházán.',

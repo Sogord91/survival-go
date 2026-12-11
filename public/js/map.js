@@ -721,6 +721,7 @@ function buildingActions(b, info) {
     if (SV_MOTEL.includes(b.type)) items.push({ ic: '🛏', t: 'Szoba', js: 'openMotel(window.__actB)' });
     if (SurvivalBuildings.isBank(b.type)) items.push({ ic: '🏦', t: 'Bank', js: 'openBank(window.__actB)' });
     if (SurvivalBuildings.traderAt(b)) items.push({ ic: '💰', t: 'Kereskedő', js: 'openTrader(window.__actB)' });
+    if (SurvivalBuildings.traderAt(b) && window.SurvivalRelics) items.push({ ic: '<img src="/images/items/new/fox_trophy.webp" alt="" style="width:24px;height:24px;display:inline-block">', t: 'Gyűjtő', js: 'openCollector(window.__actB)' }); // v0.1.152
     if (SurvivalBuildings.isHospital(b.type)) items.push({ ic: '🏥', t: 'Orvos', js: 'doctorVisit(window.__actB)' });
     if (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type)) { const n = SurvivalLevelAid.pending(player.level, player.aidClaimed).length; items.push({ ic: '<img src="/images/icons/cardboard-box.webp" alt="" style="width:24px;height:24px;display:inline-block">', t: n ? `Segély (${n})` : 'Segély', js: 'openLevelAid(window.__actB)' }); } // v0.1.147
     if (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type) && window.SurvivalDrive && SurvivalDrive.active(Date.now())) items.push({ ic: '<img src="/images/items/orn_capstar.webp" alt="" style="width:24px;height:24px;display:inline-block">', t: 'Gyűjtés', js: 'openDrive(window.__actB)' }); // v0.1.151

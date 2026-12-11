@@ -98,6 +98,14 @@ function showShelterInfo(sh) {
         <div class="sg-sh-sub">${escapeAttr(sh.name)}</div>
         <div class="sg-sh-facts"><span>FAL <b>${escapeAttr(wallName)}</b></span><span>BARIKÁD <b>${escapeAttr(barName)}</b></span><span>SZERKEZETI PONT <b>${sh.hp}</b></span></div>
         <div class="sg-sh-note">A betörés a PvP frissítéssel érkezik. Akkor csak szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe.</div>`;
+    // v0.1.152: ha a tulajdonos meghívott lakótársnak, itt, a menedékére koppintva is elfogadható
+    const inv = (typeof homeInvites !== 'undefined' ? homeInvites : []).find(x => x.owner === sh.owner);
+    if (inv) {
+        const own = !!myShelter();
+        document.getElementById('shelter-info-body').innerHTML += `<div class="sg-hm-inv" style="margin-top:10px"><b>${escapeAttr(sh.owner)}</b> meghívott a menedékébe lakótársnak.
+            <div class="sg-sh-hint">Az elfogadáshoz a menedéknél kell állnod.${own ? ' A saját menedéked ekkor megszűnik: előbb ürítsd ki a raktárát és a kasszáját.' : ''}</div>
+            <button class="sg-sh-btn" style="width:100%;margin-top:6px" onclick="document.getElementById('shelter-info-modal').classList.add('hidden');homeJoin('${escapeAttr(sh.owner)}', ${own ? 1 : 0})">ELFOGADOM, BEKÖLTÖZÖM</button></div>`;
+    }
     modal.classList.remove('hidden');
 }
 
@@ -312,8 +320,9 @@ function shelterStructureCard(key, sh, near) {
 
 // ===== A MENEDÉK HÁZA (v0.1.79): a ház belseje felülről, a berendezésre koppintva felcsúszik a lapja =====
 const SH_SPOTS = { garden: [86, 30], greenhouse: [9, 34], compost: [89, 80], dryer: [36, 66], distiller: [21, 19], lab: [35, 34], stash: [24, 46], workbench: [47, 22], bed: [67, 32], hearth: [73, 47], rain: [12, 64], barricade: [51.5, 78],
-    wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88] };
-const SH_SHORT = { distiller: 'Lepárló', lab: 'Labor', garden: 'Veteményes', greenhouse: 'Üvegház', compost: 'Komposzt', dryer: 'Szárító', stash: 'Raktár', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
+    wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88],
+    stove: [45, 44], trophy_shelf: [64, 68], vitrine: [38, 86], curio_shelf: [94, 47] }; // v0.1.153
+const SH_SHORT = { stove: 'Kályha', trophy_shelf: 'Trófeafal', vitrine: 'Vitrin', curio_shelf: 'Ritkaságok', distiller: 'Lepárló', lab: 'Labor', garden: 'Veteményes', greenhouse: 'Üvegház', compost: 'Komposzt', dryer: 'Szárító', stash: 'Raktár', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
 function shOpen(k) { shSheet = k; gardenPick = null; renderShelterModal(); }
 // ---------- KERT (v0.1.94): ágyások a veteményes / üvegház lapján ----------
 let gardenPick = null; // melyik üres ágyásba ültetnénk (magválasztó)
@@ -470,6 +479,7 @@ function renderShelterModal() {
         html += `
             <div class="sg-sh-sect"><span>${sh.shared ? 'KÖZÖS RAKTÁR' : 'RAKTÁR · halál után is megmarad'}</span><span class="mono">${sh.stash.length > 1 && !sh.shared ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_sort')" title="Rendezés típus és név szerint">⇅ RENDEZ</button> ` : ''}${sh.stash.length} / ${cap}</span></div>
             <div class="sg-sh-hint">${sh.shared ? `${shCan(sh, 'take') ? 'Kivehetsz a raktárból.' : 'Kivenni nem engedte a tulajdonos.'} ${shCan(sh, 'put') ? 'Betehetsz a raktárba.' : 'Betenni nem engedte a tulajdonos.'}` : 'Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba.'}</div>
+            ${typeof sgSearchHtml === 'function' ? sgSearchHtml() : ''}
             <div class="sg-sh-grid" data-drop="stash">${grid}</div>
             <div class="sg-sh-free">+ még ${cap - sh.stash.length} szabad hely${SurvivalShelter.spacePrice(sh) && near && !sh.shared ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
             ${sh.shared ? '' : shelterStructureCard('stash', sh, near)}
@@ -489,9 +499,12 @@ function renderShelterModal() {
             ${shelterStructureCard('wall', sh, near)}${shelterStructureCard('barricade', sh, near)}${shelterStructureCard('trap', sh, near)}
             <div class="sg-sh-note"><b>RAID-IDŐ:</b> a PvP frissítéssel szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe. A szerkezeti pontot (fal + barikád) kell lebontani hozzá.</div>`;
     }
+    if (!sh.shared && typeof openRelics === 'function') html += `<button class="sg-sh-btn" style="width:100%;margin:8px 0" onclick="openRelics('wall')">TRÓFEAFAL ÉS ERŐSÍTÉS</button>`; // v0.1.152
     if (!sh.shared) html += `<button class="sg-sh-link" onclick="startShelterClaim()">Költözés másik épületbe</button>`;
     if (shelterTab === 'home' && shSheet) html += shelterSheetHtml(sh, near, shSheet);
+    const hadFocus = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('sg-item-search') && body.contains(document.activeElement);
     body.innerHTML = html;
+    if (typeof sgSearchApply === 'function') { sgSearchApply(); if (hadFocus) { const el = body.querySelector('.sg-item-search'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } } // v0.1.153: tárgykereső
     shSheetShown = shelterTab === 'home' && shSheet ? shSheet : null; // v0.1.119: a már nyitott lap frissítéskor nem ugrik be újra
 }
 let shSheetShown = null;

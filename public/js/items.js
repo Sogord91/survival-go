@@ -188,10 +188,10 @@ const itemDatabase = {
     'expedition_backpack': { name: 'Expedíciós Keretes Hátizsák', type: 'backpack', tier: 4, icon: '🎒', img: 'SURV-1302_expedition_frame_backpack', desc: 'Tier 4 (+100 hely, +55 kg)', bonusSlots: 100, maxWeightBonus: 55, weight: 2.8, stackable: false, loot: { sport: 0.3, military: 0.3 } },
 
     // --- RELIKVIÁK (eladásra, kereskedővel) ---
-    'artifact_medusa': { name: 'Medúza Relikvia', type: 'artifact', icon: '🟢', img: 'SURV-2284_crystal_geode', desc: 'Kinézetre furcsa kő. Egy kereskedő jó pénzt adhat érte.', weight: 0.5, stackable: false, loot: { hazmat: 0.5, cemetery: 0.5, culture: 0.3 } },
-    'artifact_flash': { name: 'Villám Relikvia', type: 'artifact', icon: '⚡', img: 'SURV-2289_meteorite_fragment', desc: 'Statikus energiát sugárzó kő. Egy kereskedő jó pénzt adhat érte.', weight: 0.4, stackable: false, loot: { hazmat: 0.4, utility: 0.3 } },
-    'artifact_mama_beads': { name: 'Mama Gyöngye Relikvia', type: 'artifact', icon: '🔴', img: 'SURV-2280_amber_chunk', desc: 'Anomália mag. Egy kereskedő jó pénzt adhat érte.', weight: 0.8, stackable: false, loot: { hazmat: 0.3, cemetery: 0.3 } },
-    'artifact_gravi': { name: 'Gravi Relikvia', type: 'artifact', icon: '🌀', img: 'SURV-2287_fossil_ammonite', desc: 'Meghajlítja a teret. Egy kereskedő jó pénzt adhat érte.', weight: 1.2, stackable: false, loot: { hazmat: 0.2, industrial: 0.1 } },
+    'artifact_medusa': { name: 'Medúza Relikvia', type: 'artifact', icon: '🟢', img: 'SURV-2284_crystal_geode', desc: 'Relikvia. Koppints rá a Készletben, és viseld: erős hatás, de ára is van. Vagy add el egy kereskedőnek.', weight: 0.5, stackable: false, loot: { hazmat: 0.5, cemetery: 0.5, culture: 0.3 } },
+    'artifact_flash': { name: 'Villám Relikvia', type: 'artifact', icon: '⚡', img: 'SURV-2289_meteorite_fragment', desc: 'Relikvia. Koppints rá a Készletben, és viseld: erős hatás, de ára is van. Vagy add el egy kereskedőnek.', weight: 0.4, stackable: false, loot: { hazmat: 0.4, utility: 0.3 } },
+    'artifact_mama_beads': { name: 'Mama Gyöngye Relikvia', type: 'artifact', icon: '🔴', img: 'SURV-2280_amber_chunk', desc: 'Relikvia. Koppints rá a Készletben, és viseld: erős hatás, de ára is van. Vagy add el egy kereskedőnek.', weight: 0.8, stackable: false, loot: { hazmat: 0.3, cemetery: 0.3 } },
+    'artifact_gravi': { name: 'Gravi Relikvia', type: 'artifact', icon: '🌀', img: 'SURV-2287_fossil_ammonite', desc: 'Relikvia. Koppints rá a Készletben, és viseld: erős hatás, de ára is van. Vagy add el egy kereskedőnek.', weight: 1.2, stackable: false, loot: { hazmat: 0.2, industrial: 0.1 } },
 
     // --- ÉRTÉKTÁRGYAK ---
     'gold_ring': { name: 'Aranygyűrű', type: 'valuable', icon: '💍', img: 'SURV-2282_gold_ring', desc: 'Csillogó nemesfém ékszer', weight: 0.05, stackable: true, loot: { valuables: 3, household: 0.5, cemetery: 1 } },
@@ -456,6 +456,15 @@ const itemDatabase = {
     'deer_trophy': { name: 'Őzagancs Trófea', type: 'trophy', icon: '🦌', img: 'new/deer_trophy', desc: 'Szép agancs fatáblán. Büszke vadászok dísze', weight: 1.5, stackable: false },
     'boar_trophy': { name: 'Vadkan Agyar Trófea', type: 'trophy', icon: '🐗', img: 'new/boar_trophy', desc: 'Hatalmas agyarak fatáblán. Ritka, értékes', weight: 1.2, stackable: false },
     'hound_trophy': { name: 'Mutáns Kopó Koponya', type: 'trophy', icon: '💀', img: 'new/hound_trophy', desc: 'Torz, túl sok foggal. Hátborzongató trófea', weight: 1, stackable: false },
+    // v0.1.152: szörny- és vadtrófeák (ritkán esnek; a falra tehetők).
+    'pheasant_plume': { name: 'Fácántoll Dísz', type: 'trophy', icon: '🪶', img: 'new/pheasant_plume', desc: 'Színes fácántollak fatáblán. Szerény, de szép trófea', weight: 0.5, stackable: false },
+    'ghoul_skull': { name: 'Ghoul Koponya', type: 'trophy', icon: '💀', img: 'new/ghoul_skull', desc: 'Megnyúlt, sugárzástól torz koponya. Ritkán marad belőlük ép', weight: 1.2, stackable: false },
+    'beast_fang': { name: 'Fenevad Agyar', type: 'trophy', icon: '🦷', img: 'new/beast_fang', desc: 'Tenyérnyi agyar egy mutáns fenevad állkapcsából', weight: 0.8, stackable: false },
+    'shade_mask': { name: 'Árnyék Maszk', type: 'trophy', icon: '🎭', img: 'new/shade_mask', desc: 'Hideg, sima arcmaszk. Senki sem tudja, mi volt alatta', weight: 0.6, stackable: false },
+    'bonecrusher_jaw': { name: 'Csontrágó Állkapocs', type: 'trophy', icon: '💀', img: 'new/bonecrusher_jaw', desc: 'Óriási, csontokkal teli állkapocs. Nehéz és ijesztő', weight: 2, stackable: false },
+    'alpha_pelt': { name: 'Falkavezér Bunda', type: 'trophy', icon: '🐺', img: 'new/alpha_pelt', desc: 'A falkavezér ezüstös bundája. Csak a legerősebbek szerzik meg', weight: 2, stackable: false },
+    'nest_eye': { name: 'Fészekanya Szeme', type: 'trophy', icon: '👁️', img: 'new/nest_eye', desc: 'Befőttesüvegben ázó, ökölnyi szem. Kereskedők borzongva fizetnek érte', weight: 1.5, stackable: false },
+    'tuner_crown': { name: 'A Hangoló Koronája', type: 'trophy', icon: '👑', img: 'new/tuner_crown', desc: 'Drótokból és antennákból font korona a vörös zónából. Halkan zúg', weight: 1, stackable: false },
     'fishing_rod': { name: 'Csuka Horgászbot', type: 'tool', icon: '🪝', img: 'new/fishing_rod', desc: 'Víz közelében horgászhatsz vele (csali kell). Kopik. Barkácsolható: bot, damil, horog', durability: 40, weight: 0.8, stackable: false, loot: { sport: 1.5, household: 0.4, farm: 0.4 } },
     'worms': { name: 'Giliszta', type: 'material', icon: '🐍', img: 'new/worms', desc: 'A legjobb csali', weight: 0.05, stackable: true, lootCount: [2, 6], loot: { farm: 2, household: 0.6, sport: 0.6 } },
     'fish_crucian': { name: 'Kárász', type: 'food', icon: '🐟', img: 'new/fish_crucian', desc: 'Kis hal, 0,15–0,9 kg. Nyersen kevés, sütve sokkal jobb', effects: { hunger: 8, hp: -2 }, weight: 0.3, kg: true, stackable: false },
@@ -753,9 +762,12 @@ Object.assign(itemDatabase, {
 // A tárolót a menedékbe lehet beépíteni (a raktár nagyobb lesz), a rejtekhely ládát bárhol el lehet ásni.
 (function () {
     const add = (key, def) => { itemDatabase[key] = def; };
-    add('storage_crate', { name: 'Tárolóláda', type: 'tool', storage: 10, icon: '📦', img: 'new/storage_crate', desc: 'Építsd be a menedékedbe: +10 raktárhely (legfeljebb 2 darab).', weight: 6, stackable: false, loot: { warehouse: 0.3, household: 0.1 } });
-    add('metal_locker', { name: 'Fémszekrény', type: 'tool', storage: 20, icon: '🗄', img: 'new/metal_locker', desc: 'Építsd be a menedékedbe: +20 raktárhely (legfeljebb 2 darab).', weight: 12, stackable: false, loot: { office: 0.1, industrial: 0.1, school: 0.1 } });
-    add('gun_safe', { name: 'Páncélszekrény', type: 'tool', storage: 30, icon: '🔒', img: 'new/gun_safe', desc: 'Építsd be a menedékedbe: +30 raktárhely (legfeljebb 2 darab).', weight: 20, stackable: false, loot: { police: 0.05, valuables: 0.05, military: 0.05 } });
+    add('storage_crate', { name: 'Tárolóláda', type: 'tool', storage: 10, icon: '📦', img: 'new/storage_crate', desc: 'Építsd be a menedékedbe: +10 raktárhely (legfeljebb 3 darab).', weight: 6, stackable: false, loot: { warehouse: 0.3, household: 0.1 } });
+    add('metal_locker', { name: 'Fémszekrény', type: 'tool', storage: 20, icon: '🗄', img: 'new/metal_locker', desc: 'Építsd be a menedékedbe: +20 raktárhely (legfeljebb 3 darab).', weight: 12, stackable: false, loot: { office: 0.1, industrial: 0.1, school: 0.1 } });
+    add('gun_safe', { name: 'Páncélszekrény', type: 'tool', storage: 30, icon: '🔒', img: 'new/gun_safe', desc: 'Építsd be a menedékedbe: +30 raktárhely (legfeljebb 3 darab).', weight: 20, stackable: false, loot: { police: 0.05, valuables: 0.05, military: 0.05 } });
+    // v0.1.152: nagyobb tárolók
+    add('tarp_crate', { name: 'Ponyvás Raktárláda', type: 'tool', storage: 40, icon: '📦', img: 'SURV-2201_wooden_supply_crate', desc: 'Építsd be a menedékedbe: +40 raktárhely (legfeljebb 3 darab).', weight: 16, stackable: false, loot: { warehouse: 0.08, military: 0.05, farm: 0.04 } });
+    add('army_chest', { name: 'Vasalt Konténerláda', type: 'tool', storage: 60, icon: '🧰', img: 'new/army_chest', desc: 'Építsd be a menedékedbe: +60 raktárhely (legfeljebb 3 darab).', weight: 25, stackable: false, loot: { military: 0.03, warehouse: 0.02 } });
     add('hideout_box', { name: 'Rejtekhely Láda', type: 'tool', icon: '🕳', img: 'new/hideout_box', desc: 'Áss el bárhol: 12 helyes titkos rejtekhely, amit csak te látsz a térképen és csak te nyithatsz ki. Legfeljebb 3 lehet.', weight: 3, stackable: true, loot: { warehouse: 0.1, farm: 0.1 } });
 })();
 
@@ -1195,6 +1207,52 @@ Object.entries(ITEM_EDITIONS).forEach(([ed, E]) => {
 itemDatabase.crate_deres = { name: 'Deres Láda', type: 'crate', icon: '🎁', img: 'new/crate_winter', edition: 'frost', stackable: true, weight: 1,
     desc: 'Nyisd ki! Egy Téli kiadású, deres tárgy van benne (ruha, táska vagy fegyver). Többnyire egyszerűbb darab, ritkán komoly felszerelés. A kereskedőnél nem kapható.' };
 if (typeof window !== 'undefined') window.ITEM_EDITIONS = ITEM_EDITIONS;
+
+// FAVÁGÁS ÉS FAFELDOLGOZÁS (v0.1.153): kidőlt fák a térképen (fejszével), rönkből deszka, tűzifa, gyanta, bútor
+(function () {
+    const add = (key, def) => { itemDatabase[key] = Object.assign({ stackable: true }, def); };
+    add('wood_log', { name: 'Rönk', type: 'material', icon: '🪵', img: 'new/wood_log', desc: 'Kidőlt fából vágott rönk. Fűrésszel hasított fa, gerenda; fejszével tűzifa lesz belőle', weight: 4 });
+    add('oak_log', { name: 'Tölgyrönk', type: 'material', icon: '🪵', img: 'new/oak_log', desc: 'Ritka, tömör keményfa. Gyalult deszkát és fejszenyelet lehet készíteni belőle', weight: 5 });
+    add('firewood', { name: 'Tűzifa Köteg', type: 'material', icon: '🔥', img: 'new/firewood', desc: 'Hasított tűzifa. A menedék kályhájába való, és faszenet égethetsz belőle', weight: 1.5 });
+    add('sawdust', { name: 'Fűrészpor', type: 'material', icon: '🟫', img: 'new/sawdust', desc: 'Fűrészelésnél marad. Gyújtóst készíthetsz belőle', weight: 0.3 });
+    add('pine_resin', { name: 'Fenyőgyanta', type: 'material', icon: '🍯', img: 'new/pine_resin', desc: 'Ragacsos gyanta a kidőlt fákról. Ragasztó, fáklya, gyújtós készül belőle', weight: 0.2 });
+    add('planed_plank', { name: 'Gyalult Deszka', type: 'material', icon: '🪵', img: 'new/planed_plank', desc: 'Simára gyalult deszka. Bútorokhoz és íjhoz kell', weight: 1.2 });
+    add('charcoal', { name: 'Faszén', type: 'material', icon: '⚫', img: 'new/charcoal', desc: 'Tűzifából égetve. A gyantaragasztóhoz kell, és a kereskedő is megveszi', weight: 0.8 });
+    add('fire_starter', { name: 'Gyújtós', type: 'material', icon: '🔥', img: 'new/fire_starter', desc: 'Fűrészporból és gyantából préselt kocka. Faszénégetéshez és a kályha begyújtásához', weight: 0.1 });
+    add('resin_glue', { name: 'Gyantaragasztó', type: 'material', icon: '🍯', img: 'new/resin_glue', desc: 'Gyantából és faszénből főzött erős ragasztó. Bútorokhoz, íjhoz, fejszenyélhez', weight: 0.3 });
+    add('axe_handle', { name: 'Fejszenyél', type: 'material', icon: '🪓', img: 'new/axe_handle', desc: 'Tölgyből faragott nyél. Kopott fejszét, kalapácsot újíthatsz fel vele (Barkács → Fafeldolgozás)', weight: 0.6 });
+    add('hand_plane', { name: 'Gyalu', type: 'tool', durability: 40, stackable: false, icon: '🪚', img: 'new/hand_plane', desc: 'Deszka simításához (gyalult deszka)', weight: 1.2, loot: { hardware: 1, tools: 1, household: 0.2 } });
+    add('wood_chisel', { name: 'Vésőkészlet', type: 'tool', durability: 40, stackable: false, icon: '🔨', img: 'new/wood_chisel', desc: 'Faragáshoz és csapoláshoz: íj, nyél, bútor', weight: 0.8, loot: { hardware: 1, tools: 1 } });
+    add('wood_clamp', { name: 'Szorító', type: 'tool', durability: 60, stackable: false, icon: '🗜', img: 'new/wood_clamp', desc: 'Ragasztáskor összefogja a darabokat. A bútorokhoz kell', weight: 1, loot: { hardware: 1, tools: 1, industrial: 0.4 } });
+    add('chainsaw', { name: 'Láncfűrész', type: 'tool', durability: 40, stackable: false, icon: '🪚', img: 'new/chainsaw', desc: 'Ritka! Fát vágsz vele (+1 rönk egy fából) és fűrészként is használhatod', weight: 4, loot: { hardware: 0.08, farm: 0.06, warehouse: 0.04 } });
+    add('wood_shelf', { name: 'Fapolc', type: 'tool', storage: 20, stackable: false, icon: '🪵', img: 'new/wood_shelf', desc: 'Építsd be a menedékedbe: +20 raktárhely (legfeljebb 3 darab).', weight: 4 });
+    add('wood_cabinet', { name: 'Faszekrény', type: 'tool', storage: 35, stackable: false, icon: '🚪', img: 'new/wood_cabinet', desc: 'Építsd be a menedékedbe: +35 raktárhely (legfeljebb 3 darab).', weight: 8 });
+    // fényforrás: mint a fáklya, de tovább ég
+    if (itemDatabase.torch) add('resin_torch', Object.assign({}, itemDatabase.torch, { name: 'Gyantás Fáklya', img: 'new/resin_torch', durability: 60, desc: 'Fényforrás, 60 percig ég (kétszer annyi, mint a sima fáklya)', loot: undefined, stackable: false }));
+    if (itemDatabase.bow) add('ash_bow', Object.assign({}, itemDatabase.bow, { name: 'Kőrisfa Íj', img: 'new/ash_bow', tier: 4, dmg: 50, desc: 'Tier 4 - Kézzel faragott, erős vadászíj (+50 Sebzés)', loot: undefined, stackable: false }));
+})();
+
+// ERŐSÍTETT TÁRGYAK (v0.1.152): minden fegyvernek, ruhának és táskának van +1..+5 változata (kulcs: <alap>__p<n>).
+// A szint a tárgyé: vele megy, ha eladod, elcseréled vagy meghalsz. A menedékben lehet erősíteni (Trófeák → Erősítés).
+// Kimaradnak a receptekben szerszámként keresett tárgyak és az éjjellátó (azt a nevén keresi a játék).
+const PLUS_MAX = 5;
+const PLUS_TYPES = ['weapon', 'helmet', 'torso', 'armor', 'legs', 'gloves', 'shoes', 'backpack'];
+const PLUS_SKIP = ['knife', 'machete', 'crowbar', 'axe', 'shovel', 'hunting_knife', 'forged_knife', 'forged_axe', 'night_vision'];
+Object.keys(itemDatabase).forEach(k => {
+    const b = itemDatabase[k];
+    if (!b || !PLUS_TYPES.includes(b.type) || b.plus || PLUS_SKIP.includes(b.baseKey || k)) return;
+    for (let n = 1; n <= PLUS_MAX; n++) {
+        const v = Object.assign({}, b);
+        delete v.loot; delete v.eventLoot; delete v._pendingLoot; delete v._pendingEvent; delete v.crateOnly; delete v.shopPrice;
+        Object.assign(v, { name: `${b.name} +${n}`, plus: n, plusOf: k, baseKey: b.baseKey || k, stackable: false,
+            desc: `${b.desc || ''} Megerősítve: +${n}.` });
+        if (b.type === 'weapon') { if (Number(b.dmg) > 0) v.dmg = Math.max(Number(b.dmg) + n, Math.round(Number(b.dmg) * (1 + 0.08 * n))); }
+        else if (b.type === 'backpack') { v.bonusSlots = Number(b.bonusSlots || 0) + n; v.maxWeightBonus = Number(b.maxWeightBonus || 0) + 2 * n; }
+        else v.def = Number(b.def || 0) + n;
+        itemDatabase[`${k}__p${n}`] = v;
+    }
+});
+if (typeof window !== 'undefined') window.ITEM_PLUS = { PLUS_MAX, PLUS_TYPES, PLUS_SKIP };
 
 // Szerver (Node.js) támogatás
 if (typeof module !== 'undefined' && module.exports) {

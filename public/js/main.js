@@ -148,7 +148,8 @@ function showToast(text) {
     setTimeout(() => {
         item.classList.add('leaving');
         setTimeout(() => item.remove(), 450);
-    }, TOAST_MS);
+    }, Math.max(TOAST_MS, Math.min(12000, String(text).length * 65))); // v0.1.153: a hosszabb üzenet tovább látszik
+    item.onclick = () => item.remove(); // koppintásra eltűnik
 }
 
 // A Napló ablak tartalma: az utolsó üzenetek időponttal (csak a böngészőben, frissítéskor kiürül)
@@ -183,6 +184,36 @@ function logMessage(text) {
     if (!gameLogVisible()) showToast(text);
 }
 
+// v0.1.153: TÁRGYKERESŐ a hátizsákban és a menedék raktárában. Ékezet nélkül is talál (pl. "reszelo").
+// A nem illő tárgyak elhalványulnak, az üres helyek eltűnnek, amíg van beírt szöveg.
+let sgItemQuery = '';
+const sgNorm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function sgSearchSet(v) { sgItemQuery = String(v || ''); document.querySelectorAll('.sg-item-search').forEach(el => { if (el.value !== sgItemQuery) el.value = sgItemQuery; }); sgSearchApply(); }
+function sgSearchApply() {
+    const q = sgNorm(sgItemQuery).trim();
+    document.querySelectorAll('#inventory-grid, .sg-sh-grid').forEach(g => {
+        g.querySelectorAll('.inv-tile').forEach(t => {
+            if (t.classList.contains('empty')) { t.style.display = q ? 'none' : ''; return; }
+            const hit = !q || sgNorm(t.getAttribute('title')).includes(q);
+            t.style.opacity = hit ? '' : '0.15';
+            t.style.outline = q && hit ? '2px solid #f5b83d' : '';
+        });
+    });
+}
+function sgSearchHtml(extraStyle) {
+    return `<input class="sg-item-search" type="search" placeholder="Keresés a tárgyak között…" value="${escapeAttr(sgItemQuery)}" oninput="sgSearchSet(this.value)" autocomplete="off" enterkeyhint="search" style="width:100%;margin:4px 0 6px;padding:7px 10px;border-radius:8px;background:rgba(0,0,0,.45);border:1px solid rgba(233,227,207,.3);color:#e9e3cf;font:600 12px var(--sg-font);${extraStyle || ''}">`;
+}
+// v0.1.153: a térkép alján a napló kinyitható (görgethető, teljes sorok); újra koppintva visszacsukódik
+function toggleGameLog() {
+    const box = document.getElementById('game-log'), btn = document.getElementById('log-toggle');
+    if (!box) return;
+    const open = !box.classList.contains('open');
+    box.classList.toggle('open', open); document.body.classList.toggle('log-open', open);
+    if (btn) btn.textContent = open ? 'NAPLÓ ▾' : 'NAPLÓ ▴';
+    // legfeljebb az utolsó 40 sor marad a térképen (a teljes lista a Napló ablakban)
+    while (box.children.length > 40) box.firstElementChild.remove();
+    box.scrollTop = box.scrollHeight;
+}
 function gameLogVisible() {
     const open = id => { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); };
     if (open('search-panel') || open('item-sheet') || open('promotion-card')) return false;
@@ -268,6 +299,8 @@ function renderStatSegments(key, percent, critical) {
     bar.dataset.value = String(Math.round(value));
     const row = document.getElementById('stat-row-' + key);
     if (row) row.classList.toggle('crit', !!critical);
+    const mini = document.getElementById('mini-' + key); // v0.1.153: a képernyő alján lévő vékony csík is
+    if (mini) { mini.style.width = value + '%'; if (key === 'fatigue' && row) mini.style.background = row.style.getPropertyValue('--c') || '#b5c25a'; }
 }
 
 // ===== RANGOK (v0.1.11): 5 szintenként új rang, hímzett felvarróval =====
@@ -375,7 +408,7 @@ function itemKeyOf(item) {
 // v0.1.144: a tárgy tier-besorolása (1-5) a keret színéhez: a hátizsákban, raktárban, műhelyben, piacon (CSS: .tr-t2…t5)
 function tierCls(item) { const t = item && Number(item.tier); return t >= 2 && t <= 5 ? ` tr-t${t}` : ''; }
 function itemSkinInfo(item) {
-    const key = itemKeyOf(item), style = item && item._style ? item._style : (key && window.sgSkins ? window.sgSkins[key] : null);
+    const key = (item && item.plusOf) || itemKeyOf(item), style = item && item._style ? item._style : (key && window.sgSkins ? window.sgSkins[key] : null);
     if (!style || !item || !item.img) return { src: item && item.img ? `/images/items/${item.img}.webp` : null, cls: '' };
     if (SG_SKIN_IMG[style] && SG_SKIN_IMG[style].has(key)) return { src: `/images/items/skin_${style}/${key}.webp`, cls: ` sg-skin-${style}` };
     return { src: `/images/items/${item.img}.webp`, cls: ` sg-skin-${style} sg-skin-tint` };
@@ -843,6 +876,8 @@ function renderItemSheet() {
         if (item.type === 'crate') actions += btn('📦 Kinyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openCrate('${ref.key}',${ref.index})`); // Zóna láda (v0.1.59)
         if (item.wallet) actions += btn('💰 Megnyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openWallet()`); // v0.1.53
         if (SurvivalStats.isBeltItem && SurvivalStats.isBeltItem(ref.key, item)) actions += btn('Kiegészítőnek', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('belt_put',{index:${ref.index}});closeItemSheet()`); // v0.1.105
+        if (window.SurvivalRelics && SurvivalRelics.RELICS[ref.key]) actions += player.relic === ref.key ? btn('Leveszem', 'bg-gray-800 hover:bg-gray-700', `closeItemSheet();socket.emit('relic_equip',{key:null})`) : btn('Viselem (relikvia)', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();socket.emit('relic_equip',{key:'${ref.key}'})`); // v0.1.152
+        if (window.SurvivalRelics && SurvivalRelics.WALL_ITEMS[ref.key] && typeof openRelics === 'function') actions += btn('Kiállítom (menedék)', 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();openRelics('wall')`);
         if (item.type === 'book' && typeof bookSheetAction === 'function') actions += bookSheetAction(ref.key, btn); // könyv (v0.1.97)
         if (item.type === 'blueprint') actions += btn('Elolvasom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('learn_blueprint',{key:'${ref.key}'});closeItemSheet()`);
         if (item.attach && window.SurvivalGunsmith) { // kiegészítő: csak a hozzá illő felvett lőfegyverre (v0.1.100)
@@ -1129,6 +1164,7 @@ function updateUI() {
         invHtml += `<button class="inv-tile${brokenTile ? ' broken' : ''}${selected ? ' selected' : ''}" data-src="inv" data-index="${index}" onclick="${click}" title="${escapeAttr(item.name)}${brokenTile ? ' (tönkrement)' : ''}">${tileIconHtml(item)}${count}${tileDurabilityHtml(slot, item)}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${sgFreshTag(slot, item)}${brokenTile ? '<span class="tile-broken">💥</span>' : ''}${selected ? '<span class="tile-check">❌</span>' : ''}</button>`;
     }
     invGrid.innerHTML = invHtml;
+    sgSearchApply();
     renderDropBar();
     refreshItemSheet();
 

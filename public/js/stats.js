@@ -4,7 +4,7 @@
 // mindig a felszerelésből és a szintből számoljuk újra, így nem csúszhatnak szét.
 (function (root) {
     // Alapértékek egy felszerelés nélküli, 1. szintű karakterre
-    const BASE = { maxHp: 100, defense: 0, slots: 15, maxWeight: 60, fatigueRate: 1 }; // v0.1.43: 10 -> 15 alap hely; v0.1.45: 35 kg; v0.1.47: 40 kg; v0.1.55: 60 kg
+    const BASE = { maxHp: 100, defense: 0, slots: 18, maxWeight: 70, fatigueRate: 1 }; // v0.1.152: 15 -> 18 hely, 60 -> 70 kg // v0.1.43: 10 -> 15 alap hely; v0.1.45: 35 kg; v0.1.47: 40 kg; v0.1.55: 60 kg
 
     // weapon = elsődleges fegyver, secondary = másodlagos (pisztoly), melee = közelharci
     const EQUIPMENT_SLOTS = ['helmet', 'torso', 'armor', 'legs', 'shoes', 'backpack', 'weapon', 'secondary', 'melee', 'gloves'];
@@ -74,7 +74,7 @@
 
         // Képességek (v0.1.20)
         const SK = skillsApi();
-        if (SK && player && (player.skills || player.books)) {
+        if (SK && player && (player.skills || player.books || player.relic || player.reinforce || (player.shelter && player.shelter.wall))) {
             const fx = SK.fxOf ? SK.fxOf(player) : SK.effects(player.skills); // + könyvek (v0.1.97)
             if (fx.maxHp || fx.defense || fx.slots || fx.maxWeight || fx.fatigueSave) {
                 bonuses.push({ source: 'skills', maxHp: fx.maxHp || 0, defense: fx.defense || 0, slots: fx.slots || 0, maxWeight: fx.maxWeight || 0,

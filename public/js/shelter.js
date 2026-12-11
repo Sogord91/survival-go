@@ -12,6 +12,7 @@
     const BED_REST_MULTIPLIER = 3;      // a fekhely mellett ennyiszer gyorsabban pihensz (1. szint; régi név)
     // v0.1.139: négyszintű fekhely – szintenként a pihenés (fáradtság) és a gyógyulás (élet) szorzója a rendes ütemhez képest.
     // A gyógyuláshoz elég, ha nem éhezel és nem szomjazol; a menedéknél kilépve is gyógyulsz (alvás otthon).
+    const STOVE_REST = 1.3, STOVE_FUEL_HOURS = 2; // v0.1.153: kályha
     const BED_REST = [1, 3, 3, 4, 5], BED_HEAL = [0, 2, 3, 4, 6];
     const GENERATOR_REST_MULTIPLIER = 4.5; // fekhely + generátor (v0.1.34)
     const RAIN_EVERY_MS = 6 * 3600 * 1000, RAIN_MAX = 4, TRAP_DMG = 25;
@@ -155,6 +156,35 @@
                 { name: 'Nincs tűzhely' },
                 { name: 'Tábori tűzhely', desc: 'A menedéknél főzhetsz és forralhatsz gyufa nélkül', req: { iron_chain: 1, pipe: 1, iron_sheet: 1 }, minutes: 20, img: 'SURV-2341_camp_cooking_hearth' }
             ]
+        },
+        // v0.1.153: kályha (tűzifával fűt: a fekhely mellett gyorsabb pihenés és gyógyulás) és a kiállítóhelyek
+        stove: {
+            name: 'Kályha', tab: 'stations', icon: '🔥',
+            levels: [
+                { name: 'Nincs kályha' },
+                { name: 'Öntöttvas kályha', desc: `Tűzifával fűt: a fekhely mellett +${Math.round((STOVE_REST - 1) * 100)}% pihenés és gyógyulás. ${STOVE_FUEL_HOURS} óránként 1 Tűzifa Köteget éget el (a raktárból vagy a hátizsákodból)`, req: { iron_sheet: 3, pipe: 2, rusty_bolts: 6, firewood: 3 }, minutes: 60, img: 'new/wood_stove', requires: { bed: 1 } }
+            ]
+        },
+        trophy_shelf: {
+            name: 'Trófeafal', tab: 'stations', icon: '🦌',
+            levels: [
+                { name: 'Nincs trófeafal' },
+                { name: 'Trófeatartó falipolc', desc: 'Kiteheted a trófeáidat (Trófeák → Kiállítás)', req: { planed_plank: 4, nails: 12, resin_glue: 1 }, minutes: 40, img: 'new/wood_shelf' }
+            ]
+        },
+        vitrine: {
+            name: 'Vitrin', tab: 'stations', icon: '💍',
+            levels: [
+                { name: 'Nincs vitrin' },
+                { name: 'Üveges vitrin', desc: 'Kiteheted az értéktárgyaidat (Trófeák → Kiállítás)', req: { planed_plank: 5, glass_shards: 8, hinge_latch: 1, resin_glue: 1 }, minutes: 60, img: 'new/wood_cabinet' }
+            ]
+        },
+        curio_shelf: {
+            name: 'Ritkaságpolc', tab: 'stations', icon: '📻',
+            levels: [
+                { name: 'Nincs ritkaságpolc' },
+                { name: 'Gyűjtői polc', desc: 'Kiteheted a ritkaságaidat (Trófeák → Kiállítás)', req: { planed_plank: 3, nails: 10 }, minutes: 30, img: 'new/wood_shelf' }
+            ]
         }
     };
     const STRUCTURE_KEYS = Object.keys(STRUCTURES);
@@ -181,7 +211,7 @@
     // v0.1.57: pénzért vett bővítés (+10 hely lépésenként) – a pénznek hasznos elfolyása
     const SPACE_STEP = 10, SPACE_PRICES = [300, 600, 1000, 1500, 2000]; // egységben (1 = 100 Ft): 30 000 – 200 000 Ft
     // v0.1.60: beépített tárolók (Tárolóláda +10, Fémszekrény +20, Páncélszekrény +30; fajtánként legfeljebb 2)
-    const BOXES = { storage_crate: 10, metal_locker: 20, gun_safe: 30 }, BOX_MAX = 2;
+    const BOXES = { storage_crate: 10, metal_locker: 20, gun_safe: 30, tarp_crate: 40, army_chest: 60, wood_shelf: 20, wood_cabinet: 35 }, BOX_MAX = 3; // v0.1.152: +2 nagyobb fajta, fajtánként 3
     function boxSlots(shelter) { const b = (shelter && shelter.boxes) || {}; return Object.keys(BOXES).reduce((a, k) => a + BOXES[k] * Math.max(0, Math.min(BOX_MAX, Math.floor(b[k] || 0))), 0); }
     function stashSlots(shelter) { return STASH_SLOTS[Math.min(level(shelter, 'stash'), STASH_SLOTS.length - 1)] + SPACE_STEP * Math.max(0, Math.floor((shelter && shelter.space) || 0)) + boxSlots(shelter); }
     function spacePrice(shelter) { return SPACE_PRICES[Math.max(0, Math.floor((shelter && shelter.space) || 0))] || 0; }
@@ -219,7 +249,7 @@
     const RESIDENT_MAX = 3;
     function residentSlots(shelter) { return Math.min(RESIDENT_MAX, level(shelter, 'guestbed')); }
 
-    const api = { RESIDENT_MAX, residentSlots, BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
+    const api = { STOVE_REST, STOVE_FUEL_HOURS, RESIDENT_MAX, residentSlots, BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
         maxLevel, settle, level, stashSlots, structureHp, buildBlocker, isRaidTime };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api; // szerver (Node.js)
