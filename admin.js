@@ -64,6 +64,16 @@ function checkFlow(type, user, data) {
 const altAckSchema = new mongoose.Schema({ _id: String, a: String, b: String, by: String, t: Number, note: String }, { versionKey: false });
 const AltAckModel = mongoose.models.SurvivalAltAck || mongoose.model('SurvivalAltAck', altAckSchema);
 const pairKey = (a, b) => [String(a), String(b)].sort().join('|');
+// v0.1.150: EGYÜTT MOZGÓ fiókok: 3 percenként megnézzük, kik vannak 25 m-en belül egymáshoz, miközben mindketten mozognak.
+// Csak a kapcsolódó fiókoknál mutatjuk (két valódi ember is sétálhat együtt; az a gyanús, ha közös hálózat/böngésző mellett mindig együtt vannak).
+const coMoveSchema = new mongoose.Schema({ _id: String, a: String, b: String, n: Number, km: Number, first: Number, last: Number, at: { type: Date, expires: 30 * 86400 } }, { versionKey: false });
+const CoMoveModel = mongoose.models.SurvivalCoMove || mongoose.model('SurvivalCoMove', coMoveSchema);
+function noteCoMove(pairs) { // pairs: [{ a, b, km }]
+    const t = Date.now();
+    pairs.slice(0, 200).forEach(x => CoMoveModel.updateOne({ _id: pairKey(x.a, x.b) },
+        { $inc: { n: 1, km: Math.round((x.km || 0) * 1000) / 1000 }, $set: { last: t, at: new Date(t), a: [x.a, x.b].sort()[0], b: [x.a, x.b].sort()[1] }, $setOnInsert: { first: t } },
+        { upsert: true }).catch(() => { }));
+}
 const metricSchema = new mongoose.Schema({ t: { type: Number, index: true }, online: Number, names: [String], at: { type: Date, expires: 400 * 86400 } });
 const MetricModel = mongoose.models.SurvivalMetric || mongoose.model('SurvivalMetric', metricSchema);
 const settingSchema = new mongoose.Schema({ _id: String, value: mongoose.Schema.Types.Mixed });
@@ -731,6 +741,11 @@ function setup(c) {
         const list = Object.values(groups).map(set => [...set].sort()).filter(g => g.length > 1).map(g => ({ users: g, dev: g.some(u => why[u].has('dev')), ip: g.some(u => why[u].has('ip')),
             last: Math.max(...rows.filter(r => g.includes(r.u)).map(r => r.last)), flagged: g.some(u => flagged.has(u)) }))
             .sort((a, b) => (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
+        const co = new Map((await CoMoveModel.find({}).lean()).map(x => [x._id, x]));
+        const warns = await EventModel.find({ type: 'alt_warn', t: { $gt: Date.now() - 30 * 86400000 } }).sort({ t: -1 }).lean();
+        list.forEach(g => { const w = warns.find(x => x.data && Array.isArray(x.data.users) && g.users.filter(u => x.data.users.includes(u)).length >= 2); if (w) g.warned = { t: w.t, by: w.data.by }; });
+        list.forEach(g => { let n = 0, km = 0, last = 0; g.users.forEach((u, i) => g.users.slice(i + 1).forEach(w => { const c = co.get(pairKey(u, w)); if (c) { n += c.n || 0; km += c.km || 0; last = Math.max(last, c.last || 0); } }));
+            if (n) g.coMove = { n, km: Math.round(km * 10) / 10, last }; });
         const acks = await AltAckModel.find({}).lean(), acked = new Map(acks.map(x => [x._id, x]));
         const isAck = (u, w) => acked.has(pairKey(u, w));
         list.forEach(g => { const pairs = []; g.users.forEach((u, i) => g.users.slice(i + 1).forEach(w => pairs.push([u, w])));
@@ -741,6 +756,16 @@ function setup(c) {
         list.sort((a, b) => (a.acked - b.acked) || (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
         res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}), acked: !!(x.data && isAck(x.user, x.data.with)) })) });
     }, 'view');
+    // v0.1.150: figyelmeztetés a kapcsolódó fiókoknak (egy ember – egy fiók)
+    route('post', '/api/admin/links/warn', async (req, res) => {
+        const users = Array.isArray(req.body.users) ? req.body.users.map(String).filter(Boolean).slice(0, 12) : [];
+        if (users.length < 2) return res.status(400).json({ success: false, message: 'Legalább két fiók kell.' });
+        const text = 'Figyelmeztetés a stábtól: a rendszer szerint a fiókodat és ezt / ezeket a fiókokat (' + users.join(', ') + ') ugyanaz a személy használhatja. A szabályzat szerint egy ember – egy fiók. Ha ti valóban külön emberek vagytok (pl. család, lakótársak), írjatok nekünk a Menü → Csevegés részben, és rendben van. Ha nem, a további fiókokat ne használd tovább, mert az kitiltással járhat.';
+        users.forEach(u => { if (ctx.queueNotice) ctx.queueNotice(u, text); });
+        await EventModel.create({ t: Date.now(), type: 'alt_warn', user: users[0], data: { users, by: req.admin }, at: new Date() }).catch(() => { });
+        audit(req, 'alt_warn', users.join(','), {});
+        res.json({ success: true, message: `Figyelmeztetés elküldve ${users.length} fióknak.` });
+    }, 'ban_temp');
     // v0.1.147: fiókcsoport vagy -pár nyugtázása / visszavonása (a közös aktivitás innentől külön listában)
     route('post', '/api/admin/links/ack', async (req, res) => {
         const users = Array.isArray(req.body.users) ? req.body.users.map(String).filter(Boolean).slice(0, 12) : [];
@@ -1298,7 +1323,7 @@ function setup(c) {
 
 module.exports = {
     isStaffName, refreshStaff,
-    setup, logEvent, noteAccess, reportMissing, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
+    setup, logEvent, noteAccess, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
     models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel, MissingModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }
 };

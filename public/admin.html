@@ -1144,15 +1144,22 @@ function renderAlt() {
     const mine = r.flags.filter(f => g.users.includes(f.user) && g.users.includes(f.with));
     return `<div class="card" style="padding:8px 10px;margin-bottom:6px${g.flagged ? ';border-left:3px solid #e07a5f' : g.acked ? ';border-left:3px solid #6b7a4a' : ''}">
       ${g.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">${why(g)} · utoljára ${when(g.last)}${g.flagged ? ' · <b style="color:#e07a5f">mozgattak egymás között</b>' : ''}</small>
+      ${g.coMove ? `<br><small style="color:#e0b05f"><b>Együtt mozognak:</b> ${g.coMove.n}× láttuk őket egymás mellett (25 m-en belül), séta közben · együtt kb. ${g.coMove.km} km · utoljára ${when(g.coMove.last)}</small>` : ''}
+      ${g.warned ? `<br><small class="muted">Figyelmeztetve: ${when(g.warned.t)}${g.warned.by ? ' (' + esc(g.warned.by) + ')' : ''}</small>` : ''}
       ${g.acked ? `<br><small class="muted">Nyugtázta: ${esc(g.ackBy || '?')}, ${when(g.ackT)}${g.ackNote ? ' · ' + esc(g.ackNote) : ''}</small>
         ${mine.length ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">Közös aktivitás (${mine.length})</summary>${mine.map(f => `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)">${when(f.t)} · <b>${esc(f.user)}</b> → <b>${esc(f.with)}</b> · ${esc(f.what || f.kind)}${ft(f.amount)}${f.detail ? ' · ' + esc(f.detail) : ''}</div>`).join('')}</details>` : '<br><small class="muted">Nyugtázás óta nincs közös pénz- vagy tárgymozgás.</small>'}
         <div style="margin-top:6px"><button class="btn ghost" onclick='altAck(${JSON.stringify(g.users).replace(/'/g, '&#39;')}, true)'>NYUGTÁZÁS VISSZAVONÁSA</button></div>`
-      : `<div style="margin-top:6px"><button class="btn ghost" onclick='altAck(${JSON.stringify(g.users).replace(/'/g, '&#39;')})'>NYUGTÁZ (ismerem, rendben)</button></div>`}</div>`;
+      : `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost" onclick='altAck(${JSON.stringify(g.users).replace(/'/g, '&#39;')})'>NYUGTÁZ (ismerem, rendben)</button><button class="btn ghost" onclick='altWarn(${JSON.stringify(g.users).replace(/'/g, '&#39;')})'>FIGYELMEZTETÉS</button></div><small class="muted">Tiltás: kattints a névre, és az adatlapon a FELFÜGGESZT gombbal.</small>`}</div>`;
   };
   const gOpen = r.groups.filter(g => !g.acked), gAck = r.groups.filter(g => g.acked);
   document.getElementById('alt-groups').innerHTML = (gOpen.length ? gOpen.map(grp).join('') : '<p class="muted">Nincs nyugtázatlan kapcsolódó fiók.</p>')
     + (gAck.length ? `<h3 style="margin:18px 0 6px">Nyugtázott fiókcsoportok</h3><p class="muted" style="margin:0 0 8px">Ezeket ismered (pl. család, lakótársak). A közös pénz- és tárgymozgásukat itt, külön gyűjtjük, és nem számolnak a jelzések közé.</p>${gAck.map(grp).join('')}` : '');
   const b = document.getElementById('alt-badge'); if (b) { const n = open.filter(f => Date.now() - f.t < 7 * 86400000).length; b.textContent = n; b.classList.toggle('hidden', !n); }
+}
+async function altWarn(users) {
+  if (!confirm('Figyelmeztetést küldesz nekik (' + users.join(', ') + '): egy ember – egy fiók; ha külön emberek, írjanak a csevegésben. Mehet?')) return;
+  const d = await api('/api/admin/links/warn', { method: 'POST', body: { users } });
+  if (d) toast(d.message); loadAlt();
 }
 async function altAck(users, undo) {
   let note = '';

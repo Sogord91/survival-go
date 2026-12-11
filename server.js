@@ -6684,7 +6684,25 @@ premiumHooks = Premium.setup({
 });
 
 // Szezonzárás: indulás után és óránként megnézi, ki kell-e osztani az előző hónap jutalmait
+// v0.1.150: EGYÜTT MOZGÓ fiókok mintavétele (3 percenként): 25 m-en belül egymáshoz, és mindketten legalább 60 m-t mozogtak
+const coPrev = new Map();
+function coMoveSample() {
+    const now = Date.now(), list = [];
+    Object.values(activePlayers).forEach(e => {
+        if (!e || e.lat === null || !e.positionAt || now - e.positionAt > 5 * 60000) return;
+        const prev = coPrev.get(e.username); coPrev.set(e.username, { lat: e.lat, lng: e.lng, t: now });
+        const moved = prev && now - prev.t < 10 * 60000 ? distanceMeters(prev, e) : 0;
+        if (moved >= 60) list.push({ u: e.username, lat: e.lat, lng: e.lng, moved });
+    });
+    const pairs = [];
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        if (distanceMeters(list[i], list[j]) <= 25) pairs.push({ a: list[i].u, b: list[j].u, km: Math.min(list[i].moved, list[j].moved) / 1000 });
+    }
+    if (pairs.length) Admin.noteCoMove(pairs);
+    if (coPrev.size > 5000) coPrev.clear();
+}
 if (!process.env.SG_NO_TIMERS) {
+    setInterval(coMoveSample, 3 * 60000);
     setTimeout(() => seasonCloseIfNeeded().catch(e => console.error('Szezonzárás hiba:', e.message)), 30000);
     setInterval(() => seasonCloseIfNeeded().catch(e => console.error('Szezonzárás hiba:', e.message)), 3600000);
 }

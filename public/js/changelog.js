@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.150', date: '2026-12-12', title: 'Fair play', items: [
+            'Emlékeztető a szabályzatból: egy ember – egy fiók. Ha a családban vagy a lakásban többen játszotok ugyanarról a wifiről, az rendben van; ha kérdés van, írjatok a Menü → Csevegés részben.'
+        ] },
         { v: '0.1.148', date: '2026-12-12', title: 'Éjjellátó · apró javítások', items: [
             'A PNV-10T Éjjellátó Készülék végre tudja, amire való: ha a fejeden viseled, éjszaka is ugyanolyan messzire látsz, mint nappal, lámpa nélkül, és a lámpád sem fogy közben.',
             'Javítva: a Menü → Hiányzó épület gomb nem nyitotta meg az ablakot.',
