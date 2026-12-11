@@ -262,7 +262,7 @@ function setup(ctx) {
                 list.map(x => ({ idx: Math.floor(Number(x && x.idx)), key: String(x && x.key || ''), count: Math.floor(num(x && x.count, 1)) }))
                     .filter(x => Number.isInteger(x.idx) && !seen.has(x.idx) && seen.add(x.idx))
                     .sort((a, b) => b.idx - a.idx).forEach(x => {
-                        const s = (p.inventory || [])[x.idx]; if (!s || s.key !== x.key) return;
+                        const s = (p.inventory || [])[x.idx]; if (!s || s.key !== x.key || x.key === 'baby_rattle') return;
                         const it = itemDatabase[s.key]; if (!it || it.type === 'event' || it.ornament || it.questItem) return;
                         const n = Math.max(1, Math.min(s.count || 1, x.count));
                         const v = Math.max(0, Number(Market.valueOf(itemDatabase, s)) || 0) * n; // darabár × darab

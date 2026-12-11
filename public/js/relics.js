@@ -25,10 +25,10 @@
         fox_trophy: 'trophy', deer_trophy: 'trophy', boar_trophy: 'trophy', hound_trophy: 'trophy',
         pheasant_plume: 'trophy', ghoul_skull: 'trophy', beast_fang: 'trophy', shade_mask: 'trophy', bonecrusher_jaw: 'trophy', alpha_pelt: 'trophy', nest_eye: 'trophy', tuner_crown: 'trophy', // v0.1.152
         prewar_photo: 'collectible', soviet_badge: 'collectible', vinyl_record: 'collectible', antique_compass: 'collectible', old_passport: 'collectible',
-        rubber_ducky: 'collectible', music_box: 'collectible', brass_orrery: 'collectible'
+        rubber_ducky: 'collectible', music_box: 'collectible', brass_orrery: 'collectible', baby_rattle: 'collectible'
     };
     const WALL_MAX = Object.keys(WALL_ITEMS).length; // v0.1.152: nincs külön korlát, minden fajtából egy
-    const MONSTER_TROPHY = ['ghoul_skull', 'beast_fang', 'shade_mask', 'bonecrusher_jaw', 'alpha_pelt', 'nest_eye', 'tuner_crown', 'pheasant_plume'];
+    const MONSTER_TROPHY = ['baby_rattle', 'ghoul_skull', 'beast_fang', 'shade_mask', 'bonecrusher_jaw', 'alpha_pelt', 'nest_eye', 'tuner_crown', 'pheasant_plume'];
     // Erősítés
     const REINF_MAX = 5;
     // v0.1.152: a TÁRGY kap szintet (+1..+5). Fegyver: +8% sebzés/szint, ruha: +1 védelem/szint, táska: +1 hely és +2 kg/szint.

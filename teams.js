@@ -49,6 +49,10 @@ function setup(ctx) {
     const TeamModel = ctx.TeamModel || makeModel();
     const ChatModel = ctx.ChatModel || makeChatModel();
     const backfilled = new Set();
+    // v0.1.153: a csapat-csevegés 1 év után törlődik (az adatkezelési tájékoztató szerint), 6 óránként takarítunk
+    const CHAT_KEEP_MS = 365 * 24 * 3600 * 1000;
+    const chatCleanup = () => { const cut = Date.now() - CHAT_KEEP_MS; ChatModel.deleteMany({ t: { $lt: cut } }).catch(() => { }); TeamModel.updateMany({}, { $pull: { chat: { t: { $lt: cut } } } }).catch(() => { }); };
+    { const t1 = setTimeout(chatCleanup, 60 * 1000), t2 = setInterval(chatCleanup, 6 * 3600 * 1000); if (t1.unref) t1.unref(); if (t2.unref) t2.unref(); }
     // a régi (archívum előtti) üzeneteket egyszer átmásoljuk az archívumba
     async function backfill(id) {
         if (backfilled.has(id)) return; backfilled.add(id);

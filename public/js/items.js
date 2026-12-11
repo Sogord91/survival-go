@@ -1232,6 +1232,11 @@ if (typeof window !== 'undefined') window.ITEM_EDITIONS = ITEM_EDITIONS;
     if (itemDatabase.bow) add('ash_bow', Object.assign({}, itemDatabase.bow, { name: 'Kőrisfa Íj', img: 'new/ash_bow', tier: 4, dmg: 50, desc: 'Tier 4 - Kézzel faragott, erős vadászíj (+50 Sebzés)', loot: undefined, stackable: false }));
 })();
 
+// EMLÉKTÁRGY (v0.1.153): egyetlen darab létezik, csak Kuglifej kapja meg (server.js: KEEPSAKES). Nem adható el, nem cserélhető,
+// nem dobható el, és halálkor sem vész el. A menedék Ritkaságpolcára kitehető.
+itemDatabase.baby_rattle = { name: 'Ezüst Babacsörgő (egyedi)', unique: true, type: 'collectible', icon: '🍼', img: 'new/baby_rattle', bound: true, noSell: true, stackable: false, weight: 0.1,
+    desc: 'EGYEDI: az egész Zónában csak egyetlen darab létezik belőle. A Zóna első napján született egy kislány, ez az ő csörgője. Egy apa féltett kincse: nem adható el, nem cserélhető, és halálkor sem vész el. A Ritkaságpolcra kitehető.' };
+
 // ERŐSÍTETT TÁRGYAK (v0.1.152): minden fegyvernek, ruhának és táskának van +1..+5 változata (kulcs: <alap>__p<n>).
 // A szint a tárgyé: vele megy, ha eladod, elcseréled vagy meghalsz. A menedékben lehet erősíteni (Trófeák → Erősítés).
 // Kimaradnak a receptekben szerszámként keresett tárgyak és az éjjellátó (azt a nevén keresi a játék).

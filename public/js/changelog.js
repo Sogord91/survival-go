@@ -4,7 +4,7 @@
     const CHANGELOG = [
         { v: '0.1.153', date: '2026-12-12', title: 'Favágás és fafeldolgozás', items: [
             'Favágás: kidőlt fák jelennek meg a közeledben a térképen (erdőben, parkban több). Menj oda, koppints rá, és fejszével (Tűzoltó Balta, Kovácsolt Fejsze, Kőbalta) vagy láncfűrésszel feldarabolod: rönk, faág, néha fenyőgyanta, ritkán tölgyrönk. A szerszám kopik közben.',
-            'Új Barkács kategória, Fafeldolgozás: rönkből hasított fa, gerenda és tűzifa; tölgyből gyalult deszka és fejszenyél; fűrészporból és gyantából gyújtós; tűzifából faszén; gyantából és faszénből erős ragasztó.',
+            'Új Barkács kategória, Fafeldolgozás: rönkből hasított fa, gerenda és tűzifa; tölgyből gyalult deszka és fejszenyél; fűrészporból és gyantából gyújtós; tűzifából faszén (ragasztóhoz, orvosi szénhez, és az olvasztóban acélhoz, fémtömbhöz); gyantából és faszénből erős ragasztó. A fűrészpor gyújtósnak és a komposztba is jó.',
             'Új szerszámok: Gyalu, Vésőkészlet, Szorító, és ritka zsákmányként a Láncfűrész (+1 rönk fánként, fűrésznek is jó).',
             'Új tárgyak fából: Kőrisfa Íj (+50 sebzés), Gyantás Fáklya (60 percig ég), Fapolc (+20 raktárhely) és Faszekrény (+35 raktárhely). A kopott balta, fejsze és kalapács új nyéllel teljesen felújítható.',
             'Menedék, Kályha: tűzifával fűt, a fekhely mellett 30%-kal gyorsabb pihenés és gyógyulás. 2 óránként egy köteg tűzifát éget el a raktárból vagy a hátizsákodból.',
@@ -19,6 +19,8 @@
             'A térképen halvány kék kör mutatja a saját hatótávodat: ezen belül kutathatsz át egy épületet.',
             'Súgó: kis ? gombok a fontos ablakokban (Készlet, Menedék, Barkács, Küldetések, Képességek, Kereskedő, Trófeák) és a térképen. A wiki megfelelő oldalát nyitják meg a játékon belül, VISSZA gombbal. A wikibe új oldalak kerültek: Trófeák, Favágás, A térkép jelei.',
             'Karácsonyfa: díszítés után a szerencsekerék már nem nyílik meg és nem pörög magától. Csak szól, hogy kaptál egy pörgetést, és akkor pörgetsz, amikor akarsz.',
+            'Megéri a munka: amit barkácsolsz, a kereskedőnél többet ér, mint az alapanyagai külön (+30%, szerszámonként és műhelyben még több). Főleg a főtt ételek, a kovácsolt eszközök és a tárolók drágultak.',
+            'Új játékosoknak: ha a játékot a Facebook, Messenger vagy Instagram beépített ablakában nyitod meg (ahol nem működik a GPS), a játék szól, és egy gombbal megnyithatod Chrome-ban. Az első indításkor pedig elmagyarázza, miért kell a helyzeted, mielőtt a telefon rákérdez.',
             'A képernyő legalján egy vékony csík mutatja az életet, az ételt, a vizet és az erőt. Ablakok fölött is látszik, így a hátizsákban pakolva is tudod, mennyire vagy szomjas.',
             'Napló a térképen: a NAPLÓ gombbal kinyitható, görgethető, és a hosszú üzenetek is végig olvashatók. A felugró üzenetek tovább maradnak kint, ha hosszúak, és koppintásra eltűnnek.'
         ] },

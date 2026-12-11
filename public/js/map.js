@@ -874,7 +874,71 @@ function sendMyPosition(lat, lng, accuracy, stale) {
 const DEFAULT_POSITION = { lat: 47.4979, lng: 19.0402 };
 const GPS_FIRST_FIX_OPTIONS = { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 };
 
+// v0.1.153: ÚJ JÁTÉKOSOK GPS-E – az adatok szerint a Facebook/Messenger/Instagram beépített böngészőjéből érkezők
+// nagy része nem kap helyadatot, és kilép. Ilyenkor egy nagy képernyő mondja meg, hogyan nyissa meg Chrome-ban / Safariban.
+// Ha a telefon még nem kérdezett rá a helyre, előbb elmagyarázzuk, miért kell (utána jön a telefon saját kérdése).
+function inAppBrowser() {
+    const ua = navigator.userAgent || '';
+    if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|Bytedance|Snapchat/i.test(ua)) return true;
+    return false;
+}
+function gpsGate(title, html, buttons) {
+    let m = document.getElementById('sg-gps-gate');
+    if (!m) { m = document.createElement('div'); m.id = 'sg-gps-gate'; document.body.appendChild(m); }
+    m.style.cssText = 'position:fixed;inset:0;z-index:99995;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(6,8,4,.94)';
+    m.innerHTML = `<div style="max-width:420px;width:100%;background:#1d2015;border:2px solid #59652f;border-radius:16px;padding:20px;color:#e9e3cf;font:500 14px/1.45 var(--sg-font,sans-serif)">
+        <div style="font:800 18px var(--sg-font,sans-serif);color:#f5c45a;margin-bottom:10px">${title}</div>${html}
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px">${buttons}</div></div>`;
+    return m;
+}
+function gpsGateClose() { const m = document.getElementById('sg-gps-gate'); if (m) m.remove(); }
+function gpsGateBtn(label, onclick, primary) {
+    return `<button onclick="${onclick}" style="padding:13px;border-radius:10px;font:800 14px var(--sg-font,sans-serif);letter-spacing:.04em;${primary ? 'background:#b45309;color:#fff;border:2px solid #f5b83d' : 'background:#2e3420;color:#e9e3cf;border:2px solid #59652f'}">${label}</button>`;
+}
+function gpsCopyLink() {
+    const url = location.origin + '/';
+    const done = () => { if (typeof showToast === 'function') showToast('Link kimásolva! Nyisd meg a Chrome-ot / Safarit, és illeszd be a címsorba.'); };
+    try { navigator.clipboard.writeText(url).then(done, () => prompt('Másold ki ezt a linket:', url)); } catch (e) { prompt('Másold ki ezt a linket:', url); }
+}
+function showInAppGate() {
+    const apple = isAppleDevice();
+    const url = location.origin + '/';
+    const androidIntent = 'intent://' + location.host + '/#Intent;scheme=https;package=com.android.chrome;end';
+    const how = apple
+        ? `<ol style="margin:0;padding-left:20px"><li>Koppints a jobb felső (vagy alsó) sarokban a <b>⋯</b> vagy a <b>megosztás</b> ikonra.</li><li>Válaszd: <b>Megnyitás Safariban</b> (vagy „Megnyitás böngészőben”).</li><li>A Safari kérdésére nyomd: <b>Engedélyezés</b>.</li></ol>`
+        : `<p style="margin:0">Nyomd meg lent a <b>MEGNYITÁS CHROME-BAN</b> gombot. Ha nem működik: jobb felső sarok <b>⋮</b> → <b>Megnyitás böngészőben</b> / <b>Megnyitás Chrome-ban</b>.</p>`;
+    gpsGate('📍 Ezt a játékot böngészőben nyisd meg!',
+        `<p style="margin:0 0 10px">A Survival GO a valódi környéked: épületek, utcák, a te helyed. A Facebook / Messenger / Instagram beépített ablaka viszont <b>nem adja át a játéknak a helyzetedet</b>, ezért itt nem fog működni.</p>${how}
+        <p style="margin:10px 0 0;color:#a7a28f;font-size:12px">A fiókod megmarad: a böngészőben ugyanazzal a névvel és jelszóval lépsz be.</p>`,
+        (apple ? '' : gpsGateBtn('MEGNYITÁS CHROME-BAN', `location.href='${androidIntent}'`, true))
+        + gpsGateBtn('LINK MÁSOLÁSA', 'gpsCopyLink()', apple)
+        + gpsGateBtn('Mégis itt próbálom', 'gpsGateClose();gpsStart()', false));
+}
+function showGpsExplain() {
+    gpsGate('📍 A Zóna a te környéked',
+        `<p style="margin:0 0 10px">A játék a valódi helyeden játszódik: a környékbeli házakat, boltokat, tanyákat kutatod át, sétálva fejlődsz.</p>
+        <p style="margin:0">Ehhez kell a helyzeted. A következő ablakban a telefonod megkérdezi: nyomd meg az <b>Engedélyezés</b> (vagy „Az alkalmazás használata közben”) gombot.</p>
+        <p style="margin:10px 0 0;color:#a7a28f;font-size:12px">A pontos helyedet senki más nem látja, csak a játék használja.</p>`,
+        gpsGateBtn('RENDBEN, MEHET', "try{localStorage.setItem('sgGpsExplained','1')}catch(e){};gpsGateClose();gpsStart()", true));
+}
 function initMapAndGame() {
+    // 1) Facebook / Messenger / Instagram böngésző: ott nincs GPS – szólunk, hogyan nyissa meg máshol
+    if (inAppBrowser()) { showInAppGate(); return; }
+    // 2) Ha még sosem kérdezett rá a telefon, előbb elmagyarázzuk, miért kell a hely
+    let explained = false; try { explained = localStorage.getItem('sgGpsExplained') === '1'; } catch (e) { explained = true; }
+    if (!explained && navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'geolocation' }).then(st => {
+            if (st && st.state === 'prompt') { showGpsExplain(); return; }
+            gpsStart();
+        }).catch(() => gpsStart());
+        return;
+    }
+    if (!explained && 'geolocation' in navigator) { showGpsExplain(); return; } // régebbi iPhone: nincs Permissions API
+    gpsStart();
+}
+let gpsStarted = false;
+function gpsStart() {
+    if (gpsStarted) return; gpsStarted = true;
     if (!("geolocation" in navigator)) {
         initMap(DEFAULT_POSITION.lat, DEFAULT_POSITION.lng);
         showGpsProblem({ code: 0 });

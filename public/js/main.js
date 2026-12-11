@@ -809,7 +809,7 @@ function renderItemSheet() {
     const slot = ref.source === 'inv' ? player.inventory[ref.index] : ref.source === 'belt' ? SurvivalStats.beltList(player)[ref.index] : { key: ref.key, count: 1 };
     const count = (slot && slot.count) || 1;
     document.getElementById('item-sheet-icon').innerHTML = tileIconHtml(item);
-    document.getElementById('item-sheet-name').textContent = item.name + (count > 1 ? `  ×${count}` : '') + (item.kg && slot && slot.kg ? ` · ${sgKg(slot.kg)}` : '');
+    document.getElementById('item-sheet-name').textContent = item.name + (item.bound && player.keepsakeName ? ` · „${player.keepsakeName}”` : '') + (count > 1 ? `  ×${count}` : '') + (item.kg && slot && slot.kg ? ` · ${sgKg(slot.kg)}` : '');
     document.getElementById('item-sheet-desc').textContent = itemFlavorText(item.desc);
 
     const weight = Math.round(SurvivalStats.slotWeight(slot || { count }, item) * 100) / 100;
@@ -911,7 +911,8 @@ function renderItemSheet() {
             const st = scrapStatus(r);
             actions += btn('🔧 Szétszed', `bg-amber-900 hover:bg-amber-800${st.ok ? '' : ' opacity-50'}`, `scrapItem('${r.key}')`);
         });
-        actions += btn(count > 1 ? 'Eldob 1 db' : 'Eldob', 'bg-red-900/80 hover:bg-red-800', `itemSheetAction('drop')`);
+        if (item.bound) actions += btn('✎ Elnevezem', 'bg-amber-700 hover:bg-amber-600', `keepsakeRename()`);
+        if (!item.bound) actions += btn(count > 1 ? 'Eldob 1 db' : 'Eldob', 'bg-red-900/80 hover:bg-red-800', `itemSheetAction('drop')`); // v0.1.153: az emléktárgy nem dobható el
     } else if (ref.source === 'belt') { // kiegészítő (v0.1.105)
         if (item.wallet) actions += btn('💰 Megnyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openWallet()`);
         actions += btn('Leveszem a hátizsákba', 'bg-red-900/80 hover:bg-red-800', `socket.emit('belt_take',{index:${ref.index}});closeItemSheet()`);
@@ -1068,12 +1069,22 @@ function invDisplayOrder() {
     invSeen.clear(); counts.forEach((n, k) => invSeen.set(k, n));
     const idx = inv.map((s, i) => i);
     const ab = document.getElementById('btn-inv-auto'); if (ab) ab.classList.toggle('on', invAuto);
-    if (!invAuto) return idx;
+    // az emléktárgy (pl. az Ezüst Babacsörgő) mindig a bal felső sarokban van
+    const pin = (i) => (itemDatabase[inv[i].key] && itemDatabase[inv[i].key].bound ? 0 : 1);
+    if (!invAuto) return idx.sort((a, b) => (pin(a) - pin(b)) || (a - b));
     const recent = (s) => { const t = invArrived.get(s.key) || 0; return now - t < 15 * 60000 ? t : 0; };
     const rank = (s) => { const it = itemDatabase[s.key]; const r = it ? INV_TYPE_ORDER.indexOf(it.type) : -1; return r < 0 ? INV_TYPE_ORDER.length : r; };
     const name = (s) => (itemDatabase[s.key] ? itemDatabase[s.key].name : s.key);
-    return idx.sort((a, b) => { const A = inv[a], B = inv[b]; return (recent(B) - recent(A)) || (rank(A) - rank(B)) || name(A).localeCompare(name(B), 'hu') || (a - b); });
+    return idx.sort((a, b) => { const A = inv[a], B = inv[b]; return (pin(a) - pin(b)) || (recent(B) - recent(A)) || (rank(A) - rank(B)) || name(A).localeCompare(name(B), 'hu') || (a - b); });
 }
+// v0.1.153: az emléktárgy elnevezése (pl. a kislány nevére)
+function keepsakeRename() {
+    const v = prompt('Hogy hívják? Adj nevet az emléktárgynak (legfeljebb 24 betű):', player.keepsakeName || '');
+    if (v === null) return;
+    socket.emit('keepsake_name', { name: v });
+    closeItemSheet();
+}
+if (typeof socket !== 'undefined' && socket) socket.on('keepsake_result', (d) => { if (d && d.message) { logMessage(d.message); if (typeof showToast === 'function') showToast(d.message); } });
 function toggleInvAuto() {
     invAuto = !invAuto; try { localStorage.setItem('sgInvAuto', invAuto ? '1' : '0'); } catch (e) { }
     const b = document.getElementById('btn-inv-auto'); if (b) b.classList.toggle('on', invAuto);
@@ -1178,9 +1189,11 @@ function updateUI() {
     const invGrid = document.getElementById('inventory-grid');
     const capacity = Math.max(player.maxInv || 10, used);
     let invHtml = '';
-    const invOrder = invDisplayOrder(); // v0.1.153: automatikus rendezés (új tárgy elöl), ha be van kapcsolva
-    for (let pos = 0; pos < capacity; pos++) {
-        const index = pos < player.inventory.length ? invOrder[pos] : pos;
+    const invOrderAll = invDisplayOrder(); // v0.1.153: automatikus rendezés (új tárgy elöl), ha be van kapcsolva
+    // az emléktárgy nem a rácsban, hanem a figura bal oldalán, a kiegészítőkkel szemben látszik
+    const invOrder = invOrderAll.filter(i => !(itemDatabase[player.inventory[i].key] || {}).bound), hiddenN = invOrderAll.length - invOrder.length;
+    for (let pos = 0; pos < capacity - hiddenN; pos++) {
+        const index = pos < invOrder.length ? invOrder[pos] : pos + hiddenN;
         const slot = player.inventory[index];
         const cash = !slot && cashTiles[index - player.inventory.length];
         if (cash) { invHtml += `<button class="inv-tile sg-cash-tile" onclick="openWallet()" title="${cash[0]} Ft"><img src="/images/money/${cash[0]}.webp" alt="${cash[0]} Ft">${cash[1] > 1 ? `<span class="tile-count">×${cash[1]}</span>` : ''}</button>`; continue; }
@@ -1295,6 +1308,18 @@ function renderPassives() {
         else { b.title = 'Üres kiegészítő hely'; b.onclick = () => showToast('Üres kiegészítő hely. Koppints a hátizsákban egy hasznos tárgyra (rádió, hálózsák, termosz, iránytű, szerencsetárgy, pénztárca…), és válaszd a „Kiegészítőnek” gombot.'); }
         doll.appendChild(b);
     }
+    // v0.1.153: EMLÉKTÁRGY a figura bal oldalán (a kiegészítőkkel szemben), csak annak, akinek van
+    doll.querySelectorAll('.eq-keep, .eq-keep-lbl').forEach(el => el.remove());
+    (player.inventory || []).forEach((s, i) => {
+        const it = itemDatabase[s.key]; if (!it || !it.bound) return;
+        doll.appendChild(Object.assign(document.createElement('div'), { className: 'eq-pass-lbl eq-keep-lbl', textContent: 'EMLÉK' }));
+        const lbl = doll.querySelector('.eq-keep-lbl'); lbl.style.left = '1.5%'; lbl.style.right = 'auto';
+        const b = document.createElement('button');
+        b.className = 'eq-pass eq-keep'; b.style.left = '1.5%'; b.style.top = '8%';
+        b.style.boxShadow = '0 0 8px rgba(245,184,61,.8)'; b.style.borderColor = '#f5b83d';
+        b.title = it.name + (player.keepsakeName ? ` · „${player.keepsakeName}”` : ''); b.innerHTML = tileIconHtml(it); b.onclick = () => openItemSheet('inv', i);
+        doll.appendChild(b);
+    });
 }
 
 // ===== VÁROSI MŰHELY / OLVASZTÓ (v0.1.47) =====

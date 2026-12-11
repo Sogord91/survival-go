@@ -225,7 +225,8 @@ const userSchema = new mongoose.Schema({
         safe: { type: mongoose.Schema.Types.Mixed, default: null },
         bankOpened: { type: Boolean, default: false },                    // v0.1.144: bankszámlát nyitott (a Zsibárusnál eladni csak így lehet)
         ownHouse: { type: String, default: null },
-        relic: { type: String, default: null },                           // v0.1.152: viselt relikvia (halálkor a hullazsákba kerül)
+        relic: { type: String, default: null },
+        keepsakeName: { type: String, default: null },                    // v0.1.153: az emléktárgy saját neve (a játékos adja)                           // v0.1.152: viselt relikvia (halálkor a hullazsákba kerül)
         reinforce: { type: mongoose.Schema.Types.Mixed, default: null },  // v0.1.152: felszerelés-helyek erősítése { weapon: 0-5, ... } (halálkor megmarad)
         collector: { type: mongoose.Schema.Types.Mixed, default: null },  // v0.1.152: a Gyűjtő heti kérései { week, done: [..], bonus }                        // v0.1.146: a lerakott Saját ház azonosítója (fiókonként egy)
         aidClaimed: { type: Number, default: 0 },                         // v0.1.147: a legmagasabb átvett szintjutalom (városházi segély); halál után megmarad
@@ -738,6 +739,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         bankOpened: !!p.bankOpened || num(p.bank, 0) > 0 || !!(p.safe && p.safe.slots > 0), // v0.1.144: akinek már volt pénze a bankban vagy széfje, annak megvan
         ownHouse: typeof p.ownHouse === 'string' ? p.ownHouse : null,
         relic: typeof p.relic === 'string' && SurvivalRelics.RELICS[p.relic] ? p.relic : null,
+        keepsakeName: typeof p.keepsakeName === 'string' ? p.keepsakeName.slice(0, 24) : null,
         reinforce: normReinforce(p.reinforce),
         collector: p.collector && typeof p.collector === 'object' && typeof p.collector.week === 'string' ? { week: p.collector.week, done: (Array.isArray(p.collector.done) ? p.collector.done : []).slice(0, 3).map(Boolean), bonus: !!p.collector.bonus } : null,
         aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))),
@@ -976,7 +978,7 @@ function normalizeQuickbar(raw) {
 
 // ===================== STATISZTIKA (v0.1.10) =====================
 // Egyelőre csak gyűjtjük (nincs kijelezve): később ebből lesznek az eredmények és a profil statisztikája.
-const STAT_NUMBERS = ['treesChopped', 'booksRead', 'herbsGathered', 'herbsDried', 'herbBrews', 'herbUses', 'walkedMeters', 'buildingsLooted', 'itemsCrafted', 'combatsWon', 'killsTotal', 'deaths', 'longestLifeMs', 'xpTotal', 'pvpWins', 'pvpDeaths',
+const STAT_NUMBERS = ['keepsakeGiven', 'keepsakeYear', 'treesChopped', 'booksRead', 'herbsGathered', 'herbsDried', 'herbBrews', 'herbUses', 'walkedMeters', 'buildingsLooted', 'itemsCrafted', 'combatsWon', 'killsTotal', 'deaths', 'longestLifeMs', 'xpTotal', 'pvpWins', 'pvpDeaths',
     'animalsHunted', 'carcassesSkinned', 'fishCaught', 'fishBestG']; // v0.1.45: a vadászat és a horgászat számlálói is megmaradnak
 function normalizeStrength(raw) {
     const t = raw && typeof raw === 'object' ? raw : {};
@@ -1297,6 +1299,34 @@ const claimShelterQuest = (p) => claimChain(p, CHAINS.shelter);
 // de csak ha gyalog jöttél (az utóbbi 10 percben mozogtál), és nem a saját menedéked mellől (kanapéról ne lehessen).
 // v0.1.153: KÁLYHA – ha a menedékben van kályha, és a fekhely mellett pihensz, STOVE_FUEL_HOURS óránként eléget
 // egy Tűzifa Köteget (előbb a menedék raktárából, aztán a hátizsákból). Ha nincs tűzifa, kihűl.
+// v0.1.153: EMLÉKTÁRGYAK – egyedi ajándék egy-egy játékosnak (kisbetűs név → tárgy). Ha nincs meg sehol (halál után sem), újra megkapja.
+// Évfordulón (a fiókja létrejöttének napján, évente egyszer) egy ajándékláda is jár.
+const KEEPSAKES = { kuglifej: { key: 'baby_rattle', crate: 'crate_survival',
+    first: 'Gratulálunk a kislányodhoz! Különleges, hogy pont a Zóna első napján érkezett, így ő is egy kicsit a játék része. Ezt az Ezüst Babacsörgőt csak te kaptad meg, egyedi darab, az egész Zónában nincs belőle másik. Nem vész el, és a menedéked Ritkaságpolcára is kiteheted. A tárgy lapján el is nevezheted, például a kislányod nevére. Vigyázzatok egymásra! A Survival GO csapata',
+    yearly: (n) => `Boldog ${n}. születésnapot a kislányodnak! Ő és a Zóna egyidősek. Fogadd ezt az ajándékládát tőlünk. A Survival GO csapata` } };
+// a megadott hátizsák-hely emléktárgy-e (a legutóbb betöltött állapot szerint)
+const lastInv = new Map();
+function bindCheck(username, index) { const inv = lastInv.get(username); const s = inv && inv[index]; return !!(s && itemDatabase[s.key] && itemDatabase[s.key].bound); }
+function ensureKeepsake(p, username) {
+    const K = KEEPSAKES[String(username || '').toLowerCase()];
+    if (!K || !itemDatabase[K.key]) return;
+    if (!p.stats) p.stats = normalizeStats(null);
+    const sh = p.shelter, owned = (p.inventory || []).some(s => s.key === K.key) || (sh && Array.isArray(sh.wall) && sh.wall.includes(K.key)) || (sh && Array.isArray(sh.stash) && sh.stash.some(s => s && s.key === K.key));
+    if (!owned && giveItem(p, K.key, 1, 'Emléktárgy', username)) {
+        if (!p.stats.keepsakeGiven) { queueNotice(username, K.first); Admin.logEvent('keepsake', username, { key: K.key }); }
+        p.stats.keepsakeGiven = 1;
+    }
+    // évforduló: a fiók létrejöttének napja (a MongoDB-azonosítóból), az első évtől kezdve
+    try {
+        const born = p._id && typeof p._id.getTimestamp === 'function' ? p._id.getTimestamp() : null;
+        if (!born) return;
+        const now = new Date(), y = now.getFullYear(), years = y - born.getFullYear();
+        const ann = new Date(y, born.getMonth(), born.getDate());
+        if (years >= 1 && now >= ann && num(p.stats.keepsakeYear, 0) < y && giveItem(p, K.crate, 1, 'Évforduló', username)) {
+            p.stats.keepsakeYear = y; queueNotice(username, K.yearly(years)); Admin.logEvent('keepsake_year', username, { y });
+        }
+    } catch (e) { /* nem baj */ }
+}
 const stoveMem = new Map(); // lakótársak: meddig ég nekik a kályha (csak memóriában; a saját tűzifájukat égetik)
 function stoveWarm(p, hs, now) {
     if (!hs || SurvivalShelter.level(hs, 'stove') < 1) return false;
@@ -1553,6 +1583,7 @@ function stashPut(sh, slot) {
 function sendPlayerState(username, p, extra) {
     const entry = activePlayers[username];
     if (!entry) return;
+    if (Array.isArray(p.inventory)) lastInv.set(username, p.inventory.map(x => ({ key: x.key }))); // v0.1.153: emléktárgy-ellenőrzéshez
     entry.level = p.level;                                                  // a többiek ezt látják
     entry.hasLight = (p.equipment && p.equipment.helmet === 'night_vision') || !!SurvivalStats.findUsableLight(p.inventory, itemDatabase); // éjszakai látótávolsághoz (v0.1.148: viselt éjjellátóval is)
     entry.foodNight = SurvivalStats.buffSum(p, 'night'); // étel- és szerhatás (v0.1.92–93)
@@ -2446,7 +2477,7 @@ function corpseItems(p, wear) {
     SurvivalGunsmith.allAttachments(p).forEach(key => { if (itemDatabase[key]) items.push({ key, count: 1 }); });
     if (p.relic && itemDatabase[p.relic]) items.push({ key: p.relic, count: 1 }); // v0.1.152: a viselt relikvia is a zsákba kerül
     SurvivalStats.beltList(p).forEach(s => { if (itemDatabase[s.key]) items.push({ key: s.key, count: 1, ...(s.dur !== undefined ? { dur: s.dur } : {}) }); });
-    return items.filter(s => itemDatabase[s.key] && s.count > 0);
+    return items.filter(s => itemDatabase[s.key] && s.count > 0 && !itemDatabase[s.key].bound); // v0.1.153: az emléktárgy nem kerül a zsákba
 }
 const treeSpots = new Map(); // favágás (v0.1.153): játékos -> { list: [{ id, lat, lng, expiresAt }], next }
 let treeSeq = 0;
@@ -3049,6 +3080,7 @@ io.on('connection', (socket) => {
             if (p.hp - before >= 1) Admin.logEvent('bed_heal', username, { hp: Math.round(p.hp - before), minutes: Math.round(mins), lvl: p.homeBed });
         }
         p.lastSeen = now;
+        if (!p.dead) ensureKeepsake(p, username); // v0.1.153
     }).then(r => { if (r) sendPlayerState(username, r.p); if (r && comeback) setTimeout(() => io.to(socket.id).emit('comeback', comeback), 1500); })
       .catch(err => console.error("Hiba a játékos betöltésekor:", err));
 
@@ -3541,6 +3573,7 @@ io.on('connection', (socket) => {
         const count = data.count === undefined ? 1 : Math.floor(Number(data.count));
         if (!Number.isFinite(count) || count < 1) return;
 
+        if (itemDatabase[data.itemKey] && itemDatabase[data.itemKey].bound) return io.to(socket.id).emit('drop_result', { success: false, message: 'Ez egy emléktárgy, nem dobhatod el.' }); // v0.1.153
         withPlayer(username, freeOnly((p) => {
             // Ha a kliens megmondja, melyik helyről (pl. a kopott zseblámpát, nem az újat), pontosan azt dobjuk el
             if (Number.isInteger(data.index)) {
@@ -3568,6 +3601,7 @@ io.on('connection', (socket) => {
             for (const x of data.slots) {
                 const slot = p.inventory[x.index];
                 if (!slot || slot.key !== x.key) return { save: false, error: 'A leltár közben megváltozott, jelöld ki újra!' };
+                if (itemDatabase[slot.key] && itemDatabase[slot.key].bound) return { save: false, error: 'Az emléktárgyat nem dobhatod el.' };
             }
             const dropped = data.slots.map(x => p.inventory[x.index]);
             p.inventory = p.inventory.filter(s => !dropped.includes(s));
@@ -5829,6 +5863,14 @@ io.on('connection', (socket) => {
             return { message: `Kitetted (${cat.place.toLowerCase()}): ${itemDatabase[key].name} (${cat.label}, véglegesen).`, payload: { relicView: relicView(p) } };
         })).then(reply('relic_result')).catch(logError('Trófeafal:'));
     });
+    socket.on('keepsake_name', (data) => { // v0.1.153: az emléktárgy elnevezése
+        const raw = String((data && data.name) || '').replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+        withPlayer(username, aliveOnly((p) => {
+            if (!(p.inventory || []).some(s => itemDatabase[s.key] && itemDatabase[s.key].bound) && !(p.shelter && (p.shelter.wall || []).some(k => itemDatabase[k] && itemDatabase[k].bound))) return { save: false, error: 'Nincs emléktárgyad.' };
+            p.keepsakeName = raw || null;
+            return { message: raw ? `Elnevezted: „${raw}”.` : 'Levetted a nevét.' };
+        })).then(reply('keepsake_result')).catch(logError('Emléktárgy neve:'));
+    });
     socket.on('reinforce', (data) => { // v0.1.152: a felvett TÁRGY kap +1 szintet
         const slot = data && data.slot, def = SurvivalRelics.REINF_SLOTS[slot];
         if (!def) return;
@@ -6265,6 +6307,7 @@ io.on('connection', (socket) => {
     // Betevés a raktárba: a leltár egy helyéről (stackelhetőnél count darab, alapból mind)
     socket.on('shelter_deposit', (data) => {
         if (!data || !Number.isInteger(data.index)) return;
+        if (activePlayers[username] && bindCheck(username, data.index)) return io.to(socket.id).emit('shelter_result', { success: false, message: 'Az emléktárgyat nem teheted a raktárba (a menedéked Ritkaságpolcára kiteheted).' }); // v0.1.153
         { const h = residentHome(username); if (h) return residentDeposit(h, data).catch(logError('Közös raktár hiba:')); } // v0.1.142
         withPlayer(username, freeOnly((p) => {
             const at = atShelter(activePlayers[username], p.shelter);
@@ -6376,6 +6419,7 @@ io.on('connection', (socket) => {
                 if (!placeOk) return { save: false, error: TEAM_PLACE_ERR };
                 const i = Number(data && data.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== (data && data.key)) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                if (itemDatabase[s.key] && itemDatabase[s.key].bound) return { save: false, error: 'Az emléktárgyat nem adhatod oda.' }; // v0.1.153
                 const n = Math.floor(Number(data && data.count)); // v0.1.83: darabszám
                 if (n >= 1 && n < (s.count || 1) && !s.kg) { s.count -= n; moved = { ...s, count: n }; }
                 else { p.inventory.splice(i, 1); moved = s; }
@@ -6782,6 +6826,7 @@ io.on('connection', (socket) => {
             const keepIns = { gymPass: num(p.gymPass, 0), insuredUntil: num(p.insuredUntil, 0), keep: p.insuredKeep || null }; // bérlet, biztosítás (v0.1.60)
             const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
             Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, pass: keepPass, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, bankOpened: !!p.bankOpened, aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))), ownHouse: typeof p.ownHouse === 'string' ? p.ownHouse : null, relic: null, reinforce: null, collector: p.collector || null, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
+            ensureKeepsake(p, username); // v0.1.153: az emléktárgy újra a hátizsákba kerül
             if (keepIns.keep && itemDatabase[keepIns.keep.key]) pushItem(p, keepIns.keep.key, 1, keepIns.keep.dur); // a biztosított tárgy visszajár
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }

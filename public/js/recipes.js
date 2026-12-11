@@ -204,6 +204,9 @@ const craftingRecipes = [
     { key: 'plane_planks', cat: 'Fafeldolgozás', result: 'planed_plank', count: 1, extra: { sawdust: 1 }, name: 'Deszka Gyalulása', desc: 'Két durva deszkából egy gyalult', req: { wall_planks: 2 }, tools: ['hand_plane'] },
     { key: 'fire_starter', cat: 'Fafeldolgozás', count: 3, name: 'Gyújtós', desc: 'Fűrészporból és gyantából három gyújtós', req: { sawdust: 2, pine_resin: 1 } },
     { key: 'charcoal', cat: 'Fafeldolgozás', count: 2, name: 'Faszénégetés', desc: 'Lassan, kevés levegővel égetett tűzifa', req: { firewood: 3, fire_starter: 1 } },
+    { key: 'charcoal_meds', cat: 'Elsősegély', result: 'charcoal_tablets', count: 2, name: 'Orvosi Szén (faszénből)', desc: 'Porrá tört, kifőzött faszén: rossz gyomorra', req: { charcoal: 2, water_bottle: 1 } },
+    { key: 'smelt_steel_charcoal', cat: 'Fafeldolgozás', result: 'steel_ingot', name: 'Acél Faszénnel', desc: 'Két fémtömb faszén parázsban edzve (gépolaj helyett)', req: { pure_metal_bar: 2, charcoal: 2 }, station: 'smelter' },
+    { key: 'smelt_scrap_charcoal', cat: 'Fafeldolgozás', result: 'pure_metal_bar', name: 'Fémtömb Faszénnel', desc: 'Faszénnel forróbb a kemence: kevesebb fémhulladék kell', req: { metal_scrap: 4, charcoal: 1 }, station: 'smelter' },
     { key: 'resin_glue', cat: 'Fafeldolgozás', name: 'Gyantaragasztó', desc: 'Gyanta és faszén összefőzve: erős, vízálló ragasztó', req: { pine_resin: 2, charcoal: 1 } },
     { key: 'resin_torch', cat: 'Eszközök és fény', name: 'Gyantás Fáklya', desc: 'Gyantába mártott rongy egy boton: 60 percig ég', req: { stick: 1, rag: 1, pine_resin: 1 } },
     { key: 'axe_handle', cat: 'Fafeldolgozás', count: 2, name: 'Fejszenyél Faragása', desc: 'Tölgyrönkből két nyél', req: { oak_log: 1 }, tools: ['wood_chisel'] },
@@ -495,6 +498,7 @@ const craftingRecipes = [
     F({ key: 'bone_tonic', count: 2, name: 'Csonttonik', desc: 'Csontlé keserűgyökérrel (2 adag)', req: { bones: 2, bitter_root: 1 }, water: 1, fire: true, tools: ['cast_iron_pot'], brew: true });
     F({ key: 'mortar_pestle', name: 'Mozsár és Törő', desc: 'Kőből kifaragva', req: { stone: 3 }, tools: ['claw_hammer'] });
     F({ key: 'compost_scraps', result: 'compost', count: 2, name: 'Komposztálás (ételmaradék)', desc: 'A menedék komposztálójában: romlott ételből trágya', req: { spoiled_food: 3 }, station: 'compost' });
+    F({ key: 'compost_sawdust', result: 'compost', name: 'Komposztálás (fűrészpor)', desc: 'A menedék komposztálójában: fűrészpor és ételmaradék', req: { sawdust: 3, spoiled_food: 1 }, station: 'compost' });
     F({ key: 'compost_bones', result: 'compost', name: 'Komposztálás (csont)', desc: 'A menedék komposztálójában: csontlisztből trágya', req: { bones: 3 }, station: 'compost' });
     craftingRecipes.push({ key: 'glass_vial', count: 3, name: 'Üvegfiola', desc: 'Üvegcserépből olvasztva (3 db)', req: { glass_shards: 2 }, station: 'smelter' });
     craftingRecipes.push({ key: 'watering_can', name: 'Locsolókanna', desc: 'Vaslemezből, csővel', req: { iron_sheet: 1, pipe: 1 }, station: 'workshop', tools: ['claw_hammer'] });

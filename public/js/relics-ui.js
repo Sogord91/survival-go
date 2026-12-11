@@ -58,7 +58,7 @@
                 const locked = d.need && !((v.built || {})[d.need] >= 1);
                 const slots = all.map(k => {
                     const placed = wall.includes(k), mine = !placed && have(k) > 0;
-                    return `<div class="inv-tile" style="width:100%;aspect-ratio:1;position:relative;${placed ? '' : 'opacity:.28;filter:grayscale(1)'}${mine ? ';opacity:.75;filter:none;outline:2px dashed #f59e0b' : ''}" title="${E((item(k) || {}).name || k)}" ${mine && v.atShelter ? `onclick="rlWall('${J(k)}')"` : ''}>${tile(k)}</div>`;
+                    return `<div class="inv-tile" style="width:100%;aspect-ratio:1;position:relative;${placed ? '' : 'opacity:.28;filter:grayscale(1)'}${mine ? ';opacity:.75;filter:none;outline:2px dashed #f59e0b' : ''}" title="${E((item(k) || {}).name || k)}${(item(k) || {}).bound && player.keepsakeName ? E(' · „' + player.keepsakeName + '”') : ''}" ${mine && v.atShelter ? `onclick="rlWall('${J(k)}')"` : ''}>${tile(k)}</div>`;
                 }).join('');
                 if (locked) return `<div class="mb-3" style="padding:10px;border-radius:12px;background:rgba(0,0,0,.35);border:1px dashed rgba(245,184,61,.4)"><div class="mk-sub">${d.place} <span style="color:#9ca3af">· zárva</span></div><div class="text-[11px] text-amber-200/80">Építs ${E(d.needAcc)} a menedékedben (Menedék → ${E(d.needName)}), és utána ide teheted a ${E(d.mine)} (${E(d.label)} darabonként).</div></div>`;
                 return `<div class="mb-3"><div class="flex justify-between items-baseline"><div class="mk-sub">${d.place}</div><div class="text-[10px] text-amber-200">${on.length} / ${all.length} · ${on.length ? `most ${E(d.label.replace(/\d+/, n => String(n * on.length)))}` : `${E(d.label)} / db`}</div></div>

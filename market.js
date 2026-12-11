@@ -68,7 +68,8 @@ const FIXED = {
     pearl_strand: 150, rolex_watch: 250, diamond_gem: 300, gold_bar: 500,
     book_notes: 200, mag_hiking: 3, mag_guns: 3, mag_diy: 3, mag_outdoor: 3, mag_treasure: 3, mag_quiet: 3, // könyvek (v0.1.97)
     rabbit_foot: 20, fox_trophy: 60, hound_trophy: 80, boar_trophy: 120, deer_trophy: 150,
-    wood_log: 6, oak_log: 25, firewood: 3, sawdust: 1, pine_resin: 6, planed_plank: 8, charcoal: 6, fire_starter: 2, resin_glue: 12, axe_handle: 15, hand_plane: 40, wood_chisel: 40, wood_clamp: 30, chainsaw: 150, wood_shelf: 40, wood_cabinet: 90, // v0.1.153
+    storage_crate: 30, metal_locker: 60, gun_safe: 90, tarp_crate: 110, army_chest: 160, // v0.1.153: tárolók (legalább ennyi; ha a receptjük drágább, az számít)
+    wood_log: 6, oak_log: 25, sawdust: 1, pine_resin: 6, hand_plane: 40, wood_chisel: 40, wood_clamp: 30, chainsaw: 150, // v0.1.153 (a barkácsolt fás tárgyak ára a receptjükből jön)
     pheasant_plume: 30, ghoul_skull: 140, beast_fang: 160, shade_mask: 200, bonecrusher_jaw: 220, alpha_pelt: 260, nest_eye: 300, tuner_crown: 400 // v0.1.152
 };
 const TREASURE = ['valuable', 'trophy', 'artifact']; // ezek nem számítanak a kereskedő napi keretébe
@@ -106,16 +107,19 @@ function baseValue(itemDb, key, seen) {
         const lw = it.loot ? Object.values(it.loot).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
         if (it.loot && lw > 0 && !TREASURE.includes(it.type)) v *= lw >= 10 ? 0.7 : lw >= 4 ? 0.9 : lw >= 2 ? 1 : 1.4;
         if (it.crateOnly || it.frost) v *= 1.5; // csak ládából szerezhető: ritka
-        // megmunkált anyag: a legolcsóbb receptje alapanyagainak 1,2-szerese
-        if (it.type === 'material') {
-            let best = Infinity;
-            recipeList().forEach(r => {
-                if ((r.result || r.key) !== key || /^(strip|scrap)_/.test(r.key) || !r.req) return;
-                const cost = Object.entries(r.req).reduce((a, [k, n]) => a + baseValue(itemDb, k, new Set(seen)) * n, 0) / (r.count || 1);
-                if (cost > 0) best = Math.min(best, cost);
-            });
-            if (best < Infinity) v = Math.max(v, 1.2 * best);
-        }
+    }
+    // megmunkált tárgy: legalább a legolcsóbb receptje alapanyagainak az ára + a munka (v0.1.153: nem csak az anyagokra,
+    // hanem minden csak barkácsolással készülő tárgyra; +30% munka, szerszámonként +10%, műhelyben +15%). A talált lőszer, esemény- és kincstárgy kimarad.
+    const craftOnly = !it.loot && !it.eventLoot && !it.crateOnly && !TREASURE.includes(it.type) && !['ammo', 'event', 'curio', 'crate', 'collectible', 'carcass'].includes(it.type) && it.sellValue === undefined;
+    if (it.type === 'material' || craftOnly) {
+        let best = Infinity;
+        recipeList().forEach(r => {
+            if ((r.result || r.key) !== key || /^(strip|scrap|renew)_/.test(r.key) || !r.req) return;
+            const cost = Object.entries(r.req).reduce((a, [k, n]) => a + baseValue(itemDb, k, new Set(seen)) * n, 0) / (r.count || 1);
+            const work = 1.3 + 0.1 * (r.tools || []).length + (r.station ? 0.15 : 0); // a munka is pénzt ér: +30%, szerszámonként +10%, műhelyben +15%
+            if (cost > 0) best = Math.min(best, cost * work);
+        });
+        if (best < Infinity) v = Math.max(v, best);
     }
     v = Math.max(1, Math.round(v));
     baseMemo.set(key, v);
@@ -836,6 +840,7 @@ function setup(ctx) {
                 for (const o of Array.isArray(d.items) ? d.items.slice(0, 12) : []) {
                     const i = Number(o.idx), s = p.inventory[i];
                     if (!Number.isInteger(i) || !s || seen.has(i)) continue;
+                    if (itemDatabase[s.key] && itemDatabase[s.key].bound) continue; // v0.1.153: emléktárgy nem cserélhető
                     seen.add(i);
                     const count = Math.max(1, Math.min(s.count, Math.floor(num(o.count, 1))));
                     items.push({ idx: i, key: s.key, count, kg: s.kg || 0 });

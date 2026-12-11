@@ -505,6 +505,7 @@ function setup(ctx) {
             await act((p) => {
                 const i = Number(d.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                if (s.key === 'baby_rattle') return { save: false, error: 'Az emléktárgyat nem rejtheted el.' }; // v0.1.153
                 p.inventory.splice(i, 1); moved = s;
                 return { message: `Elrejtetted: ${name(s.key)}${s.count > 1 ? ` ×${s.count}` : ''}.` };
             });
