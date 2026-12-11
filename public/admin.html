@@ -6,8 +6,13 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Survival GO – Admin</title>
 <link rel="icon" href="/favicon.ico">
+<link rel="manifest" href="/admin.webmanifest">
+<meta name="theme-color" content="#0e100b">
+<link rel="apple-touch-icon" href="/icons/admin-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SG Admin">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Manrope:wght@500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root { --bg: #14160f; --panel: #22261a; --panel2: #2b3021; --line: #3d4430; --text: #e9e3cf; --muted: #9d9784; --gold: #d9c58a; --green: #8fa64a; --red: #c9533f; --blue: #6f9ec9;
@@ -138,6 +143,134 @@ body.embed header h1 { font-size: 15px; }
 .gp-pick{display:inline-flex;align-items:center;gap:6px;background:rgba(233,196,90,.12);border:1px solid var(--gold);border-radius:8px;padding:3px 6px;font-size:12px}
 .gp-pick input{width:56px;padding:2px 4px}
 .gp-pick i,.gp-pick i img{width:26px;height:26px}
+
+/* v0.1.154: kényelmi réteg (admin-ux.js) és frissített megjelenés */
+.card { border-radius: 12px; padding: 14px 16px; }
+.card h3 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: #c9c2a8; }
+.kpi .v { font-size: 32px; }
+.kpi h3 { display: block; } .kpi h3 .sgx-q { display: inline-grid; margin-left: 6px; vertical-align: 1px; width: 19px; height: 19px; font-size: 11px; }
+.sgx-q, .sgx-x { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1.5px solid #6d6a5c; background: rgba(0,0,0,.25); color: #d9d2b8; font: 800 12px var(--font); cursor: pointer; letter-spacing: 0; flex: none; }
+.sgx-x { margin-left: auto; border-radius: 7px; width: 28px; height: 26px; font-size: 14px; }
+.sgx-q:hover, .sgx-x:hover { border-color: var(--gold); color: var(--gold); }
+/* v0.1.154: diagramváltó, átrendezés, telefonos alsó menüsor */
+.sgx-vb { display: inline-grid; place-items: center; width: 26px; height: 24px; padding: 0; margin-left: 2px; border-radius: 6px; border: 1.5px solid #4a4a3e; background: rgba(0,0,0,.25); color: #9d9784; font: 700 13px var(--font); cursor: pointer; flex: none; }
+.sgx-vb[data-v="bar"] { margin-left: auto; }
+.sgx-vb.on { border-color: var(--gold); color: var(--gold); background: rgba(240,184,74,.12); }
+.sgx-vb ~ .sgx-x { margin-left: 6px; }
+.sgx-pie { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 4px 0; }
+.sgx-leg { display: grid; gap: 3px; font: 12px var(--mono); flex: 1; min-width: 160px; }
+.sgx-leg em { color: #9d9784; font-style: normal; margin-left: 4px; }
+.sgx-tbl { max-height: 340px; overflow: auto; }
+.sgx-tbl table { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
+.sgx-tbl th, .sgx-tbl td { padding: 4px 8px; border-bottom: 1px solid #2c3123; text-align: right; }
+.sgx-tbl th:first-child, .sgx-tbl td:first-child { text-align: left; }
+.sgx-tbl tr:hover td { background: rgba(255,255,255,.04); }
+.sgx-mv { display: flex; gap: 6px; justify-content: flex-end; margin: -4px 0 6px; }
+.sgx-mv button { width: 34px; height: 28px; border-radius: 7px; border: 1.5px solid var(--gold); background: rgba(240,184,74,.12); color: var(--gold); font: 800 13px var(--font); cursor: pointer; }
+body.sgx-arranging [data-sgx-p] > .card:not(.kpi) { outline: 2px dashed rgba(240,184,74,.45); outline-offset: 2px; }
+#sgx-arrange { margin-left: 6px; }
+#sgx-bottom { display: none; }
+@media (max-width: 700px) {
+  #groups { display: none !important; }
+  #sgx-bottom { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; background: #15170f; border-top: 2px solid #3a3d2c; padding: 4px 2px calc(4px + env(safe-area-inset-bottom)); overflow-x: auto; }
+  #sgx-bottom button { flex: 1 0 64px; position: relative; display: grid; justify-items: center; gap: 1px; padding: 4px 2px; background: none; border: none; color: #9d9784; font: 700 10px var(--font); cursor: pointer; }
+  #sgx-bottom button i { font-style: normal; font-size: 18px; }
+  #sgx-bottom button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70px; }
+  #sgx-bottom button.on { color: var(--gold); }
+  #sgx-bottom button.on::before { content: ''; position: absolute; top: -4px; left: 20%; right: 20%; height: 3px; background: var(--gold); border-radius: 0 0 3px 3px; }
+  #sgx-bottom button b { position: absolute; top: 0; right: calc(50% - 22px); min-width: 16px; height: 16px; border-radius: 8px; background: #e0604d; color: #fff; font: 800 10px/16px var(--font); padding: 0 3px; }
+  body { padding-bottom: 72px; }
+  #sgx-arrange { display: none; }
+}
+.sgx-pop { position: absolute; z-index: 20000; background: #2a2f1f; border: 1px solid #7a8650; border-radius: 10px; padding: 10px 12px; font: 500 14px/1.45 var(--font); color: var(--text); box-shadow: 0 10px 28px rgba(0,0,0,.65); }
+.sgx-pop b { color: var(--gold); }
+.card.sgx-max { position: fixed !important; inset: 8px; z-index: 15000; overflow: auto; max-height: none !important; box-shadow: 0 0 0 100vmax rgba(0,0,0,.7); }
+body.sgx-maxed { overflow: hidden; }
+.sgx-kpi .s { font-size: 12.5px; }
+.sgx-d { font-weight: 800; } .sgx-d.up { color: #9fd36a; } .sgx-d.dn { color: #e86a55; } .sgx-dm { color: var(--muted); }
+.sgx-kpi.sgx-bad { border-color: #8a3a2a; background: linear-gradient(180deg, #2c1d16, var(--panel)); } .sgx-kpi.sgx-bad .v { color: #f08a70; }
+#sgx-kpis { margin-bottom: 12px; }
+.sgx-fr { display: grid; grid-template-columns: 170px 1fr 44px 110px; align-items: center; gap: 8px; margin: 7px 0; font-size: 14px; }
+.sgx-fr i { display: block; height: 18px; border-radius: 6px; background: linear-gradient(90deg, #6f8a3a, #9fbf55); }
+.sgx-fr.bad span, .sgx-fr.bad b { color: #f08a70; } .sgx-fr.bad i { background: linear-gradient(90deg, #8a3a2a, #e0604d); }
+.sgx-fr em { font-style: normal; color: var(--muted); font-size: 12px; } .sgx-fr small { font-size: 11px; }
+.sgx-warn { margin-top: 10px; background: #2a2311; border: 1px solid #6a5420; color: #f3d79a; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+.td.bad { border-color: #8a3a2a !important; } .td.bad b { color: #f08a70; }
+@media (max-width: 700px) { .sgx-fr { grid-template-columns: 110px 1fr 36px; } .sgx-fr em { display: none; } .kpi .v { font-size: 26px; } }
+/* ===== v0.1.154: ÚJ MEGJELENÉS (a látványterv szerint) ===== */
+:root { --bg: #121310; --panel: #1b1d16; --panel2: #24271d; --line: #30342a; --text: #ece6d2; --muted: #9a957f; --gold: #e8b03c; --green: #8fc24f;
+  --font: 'Manrope', 'Segoe UI', system-ui, sans-serif; }
+html, body { font: 500 14.5px/1.45 var(--font); }
+header { background: #121310; border-bottom: 1px solid #262920; padding: 12px 22px; }
+header h1 { font: 800 19px var(--font); letter-spacing: .12em; color: var(--gold); }
+.btn { font: 700 13px var(--font); letter-spacing: .02em; border-radius: 10px; padding: 8px 14px; }
+.btn.ghost { background: #1b1d16; border: 1px solid #34382c; }
+.card { background: var(--panel); border: 1px solid #2c2f25; border-radius: 16px; padding: 18px 20px; }
+.card h3 { font: 800 13px var(--font); letter-spacing: .12em; color: #d8d1ba; margin-bottom: 12px; }
+.kpi h3, .sgx-kpi h3 { font-size: 12px; color: #a9a38c; }
+.kpi .v { font: 800 38px/1.1 var(--font); letter-spacing: -.01em; }
+.kpi .s, .sgx-kpi .s { font: 600 13px var(--font); color: var(--muted); }
+.sgx-d.up { color: #9fd36a; } .sgx-d.dn { color: #ef6a52; }
+.grid { gap: 16px; }
+#sgx-kpis { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); margin-bottom: 16px; }
+@media (min-width: 1200px) { #t-ov > .grid.two { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); } }
+#t-ov > .grid.two > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#sgx-row1 { margin-top: 16px; } #t-ov > .grid.two:not(#sgx-row1) { margin-top: 16px; }
+#sgx-q .sgx-hb, #sgx-s .sgx-hb { margin: 7px 0 !important; }
+#sgx-head { padding: 22px 0 6px; } #sgx-head:empty { display: none; }
+#sgx-title { margin: 0; font: 800 30px var(--font); color: var(--text); letter-spacing: -.01em; }
+#sgx-sub { color: var(--muted); font-size: 15px; margin-top: 4px; }
+#sgx-more { margin-top: 16px; } #sgx-more summary { cursor: pointer; font: 800 13px var(--font); letter-spacing: .12em; text-transform: uppercase; color: #d8d1ba; }
+#sgx-more summary .muted { text-transform: none; letter-spacing: 0; font-weight: 500; } #sgx-more[open] summary { margin-bottom: 12px; }
+svg .ax { font: 600 12px var(--font); fill: #8d887a; }
+.sgx-lg { margin-top: 8px; font-size: 13px; color: var(--muted); } .sgx-lg .lb { color: #d9a83e; } .sgx-lg .ln { color: #8fc24f; }
+.sgx-fr { font-size: 15px; } .sgx-fr i { height: 22px; border-radius: 7px; }
+nav button { font: 700 14px var(--font); letter-spacing: .03em; }
+#groups button { text-transform: uppercase; }
+#sgx-content > nav#tabs { position: static; background: none; border-bottom: 1px solid #262920; padding: 0; }
+main { max-width: 1500px; }
+@media (min-width: 1000px) {
+  #sgx-shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: start; }
+  #sgx-side { position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; border-right: 1px solid #262920; padding: 18px 14px; background: #121310; }
+  #sgx-side nav#groups { display: flex; flex-direction: column; gap: 6px; position: static; background: none; border: 0; padding: 0; overflow: visible; }
+  #sgx-side #groups button { text-transform: none; text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-left: 3px solid transparent; border-radius: 12px; font: 700 17px var(--font); letter-spacing: 0; color: #c9c3ad; }
+  #sgx-side #groups button:hover { background: #1b1d16; }
+  #sgx-side #groups button.on { background: #262a1b; border-left-color: var(--gold); color: var(--text); }
+  #sgx-side #groups button::before { width: 22px; text-align: center; font-size: 17px; }
+  #sgx-side #groups button[data-g="ma"]::before { content: '📊'; } #sgx-side #groups button[data-g="pl"]::before { content: '👥'; }
+  #sgx-side #groups button[data-g="msg"]::before { content: '💬'; } #sgx-side #groups button[data-g="game"]::before { content: '🎮'; }
+  #sgx-side #groups button[data-g="num"]::before { content: '💰'; } #sgx-side #groups button[data-g="srv"]::before { content: '⚙'; }
+  #sgx-side #groups button .badge { margin-left: auto; min-width: 22px; height: 22px; border-radius: 11px; display: inline-grid; place-items: center; font: 800 12px var(--font); }
+  #sgx-content { padding: 0 26px; min-width: 0; }
+  #sgx-content main { padding: 10px 0 30px; margin: 0; }
+}
+#sgx-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+@media (min-width: 1000px) { #sgx-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.sgx-kpi { position: relative; overflow: hidden; }
+.sgx-spark { display: block; width: 100%; height: 30px; margin-top: 8px; }
+.sgx-three { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 16px; }
+.sgx-mr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(50px, 1fr) auto; gap: 10px; align-items: center; margin: 9px 0; font-size: 14.5px; }
+.sgx-mr span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgx-mr i { display: block; height: 10px; border-radius: 5px; background: rgba(255,255,255,.07); overflow: hidden; } .sgx-mr u { display: block; height: 100%; border-radius: 5px; }
+.sgx-mr.in span { color: #9fd36a; } .sgx-mr.in u { background: #8fc24f; } .sgx-mr.out span { color: #ef7a62; } .sgx-mr.out u { background: #e0604d; }
+.sgx-mr b { font-weight: 800; color: #e8c06a; white-space: nowrap; }
+.sgx-zr { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; padding: 9px 0; border-bottom: 1px solid #2a2d23; font-size: 15px; } .sgx-zr:last-of-type { border-bottom: 0; }
+.sgx-zr span { color: var(--muted); } .sgx-zr em { font-style: normal; font-weight: 800; color: #e8b03c; }
+#sgx-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; } #sgx-head > #sgx-title { flex: 1 1 auto; } #sgx-head > #sgx-sub { order: 3; flex-basis: 100%; }
+#sgx-period { display: flex; gap: 2px; padding: 3px; border: 1px solid #34382c; border-radius: 12px; background: #17190f; align-items: center; }
+#sgx-period button { border: 0; background: none; color: #a9a38c; font: 700 14px var(--font); padding: 7px 14px; border-radius: 9px; cursor: pointer; }
+#sgx-period button.on { background: #2c3120; color: var(--text); }
+#sgx-period input { display: none; width: 70px; margin: 0 4px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--gold); background: #0f100b; color: var(--text); font: 700 14px var(--font); }
+#sgx-period.cust input { display: block; }
+.sgx-hb > span:first-child { font-family: var(--font); font-size: 14px; }
+@media (max-width: 999px) { #sgx-side { position: sticky; top: 0; z-index: 999; background: #121310; } #sgx-content { padding: 0 6px; } #sgx-title { font-size: 24px; } }
+@media (max-width: 700px) { #sgx-side { display: none; } #sgx-head { padding: 14px 4px 2px; } #sgx-sub { font-size: 13px; } .kpi .v { font-size: 30px; } }
+.dep-pick { display: inline-flex; cursor: pointer; } .dep-pick input { display: none; }
+.dep-pick span { display: inline-block; padding: 10px 16px; border-radius: 10px; background: #59652f; color: var(--text); font: 800 14px var(--font); letter-spacing: .04em; }
+.dep-f { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 5px 0; border-bottom: 1px solid #2a2d23; font: 13px var(--mono); }
+.dep-f em { font-style: normal; font-family: var(--font); font-weight: 700; } .dep-f.uj em { color: #9fd36a; } .dep-f.valt em { color: #e8b03c; } .dep-f.az { opacity: .5; }
+.dep-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .dep-btns .btn { padding: 11px 16px; font-size: 14px; }
+#dep-msg { width: 100%; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -194,7 +327,7 @@ body.embed header h1 { font-size: 15px; }
     <div class="card" id="todo"><h3>Teendők</h3><div id="todo-list"><span class="muted">Betöltés…</span></div></div>
     <div class="grid cards" id="kpis"></div>
     <div class="grid two" style="margin-top:12px">
-      <div class="card"><h3>Napi regisztráció és aktív játékos (30 nap)</h3><div id="ch-daily"></div><div class="muted mono" style="font-size:12px">■ <span style="color:var(--gold)">regisztráció</span> &nbsp; ■ <span style="color:var(--green)">aktív</span></div></div>
+      <div class="card"><h3>Aktív játékosok és regisztrációk <span class="sgx-span"></span></h3><div id="ch-daily"></div><div class="sgx-lg"><span class="lb">■ új regisztráció</span> &nbsp; <span class="ln">■ aktív</span></div></div>
       <div class="card"><h3>Mikor játszanak? (átlagos online óránként, 14 nap)</h3><div id="ch-hour"></div><div class="muted mono" style="font-size:12px" id="peak"></div></div>
       <div class="card"><h3>Visszatérők</h3><div id="ret"></div></div>
       <div class="card"><h3>Hol akadnak el az újak? (Első lépések)</h3><div id="funnel" class="funnel"></div></div>
@@ -566,6 +699,14 @@ body.embed header h1 { font-size: 15px; }
 
   <!-- SZERVER -->
   <section class="tab" id="t-srv">
+    <div class="card hidden" id="dep-card" style="margin-bottom:16px"><h3>Frissítés feltöltése</h3>
+      <div id="dep-status" class="muted">Betöltés…</div>
+      <div id="dep-form" class="hidden" style="margin-top:12px">
+        <label class="dep-pick"><input type="file" id="dep-file" accept=".zip,application/zip" onchange="depPreview()"><span>📦 ZIP KIVÁLASZTÁSA</span></label>
+        <span class="muted" id="dep-fname" style="margin-left:10px"></span>
+        <div id="dep-list" style="margin-top:12px"></div>
+      </div>
+    </div>
     <div class="grid cards" id="srv-kpis"></div>
     <div class="grid two" style="margin-top:12px">
       <div class="card"><h3>Mentés</h3><div id="srv-backup"></div><div style="margin-top:8px"><button class="btn" id="btn-backup" onclick="backupNow()">MENTÉS MOST</button></div></div>
@@ -706,12 +847,12 @@ function showTab(t) { const b = document.querySelector(`#tabs button[data-t="${t
 
 // ---------- csoportok (v0.1.121): felül 6 nagy gomb, alatta csak a csoport fülei ----------
 const GROUPS = [
-  { key: 'ma', name: 'MA', tabs: ['ov', 'map'] },
-  { key: 'pl', name: 'JÁTÉKOSOK', tabs: ['pl', 'chat', 'rep', 'miss', 'alt', 'teams', 'ref'] },
-  { key: 'msg', name: 'ÜZENETEK', tabs: ['msg'] },
-  { key: 'game', name: 'JÁTÉK', tabs: ['evt', 'win', 'prog', 'pvp', 'qr', 'part'] },
-  { key: 'num', name: 'SZÁMOK', tabs: ['ana', 'eco', 'lotto', 'prem', 'log'] },
-  { key: 'srv', name: 'SZERVER', tabs: ['srv', 'staff'] }
+  { key: 'ma', name: 'Ma', tabs: ['ov', 'map'] },
+  { key: 'pl', name: 'Játékosok', tabs: ['pl', 'chat', 'rep', 'miss', 'alt', 'teams', 'ref'] },
+  { key: 'msg', name: 'Üzenetek', tabs: ['msg'] },
+  { key: 'game', name: 'Játékmenet', tabs: ['evt', 'win', 'prog', 'pvp', 'qr', 'part'] },
+  { key: 'num', name: 'Számok', tabs: ['ana', 'eco', 'lotto', 'prem', 'log'] },
+  { key: 'srv', name: 'Szerver', tabs: ['srv', 'staff'] }
 ];
 const groupOf = (t) => GROUPS.find(g => g.tabs.includes(t)) || GROUPS[0];
 const tabBtn = (t) => document.querySelector(`#tabs button[data-t="${t}"]`);
@@ -772,7 +913,7 @@ function setupFolds() {
     if (cards.length < 2) return;
     cards.forEach(c => {
       const k = id + ':' + c.firstElementChild.textContent.trim().slice(0, 60);
-      const def = c.querySelector('#tree-map, #ana-heat') ? 1 : 0; // a térképes kártyák alapból nyitva
+      const def = c.querySelector('#tree-map, #ana-heat, #dep-status') ? 1 : 0; // a térképes kártyák és a frissítés feltöltése alapból nyitva
       c.classList.add('fold'); c.classList.toggle('shut', (k in FOLD ? FOLD[k] : def) !== 1);
       c.firstElementChild.onclick = () => {
         const shut = c.classList.toggle('shut'); FOLD[k] = shut ? 0 : 1;
@@ -792,7 +933,7 @@ function setupFolds() {
 // ---------- áttekintés ----------
 let OV = null;
 async function loadOverview() {
-  OV = await api('/api/admin/overview', { quiet: true });
+  OV = await api('/api/admin/overview?days=' + (window.sgxDays || 7), { quiet: true }); // v0.1.154: kiválasztott időszak
   const t = OV.totals;
   const k = (label, v, s) => `<div class="card kpi"><h3>${label}</h3><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
   $('kpis').innerHTML = [
@@ -809,7 +950,7 @@ async function loadOverview() {
     k('Nyitott hibajelentés', fmt(t.openReports), '')
   ].join('');
   $('rep-badge').textContent = t.openReports; $('rep-badge').classList.toggle('hidden', !t.openReports);
-  $('ch-daily').innerHTML = barChart(OV.daily.map(d => d.day.slice(5)), [OV.daily.map(d => d.regs), OV.daily.map(d => d.active)], ['bar2', 'bar']);
+  { const dd = OV.daily.slice(-Math.max(14, OV.span || 7)); $('ch-daily').innerHTML = comboChart(dd.map(d => d.day.slice(5).replace('-', '.')), dd.map(d => d.regs), dd.map(d => d.active)); }
   $('ch-hour').innerHTML = barChart(OV.byHour.map(h => String(h.hour)), [OV.byHour.map(h => h.avg)], ['bar']);
   $('peak').textContent = OV.peak.online ? `Csúcs: ${OV.peak.online} játékos egyszerre (${dt(OV.peak.t)})` : 'A mérés most indult: 10 percenként rögzítjük, hányan vannak online.';
   const r = OV.retention;
@@ -824,10 +965,28 @@ async function loadOverview() {
   renderEco(); renderServer(); renderEventNow(); updateMap();
   $('upd').textContent = 'frissítve: ' + new Date().toLocaleTimeString('hu-HU');
 }
+// v0.1.154: oszlop (új regisztráció) + vonal (aktív játékos) egy diagramon
+function comboChart(labels, bars, line) {
+  const W = 760, H = 230, L = 34, B = 24, n = labels.length, max0 = Math.max(1, ...bars, ...line);
+  const step = max0 <= 10 ? 2 : max0 <= 60 ? 10 : max0 <= 150 ? 30 : max0 <= 300 ? 50 : 100, max = Math.ceil(max0 / step) * step;
+  const cw = (W - L - 8) / n, y = (v) => 8 + (H - B - 8) * (1 - v / max), x = (i) => L + cw * i + cw / 2;
+  const dataAttr = esc(JSON.stringify({ l: labels, s: [bars, line], c: ['bar2', 'bar'] }));
+  let s = `<svg class="sgx-bc sgx-combo" data-sgx="${dataAttr}" viewBox="0 0 ${W} ${H}" width="100%">`;
+  for (let v = 0; v <= max; v += step) s += `<line x1="${L}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="#2a2d22"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="ax">${v}</text>`;
+  const bw = Math.max(3, Math.min(26, cw * 0.42));
+  bars.forEach((v, i) => { const h = (H - B - 8) * v / max; s += `<rect x="${x(i) - bw / 2}" y="${H - B - h}" width="${bw}" height="${Math.max(h, v ? 2 : 0)}" rx="3" fill="#d9a83e"><title>${esc(labels[i])}: ${v} új regisztráció</title></rect>`; });
+  const pts = line.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  s += `<polyline points="${pts}" fill="none" stroke="#8fc24f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  line.forEach((v, i) => { s += `<circle cx="${x(i)}" cy="${y(v)}" r="${n > 20 ? 3 : 4.5}" fill="#8fc24f"><title>${esc(labels[i])}: ${v} aktív</title></circle>`; });
+  const every = Math.ceil(n / 12);
+  labels.forEach((l, i) => { if (i % every === 0 || i === n - 1) s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" class="ax">${esc(l)}</text>`; });
+  return s + '</svg>';
+}
 function barChart(labels, series, classes) {
   const W = 640, H = 180, pad = 22, n = labels.length, max = Math.max(1, ...series.flat());
   const bw = (W - pad) / n, sw = Math.max(2, (bw - 3) / series.length);
-  let s = `<svg viewBox="0 0 ${W} ${H + 18}" width="100%" preserveAspectRatio="none">`;
+  const dataAttr = esc(JSON.stringify({ l: labels, s: series, c: classes })); // v0.1.154: a diagramváltóhoz (admin-ux.js)
+  let s = `<svg class="sgx-bc" data-sgx="${dataAttr}" viewBox="0 0 ${W} ${H + 18}" width="100%" preserveAspectRatio="none">`;
   for (let g = 0; g <= 4; g++) { const y = H - (H - 10) * g / 4; s += `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="#2c3123"/><text x="0" y="${y + 4}">${Math.round(max * g / 4 * 10) / 10}</text>`; }
   labels.forEach((l, i) => {
     series.forEach((ser, j) => { const h = (H - 10) * ser[i] / max; s += `<rect class="${classes[j]}" x="${pad + i * bw + j * sw + 1}" y="${H - h}" width="${sw - 1}" height="${h}"><title>${esc(l)}: ${ser[i]}</title></rect>`; });
@@ -888,6 +1047,7 @@ document.querySelectorAll('.ana-d').forEach(b => b.onclick = () => { anaDays = N
 const pbar = (v, max, txt) => `<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:10px;background:#20241a"><div style="height:100%;width:${Math.min(100, max ? v / max * 100 : 0)}%;background:#8fb04a"></div></div><span class="mono" style="min-width:64px;text-align:right">${txt}</span></div>`;
 const tbl = (head, rows) => `<table><tr>${head.map(h => `<th${h.n ? ' class="n"' : ''}>${esc(h.t || h)}</th>`).join('')}</tr>${rows.join('')}</table>`;
 const pc = (v) => v === null || v === undefined ? '–' : (String(v).replace('.', ',') + '%');
+var MONEY_KIND = { crate_buy: 'Láda vásárlás a kereskedőnél', trader_buy: 'Vásárlás a kereskedőnél', trader_sell: 'Eladás a kereskedőnek', intel: 'Kocsmai tipp', renovate: 'Felújítás', refine: 'Fegyverfinomítás', gym_pass: 'Edzőterem-bérlet', pub: 'Kocsma (ital, étel)', motel: 'Motel', insurance: 'Biztosítás', lotto: 'Lottószelvény', lotto_win: 'Lottónyeremény', radio_ad: 'Rádióhirdetés', doctor: 'Orvos', bank_fee: 'Banki díj', transfer_fee: 'Utalási díj', safe_buy: 'Széfbérlés', workshop_repair: 'Műhelyes javítás', shelter_rush: 'Menedék: gyorsítás', shelter_space: 'Menedék: bővítés', bounty: 'Vérdíj kitűzése', bounty_won: 'Vérdíj begyűjtése' };
 async function loadAna() {
   const A = await api('/api/admin/analytics?days=' + anaDays);
   $('ana-gen').textContent = `frissítve: ${dt(A.generatedAt)} · ${A.players} játékos (stáb nélkül)`;
@@ -916,7 +1076,6 @@ async function loadAna() {
   $('ana-never').innerHTML = `<h4>Használható tárgyak, amiket senki nem használt (${A.neverUsedCount})</h4><p class="muted" style="line-height:1.5">${A.neverUsed.map(esc).join(', ') || '–'}</p><h4>Receptek, amiket senki nem készített (${A.neverCraftedCount})</h4><p class="muted" style="line-height:1.5">${A.neverCrafted.map(esc).join(', ') || '–'}</p>`;
   $('ana-quest').innerHTML = A.quests.length ? tbl(['Küldetés', { t: 'Kész', n: 1 }, { t: 'Lecserélve', n: 1 }], A.quests.map(q => `<tr><td>${esc(q.kind)}</td><td class="n">${q.done}</td><td class="n" style="${q.rerolled > q.done ? 'color:#e07a6a' : ''}">${q.rerolled}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
   // v0.1.115: magyar nevek a pénzmozgásokhoz (ismeretlennél a belső név marad)
-  const MONEY_KIND = { crate_buy: 'Láda vásárlás a kereskedőnél', trader_buy: 'Vásárlás a kereskedőnél', trader_sell: 'Eladás a kereskedőnek', intel: 'Kocsmai tipp', renovate: 'Felújítás', refine: 'Fegyverfinomítás', gym_pass: 'Edzőterem-bérlet', pub: 'Kocsma (ital, étel)', motel: 'Motel', insurance: 'Biztosítás', lotto: 'Lottószelvény', lotto_win: 'Lottónyeremény', radio_ad: 'Rádióhirdetés', doctor: 'Orvos', bank_fee: 'Banki díj', transfer_fee: 'Utalási díj', safe_buy: 'Széfbérlés', workshop_repair: 'Műhelyes javítás', shelter_rush: 'Menedék: gyorsítás', shelter_space: 'Menedék: bővítés', bounty: 'Vérdíj kitűzése', bounty_won: 'Vérdíj begyűjtése' };
   $('ana-money').innerHTML = A.money.length ? tbl(['Fajta', { t: 'Be', n: 1 }, { t: 'Ki', n: 1 }, { t: 'Db', n: 1 }], A.money.map(m => `<tr><td title="${esc(m.kind)}">${esc(MONEY_KIND[m.kind] || m.kind)}</td><td class="n">${ftx(m.in)}</td><td class="n">${ftx(m.out)}</td><td class="n">${m.n}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
   const sk = Object.entries(A.skills).sort((a, b) => b[1] - a[1]); const skmax = Math.max(1, ...sk.map(x => x[1]));
   $('ana-skill').innerHTML = sk.length ? sk.map(([b, n]) => `<div style="display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center"><span>${esc(window.SurvivalSkills ? SurvivalSkills.branchName(b) : b)}</span>${pbar(n, skmax, fmt(n))}</div>`).join('') : '<p class="muted">Még nincs adat.</p>';
@@ -1542,7 +1701,7 @@ start();
 
 // ---------- Fagyos Csend monitorozás (v0.1.18) ----------
 // v0.1.57: a sáv nem lóghat ki (100% fölött is teli marad), a szám nem csúszik rá
-const hbar = (label, n, max, extra, color) => `<div style="display:grid;grid-template-columns:minmax(0,150px) minmax(40px,1fr) auto;gap:6px;align-items:center;margin:2px 0;font:12px var(--mono)">
+const hbar = (label, n, max, extra, color) => `<div class="sgx-hb" data-n="${Number(n) || 0}" style="display:grid;grid-template-columns:minmax(0,150px) minmax(40px,1fr) auto;gap:6px;align-items:center;margin:2px 0;font:12px var(--mono)">
   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span>
   <span style="background:rgba(255,255,255,.06);height:12px;overflow:hidden"><i style="display:block;height:100%;width:${max ? Math.min(100, Math.max(0, Math.round(n / max * 100))) : 0}%;background:${color || 'var(--green)'}"></i></span>
   <span style="text-align:right;white-space:nowrap">${extra}</span></div>`;
@@ -2098,5 +2257,6 @@ async function loadWinter() {
 </script>
 <style>svg.gi,img.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-0.25em;fill:currentColor;object-fit:contain}</style>
 <script src="/js/icons.js"></script>
+<script src="/js/admin-ux.js"></script>
 </body>
 </html>

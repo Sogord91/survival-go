@@ -233,6 +233,9 @@ async function refreshStaff() {
         staffSet = new Set(users.filter(u => roleOf(u)).map(u => String(u.username)));
     } catch (e) { /* marad a régi */ }
 }
+// v0.1.154: ki van épp bent az admin panelben (az utolsó admin kérés ideje). Amíg bent van, a karaktere nem éhezik / szomjazik.
+const adminSeen = new Map();
+function inAdminPanel(name) { const t = adminSeen.get(String(name)); return !!t && Date.now() - t < 3 * 60000; }
 function isStaffName(name) { return !!name && (staffSet.has(String(name)) || isAdminName(name)); }
 
 function setup(c) {
@@ -275,7 +278,7 @@ function setup(c) {
         const role = roleOf(user);
         if (!role || banInfo(user)) return res.status(403).json({ success: false, message: 'Ehhez a fiókhoz nincs admin jog.' });
         if (perm && !Roles.can(role, perm)) return res.status(403).json({ success: false, denied: true, message: `Ehhez a művelethez nincs jogod (${Roles.info(role).name}).` });
-        req.admin = user.username; req.role = role;
+        req.admin = user.username; req.role = role; adminSeen.set(String(user.username), Date.now()); // v0.1.154: amíg az admin panel nyitva van, a karakter nem éhezik
         return next();
     };
     const route = (method, url, fn, perm) => app[method](url, needAdmin(perm || 'view'), async (req, res) => {
@@ -285,18 +288,46 @@ function setup(c) {
     const audit = (req, action, target, data) => logEvent('admin', req.admin, { action, target, ...(data || {}) });
 
     app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+    require('./deploy').setup({ route, audit, io }); // v0.1.154: frissítés feltöltése az admin panelből (csak a tulajdonos)
 
     route('get', '/api/admin/me', async (req, res) => res.json({ success: true, username: req.admin, role: req.role, roleName: Roles.info(req.role).name, perms: Roles.permsOf(req.role) }));
 
     // ---- áttekintés ----
-    let overviewCache = null;
-    if (process.env.SG_TEST) global.__buildOverview = () => buildOverview();
+    let overviewCache = null; // a 7 napos (alap) nézet; a többi időszak külön gyorsítótárban (v0.1.154)
+    const ovCache = new Map();
+    async function getOverview(span) {
+        const c = ovCache.get(span); if (c && Date.now() - c.t < 25000) return c.data;
+        const data = await buildOverview(span); ovCache.set(span, { t: Date.now(), data }); if (ovCache.size > 8) ovCache.delete(ovCache.keys().next().value);
+        if (span === 7) overviewCache = { t: Date.now(), data };
+        return data;
+    }
+    if (process.env.SG_TEST) global.__buildOverview = (span) => buildOverview(span);
     route('get', '/api/admin/overview', async (req, res) => {
-        if (overviewCache && Date.now() - overviewCache.t < 25000) return res.json(redact(overviewCache.data, req.role));
-        const data = await buildOverview();
-        overviewCache = { t: Date.now(), data };
-        res.json(redact(data, req.role));
+        const span = Math.max(1, Math.min(45, Math.round(Number(req.query.days) || 7)));
+        res.json(redact(await getOverview(span), req.role));
     });
+
+    // v0.1.154: RIASZTÁSOK a tulajdonos(ok) telefonjára (push): ha az új játékosoknál sok a GPS-hiba, vagy új hibajelentés jött.
+    // Félóránként néz rá; ugyanazért a riasztásért naponta legfeljebb egyszer szól (hibajelentésnél csak ha nőtt a szám).
+    const alertSent = new Map(); let lastReports = null;
+    async function alertCheck() {
+        try {
+            if (!ctx.push || !ctx.push.notifyUser) return;
+            const owners = adminNames(); if (!owners.length) return;
+            const users = await PlayerModel.find({}, { username: 1 }).lean();
+            const names = users.map(u => u.username).filter(n => owners.includes(String(n).toLocaleLowerCase('hu')));
+            const send = async (key, msg) => { const day = dayKey(Date.now()); if (alertSent.get(key) === day) return; alertSent.set(key, day); for (const n of names) await ctx.push.notifyUser(n, { ...msg, url: '/admin.html', tag: 'admin-' + key }).catch(() => 0); };
+            const data = overviewCache && Date.now() - overviewCache.t < 10 * 60000 ? overviewCache.data : await getOverview(7);
+            const nb = data.newbies && data.newbies.cur;
+            if (nb && nb.n >= 10 && nb.gps / nb.n >= 0.4) await send('gps', { title: '⚠ Survival GO: GPS-hiba', body: `Az elmúlt 7 nap új játékosainak ${Math.round(100 * nb.gps / nb.n)}%-ánál nem működött a GPS (${nb.gps} / ${nb.n} fő).` });
+            const rep = data.totals && data.totals.openReports;
+            if (lastReports !== null && rep > lastReports) { alertSent.delete('rep'); await send('rep', { title: '🐞 Új hibajelentés', body: `${rep} nyitott hibajelentés vár rád az admin panelben.` }); }
+            lastReports = rep;
+            const errs = data.server && Array.isArray(data.server.recentErrors) ? data.server.recentErrors.filter(e => e && e.t && Date.now() - e.t < 30 * 60000).length : 0;
+            if (errs >= 5) await send('srv', { title: '🔥 Szerverhibák', body: `Az elmúlt fél órában ${errs} szerverhiba történt. Nézd meg a Szerver fület.` });
+        } catch (e) { /* a riasztás nem állíthatja meg a szervert */ }
+    }
+    { const t1 = setTimeout(alertCheck, 3 * 60000), t2 = setInterval(alertCheck, 30 * 60000); if (t1.unref) t1.unref(); if (t2.unref) t2.unref(); }
 
     function redact(data, role) {
         if (Roles.can(role, 'server')) return data;
@@ -394,20 +425,23 @@ function setup(c) {
     }
     const regTime = (u) => (u._id && u._id.getTimestamp ? u._id.getTimestamp().getTime() : 0);
 
-    async function buildOverview() {
+    async function buildOverview(span) {
+        span = span || 7; // v0.1.154: a kiválasztott időszak napjai (Ma = 1, 7 nap, 30 nap, egyedi)
         const now = Date.now();
         const users = await allUsers();
-        const since30 = now - 30 * DAY;
-        const events = await EventModel.find({ t: { $gte: since30 } }, { type: 1, user: 1, t: 1, data: 1 }).lean();
+        const nDays = Math.max(30, 2 * span);
+        const since30 = now - nDays * DAY;
+        const eventsAll = await EventModel.find({ t: { $gte: since30 } }, { type: 1, user: 1, t: 1, data: 1 }).lean();
+        const events = nDays > 30 ? eventsAll.filter(e => e.t >= now - 30 * DAY) : eventsAll; // a többi statisztika marad 30 napos
         const metrics = await MetricModel.find({ t: { $gte: now - 14 * DAY } }, { t: 1, online: 1 }).lean();
 
         // napi regisztráció és napi aktív (30 nap)
         const days = [];
-        for (let i = 29; i >= 0; i--) days.push(dayKey(now - i * DAY));
+        for (let i = nDays - 1; i >= 0; i--) days.push(dayKey(now - i * DAY));
         const regs = Object.fromEntries(days.map(d => [d, 0]));
         users.forEach(u => { const k = dayKey(regTime(u)); if (k in regs) regs[k]++; });
         const activeByDay = Object.fromEntries(days.map(d => [d, new Set()]));
-        events.forEach(e => { if (!e.user || e.type === 'admin') return; const k = dayKey(e.t); if (activeByDay[k]) activeByDay[k].add(e.user); });
+        eventsAll.forEach(e => { if (!e.user || e.type === 'admin') return; const k = dayKey(e.t); if (activeByDay[k]) activeByDay[k].add(e.user); });
         users.forEach(u => { const ls = u.playerData && u.playerData.lastSeen; if (ls) { const k = dayKey(ls); if (activeByDay[k]) activeByDay[k].add(u.username); } });
         const daily = days.map(d => ({ day: d, regs: regs[d], active: activeByDay[d].size }));
 
@@ -492,8 +526,16 @@ function setup(c) {
                 crafted: users.reduce((a, u) => a + num(u.playerData && u.playerData.stats && u.playerData.stats.itemsCrafted), 0),
                 money, openReports: await ReportModel.countDocuments({ status: 'open' })
             },
-            daily, byHour, peak: { online: peak.online, t: peak.t },
+            span, daily, byHour, peak: { online: peak.online, t: peak.t },
             retention: { d1: d1Base ? Math.round(100 * d1Hit / d1Base) : null, d1Base, d7: d7Base ? Math.round(100 * d7Hit / d7Base) : null, d7Base },
+            newbies: (() => { // v0.1.154: az utóbbi 7 nap új játékosai (és az előző 7 nap, összehasonlításhoz): GPS-hiba, első épület, 3. szint
+                const gpsUsers = new Set(eventsAll.filter(e => e.type === 'gps_error' && e.user).map(e => e.user));
+                const win = (from, to) => { const list = users.filter(u => { const r = regTime(u); return r >= from && r < to; });
+                    const looted = list.filter(u => num(u.playerData && u.playerData.stats && u.playerData.stats.buildingsLooted) > 0).length;
+                    return { n: list.length, gps: list.filter(u => gpsUsers.has(u.username)).length, looted, lvl2: list.filter(u => num(u.playerData && u.playerData.level) >= 2).length,
+                        lvl3: list.filter(u => num(u.playerData && u.playerData.level) >= 3).length }; };
+                return { span, cur: win(now - span * DAY, now + 1), prev: win(now - 2 * span * DAY, now - span * DAY) };
+            })(),
             funnel: { registered: users.length, played: playedOnce, steps: funnel, claimed: users.filter(u => u.playerData && u.playerData.tutorial && u.playerData.tutorial.finalClaimed).length },
             economy: { money, topItems, richest, ...econ },
             enemies, online,
@@ -1081,7 +1123,9 @@ function setup(c) {
         const pay = { free: 0, money: 0, crystal: 0, moneySum: 0, crystalSum: 0 };
         respecs.forEach(e => { const d = e.data || {}; pay[d.pay] = (pay[d.pay] || 0) + 1; if (d.pay === 'money') pay.moneySum += num(d.price); if (d.pay === 'crystal') pay.crystalSum += num(d.price); });
         const kinds = {};
-        qdone.forEach(e => { const k = e.data && e.data.kind; if (!kinds[k]) kinds[k] = { kind: k, title: (Quests.DEFS[k] ? Quests.DEFS[k].icon + ' ' + k : k), move: !!(e.data && e.data.move), n: 0 }; kinds[k].n++; });
+        // v0.1.154: a küldetés neve magyarul (a kulcs helyett), napi / heti jelöléssel
+        const questTitleHu = (k) => { const D = Quests.DEFS[k]; if (!D) return k; let t = k; try { t = typeof D.title === 'function' ? D.title({ target: (D.targets || [1])[0], dist: D.dist || 1 }) : (D.title || k); } catch (e) { t = k; } return `${D.icon || ''} ${t}${D.scope === 'daily' ? ' (napi)' : D.scope === 'weekly' ? ' (heti)' : ''}`.trim(); };
+        qdone.forEach(e => { const k = e.data && e.data.kind; if (!kinds[k]) kinds[k] = { kind: k, title: questTitleHu(k), move: !!(e.data && e.data.move), n: 0 }; kinds[k].n++; });
         const moveDone = qdone.filter(e => e.data && e.data.move).length;
         res.json({ success: true, prices: skillPricesValue, defaults: Skills.RESPEC_DEFAULTS,
             skills: { players: users.length, withSkills, byBranch, bySkill: Object.values(bySkill).sort((a, b) => b.ranks - a.ranks), learns: learns.length, perDay: perDay(learns) },
@@ -1322,7 +1366,7 @@ function setup(c) {
 }
 
 module.exports = {
-    isStaffName, refreshStaff,
+    isStaffName, refreshStaff, inAdminPanel,
     setup, logEvent, noteAccess, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
     models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel, MissingModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }

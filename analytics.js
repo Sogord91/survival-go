@@ -85,7 +85,7 @@ function setup(ctx) {
     }
 
     // ---------- 2. elemzés ----------
-    let cache = { key: '', t: 0, data: null };
+    const caches = new Map();
     async function build(days) {
         const now = Date.now(), from = now - days * DAY;
         const users = (await PlayerModel.find({}, { password: 0 }).lean()).filter(u => !isStaffName(u.username));
@@ -214,10 +214,10 @@ function setup(ctx) {
         };
     }
     async function analytics(days) {
-        const key = String(days);
-        if (cache.key === key && Date.now() - cache.t < 60000) return cache.data;
+        const key = String(days); // v0.1.154: időszakonként külön gyorsítótár (az áttekintés és az Elemzés fül ne írja felül egymásét)
+        const c = caches.get(key); if (c && Date.now() - c.t < 60000) return c.data;
         const data = await build(days);
-        cache = { key, t: Date.now(), data };
+        caches.set(key, { t: Date.now(), data }); if (caches.size > 6) caches.delete(caches.keys().next().value);
         return data;
     }
 
@@ -274,7 +274,7 @@ function setup(ctx) {
 
     // ---------- 4. admin API ----------
     route('get', '/api/admin/analytics', async (req, res) => {
-        const days = [1, 7, 30].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+        const days = Math.max(1, Math.min(45, Math.round(Number(req.query.days) || 7))); // v0.1.154: egyedi időszak is (1–45 nap)
         res.json({ success: true, ...(await analytics(days)) });
     });
     route('get', '/api/admin/weekly', async (req, res) => {

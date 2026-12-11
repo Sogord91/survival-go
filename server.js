@@ -99,6 +99,7 @@ const io = new Server(server);
 
 // Middleware
 app.use('/api/admin/partners', express.json({ limit: '2mb' })); // a partner logója és tárgyképei (v0.1.51)
+app.use('/api/admin/deploy/preview', express.raw({ type: () => true, limit: '26mb' })); // a feltöltött frissítés zipje (v0.1.154)
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 // A főoldal a szkriptek címéhez verziószámot fűz (pl. js/map.js?v=ab12cd34). Minden új telepítésnél
@@ -2062,7 +2063,7 @@ setInterval(() => {
         withPlayer(username, (p) => {
             if (p.dead) return { save: false, skip: true }; // halott karakterrel már nem történik semmi
 
-            const { critical } = applySurvival(p, dt);
+            const { critical } = Admin.inAdminPanel(username) ? { critical: false } : applySurvival(p, dt); // v0.1.154: admin panelben nem fogy az étel és a víz
 
             // v0.1.139: otthon van-e (a fekhelyes menedéknél) – kilépéskor ez dönti el, gyógyul-e offline
             const hs = homeShelterOf(p, username); // v0.1.142: lakótársként a közös menedék fekhelye
