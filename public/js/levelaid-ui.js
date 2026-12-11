@@ -40,9 +40,47 @@
         document.getElementById('la-body').innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
             <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">VÁROSHÁZI SEGÉLY</h2><div class="text-[11px] text-emerald-300/80 truncate">${E(v.name)}</div></div>
             <button onclick="laClose()" class="sg-hub-x shrink-0 ml-2" style="margin-right:6px" aria-label="Bezár">✕</button></div>
-            ${body}<div class="flex gap-2 mt-3"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="laClose()">Bezár</button></div>`;
+            ${body}${window.SurvivalDrive && SurvivalDrive.active(Date.now()) ? `<button class="w-full mt-3 bg-amber-800 hover:bg-amber-700 border border-amber-500/60 text-amber-100 py-2.5 rounded-lg text-xs font-bold" onclick="openDrive(curBRef())">KARÁCSONYI SEGÉLYGYŰJTÉS</button>` : ''}<div class="flex gap-2 mt-3"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="laClose()">Bezár</button></div>`;
         m.classList.remove('hidden');
     }
+    // ===== KARÁCSONYI SEGÉLYGYŰJTÉS (v0.1.151) =====
+    window.openDrive = function (b) { if (!b) return; curB = b; socket.emit('drive_open', { buildingId: b.id }); };
+    window.drvGive = function (id, key, all) { socket.emit('drive_give', { buildingId: id, key, all: !!all, count: all ? 0 : (window.SurvivalDrive ? SurvivalDrive.ACCEPT[key] : 1) }); };
+    window.drvClaim = function (id) { socket.emit('drive_claim', { buildingId: id }); };
+    function renderDrive(v) {
+        const m = modal();
+        const pct = Math.min(100, Math.round(v.total / v.goal * 100)), done = v.total >= v.goal;
+        const rows = v.items.map(x => { const it = item(x.key); if (!it) return ''; const pts = Math.floor(x.have / x.per);
+            return `<div class="flex items-center gap-2 p-2 rounded-xl bg-black/30 border border-emerald-800/60">
+            <div class="inv-tile shrink-0" style="width:2.5rem">${tile(x.key)}</div>
+            <div class="flex-1 min-w-0"><div class="text-xs font-bold text-white truncate">${E(it.name)}</div><div class="text-[10px] text-emerald-400/80">nálad: ${x.have} db · ${x.per > 1 ? x.per + ' db = 1 pont' : '1 db = 1 pont'}</div></div>
+            <button class="bg-emerald-900 border border-emerald-600/60 text-emerald-100 px-2 py-1.5 rounded-lg text-[10px] font-bold" onclick="drvGive('${J(v.buildingId)}','${J(x.key)}')">${x.per}</button>
+            <button class="bg-amber-800 border border-amber-500/60 text-amber-100 px-2 py-1.5 rounded-lg text-[10px] font-bold" onclick="drvGive('${J(v.buildingId)}','${J(x.key)}',true)">MIND (+${pts})</button></div>`; }).join('');
+        const top = v.top.map((t, i) => `<div class="flex justify-between text-[11px] text-emerald-200/90"><span>${i + 1}. ${E(t.name)}</span><b>${t.pts}</b></div>`).join('');
+        const reward = done
+            ? (v.claimed ? '<div class="text-[11px] text-emerald-300 mb-2">A jutalmadat már átvetted. Köszönjük!</div>'
+                : v.mine >= v.minPts ? `<button class="w-full bg-amber-700 border border-amber-400 text-amber-50 py-2.5 rounded-lg text-xs font-bold mb-2" onclick="drvClaim('${J(v.buildingId)}')">A CÉL ÖSSZEGYŰLT: TÉLI LÁDA ÁTVÉTELE</button>`
+                : `<div class="text-[11px] text-amber-200/80 mb-2">A cél összegyűlt! A Téli Ládához legalább ${v.minPts} pontnyi saját adomány kell.</div>`)
+            : `<div class="text-[11px] text-emerald-200/90 mb-2">Ha az ország összegyűjti a ${v.goal} pontot, minden adományozó (legalább ${v.minPts} ponttal) átvehet itt egy <b>Téli Ládát</b>.</div>`;
+        document.getElementById('la-body').innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
+            <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">KARÁCSONYI SEGÉLYGYŰJTÉS</h2><div class="text-[11px] text-emerald-300/80">a Zóna rászorulóinak · január 6-ig</div></div>
+            <button onclick="laClose()" class="sg-hub-x shrink-0 ml-2" style="margin-right:6px" aria-label="Bezár">✕</button></div>
+            <div class="text-[11px] text-emerald-200/90 mb-2">Ajánld fel a fölösleget: ételt, vizet, kötszert, rongyot, lőszert. Ami ide kerül, az a rászorulókhoz megy, nem kapod vissza.</div>
+            <div class="mb-1 flex justify-between text-[11px] text-amber-200"><span>Országos cél</span><b>${v.total} / ${v.goal} pont</b></div>
+            <div class="w-full h-3 rounded-full bg-black/50 border border-amber-700/60 mb-2 overflow-hidden"><div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#8fa24a,#e9b949)"></div></div>
+            <div class="text-[11px] text-emerald-200/90 mb-2">A te adományod: <b>${v.mine} pont</b></div>
+            ${reward}
+            ${v.on ? `<div class="mk-sub">MIT ADHATSZ?</div><div class="flex flex-col gap-2 mb-2">${rows || '<div class="text-[11px] text-emerald-300/70">Most nincs nálad olyan tárgy, amit itt elfogadnak (étel, víz, kötszer, rongy, lőszer...).</div>'}</div>` : '<div class="text-[11px] text-amber-200/80 mb-2">A gyűjtés most nem zajlik.</div>'}
+            ${top ? `<div class="mk-sub">LEGNAGYOBB ADOMÁNYOZÓK</div><div class="flex flex-col gap-1 mb-2">${top}</div>` : ''}
+            <div class="flex gap-2 mt-2"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="openLevelAid(curBRef())">Vissza</button><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="laClose()">Bezár</button></div>`;
+        m.classList.remove('hidden');
+    }
+    window.curBRef = () => curB;
+    socket.on('drive_result', (d) => {
+        if (!d) return;
+        if (d.message) { if (typeof showToast === 'function') showToast(d.message); else if (typeof logMessage === 'function') logMessage(d.message); }
+        if (d.drive) renderDrive(d.drive);
+    });
     socket.on('aid_result', (d) => {
         if (!d) return;
         const msg = d.message;

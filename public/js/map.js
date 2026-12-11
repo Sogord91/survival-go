@@ -165,6 +165,7 @@ function initMap(lat, lng, realPosition) {
         iconAnchor: [20, 20]
     });
     playerMarker = L.marker([lat, lng], {icon: icon}).addTo(map);
+    playerMarker.on('click', askCompass); // v0.1.151: iPhone-on az iránytű engedélye
 
     // Valódi GPS-helyzetnél rögtön betöltjük a környéket (az alapértelmezett, tartalék helynél nem)
     if (realPosition) {
@@ -201,6 +202,7 @@ function startTracking() {
             const accuracy = position.coords.accuracy;
             lastGpsAccuracy = accuracy;
             lastFixAge = typeof position.timestamp === 'number' ? Math.max(0, Date.now() - position.timestamp) : null;
+            if (typeof position.coords.heading === 'number' && isFinite(position.coords.heading) && (position.coords.speed || 0) > 0.7) setHeading(position.coords.heading, 'gps'); // v0.1.151
 
             hideGpsProblem();
             if (playerMarker) {
@@ -600,6 +602,22 @@ function lootReachMeters(b) {
     return 30 + (fx.lootRange || 0) + ((b && SurvivalBuildings.typeInfo(b.type).lootRangeBonus) || 0) + newbie + fence;
 }
 
+// ===== INTERAKCIÓS HATÓSUGÁR (v0.1.151, Discord-ötlet): ha túl messze vagy, a térképen megjelenik, honnan érhető el az épület
+let reachRing = null, reachTimer = null;
+function showReachRing(b, reach, distance) {
+    if (!map || !b) return;
+    if (reachRing) { map.removeLayer(reachRing); reachRing = null; }
+    clearTimeout(reachTimer);
+    const bb = SurvivalBuildings.cleanBounds ? SurvivalBuildings.cleanBounds(b.bounds) : null;
+    const box = bb || { minlat: b.lat, maxlat: b.lat, minlon: b.lng, maxlon: b.lng };
+    const mLat = 1 / 111320, mLng = 1 / (111320 * Math.cos(((box.minlat + box.maxlat) / 2) * Math.PI / 180));
+    const corners = [[box.maxlat, box.maxlon, 0], [box.minlat, box.maxlon, 90], [box.minlat, box.minlon, 180], [box.maxlat, box.minlon, 270]];
+    const pts = [];
+    corners.forEach(([la, lo, start]) => { for (let a = start; a <= start + 90; a += 10) { const r = a * Math.PI / 180; pts.push([la + Math.cos(r) * reach * mLat, lo + Math.sin(r) * reach * mLng]); } });
+    reachRing = L.polygon(pts, { color: '#5fd3a8', weight: 2, dashArray: '6 5', fillColor: '#5fd3a8', fillOpacity: 0.12, interactive: false }).addTo(map);
+    reachRing.bindTooltip(`Innen kutatható: ${reach} m-en belül · most ${Math.round(distance)} m`, { permanent: true, direction: 'top', className: 'sg-reach-tip', offset: [0, -4] }).openTooltip(L.latLng(box.maxlat + reach * mLat, (box.minlon + box.maxlon) / 2));
+    reachTimer = setTimeout(() => { if (reachRing) { map.removeLayer(reachRing); reachRing = null; } }, 10000);
+}
 function interactWithBuilding(b) {
     // partnerhely (v0.1.51): előbb a partner ablaka (leírás, nyitvatartás), onnan indul az átkutatás
     if (b && b.type === 'Partnerhely' && !b._partnerGo && typeof partnerOpen === 'function' && partnerOpen(b)) return;
@@ -611,6 +629,7 @@ function interactWithBuilding(b) {
     const distance = SurvivalBuildings.distanceToBuilding({ lat: pLatLng.lat, lng: pLatLng.lng }, b); // nagy létesítménynél a szélétől
 
     if (distance > lootReachMeters(b) + 15) { // a szerver is így számol (+15 m GPS-tűrés)
+        showReachRing(b, lootReachMeters(b), distance); // v0.1.151: a térképen is látszik, honnan érhető el
         logMessage(`Túl messze vagy az épülettől! (${Math.round(distance)}m) Sétálj oda ${lootReachMeters(b)} méteren belülre – a karaktered a valódi lépéseiddel mozog.`);
         return;
     }
@@ -704,6 +723,7 @@ function buildingActions(b, info) {
     if (SurvivalBuildings.traderAt(b)) items.push({ ic: '💰', t: 'Kereskedő', js: 'openTrader(window.__actB)' });
     if (SurvivalBuildings.isHospital(b.type)) items.push({ ic: '🏥', t: 'Orvos', js: 'doctorVisit(window.__actB)' });
     if (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type)) { const n = SurvivalLevelAid.pending(player.level, player.aidClaimed).length; items.push({ ic: '<img src="/images/icons/cardboard-box.webp" alt="" style="width:24px;height:24px;display:inline-block">', t: n ? `Segély (${n})` : 'Segély', js: 'openLevelAid(window.__actB)' }); } // v0.1.147
+    if (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type) && window.SurvivalDrive && SurvivalDrive.active(Date.now())) items.push({ ic: '<img src="/images/items/orn_capstar.webp" alt="" style="width:24px;height:24px;display:inline-block">', t: 'Gyűjtés', js: 'openDrive(window.__actB)' }); // v0.1.151
     if (SurvivalBuildings.isHospital(b.type) && window.SurvivalStats && SurvivalStats.addictionPts(player) >= 10) items.push({ ic: '💉', t: 'Méregtelenítés', js: 'doctorDetox(window.__actB)' }); // v0.1.96
     if (typeof npcActionsFor === 'function') npcActionsFor(b).forEach(x => items.push(x)); // NPC-k (v0.1.110)
     items.push({ ic: '❌', t: 'Mégse', js: '' });
@@ -925,13 +945,53 @@ function staffMarkerExtra(role, cosmetic) {
 }
 function myMarkerHtml(avatarFile) {
     const st = staffMarkerExtra(player.staffRole, player.cosmetic);
-    return `<div class="sg-marker sg-marker-me${st.cls}"${st.style}><img src="/images/avatars/${avatarFile}" alt="" onerror="this.src='/images/avatars/avatar1.png'">${st.tag}</div>`;
+    return `<div class="sg-heading"></div><div class="sg-marker sg-marker-me${st.cls}"${st.style}><img src="/images/avatars/${avatarFile}" alt="" onerror="this.src='/images/avatars/avatar1.png'">${st.tag}</div>`;
 }
+// ===== IRÁNYMUTATÓ (v0.1.151): kis nyíl a saját jelölőn, hogy merre nézel. Iránytűből (álló helyzetben is), vagy a GPS-ből mozgás közben.
+// iPhone-on az iránytűhöz engedély kell: a saját jelölőre koppintva kérjük.
+let sgHeading = null, sgHeadingSrc = null, sgHeadingDrawAt = 0, sgCompassAsked = false;
+function drawHeading() {
+    const el = playerMarker && playerMarker.getElement && playerMarker.getElement();
+    const h = el && el.querySelector('.sg-heading');
+    if (!h) return;
+    if (sgHeading === null) { h.style.display = 'none'; return; }
+    h.style.display = 'block';
+    h.style.transform = `rotate(${Math.round(sgHeading)}deg)`;
+}
+function setHeading(deg, src) {
+    if (typeof deg !== 'number' || !isFinite(deg)) return;
+    if (src === 'gps' && sgHeadingSrc === 'compass') return; // ha van iránytű, az pontosabb
+    sgHeading = ((deg % 360) + 360) % 360; sgHeadingSrc = src;
+    const now = Date.now(); if (now - sgHeadingDrawAt < 120) return; sgHeadingDrawAt = now;
+    drawHeading();
+}
+function screenAngle() { try { return (screen.orientation && screen.orientation.angle) || window.orientation || 0; } catch (e) { return 0; } }
+function onCompass(e) {
+    let h = null;
+    if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;           // iPhone
+    else if (e.absolute && typeof e.alpha === 'number') h = 360 - e.alpha;               // Android
+    if (h === null) return;
+    setHeading(h + screenAngle(), 'compass');
+}
+function startCompass() {
+    if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', onCompass, true);
+    else window.addEventListener('deviceorientation', onCompass, true);
+}
+function askCompass() {
+    if (sgCompassAsked) return; sgCompassAsked = true;
+    try {
+        if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') { startCompass(); logMessage('Iránytű bekapcsolva: a nyíl mutatja, merre nézel.'); } }).catch(() => { });
+        }
+    } catch (e) { /* nincs iránytű */ }
+}
+if (!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')) startCompass(); // Androidon engedély nélkül megy
 // rangváltáskor a saját jelölő újrarajzolása
 function refreshMyMarker() {
     if (typeof playerMarker === 'undefined' || !playerMarker) return;
     const avatarFile = player.avatar || 'avatar1.png';
     playerMarker.setIcon(L.divIcon({ className: 'custom-player-icon', html: myMarkerHtml(avatarFile), iconSize: [40, 40], iconAnchor: [20, 20] }));
+    drawHeading();
 }
 
 function otherPlayerIcon(pData) {

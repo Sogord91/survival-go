@@ -21,8 +21,8 @@ module.exports = {
     TOKEN_TTL_SECONDS: 7 * 24 * 60 * 60, // a belépési token 7 napig érvényes
 
     // --- TÚLÉLÉS (csak online fogy; az idők ONLINE játékidőben értendők) ---
-    HUNGER_FULL_MINUTES: 180,       // teli éhség-sáv kb. 3 óra alatt fogy el
-    THIRST_FULL_MINUTES: 120,       // teli szomjúság-sáv kb. 2 óra alatt fogy el
+    HUNGER_FULL_MINUTES: 160,       // teli éhség-sáv kb. 2 óra 40 perc alatt fogy el (v0.1.151: 180 volt)
+    THIRST_FULL_MINUTES: 105,       // teli szomjúság-sáv kb. 1 óra 45 perc alatt fogy el (v0.1.151: 120 volt)
     STARVE_ONE_MINUTES: 40,         // ha az egyik sáv 0: ennyi perc alatt fogy el a teljes max HP
     STARVE_BOTH_MINUTES: 20,        // ha mindkét sáv 0: ennyi perc alatt
     REGEN_ABOVE_PERCENT: 80,        // természetes HP-visszatöltődés, ha az éhség ÉS a szomjúság e fölött van

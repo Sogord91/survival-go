@@ -2,6 +2,18 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.151', date: '2026-12-12', title: 'Karácsonyi segélygyűjtés', items: [
+            'Új világesemény január 6-ig: karácsonyi segélygyűjtés. A városházán felajánlhatod a fölösleget: ételt, vizet, kötszert, rongyot, gyertyát, lőszert és még sok mást. Koppints a városházára, és válaszd a Gyűjtés gombot.',
+            'Közös, országos cél: ha összegyűlik 6000 pont, minden adományozó, aki legalább 20 ponttal hozzájárult, átvehet egy Téli Ládát a városházán.',
+            'A Zóna veszélyesebb lett: több kóborló szörny jár az utcákon (éjjel még több), gyakrabban és messzebbről rontanak rád, és az épületekben is többször vár ellenség. A kezdőket (3. szint alatt) továbbra sem támadják meg.',
+            'Több gyengébb ellenség jön, és ezek gyakrabban rontanak rád: érdemes harcolni velük. Az erősebbek ritkábbak lettek.',
+            'Új: iránymutató. A saját jelölődön egy kis sárga nyíl mutatja, merre nézel (a Discordon kértétek). Androidon magától működik; iPhone-on koppints egyszer a saját jelölődre, és engedélyezd az iránytűt. Ha nincs iránytű, séta közben a GPS-ből mutatja az irányt.',
+            'Új: ha egy épületre koppintasz, de túl messze vagy, a térképen egy zöld szaggatott terület mutatja, honnan érheted el (szintén Discord-ötlet). 10 másodperc után eltűnik.',
+            'Egy épületben mostantól egy tárgyat találsz (eddig néha kettőt-hármat). Plusz tárgy csak a Kincsvadász és a Hulladékgyűjtő képességgel, illetve az eseményekből jöhet. Az étel és az ital is ritkább lett: a Zónában a kaja kincs.',
+            'Kicsit gyorsabban éhezel és szomjazol játék közben: a teli étel-csík kb. 2 óra 40 perc, a víz kb. 1 óra 45 perc alatt fogy el (eddig 3, illetve 2 óra). Offline továbbra sem fogynak.',
+            'A menekülés is nehezebb: alapesetben 55% eséllyel sikerül (eddig 70%), fáradtan még kevesebbel. A mentősíp továbbra is biztos menekülést ad.',
+            'A legnagyobb adományozók listája ott látható a gyűjtésnél. Ami a gyűjtésbe kerül, azt nem kapod vissza: a rászorulókhoz megy.'
+        ] },
         { v: '0.1.150', date: '2026-12-12', title: 'Fair play', items: [
             'Emlékeztető a szabályzatból: egy ember – egy fiók. Ha a családban vagy a lakásban többen játszotok ugyanarról a wifiről, az rendben van; ha kérdés van, írjatok a Menü → Csevegés részben.'
         ] },

@@ -42,6 +42,16 @@ const SurvivalSun = require('./public/js/sun'); // napkelte / napnyugta (éjszak
 const SurvivalTutorial = require('./public/js/tutorial'); // Első lépések (v0.1.11)
 const SurvivalShelterQuest = require('./public/js/shelterquest');
 const SurvivalLevelAid = require('./public/js/levelaid'); // v0.1.147: szintjutalom a városházán
+const SurvivalDrive = require('./public/js/drive');       // v0.1.151: karácsonyi segélygyűjtés a városházán
+const DriveModel = mongoose.models.SurvivalDrive || mongoose.model('SurvivalDrive', new mongoose.Schema({ _id: String, pts: { type: Number, default: 0 }, items: { type: Number, default: 0 }, claimed: { type: Boolean, default: false }, t: Number }, { versionKey: false }));
+const driveState = { total: 0, top: [], topAt: 0 };
+DriveModel.aggregate([{ $group: { _id: null, s: { $sum: '$pts' } } }]).then(r => { driveState.total = (r[0] && r[0].s) || 0; }).catch(e => console.error('Segélygyűjtés betöltése:', e.message));
+async function driveTop() {
+    if (Date.now() - driveState.topAt < 30000) return driveState.top;
+    driveState.top = (await DriveModel.find({ pts: { $gt: 0 } }).sort({ pts: -1 }).limit(10).lean()).map(d => ({ name: d._id, pts: d.pts }));
+    driveState.topAt = Date.now();
+    return driveState.top;
+}
 const SurvivalAvatars = require('./public/js/avatars');
 const SurvivalHerbs = require('./public/js/herbs'); // gyűjtés (v0.1.93)
 const SurvivalGarden = require('./public/js/garden'); // kert (v0.1.94)
@@ -2322,6 +2332,7 @@ async function naturePointsAround(lat, lng) {
     return { green: [].concat(...lists.map(l => l.green || [])), water: [].concat(...lists.map(l => l.water || [])) };
 }
 const animals = new Map(); // játékos -> [{ id, kind, lat, lng, expiresAt }]
+const ENCOUNTER_MULT = 1.5; // v0.1.151: az épületekben 50%-kal gyakrabban van ellenség (legfeljebb 60% esély)
 const roamers = new Map(); // kóborló ellenségek (v0.1.103): játékos -> { list: [{ id, key, lat, lng, aggro, expiresAt }], next, ambushAt }
 let roamerSeq = 0;
 // VALÓDI IDŐJÁRÁS a hangokhoz (v0.1.104): Open-Meteo, 0,1 fokos cellánként 15 percig megjegyezve
@@ -4042,7 +4053,7 @@ io.on('connection', (socket) => {
             // partnerhely (v0.1.51): a partner saját tárgyai és kuponja; a biztonságos zónában nincs mutánstámadás
             const partner = partnerHooks ? partnerHooks.liveByBuilding(buildingId) : null;
             const safeZone = partner || (partnerHooks && partnerHooks.zoneAt(building));
-            if (!safeZone && Math.random() < info.encounter * (1 - Math.min(0.6, skillFx(p).encounterSave || 0)) * (1 - Math.min(0.6, SurvivalStats.buffSum(p, 'calm')))) { // Csendes léptek, Csendfű-füstölő (v0.1.93)
+            if (!safeZone && Math.random() < Math.min(0.6, info.encounter * ENCOUNTER_MULT) * (1 - Math.min(0.6, skillFx(p).encounterSave || 0)) * (1 - Math.min(0.6, SurvivalStats.buffSum(p, 'calm')))) { // Csendes léptek, Csendfű-füstölő (v0.1.93)
                 // Körös harc indul: a lootot csak győzelem után kapja meg (menekülésnél semmit)
                 const night = SurvivalSun.isNight(building.lat, building.lng, new Date(Date.now())); // éjjel Árnyék is jöhet
                 p.combat = Combat.createCombat(p, { id: buildingId, name: building.name, type: building.type }, info, undefined, { night, itemDatabase });
@@ -5206,7 +5217,7 @@ io.on('connection', (socket) => {
                     const total = pool.reduce((a, x) => a + x[1], 0); let rr = Math.random() * total, key = pool[0][0];
                     for (const [k, w] of pool) { rr -= w; if (rr <= 0) { key = k; break; } }
                     st.list.push({ id: 'r' + (++roamerSeq) + '_' + Math.floor(Math.random() * 1e6).toString(36), key, lat, lng,
-                        aggro: Math.random() < (night ? RR.AGGRO_NIGHT : RR.AGGRO_DAY), expiresAt: now + RR.LIFETIME_MIN * 60000 * (0.7 + Math.random() * 0.6) });
+                        aggro: Math.random() < Math.min(0.95, (night ? RR.AGGRO_NIGHT : RR.AGGRO_DAY) + ((Combat.ENEMIES[key] && Combat.ENEMIES[key].lvl < Math.round(info.threat)) ? 0.15 : 0)), expiresAt: now + RR.LIFETIME_MIN * 60000 * (0.7 + Math.random() * 0.6) });
                 }
             } catch (err) { logError('Hiba a kóborlók elhelyezésekor:')(err); }
         }
@@ -5632,6 +5643,57 @@ io.on('connection', (socket) => {
         if (!e || e.lat === null || SurvivalBuildings.distanceToBuilding(e, b) > config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS) return { error: 'Menj közelebb az edzőteremhez!' };
         return { b };
     };
+    // ===== KARÁCSONYI SEGÉLYGYŰJTÉS (v0.1.151): a városházán felajánlott fölösleg eltűnik; közös cél, jutalom a ládát adók között =====
+    const driveView = async (b, p) => {
+        const me = await DriveModel.findById(username).lean();
+        const items = Object.keys(SurvivalDrive.ACCEPT).map(k => ({ key: k, have: countItem(p, k), per: SurvivalDrive.ACCEPT[k] })).filter(x => x.have >= x.per);
+        return { buildingId: b.id, on: SurvivalDrive.active(Date.now()), total: driveState.total, goal: SurvivalDrive.GOAL, minPts: SurvivalDrive.MIN_PTS,
+            mine: (me && me.pts) || 0, claimed: !!(me && me.claimed), top: await driveTop(), items, until: SurvivalDrive.UNTIL };
+    };
+    socket.on('drive_open', (data) => {
+        if (!data || !SurvivalBuildings.parseBuildingId(data.buildingId)) return;
+        withPlayer(username, aliveOnly(async (p) => {
+            const c = await aidCheck(data.buildingId); if (c.error) return { save: false, error: c.error };
+            const far = aidNear(p, c.b); if (far) return { save: false, error: far };
+            return { save: false, payload: { drive: await driveView(c.b, p) } };
+        })).then(reply('drive_result')).catch(logError('Segélygyűjtés megnyitása:'));
+    });
+    socket.on('drive_give', (data) => {
+        if (!data || !SurvivalBuildings.parseBuildingId(data.buildingId) || !SurvivalDrive.ACCEPT[data.key]) return;
+        withPlayer(username, freeOnly(async (p) => {
+            if (!SurvivalDrive.active(Date.now())) return { save: false, error: 'A segélygyűjtés most nem zajlik.' };
+            const c = await aidCheck(data.buildingId); if (c.error) return { save: false, error: c.error };
+            const far = aidNear(p, c.b); if (far) return { save: false, error: far };
+            const per = SurvivalDrive.ACCEPT[data.key], have = countItem(p, data.key);
+            let count = data.all ? have : Math.floor(Number(data.count) || per);
+            count = Math.min(have, Math.floor(count / per) * per);
+            if (count < per) return { save: false, error: `Ebből legalább ${per} darab kell egy ponthoz.` };
+            const pts = SurvivalDrive.points(data.key, count);
+            if (!removeItem(p, data.key, count)) return { save: false, error: 'Nincs nálad ennyi.' };
+            await DriveModel.updateOne({ _id: username }, { $inc: { pts, items: count }, $set: { t: Date.now() } }, { upsert: true });
+            driveState.total += pts; driveState.topAt = 0;
+            Admin.logEvent('drive_give', username, { key: data.key, count, pts });
+            const name = (itemDatabase[data.key] && itemDatabase[data.key].name) || data.key;
+            return { message: `Köszönjük! Felajánlottál: ${count} db ${name} (+${pts} pont).`, payload: { drive: await driveView(c.b, p) } };
+        })).then(reply('drive_result')).catch(logError('Segélygyűjtés adomány:'));
+    });
+    socket.on('drive_claim', (data) => {
+        if (!data || !SurvivalBuildings.parseBuildingId(data.buildingId)) return;
+        withPlayer(username, freeOnly(async (p) => {
+            const c = await aidCheck(data.buildingId); if (c.error) return { save: false, error: c.error };
+            const far = aidNear(p, c.b); if (far) return { save: false, error: far };
+            if (driveState.total < SurvivalDrive.GOAL) return { save: false, error: 'A közös cél még nem gyűlt össze.' };
+            const me = await DriveModel.findById(username).lean();
+            if (!me || me.pts < SurvivalDrive.MIN_PTS) return { save: false, error: `A jutalomhoz legalább ${SurvivalDrive.MIN_PTS} pontnyi adomány kell.` };
+            if (me.claimed) return { save: false, error: 'A jutalmadat már átvetted.' };
+            const r = addItem(p, SurvivalDrive.REWARD, 1);
+            if (!r.ok) return { save: false, error: 'Nem fér el a láda a hátizsákodban. Szabadíts fel helyet!' };
+            const u = await DriveModel.updateOne({ _id: username, claimed: { $ne: true } }, { $set: { claimed: true } });
+            if (!u.modifiedCount && u.modifiedCount !== undefined) return { save: false, error: 'A jutalmadat már átvetted.' };
+            Admin.logEvent('drive_claim', username, {});
+            return { message: 'Átvetted a segélygyűjtés jutalmát: egy Téli Ládát. Köszönjük, hogy segítettél!', payload: { drive: await driveView(c.b, p) } };
+        })).then(reply('drive_result')).catch(logError('Segélygyűjtés jutalom:'));
+    });
     // ===== SAJÁT HÁZ (v0.1.146): ahol a térképen nincs épület, a játékos lerakhatja a házát, és menedéknek foglalhatja =====
     socket.on('own_house_place', () => {
         withPlayer(username, freeOnly(async (p) => {

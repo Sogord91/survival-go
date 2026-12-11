@@ -83,9 +83,10 @@ const ENEMIES = {
 const LEVEL_AHEAD_MAX = 1;
 function levelWeight(enemyLvl, playerLvl) {
     const d = enemyLvl - playerLvl;
-    if (d === 0) return 3;
-    if (d === -1) return 2;
-    return 1; // eggyel erősebb, vagy legalább két szinttel gyengébb
+    // v0.1.151: több gyengébb ellenség jön (ezekkel inkább harcolnak, mint menekülnek), kevesebb erősebb
+    if (d === 0 || d === -1) return 3;
+    if (d <= -2) return 2;
+    return 0.6; // erősebb
 }
 
 const DANGEROUS_ENCOUNTER = 0.15; // e fölött (katonai bázis, bunker, ellenőrzőpont, vegyvédelmi központ) a hely saját ellenségei szinttől függetlenül jönnek
@@ -151,7 +152,7 @@ const RULES = {
     ENEMY_VARIANCE: 0.2,     // az ellenség ütése ±20%
     DEFENSE_PER_POINT: 0.01,  // 1 védelem = 1% sebzéscsökkentés (v0.1.133: 1,5% volt)
     DEFENSE_CAP: 0.60,        // legfeljebb 60% (v0.1.133: 75% volt)
-    FLEE_CHANCE: 0.70,        // v0.1.133: 85% volt
+    FLEE_CHANCE: 0.55,        // v0.1.151: 70% volt (v0.1.133 előtt 85%)
     DROP_CHANCE: 0.4,
     CASING_CHANCE: 0.6      // lövés után ekkora eséllyel kapsz vissza üres hüvelyt
 };

@@ -93,8 +93,8 @@
 
     const DEFAULT_TYPE = 'Romos ház';
 
-    // Darabszám: 1 tárgy 80%, 2 tárgy 17%, 3 tárgy 3% (ha nem üres)
-    const LOOT_COUNT_WEIGHTS = [[1, 80], [2, 17], [3, 3]];
+    // v0.1.151: egy épület = egy tárgy (eddig: 1 tárgy 80%, 2 tárgy 17%, 3 tárgy 3%). Plusz tárgy csak képességből (Kincsvadász, Hulladékgyűjtő) és eseményből jöhet.
+    const LOOT_COUNT_WEIGHTS = [[1, 100]];
 
     // Egyértelmű OSM azonosító: a node és a way azonosítók átfedhetnek, ezért a típus is benne van.
     function buildingId(element) {
@@ -352,7 +352,7 @@
     // opts.emptyFactor: az üres esély szorzója (pl. 0.5 győzelem után)
     // v0.1.52: valamivel kevesebb étel és ital az épületekben (a játékosok túl sokat találtak; a friss étel romlik is). A kiválasztott étel ennyi
     // eséllyel marad meg, különben az a hely üres – a többi zsákmány esélye nem változik. A partnerhelyek külön dobnak.
-    const FOOD_KEEP = { food: 0.7, drink: 0.75 };
+    const FOOD_KEEP = { food: 0.6, drink: 0.65 }; // v0.1.151: ritkább étel és ital (eddig 0.7 / 0.75)
     function rollLoot(type, itemDatabase, random, opts) {
         random = random || Math.random;
         const info = typeInfo(type);
