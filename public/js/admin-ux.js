@@ -243,6 +243,11 @@
     [1200, 3500].forEach(ms => setTimeout(() => { try { extraOverview(); renderTodoExtra(); loadExtra(false); } catch (e) { } }, ms));
 
     // ---------- Teendők: gyanús fiókok, hiányzó épületek, riasztások ----------
+    // a riasztásból egy kártyához ugrás az áttekintésen belül (pl. az új játékosok útja), rövid kiemeléssel
+    window.sgxGoto = function (id) {
+        if (typeof showTab === 'function' && !document.querySelector('#tabs button.on[data-t="ov"]')) showTab('ov');
+        setTimeout(() => { const el = $(id); if (!el) return; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('sgx-flash'); setTimeout(() => el.classList.remove('sgx-flash'), 2200); }, 80);
+    };
     function renderTodoExtra() {
         const el = $('todo-list'); if (!el) return;
         const num = (id) => { const b = $(id); return b && !b.classList.contains('hidden') ? Number(b.textContent) || 0 : 0; };
@@ -251,8 +256,8 @@
         if (num('miss-badge')) extra.push([num('miss-badge'), 'hiányzó épület jelzés', 'miss', '']);
         const OVd = window.OV || (typeof OV !== 'undefined' ? OV : null);
         const nb = OVd && OVd.newbies && OVd.newbies.cur;
-        if (nb && nb.n >= 10 && nb.gps / nb.n >= 0.4) extra.push(['⚠', `riasztás: az új játékosok ${pct(nb.gps, nb.n)}%-ánál GPS-hiba`, 'ov', 'bad']);
-        const html = extra.map(([n, label, t, cls]) => `<button class="td sgx-td ${cls}" onclick="showTab('${t}')"><b>${n}</b><span>${label}</span><i>MEGNYIT ›</i></button>`).join('');
+        if (nb && nb.n >= 10 && nb.gps / nb.n >= 0.4) extra.push(['⚠', `riasztás: az új játékosok ${pct(nb.gps, nb.n)}%-ánál GPS-hiba`, '#sgx-funnel-card', 'bad']);
+        const html = extra.map(([n, label, t, cls]) => `<button class="td sgx-td ${cls}" onclick="${t.startsWith('#') ? `sgxGoto('${t.slice(1)}')` : `showTab('${t}')`}"><b>${n}</b><span>${label}</span><i>MEGNYIT ›</i></button>`).join('');
         el.querySelectorAll('.sgx-td').forEach(b => b.remove());
         if (html) { const none = el.querySelector('.none'); if (none) none.remove(); el.insertAdjacentHTML('afterbegin', html); }
     }
@@ -263,7 +268,7 @@
 
     // ---------- ÚJ ELRENDEZÉS: oldalsáv (gépen), oldalcím, alcím ----------
     const NICE = { ov: 'Áttekintés', map: 'Térkép', pl: 'Játékosok', chat: 'Csevegés', msg: 'Üzenetek', prem: 'Prémium', rep: 'Hibajelentések', evt: 'Eventek', win: 'Fagyos csend', prog: 'Fejlődés', ref: 'Meghívások', teams: 'Csapatok', alt: 'Gyanús fiókok', miss: 'Hiányzó épületek', qr: 'QR-matricák', part: 'Partnerek', pvp: 'PvP', ana: 'Elemzés', eco: 'Gazdaság', lotto: 'Lottó', log: 'Napló', srv: 'Szerver', staff: 'Stáb' };
-    const SUB = { ov: 'a nyilak az előző ugyanilyen hosszú időszakhoz mérnek · a ? jelre koppintva megmutatja, mit jelent az adat' };
+    const SUB = {}; // v0.1.156: magyarázó szöveg nincs, csak az időszak és a frissítés ideje
     function shell() {
         const groups = $('groups'), tabs = $('tabs'), main = document.querySelector('main'); if (!groups || !tabs || !main || $('sgx-shell')) return;
         const sh = document.createElement('div'); sh.id = 'sgx-shell';
@@ -464,7 +469,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         const hdr = document.querySelector('header'); if (!hdr || $('sgx-install')) return;
         const framed = window.top !== window; // a játékba ágyazva (a telepített játék-app is „standalone”-nak látszik)
-        if (!framed && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return; // már telepítve
+        if (!framed && (/[?&]app=1/.test(location.search) || navigator.standalone)) return; // a telepített admin appból nyitva (a manifest start_url-je jelzi)
         const b = document.createElement('button'); b.id = 'sgx-install'; b.className = 'btn ghost'; b.title = 'Admin gyorsgomb a telefon kezdőképernyőjére'; b.textContent = '📲 GYORSGOMB';
         b.onclick = () => { if (framed) { window.open('/admin.html?install=1', '_blank'); return; } window.sgxInstall(); }; hdr.appendChild(b);
         if (!framed && /[?&]install=1/.test(location.search)) setTimeout(() => { if (installEvt) b.classList.add('sgx-pulse'); }, 1500);

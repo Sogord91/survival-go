@@ -1,7 +1,7 @@
 {
  "name": "Survival GO – Admin",
  "short_name": "SG Admin",
- "start_url": "/admin.html",
+ "start_url": "/admin.html?app=1",
  "scope": "/admin.html",
  "display": "standalone",
  "background_color": "#14160f",
