@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.156', date: '2026-12-12', title: 'Javítás', items: [
+            'Javítva: ha egy fegyver lapja után másik tárgyra koppintottál (pl. egy ládára), alatta még a fegyver sebzése és a KIEGÉSZÍTŐK / ERŐSÍTÉS gomb látszott.'
+        ] },
         { v: '0.1.155', date: '2026-12-12', title: 'Erősítés a barkácsasztalnál, kiegészítők a fegyveren', items: [
             'Erősítés a barkácsasztalnál: a menedéked barkácsasztalánál vagy egy városi műhelyben bármelyik fegyvert, ruhát és táskát erősítheted, ami rajtad vagy a hátizsákodban van (Barkács → Műhely → ERŐSÍTÉS, vagy a tárgy lapján).',
             'Az erősítésnek esélye van: minél magasabb a szint, annál nehezebb. Ha nem sikerül, az anyag és a pénz elvész, de a tárgy nem romlik vissza. A magas szintek több anyagot kérnek.',

@@ -102,6 +102,7 @@
     }
     function refKey(ref) { return ref.source === 'inv' ? (player.inventory[ref.index] || {}).key : ref.source === 'eq' ? player.equipment[ref.slot] : null; }
     function sheetExtra() {
+        const old = document.getElementById('sg-gear-box'); if (old) old.remove(); // egy másik tárgy lapjáról ne maradjon itt
         const ref = typeof itemSheetRef !== 'undefined' ? itemSheetRef : null; if (!ref || (ref.source !== 'inv' && ref.source !== 'eq')) return;
         const key = refKey(ref), it = key && DB(key); if (!it) return;
         const reinforceable = ['weapon', 'helmet', 'torso', 'armor', 'legs', 'gloves', 'shoes', 'backpack'].includes(it.type) && R() && R().nextKey(itemDatabase, key) !== null || (it.plus || 0) >= 5;
