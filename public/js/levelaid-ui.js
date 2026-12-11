@@ -39,7 +39,7 @@
             : `<div class="text-[11px] text-emerald-200/90 mb-2">Most nincs átvehető segélyed. A következő csomag a ${v.next}. szinten jár (most ${v.level}. szintű vagy).</div>`;
         document.getElementById('la-body').innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
             <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">VÁROSHÁZI SEGÉLY</h2><div class="text-[11px] text-emerald-300/80 truncate">${E(v.name)}</div></div>
-            <button onclick="laClose()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>
+            <button onclick="laClose()" class="sg-hub-x shrink-0 ml-2" style="margin-right:6px" aria-label="Bezár">✕</button></div>
             ${body}<div class="flex gap-2 mt-3"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="laClose()">Bezár</button></div>`;
         m.classList.remove('hidden');
     }

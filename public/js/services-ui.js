@@ -28,7 +28,7 @@
     window.svClose = function () { cur = null; const m = document.getElementById('sv-modal'); if (m) m.classList.add('hidden'); };
     const head = (icon, title, sub) => `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
         <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">${icon} ${E(title)}</h2>${sub ? `<div class="text-[11px] text-emerald-300/80 truncate">${E(sub)}</div>` : ''}</div>
-        <button onclick="svClose()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>`;
+        <button onclick="svClose()" class="sg-hub-x shrink-0 ml-2" style="margin-right:6px" aria-label="Bezár">✕</button></div>`;
     const row = (k, title, info, btn) => `<div class="flex items-center gap-3 p-2 rounded-xl bg-black/30 border border-emerald-800/60">
         ${k ? `<div class="inv-tile shrink-0" style="width:2.75rem">${tile(k)}</div>` : ''}
         <div class="flex-1 min-w-0"><div class="text-xs font-bold text-white truncate">${title}</div><div class="text-[10px] text-emerald-400/80">${info}</div></div>${btn || ''}</div>`;

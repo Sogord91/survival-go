@@ -96,6 +96,7 @@ const nightState = { night: false, light: false };
 
 // Van-e működő fényforrás (nem merült le, vagy van hozzá elem / lámpaolaj) – ugyanaz, mint a szerveren
 function hasLightSource() {
+    if (player.equipment && player.equipment.helmet === 'night_vision') return true; // v0.1.148: viselt éjjellátó
     return !!SurvivalStats.findUsableLight(player.inventory, itemDatabase);
 }
 
@@ -188,6 +189,10 @@ function recenterOnPlayer() {
 }
 
 let lastGpsAccuracy = null; // a bevezető GPS-ellenőrzéséhez
+// v0.1.148: lezárt / háttérbe tett telefon után az első jelek még régiek lehetnek: ezek nem számítanak GPS-ugrásnak
+let lastFixAge = null, resumedAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumedAt = Date.now(); });
+window.addEventListener('pageshow', () => { resumedAt = Date.now(); });
 function startTracking() {
     if ("geolocation" in navigator) {
         navigator.geolocation.watchPosition(position => {
@@ -195,6 +200,7 @@ function startTracking() {
             const lng = position.coords.longitude;
             const accuracy = position.coords.accuracy;
             lastGpsAccuracy = accuracy;
+            lastFixAge = typeof position.timestamp === 'number' ? Math.max(0, Date.now() - position.timestamp) : null;
 
             hideGpsProblem();
             if (playerMarker) {
@@ -611,6 +617,7 @@ function interactWithBuilding(b) {
 
     // Menedék kiválasztása (v0.1.12): ilyenkor a koppintás nem átkutat, hanem elfoglal
     if (typeof shelterClaimIntercept === 'function' && shelterClaimIntercept(b)) return;
+    if (typeof homeInvites !== 'undefined' && homeInvites.some(x => x.buildingId === b.id) && typeof openShelterModal === 'function') { openShelterModal('people'); return; } // v0.1.148: meghívás a közös menedékbe: koppintásra elfogadható
     if (b.type === 'Saját ház') { // v0.1.146: játékos által lerakott ház: nem kutatható, csak menedéknek jó
         logMessage(player && player.ownHouse === b.id ? 'Ez a saját házad. Menedéknek a Menedék gombbal vagy hosszú nyomással foglalhatod el.' : 'Egy túlélő saját háza. Itt nincs mit átkutatni.');
         return;
@@ -818,8 +825,11 @@ function sendMyPosition(lat, lng, accuracy, stale) {
             lat: lat,
             lng: lng,
             accuracy: typeof accuracy === 'number' ? accuracy : null,
-            stale: !!stale // v0.1.146: újracsatlakozáskor a régi (utolsó ismert) hely: nem számít GPS-ugrásnak
+            stale: !!stale, // v0.1.146: újracsatlakozáskor a régi (utolsó ismert) hely: nem számít GPS-ugrásnak
+            age: stale ? null : lastFixAge,                     // v0.1.148: a GPS-jel kora (ms)
+            resumed: !!resumedAt && Date.now() - resumedAt < 30000 // v0.1.148: épp most került előtérbe az oldal
         });
+        lastFixAge = null;
     }
 }
 

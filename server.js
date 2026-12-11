@@ -1482,6 +1482,13 @@ function homeView(owner, sh, viewer) {
     const { invites, ...rest } = sh;
     return { ...rest, owner, shared: true, perms: me ? me.perms : {} };
 }
+// v0.1.148: a meghívott (ha nem lakótárs sehol) azonnal megkapja a friss meghívólistát
+function pushInvitesTo(name) {
+    const e = activePlayers[name]; if (!e || !e.socketId || homeOwnerOf(name)) return;
+    const invites = [];
+    shelterIndex.forEach(row => { if ((row.invites || []).includes(name)) invites.push({ owner: row.owner, name: row.name, buildingId: row.buildingId }); });
+    io.to(e.socketId).emit('home_shelter', { home: null, invites });
+}
 function pushHomeToResidents(owner, sh) {
     (sh.residents || []).forEach(r => { const e = activePlayers[r.u]; if (e && e.socketId) io.to(e.socketId).emit('home_shelter', { home: homeView(owner, sh, r.u) }); });
 }
@@ -1504,7 +1511,7 @@ function sendPlayerState(username, p, extra) {
     const entry = activePlayers[username];
     if (!entry) return;
     entry.level = p.level;                                                  // a többiek ezt látják
-    entry.hasLight = !!SurvivalStats.findUsableLight(p.inventory, itemDatabase); // éjszakai látótávolsághoz
+    entry.hasLight = (p.equipment && p.equipment.helmet === 'night_vision') || !!SurvivalStats.findUsableLight(p.inventory, itemDatabase); // éjszakai látótávolsághoz (v0.1.148: viselt éjjellátóval is)
     entry.foodNight = SurvivalStats.buffSum(p, 'night'); // étel- és szerhatás (v0.1.92–93)
     entry.hasBinoculars = hasItem(p, 'binoculars');                          // messzebbre látsz
     // v0.1.34: álca, rádió, adó-vevő (a térképes láthatósághoz és a lövések hallásához)
@@ -2014,7 +2021,7 @@ setInterval(() => {
 
             // Éjszaka (a játékos helyén) ég a fényforrás
             let notices = [];
-            if (entry.lat !== null && SurvivalSun.isNight(entry.lat, entry.lng, new Date(now))) notices = burnLight(p, dt / 60000);
+            if (entry.lat !== null && SurvivalSun.isNight(entry.lat, entry.lng, new Date(now)) && !(p.equipment && p.equipment.helmet === 'night_vision')) notices = burnLight(p, dt / 60000); // v0.1.148: éjjellátóval nem fogy a lámpa
 
             // esővízgyűjtő: 6 óránként egy palack víz a raktárba (v0.1.34)
             if (p.shelter && SurvivalShelter.level(p.shelter, 'rain') >= 1) {
@@ -2956,6 +2963,7 @@ io.on('connection', (socket) => {
         earlySurvivor: !!socket.data.earlySurvivor,
         lat: null,
         lng: null,
+        jumpGraceUntil: now + 90000, // v0.1.148: újracsatlakozás után az első jelek még ugrálhatnak
         anchor: null,          // az utolsó "valódi" mozgás helye (GPS-szórás szűréséhez)
         lastMovedAt: now,      // pihenéshez: mikor mozdult utoljára
         lastTickAt: now,
@@ -3566,7 +3574,7 @@ io.on('connection', (socket) => {
         const previousAt = entry.positionAt;
         // v0.1.146: újracsatlakozáskor a kliens a régi, utolsó ismert helyét küldi (pl. a telefon lezárása előttit).
         // Ha a szerver már tud egy helyet, ezt figyelmen kívül hagyjuk; ha nem, átvesszük, de a következő valódi jel nem számít ugrásnak.
-        const staleFix = data.stale === true;
+        const staleFix = data.stale === true || (typeof data.age === 'number' && data.age > 15000); // v0.1.148: a 15 mp-nél régebbi GPS-jel is régi
         if (staleFix && previousPosition) return;
         const afterStale = !!entry.staleFix;
         entry.staleFix = staleFix;
@@ -3574,7 +3582,9 @@ io.on('connection', (socket) => {
 
         // GPS-ugrás (pl. hamisítás): pár száz méter szinte azonnal. Nem számít, és egy ideig nem lehet lootolni.
         let jumped = false;
-        if (previousPosition && previousAt && !afterStale) {
+        // v0.1.148: újracsatlakozás után 90 mp-ig, és amikor az oldal épp most került előtérbe (lezárt telefon), nem figyeljük az ugrást
+        const grace = now < num(entry.jumpGraceUntil, 0) || data.resumed === true;
+        if (previousPosition && previousAt && !afterStale && !grace) {
             const jump = distanceMeters(previousPosition, data);
             const seconds = Math.max(1, (now - previousAt) / 1000);
             if (jump >= config.JUMP_MIN_METERS && (jump / seconds) * 3.6 >= config.JUMP_MIN_SPEED_KMH) {
@@ -6185,7 +6195,7 @@ io.on('connection', (socket) => {
     const homeSend = async () => {
         const owner = homeOwnerOf(username);
         const invites = [];
-        shelterIndex.forEach(row => { if ((row.invites || []).includes(username)) invites.push({ owner: row.owner, name: row.name }); });
+        shelterIndex.forEach(row => { if ((row.invites || []).includes(username)) invites.push({ owner: row.owner, name: row.name, buildingId: row.buildingId }); });
         let home = null;
         if (owner) {
             const u = await PlayerModel.findOne({ username: owner }, { 'playerData.shelter': 1 }).lean();
@@ -6223,7 +6233,8 @@ io.on('connection', (socket) => {
                 return { message: `Meghívtad ${target}-t a menedékedbe. Akkor költözhet be, ha elfogadja, és közben ott áll a menedékednél.` };
             }));
             if (!r || r.result.error) return homeErr(r ? r.result.error : 'Hiba.');
-            queueNotice(target, `${username} meghívott a menedékébe lakótársnak. Menj oda, és a Menedék ablakban fogadd el.`);
+            queueNotice(target, `${username} meghívott a menedékébe lakótársnak. Menj oda, koppints a menedékére a térképen (vagy nyisd meg a Menedék ablakot), és fogadd el.`);
+            pushInvitesTo(target); // v0.1.148: a meghívott azonnal lássa (eddig csak újracsatlakozás után)
             const te = activePlayers[target]; if (te) withPlayer(target, () => ({ save: false })).then(x => x && sendPlayerState(target, x.p));
             homeOk(r.result.message, r.p);
         })().catch(logError('Meghívás hiba:'));
@@ -6237,7 +6248,7 @@ io.on('connection', (socket) => {
             if (n === p.shelter.invites.length) return { save: false, error: 'Nincs ilyen meghívás.' };
             updateShelterIndex(username, p.shelter);
             return { message: `Visszavontad ${name} meghívását.` };
-        }).then(r => r && (r.result.error ? homeErr(r.result.error) : homeOk(r.result.message, r.p))).catch(logError('Meghívás hiba:'));
+        }).then(r => { if (r && !r.result.error) pushInvitesTo(name); return r && (r.result.error ? homeErr(r.result.error) : homeOk(r.result.message, r.p)); }).catch(logError('Meghívás hiba:'));
     });
     // beköltözés: el kell fogadni, és közben a menedéknél kell állni. A saját menedék megszűnik (üres raktárral).
     socket.on('shelter_join', (data) => {

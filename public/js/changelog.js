@@ -2,6 +2,12 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.148', date: '2026-12-12', title: 'Éjjellátó · apró javítások', items: [
+            'A PNV-10T Éjjellátó Készülék végre tudja, amire való: ha a fejeden viseled, éjszaka is ugyanolyan messzire látsz, mint nappal, lámpa nélkül, és a lámpád sem fogy közben.',
+            'Javítva (még egyszer): a telefon feloldása után a régi, elavult GPS-jelek miatt néha még mindig megjelent a „nagyot ugrott a GPS-pozíciód” üzenet. Most a játék kiszűri a régi jeleket, és a feloldás vagy újracsatlakozás utáni első másodpercekben nem figyeli az ugrást.',
+            'Javítva: a közös menedékbe szóló meghívás most azonnal megjelenik a meghívottnál, nem csak újraindítás után. Elfogadni úgy a legegyszerűbb, ha a menedéknél állva rákoppintasz a térképen: megnyílik a meghívás.',
+            'Javítva: a Csapatboltban, a banknál, a kocsmában és a többi szolgáltatásnál, valamint a Városházi segély és a Hiányzó épület ablakban a bezáró X ugyanakkora, mint máshol, és nem lóg bele a görgetősáv.'
+        ] },
         { v: '0.1.146', date: '2026-12-11', title: 'Városházi segély · Hiányzó épületek · javítások', items: [
             'Nincs rajta a házad a térképen? Új: Menü → Hiányzó épület. Állj oda, ahol az épület hiányzik, és jelezd nekünk: berajzoljuk a térképre, és értesítést kapsz, ha már ott van.',
             'Ugyanitt az 5. szinttől lerakhatod a saját házadat, ahol állsz, ha 30 méteren belül nincs épület a térképen. Ezt menedéknek foglalhatod, mint bármelyik házat. Fiókonként egy lehet, és nem kutatható át.',

@@ -31,7 +31,7 @@
                    <button class="${BTN}" onclick="mfPlace()">Lakom itt: lerakom a házam</button>`;
         document.getElementById('mf-body').innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
             <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">HIÁNYZÓ ÉPÜLET</h2><div class="text-[11px] text-emerald-300/80">a térképen nincs ott, ami a valóságban igen</div></div>
-            <button onclick="mfClose()" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>
+            <button onclick="mfClose()" class="sg-hub-x shrink-0 ml-2" style="margin-right:6px" aria-label="Bezár">✕</button></div>
             <div class="mk-sub">JELZÉS A STÁBNAK</div>
             <div class="text-[11px] text-emerald-200/90 mb-2">Állj oda, ahol az épület hiányzik: a jelzés a mostani helyedről megy. A stáb berajzolja, és értesítést kapsz, ha már a térképen van.</div>
             <div class="flex gap-2 mb-2">${kinds}</div>
