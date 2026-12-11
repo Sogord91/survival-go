@@ -204,7 +204,9 @@ function threatOf(p, itemDatabase) {
         const key = p.equipment && p.equipment[slot], w = key && itemDatabase[key];
         if (!w || SurvivalStats.isBroken(p, slot)) return;
         if (w.reqAmmo && !(p.inventory || []).some(s => s.key === w.reqAmmo && s.count > 0)) return; // lőszer nélkül nem számít
-        best = Math.max(best, Number(w.dmg) || 0);
+        let fx = null; try { fx = Gunsmith.fxOf(p, slot); } catch (e) { fx = null; } // v0.1.155: a kiegészítők és a krit is számít
+        const mult = fx ? (1 + (fx.attDmg || 0)) * (1 + (fx.crit || 0) * 0.5) : 1;
+        best = Math.max(best, (Number(w.dmg) || 0) * mult);
     });
     let def = 0;
     try { def = SurvivalStats.computeStats(p, itemDatabase).defense || 0; } catch (e) { def = 0; }

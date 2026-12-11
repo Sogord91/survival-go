@@ -97,7 +97,7 @@ function showShelterInfo(sh) {
     document.getElementById('shelter-info-body').innerHTML = `
         <div class="sg-sh-sub">${escapeAttr(sh.name)}</div>
         <div class="sg-sh-facts"><span>FAL <b>${escapeAttr(wallName)}</b></span><span>BARIKÁD <b>${escapeAttr(barName)}</b></span><span>SZERKEZETI PONT <b>${sh.hp}</b></span></div>
-        <div class="sg-sh-note">A betörés a PvP frissítéssel érkezik. Akkor csak szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe.</div>`;
+        <div class="sg-tip sg-sh-note">A betörés a PvP frissítéssel érkezik. Akkor csak szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe.</div>`;
     // v0.1.152: ha a tulajdonos meghívott lakótársnak, itt, a menedékére koppintva is elfogadható
     const inv = (typeof homeInvites !== 'undefined' ? homeInvites : []).find(x => x.owner === sh.owner);
     if (inv) {
@@ -383,7 +383,7 @@ function gardenHtml(sh, near) {
                 : '<div class="sg-sh-hint">Nincs nálad mag. Növényszedéskor, tanyákon, barkácsboltokban és betakarításkor akad.</div>'}</div>`;
     }
     return `<div class="gd-yard"><div class="gd-head">ÁGYÁSOK${near ? '' : ' · csak a menedéknél kezelheted'}</div><div class="gd-grid">${beds}</div></div>${water}${pick}
-        <div class="sg-sh-hint">Ültetéshez ásó, öntözéshez locsolókanna kell. Öntözés nélkül félidőben megáll a növekedés. Ha 2 napig nem takarítod be, elszárad.</div>`;
+        <div class="sg-tip sg-sh-hint">Ültetéshez ásó, öntözéshez locsolókanna kell. Öntözés nélkül félidőben megáll a növekedés. Ha 2 napig nem takarítod be, elszárad.</div>`;
 }
 function gardenPlant(bed, seed) {
     const f = document.getElementById('gd-fert');
@@ -405,7 +405,7 @@ function shelterSceneHtml(sh, near) {
             <span class="shs-medal"><img src="/images/shelter/s-${k}.webp" alt=""></span><span class="tbs-name">${SH_SHORT[k] || escapeAttr(def.name)}${pips}</span>${building ? '<i class="tbs-badge">ÉPÜL</i>' : ''}</button>`;
     }).join('');
     return `<div class="tbs-scene shs-scene"><div class="tbs-bg shs-bg"></div>${spots}</div>
-        <div class="sg-sh-hint">Koppints a berendezésre: ott építheted és fejlesztheted. A raktár a RAKTÁR fülön van.</div>
+        <div class="sg-tip sg-sh-hint">Koppints a berendezésre: ott építheted és fejlesztheted. A raktár a RAKTÁR fülön van.</div>
         <div class="sg-sh-note"><b>VÉDELEM: ${SurvivalShelter.structureHp(sh)} PONT.</b> A falak, a barikád és a csapda védi a menedéket. Szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe.</div>`;
 }
 function shelterSheetHtml(sh, near, k) {
@@ -429,7 +429,7 @@ function renderShelterModal() {
         body.innerHTML = homeInvitesHtml(false) + `
             <div class="sg-sh-empty">
                 <div class="sg-sh-hero">🏚</div>
-                <p class="sg-sh-lead">Tegyél egy valódi épületet a saját menedékeddé.</p>
+                <p class="sg-tip sg-sh-lead">Tegyél egy valódi épületet a saját menedékeddé.</p>
                 <div class="sg-sh-steps">
                     <div class="${kits ? 'done' : ''}"><i>1</i><span><b>Menedékalapító Csomag</b>${kits ? `nálad: ${kits} db ✔` : 'Barkács → Menedék (deszka, szög, tolózár)'}</span></div>
                     <div><i>2</i><span><b>Menj egy épülethez</b>legfeljebb ${SurvivalShelter.RANGE_METERS} m-re</span></div>
@@ -493,7 +493,7 @@ function renderShelterModal() {
     } else if (shelterTab === 'stations') {
         html += `<div class="sg-sh-sect"><span>ÁLLOMÁSOK</span><span></span></div>
             ${shelterStructureCard('workbench', sh, near)}${shelterStructureCard('smelter', sh, near)}${shelterStructureCard('bed', sh, near)}${shelterStructureCard('hearth', sh, near)}${shelterStructureCard('rain', sh, near)}${shelterStructureCard('generator', sh, near)}
-            <div class="sg-sh-hint">Az alapanyag a hátizsákodból fogy, ha ott nincs elég, a raktárból. Egyszerre egy építkezés futhat, valódi időben.</div>`;
+            <div class="sg-tip sg-sh-hint">Az alapanyag a hátizsákodból fogy, ha ott nincs elég, a raktárból. Egyszerre egy építkezés futhat, valódi időben.</div>`;
     } else {
         html += `<div class="sg-sh-sect"><span>VÉDELEM</span><span class="mono">${SurvivalShelter.structureHp(sh)} PONT</span></div>
             ${shelterStructureCard('wall', sh, near)}${shelterStructureCard('barricade', sh, near)}${shelterStructureCard('trap', sh, near)}
@@ -610,7 +610,7 @@ function shelterPeopleHtml(sh, near) {
     const invite = free > 0 ? `<div class="sg-hm-in"><input id="hm-invite" type="text" maxlength="40" placeholder="Játékos neve" autocomplete="off">
         <button class="sg-sh-btn" onclick="const v=document.getElementById('hm-invite').value.trim();if(v)socket.emit('shelter_invite',{name:v})">MEGHÍV</button></div>` : '';
     return `${homeInvitesHtml(true)}<div class="sg-sh-sect"><span>LAKÓTÁRSAK</span><span class="mono">${res.length} / ${slots}</span></div>
-        <div class="sg-sh-hint">Barátod, párod vagy családtagod beköltözhet hozzád. Mindenkinek külön pótágy kell. A menedéket csak az használhatja, aki ott áll mellette. Lakótársanként beállíthatod, mit szabad.</div>
+        <div class="sg-tip sg-sh-hint">Barátod, párod vagy családtagod beköltözhet hozzád. Mindenkinek külön pótágy kell. A menedéket csak az használhatja, aki ott áll mellette. Lakótársanként beállíthatod, mit szabad.</div>
         ${shelterStructureCard('guestbed', sh, near)}
         ${rows}${invRows}${invite}
         ${cash}

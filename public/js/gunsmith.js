@@ -75,11 +75,23 @@
     function modsOf(player, slot) {
         const g = player && player.gunmods && player.gunmods[slot];
         const key = player && player.equipment && player.equipment[slot];
-        if (!g || !key || g.key !== key || !Array.isArray(g.parts)) return [];
+        if (!g || !key || !Array.isArray(g.parts)) return [];
+        if (g.key !== key && baseOf(g.key) !== baseOf(key)) return []; // v0.1.155: erősítés / kiegészítő után is ugyanaz a fegyver
         return g.parts.filter(k => UPGRADES[k]);
     }
-    // a fegyverhely kiegészítői { mount: key } – a régi, egy kulcsos formát is érti
+    const IK = () => (typeof ItemKeys !== 'undefined' && ItemKeys) || (typeof globalThis !== 'undefined' && globalThis.ItemKeys) || null;
+    const DB = () => (typeof itemDatabase !== 'undefined' && itemDatabase) || (typeof globalThis !== 'undefined' && globalThis.__sgItemDb) || null;
+    function baseOf(key) { const K = IK(); return K ? K.base(key) : String(key || '').split('__')[0]; }
+    // v0.1.155: a kiegészítők a FEGYVER kulcsában vannak ({ mount: { k, d } }), így a fegyverrel együtt utaznak
+    function attOfKey(key) { const K = IK(); return K && key ? K.atts(key) : {}; }
+    function attachMapKey(key) { const out = {}; Object.entries(attOfKey(key)).forEach(([m, a]) => { if (ATTACH[a.k] && ATTACH[a.k].mount === m) out[m] = a.k; }); return out; }
+    // a fegyverhely kiegészítői { mount: key }: a felvett fegyver kulcsából (új), vagy a régi, helyhez kötött tárolásból
     function attachMap(player, slot) {
+        const key = player && player.equipment && player.equipment[slot];
+        if (key && String(key).indexOf('__x') >= 0) return attachMapKey(key);
+        return legacyMap(player, slot);
+    }
+    function legacyMap(player, slot) {
         const m = player && player.mods && player.mods[slot];
         if (!m) return {};
         if (typeof m === 'string') { const a = ATTACH[m]; return a ? { [a.mount]: m } : {}; }
@@ -88,7 +100,8 @@
         return out;
     }
     function attachList(player, slot) { return Object.values(attachMap(player, slot)); }
-    function allAttachments(player) { const out = []; SLOTS.forEach(s => out.push(...attachList(player, s))); return out; }
+    // csak a régi, helyhez kötött kiegészítők (a fegyver kulcsában lévők a fegyverrel együtt mennek)
+    function allAttachments(player) { const out = []; SLOTS.forEach(s => out.push(...Object.values(legacyMap(player, s)))); return out; }
     function fits(attKey, kind) { const a = ATTACH[attKey]; return !!(a && kind && a.kinds.includes(kind)); }
     // egy fegyverhely összesített hatása (belső alkatrészek + kiegészítők)
     function fxOf(player, slot) {
@@ -110,7 +123,7 @@
     // a fegyverhely extra súlya: a kiegészítők tömege, és a könnyített alkatrészek miatti csökkenés
     function extraWeight(player, slot, itemDatabase) {
         let kg = 0;
-        attachList(player, slot).forEach(k => { const it = itemDatabase && itemDatabase[k]; kg += (it && Number(it.weight)) || 0; });
+        Object.values(legacyMap(player, slot)).forEach(k => { const it = itemDatabase && itemDatabase[k]; kg += (it && Number(it.weight)) || 0; }); // a kulcsban lévők súlya már a fegyverben van
         const key = player && player.equipment && player.equipment[slot], w = key && itemDatabase && itemDatabase[key];
         if (w) kg -= (Number(w.weight) || 0) * (1 - fxOf(player, slot).weight);
         return kg;
@@ -123,7 +136,7 @@
         SLOTS.forEach(s => {
             const m = raw[s];
             if (typeof m === 'string') { const k = ATTACH[m] ? m : LEGACY[m]; if (k && ATTACH[k]) out[s] = { [ATTACH[k].mount]: k }; return; }
-            const map = attachMap(raw && { mods: raw }, s); if (Object.keys(map).length) out[s] = map;
+            const map = legacyMap(raw && { mods: raw }, s); if (Object.keys(map).length) out[s] = map;
         });
         return out;
     }
@@ -135,7 +148,7 @@
         return Object.keys(out).length ? out : null;
     }
     const api = { MAX_PARTS, DMG_CAP, UPGRADES, SLOTS, KIND_PARTS, MOUNTS, ATTACH, LEGACY, ATTACH_DMG_CAP, kindOf, stripParts, modsOf, fxOf, dmgMult, extraWeight, suffix, normalize,
-        attachMap, attachList, allAttachments, fits, isQuiet, fleeBonus, normalizeMods };
+        attachMap, attachList, allAttachments, fits, isQuiet, fleeBonus, normalizeMods, legacyMap, attOfKey, attachMapKey, baseOf };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalGunsmith = api;
 })(this);

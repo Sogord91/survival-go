@@ -17,7 +17,7 @@
             <p class="text-[12px] text-emerald-100/90 mb-3">${TEXT}</p>
             <button class="w-full bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold mb-2" onclick="nlSet(true,'ask')">Igen, kérem</button>
             <button class="w-full bg-transparent border border-emerald-700/70 text-emerald-200 py-2 rounded-lg text-xs font-bold" onclick="nlSet(false,'ask')">Nem, köszönöm</button>
-            <p class="text-[10px] text-emerald-300/60 mt-2">Később a Menü → E-mail értesítések alatt meggondolhatod magad.</p>`);
+            <p class="sg-tip text-[10px] text-emerald-300/60 mt-2">Később a Menü → E-mail értesítések alatt meggondolhatod magad.</p>`);
     }
     window.openNewsletter = function () {
         const on = !!(st && st.on);

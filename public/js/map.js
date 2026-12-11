@@ -579,7 +579,7 @@ function openClusterList(items) {
         return { o, d, html: `<span class="sg-poi" style="--ring:${o.state === 'locked' ? '#ef4444' : fam.color}">${ic}</span><span class="cl-txt"><b>${escapeAttr(o.name)}</b><small>${escapeAttr(o.type || '')}${st ? ' · ' + st : ''}</small></span>${d !== null ? `<i>${d} m</i>` : ''}` };
     }).sort((a, b) => (a.d ?? 0) - (b.d ?? 0));
     const el = document.createElement('div'); el.id = 'sg-clist';
-    el.innerHTML = `<div class="cl-veil"></div><div class="cl-box"><div class="cl-head"><span>${items.length} HELY ITT</span><button class="cl-x">✕</button></div><div class="cl-list"></div><div class="cl-hint">Koppints egy helyre. Hosszan nyomva menedéknek választhatod.</div></div>`;
+    el.innerHTML = `<div class="cl-veil"></div><div class="cl-box"><div class="cl-head"><span>${items.length} HELY ITT</span><button class="cl-x">✕</button></div><div class="cl-list"></div><div class="sg-tip cl-hint">Koppints egy helyre. Hosszan nyomva menedéknek választhatod.</div></div>`;
     const list = el.querySelector('.cl-list');
     rows.forEach(r => {
         const b = document.createElement('button'); b.className = 'cl-row'; b.innerHTML = r.html;

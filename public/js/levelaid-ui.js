@@ -31,7 +31,7 @@
             <div class="inv-tile shrink-0" style="width:2.75rem">${tile(k)}</div>
             <div class="flex-1 min-w-0"><div class="text-xs font-bold text-white truncate">${E(item(k).name)}</div><div class="text-[10px] text-emerald-400/80">${n} db</div></div></div>`).join('') : '';
         const body = v.pack
-            ? `<div class="text-[11px] text-emerald-200/90 mb-2">A Zóna túlélőit segítik itt: minden 5. szint után jár egy csomag.${v.pending.length > 1 ? ` Még <b>${v.pending.length}</b> csomag vár rád, egyenként veheted át őket.` : ''}</div>
+            ? `<div class="sg-tip text-[11px] text-emerald-200/90 mb-2">A Zóna túlélőit segítik itt: minden 5. szint után jár egy csomag.${v.pending.length > 1 ? ` Még <b>${v.pending.length}</b> csomag vár rád, egyenként veheted át őket.` : ''}</div>
                <div class="text-xs font-bold text-amber-200 mb-1">${E(v.pack.title)} <span class="text-emerald-400/80 font-normal">(${v.pack.level}. szint)</span></div>
                <div class="flex flex-col gap-2 mb-2">${rows}${v.pack.money ? `<div class="text-[11px] text-emerald-200/90 px-1">és ${E(ft(v.pack.money))} készpénz</div>` : ''}</div>
                ${v.pack.note ? `<div class="text-[11px] text-amber-200/80 mb-2">${E(v.pack.note)}</div>` : ''}
@@ -65,7 +65,7 @@
         document.getElementById('la-body').innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
             <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">KARÁCSONYI SEGÉLYGYŰJTÉS</h2><div class="text-[11px] text-emerald-300/80">a Zóna rászorulóinak · január 6-ig</div></div>
             <button onclick="laClose()" class="sg-hub-x shrink-0 ml-2" style="margin-right:6px" aria-label="Bezár">✕</button></div>
-            <div class="text-[11px] text-emerald-200/90 mb-2">Ajánld fel a fölösleget: ételt, vizet, kötszert, rongyot, lőszert. Ami ide kerül, az a rászorulókhoz megy, nem kapod vissza.</div>
+            <div class="sg-tip text-[11px] text-emerald-200/90 mb-2">Ajánld fel a fölösleget: ételt, vizet, kötszert, rongyot, lőszert. Ami ide kerül, az a rászorulókhoz megy, nem kapod vissza.</div>
             <div class="mb-1 flex justify-between text-[11px] text-amber-200"><span>Országos cél</span><b>${v.total} / ${v.goal} pont</b></div>
             <div class="w-full h-3 rounded-full bg-black/50 border border-amber-700/60 mb-2 overflow-hidden"><div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#8fa24a,#e9b949)"></div></div>
             <div class="text-[11px] text-emerald-200/90 mb-2">A te adományod: <b>${v.mine} pont</b></div>

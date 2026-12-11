@@ -61,7 +61,7 @@
             ${cashGrid(lParts, 'in', w ? 5 : 0)}
             ${w ? `<div class="grid grid-cols-2 gap-2 mt-3 mk-acts"><button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" ${loose ? '' : 'disabled'} onclick="socket.emit('wallet_move',{dir:'in',all:true})">Mind a tárcába</button><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" ${inW ? '' : 'disabled'} onclick="socket.emit('wallet_move',{dir:'out',all:true})">Mind ki</button></div>` : ''}
             <div class="mk-sum bank"><span>BANKSZÁMLA</span><b>${ft(p.bank || 0)}</b></div>
-            <div class="sg-pv-note">A kapott pénz a hátizsákba kerül; fizetésnél előbb onnan fogy. Halálkor a nálad lévő készpénz (tárcával együtt) <b>zsákban</b> marad ott, ahol elestél. A <b>bankban</b> tartott pénz megmarad. Bankot a térképen a ${typeof sgEmojiIcon === 'function' ? sgEmojiIcon('🏦', 'mk-inline') : ''} jel mutat.</div>
+            <div class="sg-tip sg-pv-note">A kapott pénz a hátizsákba kerül; fizetésnél előbb onnan fogy. Halálkor a nálad lévő készpénz (tárcával együtt) <b>zsákban</b> marad ott, ahol elestél. A <b>bankban</b> tartott pénz megmarad. Bankot a térképen a ${typeof sgEmojiIcon === 'function' ? sgEmojiIcon('🏦', 'mk-inline') : ''} jel mutat.</div>
             <div class="flex gap-2 mt-3 mk-acts"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkClose()">Bezár</button></div>`);
     };
     socket.on('wallet_result', (d) => { if (d) toast(d.error || d.message); });
@@ -103,7 +103,7 @@
                 <button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkBank('in',true)">Mindet be</button>
                 <button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkBank('out',true)">Mindet ki</button>
             </div>
-            <div class="sg-pv-note">A számlán lévő pénz halál után is megmarad. 100 Ft-os lépésekben lehet mozgatni.</div>
+            <div class="sg-tip sg-pv-note">A számlán lévő pénz halál után is megmarad. 100 Ft-os lépésekben lehet mozgatni.</div>
             <div class="mk-sub" style="margin-top:10px">ÁTUTALÁS <small>bárkinek, a számládról az övére · díj: 2%, legalább 100 Ft</small></div>
             <div class="mk-row"><input id="mk-tr-to" type="text" placeholder="Kinek? (túlélő neve)" autocomplete="off"></div>
             <div class="mk-row"><input id="mk-tr-amt" type="number" inputmode="numeric" min="100" step="100" placeholder="Összeg (Ft)"><span>Ft</span><button onclick="mkTransfer()">UTALOK</button></div>
@@ -199,7 +199,7 @@
                 const sel = Object.entries(trSel).map(([i, n]) => ({ it: items.find(x => x.idx === Number(i)), n })).filter(x => x.it)
                     .sort((a, b) => trOrder.indexOf(b.it.idx) - trOrder.indexOf(a.it.idx)); // v0.1.152: a legutóbb kijelölt van legfelül
                 const t = trSelTotal();
-                foot = `<div class="tr-foot">${sel.length ? `<div class="tr-chips">${sel.map(({ it, n }) => `<div class="tr-chip"><span class="tr-chip-ic">${tile(it.key, it.icon)}</span><b>${E(it.name)}</b>${it.count > 1 ? `<input class="tr-num" type="number" min="1" max="${it.count}" value="${n}" inputmode="numeric" enterkeyhint="done" onfocus="this.select()" onchange="trQtySet(${it.idx},this.value)" onkeydown="if(event.key==='Enter')this.blur()"><small class="tr-of">/ ${it.count}</small>` : ''}<em>${ft(it.price * n)}</em><button class="tr-rm" onclick="trPick(${it.idx})">✕</button></div>`).join('')}</div>` : '<div class="tr-hint">Jelöld ki a rácsban, amit eladnál. Amit eladsz, azt a kereskedő megtartja.</div>'}
+                foot = `<div class="tr-foot">${sel.length ? `<div class="tr-chips">${sel.map(({ it, n }) => `<div class="tr-chip"><span class="tr-chip-ic">${tile(it.key, it.icon)}</span><b>${E(it.name)}</b>${it.count > 1 ? `<input class="tr-num" type="number" min="1" max="${it.count}" value="${n}" inputmode="numeric" enterkeyhint="done" onfocus="this.select()" onchange="trQtySet(${it.idx},this.value)" onkeydown="if(event.key==='Enter')this.blur()"><small class="tr-of">/ ${it.count}</small>` : ''}<em>${ft(it.price * n)}</em><button class="tr-rm" onclick="trPick(${it.idx})">✕</button></div>`).join('')}</div>` : '<div class="sg-tip tr-hint">Jelöld ki a rácsban, amit eladnál. Amit eladsz, azt a kereskedő megtartja.</div>'}
                     <button class="tr-go bg-amber-600" ${t.pcs ? '' : 'disabled'} onclick="trSellNow()">ELADOM${t.pcs ? ` · ${ft(t.total)}` : ''}</button></div>`;
             }
         } else {
@@ -214,7 +214,7 @@
                 foot = `<div class="tr-foot">${it ? `<div class="tr-buyinfo"><span class="tr-chip-ic big">${tile(it.key, it.icon)}</span><div><b>${E(it.name)}</b><small>${ft(it.price)} / db · ma még ${it.left} db${CK() && CK().CRATES[it.key] ? ` · <a href="#" onclick="event.preventDefault();crateOdds('${J(it.key)}')">mi lehet benne?</a>` : ''}</small>${info && info.desc ? `<p>${E(info.desc)}</p>` : ''}</div></div>
                     ${it.left > 1 ? `<div class="tr-qty"><span>Darab</span><input class="tr-num" type="number" min="1" max="${it.left}" value="${Math.min(trBuyN, it.left)}" inputmode="numeric" enterkeyhint="done" onfocus="this.select()" onchange="trBuySet(this.value)" onkeydown="if(event.key==='Enter')this.blur()"><small class="tr-of">/ ${it.left}</small></div>` : ''}
                     <button class="tr-go bg-amber-600" ${it.left ? '' : 'disabled'} onclick="mkBuy('${J(it.key)}',${Math.max(1, Math.min(trBuyN, it.left))})">${it.left ? `VESZEK ${Math.max(1, Math.min(trBuyN, it.left))} DB · ${ft(it.price * Math.max(1, Math.min(trBuyN, it.left)))}` : 'MÁRA ELFOGYOTT'}</button>`
-                    : '<div class="tr-hint">Koppints egy tárgyra a rácsban. A ládát a Készletben nyithatod ki.</div>'}</div>`;
+                    : '<div class="sg-tip tr-hint">Koppints egy tárgyra a rácsban. A ládát a Készletben nyithatod ki.</div>'}</div>`;
             }
         }
         const m = modal(); m.classList.add('tr-mode');
@@ -282,7 +282,7 @@
                     <label>Ár (Ft)<input class="tr-num zs-price" type="number" min="100" step="100" max="${cap * 100}" value="${p * 100}" inputmode="numeric" onchange="zsPrice(this.value)"></label></div>
                     <div class="tr-hint">Ha elkel, a jutalék után <b>${ft(net)}</b> kerül a bankszámládra. Az ajánlat ${zv.days} napig él.</div>
                     <button class="tr-go bg-amber-600" ${zv.mine.length >= zv.slots || !zv.bankOpened ? 'disabled' : ''} onclick="zsList()">${!zv.bankOpened ? 'ELŐBB NYISS BANKSZÁMLÁT' : zv.mine.length >= zv.slots ? 'NINCS SZABAD HELYED' : `KITESZEM · ${ft(p)}`}</button></div>`;
-            } else foot = `<div class="tr-foot"><div class="tr-hint">Amit kiteszel, Kálmán elteszi. Bármelyik Zsibárusnál (ahol kereskedő van) megveheti bárki az országban.</div></div>`;
+            } else foot = `<div class="tr-foot"><div class="sg-tip tr-hint">Amit kiteszel, Kálmán elteszi. Bármelyik Zsibárusnál (ahol kereskedő van) megveheti bárki az országban.</div></div>`;
         } else {
             body = zv.mine.length ? `<div class="zs-list">${zv.mine.map(l => `<div class="zs-row"><span class="tr-chip-ic">${tile(l.key)}</span><div class="zs-mid"><b>${E(l.name)}${l.count > 1 ? ` ×${l.count}` : ''}</b><small>${ft(l.price)} · ${l.expired ? '<span style="color:#f0907a">lejárt, vedd vissza</span>' : `még ${zLeft(l.until)}`}</small></div><button class="zs-buy ghost" onclick="zsBack('${J(l.id)}')">VISSZAVESZEM</button></div>`).join('')}</div>`
                 : '<div class="mk-empty">Nincs kint ajánlatod.</div>';

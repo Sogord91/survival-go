@@ -275,7 +275,7 @@
             ${row('music', 'Zene', 'Lágy alapdallam, harcban feszültebb')}
             ${row('amb', 'Utca, állatok, időjárás', 'A térképeden lévő állatok és kóborlók hangja, utcai zajok, léptek, eső')}
             ${row('sfx', 'Effektek', 'Ütés, győzelem, zsákmány, barkácsolás')}
-            <p class="text-[10px] text-emerald-300/70 mt-2">A hang a képernyő első érintésére indul. Ha a telefon néma módban van, nem hallatszik. Az eső és a hó a valódi időjárást követi.</p>
+            <p class="sg-tip text-[10px] text-emerald-300/70 mt-2">A hang a képernyő első érintésére indul. Ha a telefon néma módban van, nem hallatszik. Az eső és a hó a valódi időjárást követi.</p>
             <button class="w-full mt-3 bg-emerald-700 py-2.5 rounded-xl text-xs font-bold" onclick="sgSoundSet('music',0);sgSoundSet('amb',0);openSoundSettings()">Minden zene és háttérhang ki</button></div>`;
         m.classList.remove('hidden');
         start();

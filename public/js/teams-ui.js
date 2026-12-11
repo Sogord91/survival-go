@@ -184,7 +184,7 @@ function teamBankHtml(st) {
         <div class="sg-so-add"><input id="tm-dep" type="number" inputmode="numeric" min="${(r.depositMin || 10) * 100}" step="1000" placeholder="Összeg (Ft)"><button class="ok" onclick="teamDeposit()">BEFIZETEK</button></div>
         <div class="sg-tm-quick">${[10000, 50000, 100000].map(v => `<button onclick="teamDepAdd(${v})">+${(v / 1000)} e</button>`).join('')}<button onclick="teamDepAdd(-1)">MIND</button><button onclick="teamDepAdd(0)">TÖRÖL</button></div>
         <small class="sg-so-muted">Bárki befizethet, kivenni nem lehet: a vezetők a csapatra költik (új címer, átnevezés, másik küldetés). Minden kész csapatküldetésért +${ftx(r.bankQuest || 50)}, mind a háromért még +${ftx(r.bankAll || 100)} kerül a kasszába.</small>
-        ${log ? `<div class="sg-tm-blog">${log}</div>` : ''}</div><div class="sg-tm-note">A kasszából bázist építhettek, fejleszthettek és csapatakciót indíthattok: <button class="ok" onclick="teamSubSet('base')">🏰 BÁZIS ÉS FEJLESZTÉSEK</button></div>`;
+        ${log ? `<div class="sg-tm-blog">${log}</div>` : ''}</div><div class="sg-tip sg-tm-note">A kasszából bázist építhettek, fejleszthettek és csapatakciót indíthattok: <button class="ok" onclick="teamSubSet('base')">🏰 BÁZIS ÉS FEJLESZTÉSEK</button></div>`;
 }
 // CSAPATBÁZIS ÉS KÉPESSÉGFA (v0.1.71): külön fül – bázis, épületek, csapatpontok, kasszás fejlesztések, csapatakciók
 function teamBaseDist(b) {
@@ -272,7 +272,7 @@ function teamBaseHtml(st) {
         h += `<div class="tbs-bar"><span><b>GYÜLEKEZŐHELY</b><small>Még nincs kijelölve. A közös eseményeken (horda, csapatháború) itt gyűl majd a csapat.</small></span>
             ${lead ? `<button class="bg-amber-600 tb-sm" onclick="if(confirm('Ide jelölitek ki a gyülekezőhelyet? (ingyenes)'))socket.emit('team_base_found')">KIJELÖLÉS ITT</button>` : ''}</div>`;
     }
-    h += `<div class="tb-note">A csapatközpontot bárhonnan eléred: itt van a csapatbolt, a képességfa, a fejlesztések és a csapatakciók. Műhely, kohó és gyengélkedő mindenkinek a saját menedékében van.</div>`;
+    h += `<div class="sg-tip tb-note">A csapatközpontot bárhonnan eléred: itt van a csapatbolt, a képességfa, a fejlesztések és a csapatakciók. Műhely, kohó és gyengélkedő mindenkinek a saját menedékében van.</div>`;
     if (tbSheet) h += tbSheetHtml(t, tbSheet);
     return h;
 }
@@ -345,7 +345,7 @@ function teamUpgradesHtml(t) {
             ${next ? (lead ? `<button class="bg-amber-600 tbu-btn" ${t.bank >= next.price ? '' : 'disabled'} onclick="if(confirm('${name}: fejlesztitek ${ftx(next.price)}-ért a kasszából?'))socket.emit('team_upgrade',{kind:'${k}'})">${ftx(next.price)}</button>` : `<span class="tbu-price">${ftx(next.price)}</span>`) : '<span class="tb-tag">MAX</span>'}</div>`;
     }).join('');
     return `<div class="tbs-lvl">Kassza: ${ftx(t.bank || 0)}</div>${cards}
-        ${lead ? '' : '<div class="tb-note">A fejlesztést a vezető vagy a helyettes veheti meg a kasszából. Neked is jár, amit a csapat megvett.</div>'}`;
+        ${lead ? '' : '<div class="sg-tip tb-note">A fejlesztést a vezető vagy a helyettes veheti meg a kasszából. Neked is jár, amit a csapat megvett.</div>'}`;
 }
 // CSAPATAKCIÓK (a rádióárbocnál): 24 órás bónuszok
 function teamBoostsHtml(t) {
@@ -358,7 +358,7 @@ function teamBoostsHtml(t) {
             ${lead ? `<button class="bg-amber-600 tbu-btn" ${t.bank >= b.price ? '' : 'disabled'} onclick="if(confirm('${tE(b.name)} ${ftx(b.price)}-ért a kasszából?${on ? ' (meghosszabbítja)' : ''}'))socket.emit('team_boost',{kind:'${k}'})">${on ? 'HOSSZABBÍT' : 'INDÍT'}<small>${ftx(b.price)}</small></button>` : `<span class="tbu-price">${ftx(b.price)}</span>`}</div>`;
     }).join('');
     return `<div class="tbs-lvl">Kassza: ${ftx(t.bank || 0)}</div>${cards || '<div class="tb-note">Most nincs elérhető akció.</div>'}
-        ${lead ? '' : '<div class="tb-note">Az akciót a vezető vagy a helyettes indíthatja. Minden tagnak jár.</div>'}`;
+        ${lead ? '' : '<div class="sg-tip tb-note">Az akciót a vezető vagy a helyettes indíthatja. Minden tagnak jár.</div>'}`;
 }
 // gyorsgombok a befizetéshez (v0.1.74): +10 e / +50 e / +100 e Ft, MIND = az összes készpénzed, TÖRÖL
 function teamDepAdd(v) {
@@ -408,7 +408,7 @@ function teamMembersHtml(st) {
                 ${lead && m.name !== me ? `<button class="tmm-more" onclick="event.stopPropagation();teamMemberMenu('${tJ(m.name)}','${m.role}')">⋯</button>` : ''}</div>
 </div>`;
     }).join('');
-    h += `<p class="sg-so-muted" style="margin-top:6px">Koppints egy tagra a profiljáért. Akit sárgán látsz, több mint egy hete nem játszott.</p>`;
+    h += `<p class="sg-tip sg-so-muted" style="margin-top:6px">Koppints egy tagra a profiljáért. Akit sárgán látsz, több mint egy hete nem játszott.</p>`;
     h += t.role === 'owner'
         ? `<button class="sg-so-leave" onclick="teamLeaveOwner()">KILÉPÉS A CSAPATBÓL</button>`
         : `<button class="sg-so-leave" onclick="if(confirm('Biztosan kilépsz a csapatból?'))socket.emit('team_leave')">KILÉPÉS A CSAPATBÓL</button>`;
@@ -480,7 +480,7 @@ function teamInviteHtml(st) {
     if (t.mode === 'invite') return `<p class="sg-so-muted">Ez zárt csapat: csak a vezető és a helyettes hívhat meg új tagot. Szólj nekik a csevegésben!</p>`;
     return `<div class="sg-so-h">MEGHÍVÁS</div><div class="sg-so-add"><input id="so-team-inv" maxlength="24" placeholder="Játékos neve…"><button onclick="socialTeamInvite()">MEGHÍVOM</button></div>
         ${(st.friends || []).filter(f => f.status === 'ok' && !t.members.some(m => m.name === f.name)).slice(0, 8).map(f => `<button class="sg-so-chip" onclick="socket.emit('team_invite',{name:'${tJ(f.name)}'})">+ ${tE(f.name)}</button>`).join('')}
-        <p class="sg-so-muted" style="margin-top:8px">A barátaid közül egy koppintással hívhatsz. Aki nincs még csapatban, a csapatkeresőben is rátok találhat.</p>`;
+        <p class="sg-tip sg-so-muted" style="margin-top:8px">A barátaid közül egy koppintással hívhatsz. Aki nincs még csapatban, a csapatkeresőben is rátok találhat.</p>`;
 }
 function socialTeamInvite() { const i = document.getElementById('so-team-inv'); if (i && i.value.trim()) socket.emit('team_invite', { name: i.value.trim() }); }
 
@@ -511,7 +511,7 @@ function teamManageHtml(st) {
             ${teamPayButtons(['team_name'], "teamSaveName('PAY')", 'ÁTNEVEZÉS')}
             <small class="sg-so-muted">Új név: ${teamPriceText('team_name')} · új rövidítés: ${teamPriceText('team_tag')}.</small></div>
             <button class="sg-so-leave" onclick="if(confirm('Biztosan feloszlatod a csapatot? Minden tag kikerül, és ez nem vonható vissza.'))socket.emit('team_disband')">CSAPAT FELOSZLATÁSA</button>`;
-    } else h += `<p class="sg-so-muted">Helyettesként felvehetsz és elküldhetsz tagot, kitűzhetsz a hirdetőtáblára, és módosíthatod a címert. A nevet, a csatlakozás módját és a minimum szintet a vezető állítja.</p>`;
+    } else h += `<p class="sg-tip sg-so-muted">Helyettesként felvehetsz és elküldhetsz tagot, kitűzhetsz a hirdetőtáblára, és módosíthatod a címert. A nevet, a csatlakozás módját és a minimum szintet a vezető állítja.</p>`;
     return h;
 }
 function teamDraftPick(k, v) {

@@ -170,6 +170,7 @@ body.embed header h1 { font-size: 15px; }
 body.sgx-arranging [data-sgx-p] > .card:not(.kpi) { outline: 2px dashed rgba(240,184,74,.45); outline-offset: 2px; }
 #sgx-arrange { margin-left: 6px; }
 #sgx-bottom { display: none; }
+@keyframes sgxPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(232,176,60,.7); } 50% { box-shadow: 0 0 0 8px rgba(232,176,60,0); } } .sgx-pulse { animation: sgxPulse 1.4s 4; border-color: var(--gold) !important; color: var(--gold) !important; }
 @media (max-width: 700px) {
   #groups { display: none !important; }
   #sgx-bottom { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; background: #15170f; border-top: 2px solid #3a3d2c; padding: 4px 2px calc(4px + env(safe-area-inset-bottom)); overflow-x: auto; }

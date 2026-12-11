@@ -45,7 +45,7 @@ function skillNodeHtml(s, st, lvl) {
 function skillDetailHtml(st, lvl) {
     const SK = SurvivalSkills;
     const s = SK.BY_KEY[skillSelected];
-    if (!s) return `<div class="sg-sk-detail sg-sk-hint">Koppints egy képességre a részletekért.</div>`;
+    if (!s) return `<div class="sg-tip sg-sk-detail sg-sk-hint">Koppints egy képességre a részletekért.</div>`;
     const rank = (st.ranks || {})[s.key] || 0;
     const now = rank > 0 ? s.desc(s.per * rank) : 'Még nem tanultad.';
     const next = rank < s.max ? s.desc(s.per * (rank + 1)) : null;
@@ -96,14 +96,14 @@ function renderSkills() {
     // A vonalakat a render után rajzoljuk (drawSkillLines), a valódi érem-pozíciók alapján.
     html += `<div class="sg-sk-tree" id="sk-tree" style="--c:${br.color}"><svg class="sg-sk-lines" id="sk-lines"></svg><div class="sg-sk-root" id="sk-root"></div>`;
     SK.TIERS.forEach((need, tier) => {
-        const list = SK.SKILLS.filter(s => s.branch === br.key && s.tier === tier).sort((x, y) => (x.col > y.col ? 1 : -1));
+        const ORD = { a: 0, c: 1, b: 2 }; const list = SK.SKILLS.filter(s => s.branch === br.key && s.tier === tier).sort((x, y) => ORD[x.col] - ORD[y.col]); // v0.1.155: három egy sorban (bal, közép, jobb)
         const open = inBranch >= need;
         html += `<div class="sg-sk-sep${open ? ' open' : ''}"><span>${need === 0 ? 'ALAP · ITT KEZDŐDIK' : `${need} PONT ${open ? '✓' : `· még ${need - inBranch}`}`}</span></div>`;
-        html += `<div class="sg-sk-row${list.length === 1 ? ' top' : ''}">${list.map(s => `<div class="sg-sk-limb ${s.col === 'c' ? 'mid' : s.col === 'a' ? 'l' : 'r'}">${skillNodeHtml(s, st, lvl)}</div>`).join('')}</div>`;
+        html += `<div class="sg-sk-row${list.length === 1 ? ' top' : list.length === 3 ? ' three' : ''}">${list.map(s => `<div class="sg-sk-limb ${s.col === 'c' ? 'mid' : s.col === 'a' ? 'l' : 'r'}">${skillNodeHtml(s, st, lvl)}</div>`).join('')}</div>`;
     });
     html += `</div>`;
     html += skillRespecHtml(st);
-    html += `<div class="sg-q-h" style="margin:10px 2px 4px">Szintenként 1 pont, minden 10. szinten +1${st.bonusPts ? `, és ${st.bonusPts} pont könyvből` : ''}. Halálkor a képességek és a könyvekből tanult tudás is elvész: az új túlélő elölről kezdi.</div>`;
+    html += `<div class="sg-tip sg-q-h" style="margin:10px 2px 4px">Szintenként 1 pont, minden 10. szinten +1${st.bonusPts ? `, és ${st.bonusPts} pont könyvből` : ''}. Halálkor a képességek és a könyvekből tanult tudás is elvész: az új túlélő elölről kezdi.</div>`;
     if (typeof booksSkillHtml === 'function') html += booksSkillHtml(); // elolvasott könyvek (v0.1.97)
     body.innerHTML = html;
     requestAnimationFrame(drawSkillLines);

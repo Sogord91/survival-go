@@ -34,4 +34,30 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', decorate); else decorate();
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.sgHelpClose(); });
+
+    // v0.1.155: MAGYARÁZÓ SZÖVEGEK „?” MÖGÖTT. Ami az ablakokban magyarázat volt (class="sg-tip"), az egy kis „?” lett:
+    // koppintásra ott helyben buborékban jön fel, újra koppintva eltűnik. Az állapotjelzések (pl. „Nincs nálad mag”) maradnak.
+    const tipOpen = new Set();
+    const tipCss = document.createElement('style');
+    tipCss.textContent = `.sg-tip[data-tip] { display: flex !important; flex-direction: column; align-items: flex-end; background: none !important; border: 0 !important; box-shadow: none !important;
+        padding: 0 !important; margin: 2px 0 !important; min-height: 0 !important; font-size: 13px; line-height: 1.35; text-align: left !important; }
+      .sg-tip-q { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #c9a24a; background: rgba(0,0,0,.35); color: #f3c75a;
+        font: 800 12px var(--sg-font, sans-serif); padding: 0; cursor: pointer; flex: none; }
+      .sg-tip.open .sg-tip-q { background: #c9a24a; color: #1b1305; }
+      .sg-tip-b { display: none; align-self: stretch; margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: #2a2f1f; border: 1px solid #7a8650; color: #e9e3cf;
+        font: 500 12.5px/1.4 var(--sg-font, sans-serif); letter-spacing: 0; text-transform: none; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+      .sg-tip.open .sg-tip-b { display: block; }`;
+    document.head.appendChild(tipCss);
+    function tipify(root) {
+        (root && root.querySelectorAll ? root : document).querySelectorAll('.sg-tip:not([data-tip])').forEach(el => {
+            const html = el.innerHTML, key = el.textContent.trim().slice(0, 80);
+            el.setAttribute('data-tip', '1');
+            el.innerHTML = `<button type="button" class="sg-tip-q" aria-label="Segítség" title="Segítség">?</button><div class="sg-tip-b">${html}</div>`;
+            if (tipOpen.has(key)) el.classList.add('open');
+            el.querySelector('.sg-tip-q').addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); const on = el.classList.toggle('open'); if (on) tipOpen.add(key); else tipOpen.delete(key); });
+        });
+    }
+    window.sgTipify = tipify;
+    const start = () => { tipify(document); new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.classList && n.classList.contains('sg-tip')) tipify(n.parentNode); else if (n.querySelector && n.querySelector('.sg-tip:not([data-tip])')) tipify(n); } }).observe(document.body, { childList: true, subtree: true }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

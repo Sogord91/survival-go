@@ -408,7 +408,7 @@ function itemKeyOf(item) {
 // v0.1.144: a tárgy tier-besorolása (1-5) a keret színéhez: a hátizsákban, raktárban, műhelyben, piacon (CSS: .tr-t2…t5)
 function tierCls(item) { const t = item && Number(item.tier); return t >= 2 && t <= 5 ? ` tr-t${t}` : ''; }
 function itemSkinInfo(item) {
-    const key = (item && item.plusOf) || itemKeyOf(item), style = item && item._style ? item._style : (key && window.sgSkins ? window.sgSkins[key] : null);
+    const key = (item && item.plusOf) || (item && item.attOf && ((itemDatabase[item.attOf] || {}).plusOf || item.attOf)) || itemKeyOf(item), style = item && item._style ? item._style : (key && window.sgSkins ? window.sgSkins[key] : null);
     if (!style || !item || !item.img) return { src: item && item.img ? `/images/items/${item.img}.webp` : null, cls: '' };
     if (SG_SKIN_IMG[style] && SG_SKIN_IMG[style].has(key)) return { src: `/images/items/skin_${style}/${key}.webp`, cls: ` sg-skin-${style}` };
     return { src: `/images/items/${item.img}.webp`, cls: ` sg-skin-${style} sg-skin-tint` };
@@ -887,7 +887,7 @@ function renderItemSheet() {
             if (!guns.length) actions += btn('Nincs hozzá illő lőfegyvered', 'bg-slate-700 opacity-50', '');
             guns.forEach(sl => {
                 const w = itemDatabase[player.equipment[sl]];
-                actions += btn(guns.length > 1 ? `Rá: ${escapeAttr(w.name).slice(0, 18)}` : 'Fegyverre szerelem', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('mod_attach',{key:'${ref.key}',slot:'${sl}'});closeItemSheet()`);
+                actions += btn(guns.length > 1 ? `Rá: ${escapeAttr(w.name).slice(0, 18)}` : 'Fegyverre szerelem', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('mod_attach',{target:{src:'eq',slot:'${sl}'},attIndex:${ref.index}});closeItemSheet()`);
             });
         }
         if (item.gunUpgrade && window.SurvivalGunsmith) { // fejlesztett alkatrész: beépítés műhelyben (v0.1.100)
@@ -1485,8 +1485,8 @@ function renderCraftList() {
     };
 
     let html = '';
-    if (stationList) html += `<div class="cr-note st">${stationList.map(s => SurvivalBuildings.STATION_LABELS[s]).join(' és ')}: <b>${escapeAttr(craftStation.home ? 'a menedékedben' : craftStation.team ? 'a csapatbázison' : ((at && at.name) || ''))}</b>. Itt a nagyobb, jobb holmik készülnek, és itt kétszer olyan jól javítasz. <button class="underline" onclick="craftStation=null;renderCraftList()">Kézi receptek</button></div>`;
-    else html += `<div class="cr-note">Itt a kézzel készíthető dolgok vannak. A nagyobb holmik <b>műhelyben</b> és <b>olvasztóban</b> készülnek (a térképen kalapács vagy láng jelzi őket). Zöld keret: megvan, piros: hiányzik.</div>`;
+    if (stationList) html += `<div class="cr-note st">${stationList.map(s => SurvivalBuildings.STATION_LABELS[s]).join(' és ')}: <b>${escapeAttr(craftStation.home ? 'a menedékedben' : craftStation.team ? 'a csapatbázison' : ((at && at.name) || ''))}</b> <button class="underline" onclick="craftStation=null;renderCraftList()">Kézi receptek</button></div>`; // v0.1.155: a magyarázat a „?” mögött
+    // v0.1.155: a kézi receptek magyarázata a „?” mögé került (wiki)
     let shown = 0;
     categories.forEach(cat => {
         const group = recipes.filter(r => (r.cat || 'Egyéb') === cat && match(r) && (!onlyReady || ready(r)));
@@ -1499,7 +1499,7 @@ function renderCraftList() {
             <summary>${escapeAttr(cat)}<span class="cr-cnt">${nReady ? `<b>${nReady} kész</b> · ` : ''}${group.length} recept</span></summary>
             <div class="cr-body">${crSubHtml(group, recipeHtml)}</div></details>`;
     });
-    if (home) html = `<div class="cr-empty" style="padding:6px 8px;margin-bottom:6px">A menedékedben vagy: a raktárad holmija is számít, nem kell kipakolni.</div>` + html;
+    if (home) html = `<div class="cr-note st" style="text-align:center">Menedék · a raktárad is számít</div>` + html; // v0.1.155: rövid állapotjelzés
     if (!shown) html += `<div class="cr-empty">${q ? 'Nincs ilyen recept.' : onlyReady ? 'Most nincs olyan recept, amihez minden megvan.' : 'Nincs recept.'}</div>`;
     if (craftList.__html === html) return; // v0.1.145: ha semmi nem változott, nem rajzoljuk újra (nem ugrik el a lista)
     const sc = craftList.closest('.overflow-y-auto') || craftList.parentElement, top = sc ? sc.scrollTop : 0;

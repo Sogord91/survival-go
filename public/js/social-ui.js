@@ -76,7 +76,7 @@ function friendsHtml(st) {
         <div class="sg-so-add"><input id="so-friend-name" maxlength="24" placeholder="Kezdd el írni a nevét…" autocomplete="off" oninput="socialSearchInput(this.value)" onkeydown="if(event.key==='Enter')socialAddFriend()" value="${sEsc(socialSearchQ)}"><button onclick="socialAddFriend()">+ JELÖLÖM</button></div>
         <div id="so-search">${socialSearchHtml()}</div><div id="so-msg" class="sg-so-msg ${socialMsg && !socialMsg.ok ? 'bad' : ''}">${socialMsg ? sEsc(socialMsg.text) : ''}</div>`;
     if (out.length) h += `<div class="sg-so-h">ELKÜLDÖTT KÉRÉSEK</div>` + out.map(f => `<div class="sg-fr-row dim">${ava(f)}<div class="sg-fr-who"><b>${sEsc(f.name)}</b><small>várja, hogy elfogadja</small></div><button class="sg-fr-btn" title="Visszavonom" onclick="socket.emit('friend_remove',{name:'${sJs(f.name)}'})">✕</button></div>`).join('');
-    h += `<p class="sg-so-muted sg-fr-foot">Koppints egy barátodra a profiljáért (ott tudod törölni is). Ajándék: naponta barátonként egy véletlen apróság.</p>`;
+    h += `<p class="sg-tip sg-so-muted sg-fr-foot">Koppints egy barátodra a profiljáért (ott tudod törölni is). Ajándék: naponta barátonként egy véletlen apróság.</p>`;
     return h;
 }
 // névkereső: gépelés közben listázza a hasonló nevű játékosokat, koppintásra mehet a kérés

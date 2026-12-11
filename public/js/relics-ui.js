@@ -29,24 +29,26 @@
     const BTN = 'bg-emerald-900 border border-emerald-600/60 text-emerald-100 px-2 py-1.5 rounded-lg text-[10px] font-bold shrink-0';
     window.rlClose = function () { const m = document.getElementById('rl-modal'); if (m) m.classList.add('hidden'); };
     window.openRelics = function (t) {
+        if (t === 'reinf') { if (typeof sgReinfOpen === 'function') sgReinfOpen(); return; } // v0.1.155
         if (t) tab = t;
+        if (tab === 'reinf') tab = 'wall';
         modal(); socket.emit('relic_view');
     };
     window.rlTab = function (t) { tab = t; if (last) render(last); };
     window.rlEquip = function (k) { socket.emit('relic_equip', { key: k }); };
     window.rlWall = function (k) { if (confirm(`Véglegesen kiteszed: ${(item(k) || {}).name}? Utána nem veheted le.`)) socket.emit('wall_place', { key: k }); };
     window.rlSel = function (s) { rfSel = s; if (last) render(last); };
-    window.rlReinf = function (s) { socket.emit('reinforce', { slot: s }); };
+    window.rlReinf = function (s) { if (typeof sgReinfOpen === 'function') sgReinfOpen({ src: 'eq', slot: s }); }; // v0.1.155: a barkácsasztal ablaka
     function render(v) {
         last = v;
         const m = modal(), Rr = R();
-        const tabs = [['wall', 'KIÁLLÍTÁS'], ['relic', 'RELIKVIA'], ['reinf', 'ERŐSÍTÉS']].map(([k, t]) => `<button class="flex-1 py-2 rounded-lg text-[11px] font-bold border ${tab === k ? 'bg-amber-700/60 border-amber-400 text-amber-100' : 'bg-black/30 border-emerald-800 text-emerald-200'}" onclick="rlTab('${k}')">${t}</button>`).join('');
+        const tabs = [['wall', 'KIÁLLÍTÁS'], ['relic', 'RELIKVIA']] /* v0.1.155: az erősítés a barkácsasztalnál van */.map(([k, t]) => `<button class="flex-1 py-2 rounded-lg text-[11px] font-bold border ${tab === k ? 'bg-amber-700/60 border-amber-400 text-amber-100' : 'bg-black/30 border-emerald-800 text-emerald-200'}" onclick="rlTab('${k}')">${t}</button>`).join('');
         let body = '';
         if (tab === 'relic') {
             const cur = v.relic ? card(v.relic, `${E(Rr.RELICS[v.relic].plus)} · <span class="text-red-300">${E(Rr.RELICS[v.relic].minus)}</span>`, `<button class="${BTN}" onclick="rlEquip(null)">LEVESZ</button>`) : '<div class="text-[11px] text-emerald-300/70 mb-1">Most nincs rajtad relikvia.</div>';
             const bag = Object.keys(Rr.RELICS).filter(k => have(k) > 0).map(k => card(k, `${E(Rr.RELICS[k].plus)} · <span class="text-red-300">${E(Rr.RELICS[k].minus)}</span>`, `<button class="${BTN}" onclick="rlEquip('${J(k)}')">FELVESZ</button>`)).join('');
             const all = Object.entries(Rr.RELICS).map(([k, r]) => `<div class="text-[10px] text-emerald-200/80"><b class="text-amber-200">${E((item(k) || {}).name || r.name)}:</b> ${E(r.plus)}, de ${E(r.minus)}</div>`).join('');
-            body = `<div class="text-[11px] text-emerald-200/90 mb-2">Egy relikviát viselhetsz: erős hatás, de ára van.</div>
+            body = `
                 <div class="mk-sub">VISELT RELIKVIA</div><div class="flex flex-col gap-2 mb-2">${cur}</div>
                 ${bag ? `<div class="mk-sub">A HÁTIZSÁKODBAN</div><div class="flex flex-col gap-2 mb-2">${bag}</div>` : ''}
                 <div class="mk-sub">MIND A NÉGY RELIKVIA</div><div class="flex flex-col gap-1 mb-1">${all}</div>`;
@@ -64,7 +66,7 @@
                 return `<div class="mb-3"><div class="flex justify-between items-baseline"><div class="mk-sub">${d.place}</div><div class="text-[10px] text-amber-200">${on.length} / ${all.length} · ${on.length ? `most ${E(d.label.replace(/\d+/, n => String(n * on.length)))}` : `${E(d.label)} / db`}</div></div>
                     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${slots}</div></div>`;
             }).join('');
-            body = `<div class="text-[11px] text-emerald-200/90 mb-2">Ami kint van, végleg ott marad és bónuszt ad. Sárga keret: nálad van, koppints rá.</div>
+            body = `
                 ${!v.hasShelter ? '<div class="text-[11px] text-amber-200/80 mb-2">Ehhez saját menedék kell.</div>' : !v.atShelter ? '<div class="text-[11px] text-amber-200/80 mb-2">Kitenni a menedékednél állva tudsz.</div>' : ''}
                 ${shelves}`;
         } else {
@@ -97,7 +99,7 @@
                 if (lvl >= Rr.REINF_MAX) detail = `<div style="text-align:center;padding:10px 0;font:800 12px var(--sg-font);color:#fcd34d">MAXIMÁLIS SZINT · ${E(statOf(it))}</div>`;
                 else if (!nx) detail = `<div style="text-align:center;padding:14px 4px;font:600 11px var(--sg-font);color:#9ca3af">Ezt a tárgyat nem lehet megerősíteni (szerszámként is használod).</div>`;
                 else {
-                    const cost = Rr.reinfCost(rfSel, lvl + 1, it.tier);
+                    const cost = Rr.reinfCostFor ? Rr.reinfCostFor(it, lvl + 1) : Rr.reinfCost(rfSel, lvl + 1, it.tier);
                     let ok = true;
                     const mats = Object.entries(cost.items).map(([mk, n]) => {
                         const h = have(mk), good = h >= n; if (!good) ok = false;
@@ -107,7 +109,7 @@
                             <div style="font:600 8.5px var(--sg-font);color:#d1d5db;text-align:center;line-height:1.1;max-height:2.2em;overflow:hidden">${E((item(mk) || {}).name || mk)}</div></div>`;
                     }).join('');
                     const money = (typeof player !== 'undefined' && player && player.money) || 0, mOk = money >= cost.money; if (!mOk) ok = false;
-                    const why = !v.atHome ? 'Erősíteni a menedékednél állva tudsz.' : !ok ? 'Nincs meg minden hozzá.' : '';
+                    const why = !ok ? 'Nincs meg minden hozzá.' : '';
                     detail = `<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 8px">
                             <div style="text-align:center"><div style="font:700 9px var(--sg-font);color:#9ca3af">MOST${lvl ? ' (+' + lvl + ')' : ''}</div><div style="font:800 12px var(--sg-font);color:#e5e7eb">${E(statOf(it))}</div></div>
                             <div style="font:800 16px var(--sg-font);color:#f5b83d">→</div>
@@ -115,17 +117,17 @@
                         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:6px">${mats}
                             <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:62px;padding:0 4px"><div style="white-space:nowrap;font:800 13px var(--sg-font);color:${mOk ? '#6ee7b7' : '#fca5a5'}">${E(ft(cost.money))}</div><div style="font:600 8.5px var(--sg-font);color:#d1d5db">pénz</div></div></div>
                         ${why ? `<div style="text-align:center;font:600 10.5px var(--sg-font);color:#fcd34dcc;margin-bottom:6px">${why}</div>` : ''}
-                        <button ${v.atHome && ok ? `onclick="rlReinf('${rfSel}')"` : 'disabled'} style="width:100%;padding:10px;border-radius:10px;font:800 12px var(--sg-font);letter-spacing:.08em;${v.atHome && ok ? 'background:#b45309;color:#fff;border:2px solid #f5b83d' : 'background:#374151;color:#9ca3af;border:2px solid #4b5563'}">MEGERŐSÍTEM (+${lvl + 1})</button>`;
+                        <button onclick="rlReinf('${rfSel}')" style="width:100%;padding:10px;border-radius:10px;font:800 12px var(--sg-font);letter-spacing:.08em;${ok ? 'background:#b45309;color:#fff;border:2px solid #f5b83d' : 'background:#374151;color:#9ca3af;border:2px solid #4b5563'}">ERŐSÍTÉS (+${lvl + 1}) · ESÉLY</button>`;
                 }
             }
-            body = `<div class="text-[11px] text-emerald-200/90 mb-2">A felvett tárgyaidat erősítheted, +5-ig. A szint a tárgyé.</div>
+            body = `<div class="sg-tip text-[11px] text-emerald-200/90 mb-2">Erősíteni a barkácsasztalnál vagy városi műhelyben lehet.</div>
                 ${summary}
                 <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px">${grid}</div>
                 <div style="padding:10px;border-radius:14px;background:rgba(0,0,0,.4);border:1px solid rgba(245,184,61,.45)">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><div style="font:800 13px var(--sg-font);color:#fde68a;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${title}</div><div style="display:flex;gap:3px;width:100px;flex-shrink:0">${pips(lvl, true)}</div></div>
                     ${detail}</div>`;
         }
-        document.getElementById('rl-body').innerHTML = head('TRÓFEÁK', 'trófeafal · vitrin · polc · relikvia · erősítés') + `<div class="flex gap-2 mb-3">${tabs}</div>` + body +
+        document.getElementById('rl-body').innerHTML = head('TRÓFEÁK', 'trófeafal · vitrin · polc · relikvia') + `<div class="flex gap-2 mb-3">${tabs}</div>` + body +
             '<div class="flex gap-2 mt-2"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="rlClose()">Bezár</button></div>';
         m.classList.remove('hidden');
     }

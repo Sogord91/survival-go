@@ -23,7 +23,7 @@
 //   lootCount   [min, max] darab egy találatkor (alapból 1)
 // =====================================================================================
 
-const itemDatabase = {
+const ITEM_DB_RAW = {
     // --- ÉTEL ---
     'canned_food': { name: 'Babkonzerv', type: 'food', icon: '🥫', img: 'SURV-0164_canned_beans', desc: '+40 Étel', effects: { hunger: 40 }, weight: 0.4, stackable: true, loot: { grocery: 10, smallgoods: 6, household: 4, military: 3, kitchen: 3 } },
     'tuna_can': { name: 'Tonhalkonzerv', type: 'food', icon: '🐟', img: 'drawn_tuna_can', desc: '+45 Étel', effects: { hunger: 45 }, weight: 0.4, stackable: true, loot: { grocery: 8, smallgoods: 4, household: 2 } },
@@ -584,6 +584,63 @@ const itemDatabase = {
     'rain_barrel': { name: 'Esővizes Hordó', type: 'material', icon: '🛢', img: 'new/rain_barrel', desc: 'A menedék esővízgyűjtőjéhez kell. Néha találni is, vagy összerakhatod a műhelyben, ha elolvastad a Tervrajz: Esővízgyűjtőt (ugyanaz a tervrajz kell hozzá, mint az építéshez).', weight: 6, stackable: true, loot: { farm: 0.5, hardware: 0.3, industrial: 0.2 } }
 };
 
+// KIEGÉSZÍTŐK A FEGYVEREN (v0.1.155): a felszerelt kiegészítők a fegyver kulcsában utaznak, így a fegyverrel együtt mennek
+// eladáskor, cserénél, a raktárban és a hullazsákban is. Kulcs: <fegyver>[__p<n>]__x<kiegészítő>-<állapot>+<kiegészítő>-<állapot>…
+// (állapot 1–10, a rögzítési helyek sorrendjében). Ezek a változatok nincsenek felsorolva: első kérésre jönnek létre (lásd ItemKeys).
+const ATT_ORDER = ['optic', 'muzzle', 'under', 'rail', 'mag'];
+const ATT_MAX_DUR = 10;
+const ATT_VARIANTS = new Map();
+function itemKeyParse(key) {
+    const s = String(key || ''), i = s.indexOf('__x');
+    if (i < 0) return { pre: s, atts: {} };
+    const atts = {};
+    s.slice(i + 3).split('+').forEach(seg => {
+        const j = seg.lastIndexOf('-'); if (j <= 0) return;
+        const k = seg.slice(0, j), d = Math.round(Number(seg.slice(j + 1)));
+        const a = ITEM_DB_RAW[k]; if (!a || a.type !== 'attachment' || typeof a.attach !== 'string' || !(d >= 1 && d <= ATT_MAX_DUR)) return;
+        atts[a.attach] = { k, d };
+    });
+    return { pre: s.slice(0, i), atts };
+}
+function itemKeyBuild(pre, atts) {
+    const segs = ATT_ORDER.filter(m => atts && atts[m] && atts[m].k).map(m => `${atts[m].k}-${Math.max(1, Math.min(ATT_MAX_DUR, Math.round(atts[m].d || ATT_MAX_DUR)))}`);
+    return segs.length ? `${pre}__x${segs.join('+')}` : pre;
+}
+function itemAttVariant(key) {
+    if (ATT_VARIANTS.has(key)) return ATT_VARIANTS.get(key);
+    const { pre, atts } = itemKeyParse(key), b = ITEM_DB_RAW[pre];
+    let v;
+    if (b && b.type === 'weapon' && b.reqAmmo && Object.keys(atts).length && itemKeyBuild(pre, atts) === key) {
+        v = Object.assign({}, b);
+        ['loot', 'eventLoot', '_pendingLoot', '_pendingEvent', 'crateOnly', 'shopPrice'].forEach(f => delete v[f]);
+        const kg = Object.values(atts).reduce((t, a) => t + (Number(ITEM_DB_RAW[a.k].weight) || 0), 0);
+        Object.assign(v, { attOf: pre, atts, baseKey: b.baseKey || pre, stackable: false, weight: Math.round((Number(b.weight || 0) + kg) * 100) / 100 });
+    }
+    if (ATT_VARIANTS.size > 20000) ATT_VARIANTS.clear();
+    ATT_VARIANTS.set(key, v);
+    return v;
+}
+const itemDatabase = new Proxy(ITEM_DB_RAW, {
+    get(t, k) { const v = t[k]; if (v !== undefined || typeof k !== 'string' || k.indexOf('__x') < 0) return v; return itemAttVariant(k); },
+    has(t, k) { return (k in t) || (typeof k === 'string' && k.indexOf('__x') >= 0 && !!itemAttVariant(k)); },
+    getOwnPropertyDescriptor(t, k) {
+        const d = Reflect.getOwnPropertyDescriptor(t, k); if (d || typeof k !== 'string' || k.indexOf('__x') < 0) return d;
+        const v = itemAttVariant(k); return v ? { value: v, writable: true, enumerable: false, configurable: true } : undefined;
+    }
+});
+// a tárgykulcsok segédfüggvényei (a szerver és a kliens is ezt használja)
+const ItemKeys = {
+    ATT_ORDER, ATT_MAX_DUR,
+    parse: itemKeyParse, build: itemKeyBuild,
+    // az alap fegyver (erősítés és kiegészítők nélkül)
+    base(key) { const pre = itemKeyParse(key).pre, it = ITEM_DB_RAW[pre]; return (it && it.plusOf) || pre; },
+    // a kulcs erősítési szint nélkül, a kiegészítőkkel (pl. új szinthez)
+    withPre(key, newPre) { return itemKeyBuild(newPre, itemKeyParse(key).atts); },
+    atts(key) { return itemKeyParse(key).atts; }
+};
+if (typeof window !== 'undefined') window.ItemKeys = ItemKeys;
+if (typeof globalThis !== 'undefined') globalThis.ItemKeys = ItemKeys;
+
 
 
 // --- ZSÁKMÁNY-HANGOLÁS (v0.1.39): romos házak ---
@@ -1125,7 +1182,7 @@ Object.keys(itemDatabase).forEach(key => {
     const AT = (key, name, icon, w, loot, extra) => {
         const a = G && G.ATTACH[key];
         const old = itemDatabase[key] || {};
-        add(key, Object.assign({}, old, { name, type: 'attachment', attach: a ? a.mount : true, icon, img: old.img || 'new/' + key, weight: w, stackable: false,
+        add(key, Object.assign({}, old, { name, type: 'attachment', attach: a ? a.mount : true, icon, img: old.img || 'new/' + key, weight: w, stackable: false, durability: 10, // v0.1.155: leszereléskor 1-et kopik
             desc: a ? `${G.MOUNTS[a.mount]} kiegészítő. Lőfegyverre szerelve: ${a.text}. Ezekre jó: ${a.kinds.map(k => KIND_HU[k]).join(', ')}. Rögzítési helyenként egy kiegészítő lehet a fegyveren.` : old.desc,
             loot: loot || old.loot }, extra || {}));
     };
@@ -1236,6 +1293,14 @@ if (typeof window !== 'undefined') window.ITEM_EDITIONS = ITEM_EDITIONS;
 // nem dobható el, és halálkor sem vész el. A menedék Ritkaságpolcára kitehető.
 itemDatabase.baby_rattle = { name: 'Ezüst Babacsörgő (egyedi)', unique: true, type: 'collectible', icon: '🍼', img: 'new/baby_rattle', bound: true, noSell: true, stackable: false, weight: 0.1,
     desc: 'EGYEDI: az egész Zónában csak egyetlen darab létezik belőle. A Zóna első napján született egy kislány, ez az ő csörgője. Egy apa féltett kincse: nem adható el, nem cserélhető, és halálkor sem vész el. A Ritkaságpolcra kitehető.' };
+
+// ERŐSÍTÉS SZEREI (v0.1.155): a barkácsasztalnál, erősítéskor felhasználva növelik a siker esélyét (elhasználódnak)
+itemDatabase.wave_stone = { name: 'Hullámkő', type: 'material', icon: '💠', img: 'new/wave_stone', weight: 0.2, stackable: true,
+    desc: 'A Hullám nyomát őrző, halványan derengő kő. Erősítéskor a barkácsasztalnál felhasználva +10% esélyt ad a sikerre. Elhasználódik.',
+    loot: { hazmat: 0.05, military: 0.015 } };
+itemDatabase.blessed_oil = { name: 'Áldott Olaj', type: 'material', icon: '🫙', img: 'new/blessed_oil', weight: 0.2, stackable: true,
+    desc: 'Szilvánusz atya áldását hordozó fegyverolaj. Erősítéskor a barkácsasztalnál felhasználva +10% esélyt ad a sikerre. Elhasználódik.',
+    loot: { church: 0.05, cemetery: 0.015 } };
 
 // ERŐSÍTETT TÁRGYAK (v0.1.152): minden fegyvernek, ruhának és táskának van +1..+5 változata (kulcs: <alap>__p<n>).
 // A szint a tárgyé: vele megy, ha eladod, elcseréled vagy meghalsz. A menedékben lehet erősíteni (Trófeák → Erősítés).

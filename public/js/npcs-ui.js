@@ -67,7 +67,7 @@
         const ft = (v) => window.SurvivalMoney ? SurvivalMoney.ftx(v) : v * 100 + ' Ft';
         const left = Math.max(0, D.DAY_PTS * D.PER - dv.v);
         const cells = inv.map(({ sl, i }) => `<button class="inv-tile${don.sel[i] ? ' selected' : ''}" onclick="npcDonPick(${i})" title="${E(iname(sl.key))}">${tileIconHtml(Object.assign({ _key: sl.key }, itemDatabase[sl.key]))}${sl.count > 1 ? `<span class="tile-count">×${sl.count}</span>` : ''}</button>`).join('');
-        return `<div class="npc-note">Bármilyen fölösleges holmit odaadhatsz ${E(D.who[k] || '')}. Pénzt nem kapsz érte, de nő nála a bizalmad: ${ft(D.PER)} értékenként 1 pont, naponta legfeljebb ${D.DAY_PTS} (ennyit egy megbízás ad).</div>
+        return `<div class="sg-tip npc-note">Bármilyen fölösleges holmit odaadhatsz ${E(D.who[k] || '')}. Pénzt nem kapsz érte, de nő nála a bizalmad: ${ft(D.PER)} értékenként 1 pont, naponta legfeljebb ${D.DAY_PTS} (ennyit egy megbízás ad).</div>
             <div class="npc-rw"><b>MA</b> ${dv.p} / ${D.DAY_PTS} bizalmi pont${dv.p < D.DAY_PTS ? ` · a teljeshez még kb. ${ft(left)} értékű adomány kell` : ' · a mai bizalmat megkaptad'}</div>
             <div class="grid grid-cols-6 gap-1 mt-2" style="max-height:38vh;overflow:auto">${cells || '<span class="npc-note">Nincs nálad adományozható holmi.</span>'}</div>
             <div class="npc-note">Koppints a tárgyakra (az egész halmot adod oda). Kijelölve: ${n}</div>`;

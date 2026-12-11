@@ -277,8 +277,8 @@
         const on = document.querySelector('#tabs button.on'); if (!on || !$('sgx-title')) return;
         const t = on.dataset.t, name = NICE[t] || on.textContent.trim();
         if ($('sgx-title').textContent !== name) $('sgx-title').textContent = name;
-        const upd = ($('upd') && $('upd').textContent || '').replace(/^\s*frissítve:?\s*/i, '');
-        const sub = (t === 'ov' ? (window.sgxDays === 1 ? 'Ma' : 'Utolsó ' + window.sgxDays + ' nap') + ' · ' : '') + (upd ? 'frissítve ' + upd.slice(0, 5) : '') + (SUB[t] ? ' · ' + SUB[t] : '');
+        const um = ($('upd') && $('upd').textContent || '').match(/(\d{1,2}:\d{2})/), upd = um ? um[1] : '';
+        const sub = (t === 'ov' ? (window.sgxDays === 1 ? 'Ma' : 'Utolsó ' + window.sgxDays + ' nap') + ' · ' : '') + (upd ? 'frissítve ' + upd : '') + (SUB[t] ? ' · ' + SUB[t] : '');
         if ($('sgx-sub').textContent !== sub) $('sgx-sub').textContent = sub;
     }
 
@@ -463,8 +463,10 @@
     };
     document.addEventListener('DOMContentLoaded', () => {
         const hdr = document.querySelector('header'); if (!hdr || $('sgx-install')) return;
-        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return; // már telepítve
+        const framed = window.top !== window; // a játékba ágyazva (a telepített játék-app is „standalone”-nak látszik)
+        if (!framed && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return; // már telepítve
         const b = document.createElement('button'); b.id = 'sgx-install'; b.className = 'btn ghost'; b.title = 'Admin gyorsgomb a telefon kezdőképernyőjére'; b.textContent = '📲 GYORSGOMB';
-        b.onclick = () => window.sgxInstall(); hdr.appendChild(b);
+        b.onclick = () => { if (framed) { window.open('/admin.html?install=1', '_blank'); return; } window.sgxInstall(); }; hdr.appendChild(b);
+        if (!framed && /[?&]install=1/.test(location.search)) setTimeout(() => { if (installEvt) b.classList.add('sgx-pulse'); }, 1500);
     });
 })();

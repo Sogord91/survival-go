@@ -38,7 +38,7 @@ let passView = null;
             rows += `<div class="sp-row${s.level >= l ? ' on' : ''}"><div class="sp-lv">${l}</div>${cell('f', l, P().FREE[l], s)}${cell('p', l, P().PREMIUM[l], s)}</div>`;
         }
         const buy = s.premium ? '<div class="sp-prem on">Prémium sáv: megnyitva</div>'
-            : s.shop ? `<button class="sp-buy" onclick="passBuy()">PRÉMIUM SÁV MEGNYITÁSA · ${s.price} kristály</button><div class="sp-note">Minden szinten jutalom, a végén egy Fagyos szett darab. Az eddig elért szintek jutalmai is járnak.</div>`
+            : s.shop ? `<button class="sp-buy" onclick="passBuy()">PRÉMIUM SÁV MEGNYITÁSA · ${s.price} kristály</button><div class="sg-tip sp-note">Minden szinten jutalom, a végén egy Fagyos szett darab. Az eddig elért szintek jutalmai is járnak.</div>`
             : '<div class="sp-prem">A prémium sáv hamarosan nyílik. Az ingyenes sáv jutalmai már most a tieid.</div>';
         m.innerHTML = `<div class="hud-panel w-full max-w-md rounded-2xl p-4 shadow-2xl clipped-panel border-amber-500/70 sp-box">
             <div class="sp-head"><div><b>SZEZONBÉRLET</b><small>${E(mon)}${days !== null ? ` · még ${days} nap` : ''}</small></div><button class="npc-x" onclick="passClose()">✕</button></div>

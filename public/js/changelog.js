@@ -2,6 +2,15 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.155', date: '2026-12-12', title: 'Erősítés a barkácsasztalnál, kiegészítők a fegyveren', items: [
+            'Erősítés a barkácsasztalnál: a menedéked barkácsasztalánál vagy egy városi műhelyben bármelyik fegyvert, ruhát és táskát erősítheted, ami rajtad vagy a hátizsákodban van (Barkács → Műhely → ERŐSÍTÉS, vagy a tárgy lapján).',
+            'Az erősítésnek esélye van: minél magasabb a szint, annál nehezebb. Ha nem sikerül, az anyag és a pénz elvész, de a tárgy nem romlik vissza. A magas szintek több anyagot kérnek.',
+            'Növeli az esélyt: az új Fegyvermester és Szabómester képesség (Mesterember ág), két új könyv (Fegyverkovács Kézikönyv, Szabó- és Bőrösmesterség), és két új, elhasználódó szer: a Hullámkő és az Áldott Olaj.',
+            'A kiegészítők mostantól a fegyveren maradnak: ha leveszed, eladod, elcseréled vagy a raktárba teszed a fegyvert, a kiegészítői vele mennek. A fegyverre koppintva a KIEGÉSZÍTŐK gombbal bárhol fel- és leszerelheted őket. Leszereléskor a kiegészítő kicsit kopik.',
+            'A tárgy ikonján látszik az erősítés (arany +szám) és a felszerelt kiegészítők, a tárgy lapján pedig az is, mennyit ad az erősítés és egy-egy kiegészítő.',
+            'A régi, fegyverhelyre szerelt kiegészítőid átkerültek a felvett fegyveredre, semmi nem veszett el.',
+            'Kevesebb szöveg az ablakokban: a magyarázatok egy kis ? mögé kerültek (kereskedő, menedék, csapat, barátok, képességek, Barkács és a többi). Koppints rá, és ott helyben felugrik, újra koppintva eltűnik.'
+        ] },
         { v: '0.1.153', date: '2026-12-12', title: 'Favágás és fafeldolgozás', items: [
             'Favágás: kidőlt fák jelennek meg a közeledben a térképen (erdőben, parkban több). Menj oda, koppints rá, és fejszével (Tűzoltó Balta, Kovácsolt Fejsze, Kőbalta) vagy láncfűrésszel feldarabolod: rönk, faág, néha fenyőgyanta, ritkán tölgyrönk. A szerszám kopik közben.',
             'Új Barkács kategória, Fafeldolgozás: rönkből hasított fa, gerenda és tűzifa; tölgyből gyalult deszka és fejszenyél; fűrészporból és gyantából gyújtós; tűzifából faszén (ragasztóhoz, orvosi szénhez, és az olvasztóban acélhoz, fémtömbhöz); gyantából és faszénből erős ragasztó. A fűrészpor gyújtósnak és a komposztba is jó.',

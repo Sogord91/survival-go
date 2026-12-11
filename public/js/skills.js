@@ -65,6 +65,9 @@
         { key: 'm_pick', branch: 'mester', tier: 1, col: 'b', req: R3('m_wear'), max: 5, per: 0.1, fx: 'pickSave', icon: '🗝️', name: 'Lakatos', desc: (v) => `${pct(v)} eséllyel nem kopik az álkulcs` },
         { key: 'm_scrap', branch: 'mester', tier: 2, col: 'a', req: R3('m_double'), max: 5, per: 0.06, fx: 'scrapFind', icon: '⚙️', name: 'Hulladékgyűjtő', desc: (v) => `${pct(v)} eséllyel +1 alapanyagot találsz kutatáskor` },
         { key: 'm_repair', branch: 'mester', tier: 2, col: 'b', req: R3('m_pick'), max: 5, per: 0.1, fx: 'repairPct', icon: '🪛', name: 'Szerelő', desc: (v) => `+${pct(v)} javítás` },
+        // v0.1.155: erősítés esélye (a barkácsasztalnál / műhelyben)
+        { key: 'm_gunsmith', branch: 'mester', tier: 3, col: 'a', req: R3('m_scrap'), max: 3, per: 0.04, fx: 'reinfW', icon: '⚒️', name: 'Fegyvermester', desc: (v) => `+${pct(v)} esély a fegyver erősítésére` },
+        { key: 'm_tailor', branch: 'mester', tier: 3, col: 'b', req: R3('m_repair'), max: 3, per: 0.04, fx: 'reinfA', icon: '🧵', name: 'Szabómester', desc: (v) => `+${pct(v)} esély a ruha és a táska erősítésére` },
         { key: 'm_master', branch: 'mester', tier: 3, col: 'c', reqAny: ['m_scrap', 'm_repair'], max: 1, per: 15, fx: 'craftXp', cap: true, icon: '🏅', name: 'Mesterremek', desc: () => 'Minden barkácsolás +15 XP' },
         { key: 'm_practice', branch: 'mester', tier: 4, col: 'a', req: R3('m_scrap'), max: 5, per: 3, fx: 'craftXp', icon: '📐', name: 'Gyakorlat', desc: (v) => `+${v} XP minden barkácsolásért` },
         { key: 'm_casing', branch: 'mester', tier: 4, col: 'b', req: R3('m_repair'), max: 5, per: 0.06, fx: 'casing', icon: '🥫', name: 'Hüvelygyűjtő', desc: (v) => `+${pct(v)} esély, hogy visszakapod a hüvelyt / nyilat` },

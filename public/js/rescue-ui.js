@@ -11,7 +11,7 @@ function renderRescueBar() {
     if (!list.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
     box.classList.remove('hidden');
     box.innerHTML = `<div class="sg-rsc-head"><span>VÉSZTÁROLÓ</span><span>${list.length} / 5</span></div>
-        <div class="sg-rsc-note">Ami nem fért el nálad. Koppints rá, és a hátizsákodba kerül. 12 óra után eltűnik.</div>
+        <div class="sg-tip sg-rsc-note">Ami nem fért el nálad. Koppints rá, és a hátizsákodba kerül. 12 óra után eltűnik.</div>
         <div class="sg-rsc-row">${(player.rescue || []).map((r, i) => {
             const it = itemDatabase[r.key];
             if (!it || r.until <= Date.now()) return '';

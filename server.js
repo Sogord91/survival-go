@@ -35,6 +35,7 @@ const NO_CRAFT_BONUS = (() => {
     return set;
 })();
 const itemDatabase = require('./public/js/items');
+const ItemKeys = globalThis.ItemKeys; // v0.1.155: tárgykulcsok (erősítés, kiegészítők a fegyveren)
 const SurvivalStats = require('./public/js/stats'); // közös számítások (a kliens is ezt használja)
 const SurvivalBuildings = require('./public/js/buildings'); // közös épülettípusok és loot-sorsolás
 const Combat = require('./combat-engine'); // körös harc szabályai
@@ -629,7 +630,23 @@ function normalizePlayer(raw) {
     const inventory = normalizeItemList(p.inventory);
     const out = normalizePlayerFields(p, equipment, inventory);
     out.belt = normalizeBelt(p.belt, out.inventory);
+    migrateMods(out);
     return out;
+}
+// v0.1.155: a régi, helyhez kötött kiegészítők átkerülnek a fegyver kulcsába (onnantól a fegyverrel együtt utaznak)
+function migrateMods(out) {
+    if (!out || !out.mods || typeof out.mods !== 'object') return;
+    ['weapon', 'secondary'].forEach(slot => {
+        const map = SurvivalGunsmith.legacyMap(out, slot); if (!Object.keys(map).length) return;
+        const key = out.equipment && out.equipment[slot], w = key && itemDatabase[key];
+        if (w && w.type === 'weapon' && w.reqAmmo) {
+            const P = ItemKeys.parse(key), atts = { ...P.atts };
+            Object.entries(map).forEach(([m, k]) => { if (!atts[m]) atts[m] = { k, d: ItemKeys.ATT_MAX_DUR }; else out.inventory.push(newSlot(k)); });
+            const nk = ItemKeys.build(P.pre, atts);
+            if (itemDatabase[nk]) out.equipment[slot] = nk; else Object.values(map).forEach(k => out.inventory.push(newSlot(k)));
+        } else Object.values(map).forEach(k => out.inventory.push(newSlot(k)));
+        delete out.mods[slot];
+    });
 }
 // KIEGÉSZÍTŐK (v0.1.105): legfeljebb 6, mindegyikből egy. A régi játékosoknál (még nincs öv) a nálad lévő hasznos
 // tárgyak maguktól átkerülnek ide, hogy senki ne veszítsen el egy hatást sem.
@@ -764,8 +781,8 @@ function normalizeMods(m) {
     return SurvivalGunsmith.normalizeMods(m); // v0.1.100: helyenként több kiegészítő (irányzék, csőtorkolat, alsó sín, oldalsín, tár)
 }
 // a fegyverhely összes kiegészítője vissza a hátizsákba (fegyvercsere, levétel)
-function modsBack(p, slot) {
-    SurvivalGunsmith.attachList(p, slot).forEach(k => pushItem(p, k, 1));
+function modsBack(p, slot) { // v0.1.155: csak a régi, helyhez kötött kiegészítők; a fegyver kulcsában lévők vele maradnak
+    Object.values(SurvivalGunsmith.legacyMap(p, slot)).forEach(k => pushItem(p, k, 1));
     if (p.mods) delete p.mods[slot];
 }
 
@@ -3223,34 +3240,72 @@ io.on('connection', (socket) => {
             return { message: `Levetted: ${it.name}. A hátizsákodba került, onnan nem hat.` };
         })).then(reply('gear_result')).catch(logError('Hiba (kiegészítő le):'));
     });
+    // v0.1.155: KIEGÉSZÍTŐK A FEGYVEREN. A cél fegyver lehet felvett (src 'eq', slot) vagy a hátizsákban (src 'inv', index).
+    // A kiegészítő a fegyver kulcsába kerül (állapotával együtt), így a fegyverrel együtt mozog. Leszereléskor 1-et kopik (10 a teljes).
+    const gunTarget = (p, t) => {
+        if (!t || typeof t !== 'object') return null;
+        if (t.src === 'eq' && ['weapon', 'secondary'].includes(t.slot)) {
+            const key = p.equipment[t.slot]; if (!key) return null;
+            return { key, where: 'eq', set: (nk) => { p.equipment[t.slot] = nk; p.markModified && p.markModified('equipment'); } };
+        }
+        if (t.src === 'inv' && Number.isInteger(t.index)) {
+            const slot = p.inventory[t.index]; if (!slot || !slot.key) return null;
+            return { key: slot.key, where: 'inv', set: (nk) => { slot.key = nk; } };
+        }
+        return null;
+    };
     socket.on('mod_attach', (data) => {
-        if (!data || typeof data.key !== 'string' || !['weapon', 'secondary'].includes(data.slot)) return;
+        if (!data) return;
+        const target = data.target || (['weapon', 'secondary'].includes(data.slot) ? { src: 'eq', slot: data.slot } : null);
         withPlayer(username, freeOnly((p) => {
-            const it = itemDatabase[data.key], wk = p.equipment[data.slot], w = itemDatabase[wk], at = SurvivalGunsmith.ATTACH[data.key];
-            if (!it || !it.attach || !at || countItem(p, data.key) < 1) return { save: false, error: 'Nincs ilyen kiegészítőd.' };
-            if (!w || !w.reqAmmo) return { save: false, error: 'Kiegészítőt csak lőfegyverre szerelhetsz.' };
-            const kind = SurvivalGunsmith.kindOf(wk, w);
-            if (!SurvivalGunsmith.fits(data.key, kind)) return { save: false, error: `A(z) ${it.name} nem illik erre: ${w.name}.` };
-            const map = SurvivalGunsmith.attachMap(p, data.slot), old = map[at.mount];
-            removeItem(p, data.key, 1);
-            if (old && !addItem(p, old, 1).ok) { addItem(p, data.key, 1); return { save: false, error: 'Nincs hely a régi kiegészítőnek a hátizsákban.' }; }
-            map[at.mount] = data.key;
-            p.mods = p.mods || {}; p.mods[data.slot] = map; p.markModified && p.markModified('mods');
-            return { message: `Felszerelve: ${it.name} → ${w.name} (${SurvivalGunsmith.MOUNTS[at.mount].toLowerCase()}).${old ? ` A(z) ${itemDatabase[old].name} visszakerült a hátizsákba.` : ''}` };
-        })).then(reply('gear_result')).catch(logError('Hiba (kiegészítő / tervrajz):'));
+            const tg = gunTarget(p, target); if (!tg) return { save: false, error: 'Nincs ilyen fegyver.' };
+            const w = itemDatabase[tg.key];
+            if (!w || w.type !== 'weapon' || !w.reqAmmo) return { save: false, error: 'Kiegészítőt csak lőfegyverre szerelhetsz.' };
+            // a kiegészítő: hátizsák-hely (attIndex) vagy kulcs szerint a legépebb darab
+            let ai = Number.isInteger(data.attIndex) ? data.attIndex : -1;
+            if (ai < 0 && typeof data.key === 'string') { let best = -1; p.inventory.forEach((s, i) => { if (s.key === data.key && (best < 0 || (s.dur || 10) > (p.inventory[best].dur || 10))) best = i; }); ai = best; }
+            const as = p.inventory[ai], akey = as && as.key, it = akey && itemDatabase[akey], at = akey && SurvivalGunsmith.ATTACH[akey];
+            if (!it || !it.attach || !at) return { save: false, error: 'Nincs ilyen kiegészítőd.' };
+            const kind = SurvivalGunsmith.kindOf(ItemKeys.parse(tg.key).pre, itemDatabase[ItemKeys.parse(tg.key).pre]);
+            if (!SurvivalGunsmith.fits(akey, kind)) return { save: false, error: `A(z) ${it.name} nem illik erre: ${w.name}.` };
+            const P = ItemKeys.parse(tg.key), atts = { ...P.atts }, old = atts[at.mount];
+            const d = Math.max(1, Math.min(ItemKeys.ATT_MAX_DUR, Math.round(as.dur === undefined || as.dur === null ? ItemKeys.ATT_MAX_DUR : as.dur)));
+            atts[at.mount] = { k: akey, d };
+            const nk = ItemKeys.build(P.pre, atts);
+            if (!itemDatabase[nk]) return { save: false, error: 'Ezt nem lehet felszerelni.' };
+            if (as.count > 1) as.count -= 1; else p.inventory.splice(ai, 1);
+            let oldMsg = '';
+            if (old) { // a régi kiegészítő lekerül, és közben kopik
+                const od = old.d - 1;
+                if (od > 0) { p.inventory.push(newSlot(old.k, od)); oldMsg = ` A(z) ${itemDatabase[old.k].name} visszakerült a hátizsákba.`; }
+                else oldMsg = ` A(z) ${itemDatabase[old.k].name} leszereléskor tönkrement.`;
+            }
+            tg.set(nk);
+            Admin.logEvent('mod_attach', username, { weapon: P.pre, att: akey });
+            return { message: `Felszerelve: ${it.name} → ${w.name} (${SurvivalGunsmith.MOUNTS[at.mount].toLowerCase()}).${oldMsg}` };
+        })).then(reply('gear_result')).catch(logError('Hiba (kiegészítő):'));
     });
     socket.on('mod_detach', (data) => {
-        if (!data || !['weapon', 'secondary'].includes(data.slot)) return;
+        if (!data) return;
+        const target = data.target || (['weapon', 'secondary'].includes(data.slot) ? { src: 'eq', slot: data.slot } : null);
         withPlayer(username, freeOnly((p) => {
-            const map = SurvivalGunsmith.attachMap(p, data.slot);
-            const mounts = data.mount ? [data.mount].filter(m => map[m]) : Object.keys(map);
+            // a régi, helyhez kötött kiegészítők (amíg át nem kerültek a fegyverbe)
+            if (target && target.src === 'eq' && Object.keys(SurvivalGunsmith.legacyMap(p, target.slot)).length) { modsBack(p, target.slot); return { message: 'Leszerelve.' }; }
+            const tg = gunTarget(p, target); if (!tg) return { save: false, error: 'Nincs ilyen fegyver.' };
+            const P = ItemKeys.parse(tg.key), atts = { ...P.atts };
+            const mounts = data.mount ? [data.mount].filter(m => atts[m]) : Object.keys(atts);
             if (!mounts.length) return { save: false, error: 'Ezen nincs kiegészítő.' };
-            const names = [];
-            for (const m of mounts) { if (!addItem(p, map[m], 1).ok) break; names.push(itemDatabase[map[m]].name); delete map[m]; }
-            if (!names.length) return { save: false, error: 'Nincs hely a hátizsákban.' };
-            p.mods = p.mods || {}; if (Object.keys(map).length) p.mods[data.slot] = map; else delete p.mods[data.slot]; p.markModified && p.markModified('mods');
-            return { message: `Leszerelve: ${names.join(', ')}.` };
-        })).then(reply('gear_result')).catch(logError('Hiba (kiegészítő / tervrajz):'));
+            const back = [], broke = [];
+            for (const m of mounts) {
+                const a = atts[m], nd = a.d - 1;
+                if (nd > 0) { if (!canAddItem(p, a.k, 1).ok) break; p.inventory.push(newSlot(a.k, nd)); back.push(itemDatabase[a.k].name); }
+                else broke.push(itemDatabase[a.k].name);
+                delete atts[m];
+            }
+            if (!back.length && !broke.length) return { save: false, error: 'Nincs hely a hátizsákban.' };
+            tg.set(ItemKeys.build(P.pre, atts));
+            return { message: `${back.length ? `Leszerelve: ${back.join(', ')}.` : ''}${broke.length ? ` Tönkrement leszereléskor: ${broke.join(', ')}.` : ''}`.trim() };
+        })).then(reply('gear_result')).catch(logError('Hiba (kiegészítő):'));
     });
     // FEJLESZTETT ALKATRÉSZ beépítése a felvett lőfegyverbe (v0.1.100): műhelyben, legfeljebb 3, a fegyverhez kötve
     socket.on('gun_part_install', (data) => {
@@ -5872,29 +5927,56 @@ io.on('connection', (socket) => {
             return { message: raw ? `Elnevezted: „${raw}”.` : 'Levetted a nevét.' };
         })).then(reply('keepsake_result')).catch(logError('Emléktárgy neve:'));
     });
-    socket.on('reinforce', (data) => { // v0.1.152: a felvett TÁRGY kap +1 szintet
-        const slot = data && data.slot, def = SurvivalRelics.REINF_SLOTS[slot];
-        if (!def) return;
-        withPlayer(username, freeOnly((p) => {
-            const sh = homeShelterOf(p, username); if (!sh) return { save: false, error: 'Erősíteni a menedékedben lehet.' };
-            const at = p.shelter ? atShelter(activePlayers[username], p.shelter) : residentAt(username, residentHome(username));
-            if (at.error) return { save: false, error: at.error };
-            const key = p.equipment && p.equipment[slot], it = key && itemDatabase[key];
-            if (!it) return { save: false, error: 'Ezen a helyen nincs felvett tárgy.' };
+    // ===== ERŐSÍTÉS (v0.1.155): a barkácsasztalnál (menedék) vagy városi műhelyben, bármelyik fegyverre, ruhára, táskára =====
+    // Forrás: felvett (src 'eq', slot) vagy hátizsák (src 'inv', index). Van esélye; ha nem sikerül, az anyag és a pénz elvész, a szint marad.
+    const atWorkbench = async (p, buildingId) => {
+        if (p.shelter && SurvivalShelter.level(p.shelter, 'workbench') >= 1 && atShelter(activePlayers[username], p.shelter).ok) return true;
+        if (!p.shelter && residentStation(username, 'workbench')) return true;
+        if (typeof buildingId === 'string' && SurvivalBuildings.parseBuildingId(buildingId)) {
+            try {
+                const b = await getBuilding(buildingId), e = activePlayers[username];
+                return SurvivalBuildings.stationsAt(b).includes('workshop') && e && e.lat !== null
+                    && SurvivalBuildings.distanceToBuilding(e, b) <= config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS;
+            } catch (err) { return false; }
+        }
+        return false;
+    };
+    socket.on('reinforce_item', (data) => {
+        if (!data || !data.target) return;
+        withPlayer(username, freeOnly(async (p) => {
+            const R = SurvivalRelics, t = data.target;
+            let key = null, set = null;
+            if (t.src === 'eq' && R.REINF_SLOTS[t.slot]) { key = p.equipment[t.slot]; set = (nk) => { p.equipment[t.slot] = nk; p.markModified && p.markModified('equipment'); }; }
+            else if (t.src === 'inv' && Number.isInteger(t.index) && p.inventory[t.index]) { const sl = p.inventory[t.index]; key = sl.key; set = (nk) => { sl.key = nk; }; }
+            const it = key && itemDatabase[key];
+            if (!it || !R.groupOf(it) || !['weapon', 'helmet', 'torso', 'armor', 'legs', 'gloves', 'shoes', 'backpack'].includes(it.type)) return { save: false, error: 'Ezt a tárgyat nem lehet megerősíteni.' };
+            if (!(await atWorkbench(p, data.buildingId))) return { save: false, error: 'Erősíteni a menedéked barkácsasztalánál vagy egy városi műhelyben lehet.' };
             const lvl = it.plus || 0;
-            if (lvl >= SurvivalRelics.REINF_MAX) return { save: false, error: 'Ez már a legerősebb szint.' };
-            const nk = SurvivalRelics.nextKey(itemDatabase, key);
-            if (!nk) return { save: false, error: 'Ezt a tárgyat nem lehet megerősíteni.' };
-            const cost = SurvivalRelics.reinfCost(slot, lvl + 1, it.tier);
-            const miss = Object.entries(cost.items).filter(([k, n]) => countItem(p, k) < n).map(([k, n]) => `${n - countItem(p, k)} ${(itemDatabase[k] && itemDatabase[k].name) || k}`);
+            if (lvl >= R.REINF_MAX) return { save: false, error: 'Ez már a legerősebb szint.' };
+            const nk = R.nextKey(itemDatabase, key);
+            if (!nk || !itemDatabase[nk]) return { save: false, error: 'Ezt a tárgyat nem lehet megerősíteni.' };
+            const cost = R.reinfCostFor(it, lvl + 1);
+            const boosts = {}; Object.keys(R.REINF_BOOSTS).forEach(k => { if (data.boosts && data.boosts[k]) boosts[k] = true; });
+            const need = { ...cost.items }; Object.keys(boosts).forEach(k => { need[k] = (need[k] || 0) + 1; });
+            const miss = Object.entries(need).filter(([k, n]) => countItem(p, k) < n).map(([k, n]) => `${n - countItem(p, k)} ${(itemDatabase[k] && itemDatabase[k].name) || k}`);
             if (miss.length) return { save: false, error: 'Hiányzik: ' + miss.join(', ') };
             if (num(p.money, 0) < cost.money) return { save: false, error: `Nincs elég pénzed (${ftx(cost.money)} kell).` };
-            Object.entries(cost.items).forEach(([k, n]) => removeItem(p, k, n));
+            const ch = R.reinfChance(it, lvl + 1, skillFx(p), boosts);
+            Object.entries(need).forEach(([k, n]) => removeItem(p, k, n));
             p.money = num(p.money, 0) - cost.money;
-            p.equipment[slot] = nk; p.markModified && p.markModified('equipment'); // a kopás (equipmentDur) a helyen marad
-            Admin.logEvent('reinforce', username, { slot, key: nk });
-            return { message: `Megerősítetted: ${itemDatabase[nk].name}.`, payload: { relicView: relicView(p) } };
-        })).then(reply('relic_result')).catch(logError('Erősítés:'));
+            const ok = Math.random() < ch.total;
+            if (ok) set(nk);
+            Admin.logEvent('reinforce', username, { key: ok ? nk : key, ok, lvl: lvl + 1, chance: Math.round(ch.total * 100), boosts: Object.keys(boosts) });
+            return {
+                message: ok ? `Sikerült! ${itemDatabase[nk].name}.` : `Nem sikerült (${Math.round(ch.total * 100)}% volt az esély). Az anyag és a pénz elveszett, a tárgy maradt ${it.name}.`,
+                payload: { reinf: { ok, key: ok ? nk : key, target: t } }
+            };
+        })).then(reply('reinf_result')).catch(logError('Erősítés:'));
+    });
+    // a régi (helyből) hívás: a felvett tárgyra, ugyanazokkal a szabályokkal
+    socket.on('reinforce', (data) => {
+        const slot = data && data.slot; if (!SurvivalRelics.REINF_SLOTS[slot]) return;
+        socket.emit('relic_result', { success: false, message: 'Az erősítés átköltözött: a menedéked barkácsasztalánál vagy egy városi műhelyben tudsz erősíteni (Barkács → Műhely → ERŐSÍTÉS).' });
     });
     // ===== GYŰJTŐ (v0.1.152): heti 3 kérés a kereskedőknél =====
     const collectorCheck = async (buildingId) => {

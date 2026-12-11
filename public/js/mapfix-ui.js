@@ -27,13 +27,13 @@
                <button class="w-full bg-gray-800 text-white py-2 rounded-lg text-[11px] font-bold" onclick="mfRemove()">Saját ház törlése</button>`
             : lvl < MIN_LEVEL
                 ? `<div class="text-[11px] text-emerald-200/90">A ${MIN_LEVEL}. szinttől rakhatod le a saját házadat, akárcsak a menedéket.</div>`
-                : `<div class="text-[11px] text-emerald-200/90 mb-2">Ha a házad nincs rajta a térképen, állj meg előtte, és rakd le itt, ahol állsz. Utána menedéknek foglalhatod. Fiókonként egy lehet, és nem kutatható át. Csak ott megy, ahol ${30} méteren belül nincs épület a térképen.</div>
+                : `<div class="sg-tip text-[11px] text-emerald-200/90 mb-2">Ha a házad nincs rajta a térképen, állj meg előtte, és rakd le itt, ahol állsz. Utána menedéknek foglalhatod. Fiókonként egy lehet, és nem kutatható át. Csak ott megy, ahol ${30} méteren belül nincs épület a térképen.</div>
                    <button class="${BTN}" onclick="mfPlace()">Lakom itt: lerakom a házam</button>`;
         document.getElementById('mf-body').innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-amber-500/30 pb-2">
             <div class="min-w-0"><h2 class="text-sm font-bold text-amber-300 tracking-wider">HIÁNYZÓ ÉPÜLET</h2><div class="text-[11px] text-emerald-300/80">a térképen nincs ott, ami a valóságban igen</div></div>
             <button onclick="mfClose()" class="sg-hub-x shrink-0 ml-2" style="margin-right:6px" aria-label="Bezár">✕</button></div>
             <div class="mk-sub">JELZÉS A STÁBNAK</div>
-            <div class="text-[11px] text-emerald-200/90 mb-2">Állj oda, ahol az épület hiányzik: a jelzés a mostani helyedről megy. A stáb berajzolja, és értesítést kapsz, ha már a térképen van.</div>
+            <div class="sg-tip text-[11px] text-emerald-200/90 mb-2">Állj oda, ahol az épület hiányzik: a jelzés a mostani helyedről megy. A stáb berajzolja, és értesítést kapsz, ha már a térképen van.</div>
             <div class="flex gap-2 mb-2">${kinds}</div>
             <textarea id="mf-note" maxlength="300" rows="2" class="w-full bg-slate-950 border border-emerald-700/80 rounded-xl p-2 text-emerald-100 text-xs mb-2" placeholder="Megjegyzés (nem kötelező), pl. a sarkon még 3 ház"></textarea>
             <button class="${BTN} mb-3" onclick="mfSend()">Elküldöm</button>

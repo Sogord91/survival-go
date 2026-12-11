@@ -45,19 +45,45 @@
         backpack:  { name: 'Táska', group: 'pack', label: '+1 hely és +2 kg / szint' }
     };
     // ár: n = a következő szint, tier = a tárgy szintje (1–5)
-    function reinfCost(slot, n, tier) {
-        const g = (REINF_SLOTS[slot] || {}).group, t = Math.max(1, Math.min(5, Number(tier) || 1));
-        const money = Math.round((30 + 20 * t) * n);
-        if (g === 'weapon') return { items: { metal_scrap: 2 * n, duct_tape: n, whetstone: Math.ceil(n / 2) }, money };
-        if (g === 'pack') return { items: { cotton_cord: 3 * n, leather: n, rag: 2 * n }, money };
-        return wearCost(n, money);
+    // v0.1.155: erősítés a barkácsasztalnál (menedék) vagy városi műhelyben, bármelyik fegyverre, ruhára, táskára
+    // (felvett vagy a hátizsákban lévő). Van esélye: ha nem sikerül, az anyag és a pénz elvész, a tárgy marad a szintjén.
+    const REINF_CHANCE = [0, 0.85, 0.65, 0.45, 0.30, 0.19]; // alap esély a következő szintre
+    const REINF_CAP = 0.90;                                 // mindennel együtt legfeljebb (a +5: legfeljebb 55%)
+    const REINF_BOOSTS = { wave_stone: 0.10, blessed_oil: 0.10 }; // elhasználódó szerek
+    const LVL = (arr, n) => arr[Math.max(1, Math.min(5, n)) - 1];
+    const MONEY_MUL = [1, 2, 3.5, 5, 7];
+    function groupOf(it) { return !it ? null : it.type === 'weapon' ? 'weapon' : it.type === 'backpack' ? 'pack' : 'wear'; }
+    function reinfCostFor(it, n) {
+        const g = groupOf(it), t = Math.max(1, Math.min(5, Number(it && it.tier) || 1));
+        const money = Math.round((30 + 20 * t) * LVL(MONEY_MUL, n));
+        const items = {};
+        const put = (k, arr) => { const v = LVL(arr, n); if (v > 0) items[k] = v; };
+        if (g === 'weapon') {
+            put('metal_scrap', [2, 4, 7, 10, 14]); put('duct_tape', [1, 2, 3, 5, 7]); put('whetstone', [1, 1, 2, 3, 4]);
+            if (it.reqAmmo) put('gun_spring', [0, 0, 0, 1, 2]); else put('whetstone', [1, 1, 2, 4, 6]);
+        } else if (g === 'pack') { put('cotton_cord', [3, 6, 9, 13, 18]); put('leather', [1, 2, 3, 5, 7]); put('rag', [2, 4, 6, 9, 12]); }
+        else { put('leather', [1, 2, 3, 5, 7]); put('rag', [3, 6, 9, 13, 18]); put('nails', [3, 6, 9, 13, 18]); put('glue', [1, 1, 2, 3, 4]); }
+        return { items, money };
+    }
+    function reinfCost(slot, n, tier) { // régi hívás (helyből): a tárgy fajtája szerint
+        const g = (REINF_SLOTS[slot] || {}).group;
+        return reinfCostFor({ type: g === 'weapon' ? 'weapon' : g === 'pack' ? 'backpack' : 'armor', tier, reqAmmo: slot !== 'melee' }, n);
+    }
+    // a siker esélye: alap + képesség és könyv (reinfW: fegyver, reinfA: ruha és táska) + a kiválasztott szerek
+    function reinfChance(it, n, fxv, boosts) {
+        const base = REINF_CHANCE[Math.max(1, Math.min(5, n))], g = groupOf(it);
+        const skill = Math.max(0, Number((fxv || {})[g === 'weapon' ? 'reinfW' : 'reinfA']) || 0);
+        const extra = Object.keys(REINF_BOOSTS).filter(k => boosts && boosts[k]).reduce((t, k) => t + REINF_BOOSTS[k], 0);
+        return { base, skill, extra, total: Math.min(REINF_CAP, base + skill + extra) };
     }
     function nextKey(itemDb, key) {
-        const it = itemDb[key]; if (!it) return null;
-        const base = it.plusOf || key, n = (it.plus || 0) + 1;
-        return itemDb[`${base}__p${n}`] ? `${base}__p${n}` : null;
+        const K = (typeof ItemKeys !== 'undefined' && ItemKeys) || (typeof globalThis !== 'undefined' && globalThis.ItemKeys);
+        const parsed = K ? K.parse(key) : { pre: key, atts: {} };
+        const it = itemDb[parsed.pre]; if (!it) return null;
+        const base = it.plusOf || parsed.pre, n = (it.plus || 0) + 1, np = `${base}__p${n}`;
+        if (!itemDb[np]) return null;
+        return K ? K.build(np, parsed.atts) : np;
     }
-    function wearCost(n, money) { return { items: { leather: n, rag: 3 * n, nails: 3 * n, glue: Math.ceil(n / 2) }, money }; }
     // Gyűjtő: heti 3 kérés
     const COLLECT_POOL = Object.keys(WALL_ITEMS).filter(k => !MONSTER_TROPHY.includes(k)).map(k => [k, WALL_ITEMS[k] === 'valuable' ? 1 : 1]).concat([['deer_hide', 3], ['boar_hide', 3], ['hound_hide', 3]]);
     const COLLECT_REWARD = { valuable: { money: 150, xp: 120 }, trophy: { money: 200, xp: 150 }, collectible: { money: 120, xp: 120 }, hide: { money: 100, xp: 100 } };
@@ -88,7 +114,7 @@
         wall.slice(0, WALL_MAX).forEach(k => { const c = WALL_CAT[WALL_ITEMS[k]]; if (c) add(out, c.fx); });
         return out;
     }
-    const api = { RELICS, WALL_MAX, WALL_CAT, WALL_ITEMS, REINF_MAX, REINF_SLOTS, reinfCost, nextKey, COLLECT_BONUS, COLLECT_REWARD, weekKey, collectorWeek, fx };
+    const api = { RELICS, WALL_MAX, WALL_CAT, WALL_ITEMS, REINF_MAX, REINF_SLOTS, REINF_CHANCE, REINF_CAP, REINF_BOOSTS, groupOf, reinfCost, reinfCostFor, reinfChance, nextKey, COLLECT_BONUS, COLLECT_REWARD, weekKey, collectorWeek, fx };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalRelics = api;
 })(this);

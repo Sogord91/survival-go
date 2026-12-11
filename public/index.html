@@ -551,6 +551,7 @@
         .sg-sk-limb.l { justify-content: center; padding-right: 30px; }
         .sg-sk-limb.r { justify-content: center; padding-left: 30px; }
         .sg-sk-limb.mid { width: auto; justify-content: center; }
+        .sg-sk-row.three .sg-sk-limb { width: 33.33%; padding: 0; } /* v0.1.155: három képesség egy sorban */
         /* csomópont: kerek érem gyűrűvel (rang), alatta név és hatás – nincs kockás doboz */
         .sg-sk-node { position: relative; width: 100%; max-width: 150px; padding: 0 2px; background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--sg-thread); }
         .sg-sk-orb { position: relative; width: 70px; height: 70px; border-radius: 50%; display: grid; place-items: center;
@@ -2564,7 +2565,7 @@
                 <h3 id="combat-heal-title" class="text-sm font-bold text-emerald-400 tracking-wider">💊 GYÓGYSZER ÉS DOBHATÓ</h3>
                 <button id="btn-combat-heal-close" class="text-emerald-500 hover:text-emerald-300 font-bold text-base">✕</button>
             </div>
-            <p class="text-[10px] text-emerald-300/80 mb-3">A gyógyszer nem vesz el kört, de körönként csak egyet vehetsz be. A dobható fegyver egy kör, utána az ellenfél jön (kivéve, ha elvakult).</p>
+            <p class="sg-tip text-[10px] text-emerald-300/80 mb-3">A gyógyszer nem vesz el kört, de körönként csak egyet vehetsz be. A dobható fegyver egy kör, utána az ellenfél jön (kivéve, ha elvakult).</p>
             <div id="combat-heal-list" class="space-y-2 overflow-y-auto pr-1 flex-1"></div>
         </div>
     </div>
@@ -3148,6 +3149,7 @@
     <script src="js/levelaid-ui.js"></script>
     <script src="js/mapfix-ui.js"></script>
     <script src="js/relics-ui.js"></script>
+    <script src="js/gear-ui.js"></script>
     <script src="js/help-ui.js"></script>
     <script src="js/changelog.js"></script>
     <script src="js/changelog-ui.js"></script>

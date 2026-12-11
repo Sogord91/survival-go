@@ -45,7 +45,7 @@
             <div id="pw-msg"></div>
             <button id="pw-save" class="${BTN}" onclick="pwChangeSend()">MENTÉS</button>
             <button class="${BACK}" onclick="closePw()">Bezár</button>
-            <p class="text-[10px] text-emerald-300/60 mt-1">Nem emlékszel a mostanira? Lépj ki, és a belépésnél kérj új jelszót e-mailben.</p>`);
+            <p class="sg-tip text-[10px] text-emerald-300/60 mt-1">Nem emlékszel a mostanira? Lépj ki, és a belépésnél kérj új jelszót e-mailben.</p>`);
     };
     window.pwChangeSend = function () {
         const old = document.getElementById('pw-old').value, p1 = document.getElementById('pw-new1').value, p2 = document.getElementById('pw-new2').value;

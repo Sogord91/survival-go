@@ -85,6 +85,11 @@ function baseValue(itemDb, key, seen) {
     const it = itemDb[key];
     if (!it) return 0;
     if (it.type === 'event' || it.ornament || it.eventLoot || key === 'spoiled_food' || it.noSell) return 0;
+    if (it.attOf && it.atts && itemDb[it.attOf]) { // v0.1.155: fegyver a kiegészítőivel (a kiegészítő az állapota arányában)
+        let v = baseValue(itemDb, it.attOf, seen);
+        Object.values(it.atts).forEach(a => { v += Math.round(baseValue(itemDb, a.k, seen) * Math.max(0.1, (a.d || 10) / 10)); });
+        v = Math.max(1, Math.round(v)); baseMemo.set(key, v); return v;
+    }
     if (it.plus && it.plusOf && itemDb[it.plusOf]) { const pv = Math.max(1, Math.round(baseValue(itemDb, it.plusOf, seen) * (1 + 0.35 * it.plus))); baseMemo.set(key, pv); return pv; } // erősített tárgy (v0.1.152)
     if (it.baseKey && itemDb[it.baseKey]) { const bv = Math.max(1, Math.round(1.3 * baseValue(itemDb, it.baseKey, seen))); baseMemo.set(key, bv); return bv; } // kiadás (v0.1.133): az alaptárgynál kicsit többet ér
     seen = seen || new Set();
