@@ -174,6 +174,23 @@ function shelterPressEnd() { clearTimeout(shelterPress.timer); shelterPress.time
     });
 })();
 
+// v0.1.158: a tulajdonos hosszú nyomásra a kereskedőt is ide teheti (a 2 km-en belüli régi megszűnik)
+function adminTraderBtn(b) {
+    if (!player || player.staffRole !== 'owner' || !b || !b.id) return '';
+    return `<button class="sg-shc-btn" style="margin-top:8px;width:100%;background:#3b2a10;border:1.5px solid #c9a24a;color:#f3c75a;padding:8px;border-radius:8px;font:800 12px var(--sg-font);letter-spacing:.06em" onclick="if(this.dataset.s){socket.emit('admin_trader_move',{buildingId:'${b.id}'});this.disabled=true;this.textContent='ÁTHELYEZÉS…'}else{this.dataset.s=1;this.textContent='BIZTOS? A RÉGI KERESKEDŐ MEGSZŰNIK'}">ADMIN: KERESKEDŐ IDE</button>`;
+}
+function bindTraderSocket() {
+    if (typeof socket === 'undefined' || !socket || socket.__sgTrader) return !!(typeof socket !== 'undefined' && socket && socket.__sgTrader);
+    socket.__sgTrader = true;
+    socket.on('admin_trader_result', (d) => { if (d && d.message) { if (typeof showToast === 'function') showToast(d.message); if (typeof logMessage === 'function') logMessage(d.message); } if (d && d.success && typeof cancelShelterClaim === 'function') cancelShelterClaim(); });
+    socket.on('trader_moved', (d) => {
+        if (!d || typeof savedBuildings === 'undefined') return;
+        savedBuildings.forEach(x => { if (x.id === d.add) x.trader = true; if ((d.remove || []).includes(x.id)) x.trader = false; });
+        if (typeof refreshMapMarkers === 'function') refreshMapMarkers();
+    });
+    return true;
+}
+if (!bindTraderSocket()) { const iv = setInterval(() => { if (bindTraderSocket()) clearInterval(iv); }, 1000); }
 // A kártya: az épület, a távolság, a csomag, és mit kapsz
 function openShelterClaimFor(b) {
     const sh = myShelter();
@@ -209,7 +226,7 @@ function openShelterClaimFor(b) {
         ${row(kits > 0, `<span class="sg-shc-kit">${kitImg}</span>${escapeAttr(kit ? kit.name : 'Menedékalapító Csomag')}: ${kits} db ${kits > 0 ? '(1 elfogy)' : '– barkácsolható: Barkács → Menedék'}`)}
         ${sh ? row(coolLeft <= 0, coolLeft <= 0 ? 'Költözhetsz: a raktár és az építmények veled jönnek' : `Költözni ${Math.ceil(coolLeft / 86400000)} nap múlva lehet`) : ''}
         ${sh && mv ? row(canPay, mv.free ? '🎁 Az első költözés ingyenes' : `Költözés ára: ${ftx(mv.money)}${mv.crystalsOn && mv.crystals ? ` vagy ${mv.crystals} 💎` : ''} (neked ${ftx(money)} van)`) : ''}
-        <p class="sg-sh-dim" style="margin-top:6px">A menedékedet a térképen mindenki látja, a neveddel együtt.</p>`;
+        <p class="sg-sh-dim" style="margin-top:6px">A menedékedet a térképen mindenki látja, a neveddel együtt.</p>${adminTraderBtn(b)}`;
     const ok = near && kits > 0 && (!sh || coolLeft <= 0) && canPay;
     const yes = document.getElementById('shelter-claim-yes');
     yes.disabled = !ok;

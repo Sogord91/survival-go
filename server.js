@@ -5944,6 +5944,26 @@ io.on('connection', (socket) => {
         }
         return false;
     };
+    // v0.1.158: KERESKEDŐ ÁTHELYEZÉSE (csak a tulajdonos): a kiválasztott épület lesz a kereskedő, a 2 km-en belüli régi megszűnik
+    socket.on('admin_trader_move', async (data) => {
+        try {
+            if (socket.data.role !== 'owner') return socket.emit('admin_trader_result', { success: false, message: 'Ehhez tulajdonosi jog kell.' });
+            const id = data && data.buildingId;
+            if (typeof id !== 'string' || !SurvivalBuildings.parseBuildingId(id)) return;
+            const b = await getBuilding(id);
+            if (!b || !Number.isFinite(b.lat)) return socket.emit('admin_trader_result', { success: false, message: 'Nincs ilyen épület.' });
+            const old = traderSpots.filter(t => t.id !== b.id && SurvivalBuildings.haversine(t.lat, t.lng, b.lat, b.lng) < SurvivalBuildings.TRADER_SPACING_M);
+            for (const t of old) { SurvivalBuildings.TRADER_IDS.delete(t.id); traderSpots.splice(traderSpots.indexOf(t), 1); }
+            if (old.length) await TraderSpotModel.deleteMany({ _id: { $in: old.map(t => t.id) } });
+            if (!SurvivalBuildings.TRADER_IDS.has(b.id)) {
+                traderSpots.push({ id: b.id, lat: b.lat, lng: b.lng }); SurvivalBuildings.TRADER_IDS.add(b.id);
+                await TraderSpotModel.updateOne({ _id: b.id }, { $set: { lat: b.lat, lng: b.lng, at: Date.now() } }, { upsert: true });
+            }
+            io.emit('trader_moved', { add: b.id, remove: old.map(t => t.id) });
+            Admin.logEvent('admin', username, { action: 'trader_move', to: b.id, from: old.map(t => t.id) });
+            socket.emit('admin_trader_result', { success: true, message: `Kereskedő áthelyezve ide: ${b.name || b.type}${old.length ? ` (a régi megszűnt: ${old.length} db)` : ''}.` });
+        } catch (e) { socket.emit('admin_trader_result', { success: false, message: 'Hiba: ' + e.message }); }
+    });
     socket.on('reinforce_item', (data) => {
         if (!data || !data.target) return;
         withPlayer(username, freeOnly(async (p) => {

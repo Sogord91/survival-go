@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.158', date: '2026-12-13', title: 'Térképkövetés, iPhone helyengedély', items: [
+            'A térkép követi a karakteredet séta közben. Ha elhúzod a térképet, a követés kikapcsol, a célkereszt gombra koppintva újra bekapcsol (arany keret jelzi, ha be van kapcsolva). A nagyítás nem kapcsolja ki. Köszi az ötletet, Fruit Bácsi!',
+            'iPhone-on a kezdőképernyőről indított játék minden indításkor újra kéri a helyzetet (ez az iPhone sajátossága). Egy kis sáv a ? mögött megmutatja, hogyan játszhatsz Safariban úgy, hogy ne kérdezzen többet.'
+        ] },
         { v: '0.1.157', date: '2026-12-13', title: 'Pontosabb hatótáv-kör, bezárható jelölő', items: [
             'A térképen a kék hatótáv-kör mostantól pontosan akkora, amilyen messziről tényleg át tudsz kutatni egy épületet. Az épület bármelyik része számít, nem csak a jele: ha a ház fala a körön belül van, akkor is átkutathatod, ha a jele kint látszik.',
             'A megbízás helyét mutató jelölő a térképen az X-szel bezárható.'

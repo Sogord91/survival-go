@@ -182,11 +182,35 @@ function initMap(lat, lng, realPosition) {
 }
 
 // Ugrás a karakterre: ha elhúztad a térképet, egy koppintással visszaáll rád (legalább a játék alapnagyításával)
+// v0.1.158: KÖVETÉS – a gombra koppintva a térkép követi a karaktert, amíg el nem húzod (vagy a játék máshová nem ugrik).
+// A nagyítás (csípés, +/-) nem kapcsolja ki. Újra koppintva visszaáll a követés.
+let mapFollow = true, mapSelfMove = false, mapZooming = false;
+function setMapFollow(on) {
+    mapFollow = !!on;
+    const b = document.getElementById('btn-recenter'); if (b) b.classList.toggle('following', mapFollow);
+}
+function mapMoveSelf(fn) { mapSelfMove = true; try { fn(); } finally { setTimeout(() => { mapSelfMove = false; }, 450); } }
+function initMapFollow() {
+    if (!map || map._sgFollow) return; map._sgFollow = true;
+    map.on('zoomstart', () => { mapZooming = true; });
+    map.on('zoomend', () => { setTimeout(() => { mapZooming = false; }, 50); });
+    map.on('dragstart', () => setMapFollow(false));
+    map.on('movestart', () => { if (!mapSelfMove && !mapZooming) setMapFollow(false); });
+    setMapFollow(mapFollow);
+}
+function followPlayer(lat, lng) {
+    if (!mapFollow || !map || mapZooming) return;
+    const c = map.getCenter(); if (Math.abs(c.lat - lat) < 1e-6 && Math.abs(c.lng - lng) < 1e-6) return;
+    mapMoveSelf(() => map.panTo([lat, lng], { animate: true, duration: 0.6 }));
+}
 function recenterOnPlayer() {
     if (!map || !playerMarker) return;
+    initMapFollow();
     const pos = playerMarker.getLatLng();
     const zoom = typeof map.getZoom === 'function' ? Math.max(map.getZoom(), 17) : 17;
-    map.setView([pos.lat, pos.lng], zoom, { animate: true });
+    mapMoveSelf(() => map.setView([pos.lat, pos.lng], zoom, { animate: true }));
+    setMapFollow(true);
+    try { if (!localStorage.getItem('sgFollowTip') && typeof showToast === 'function') { localStorage.setItem('sgFollowTip', '1'); showToast('Követés bekapcsolva. Ha elhúzod a térképet, kikapcsol.'); } } catch (e) { }
 }
 
 let lastGpsAccuracy = null; // a bevezető GPS-ellenőrzéséhez
@@ -207,8 +231,9 @@ function startTracking() {
             hideGpsProblem();
             if (playerMarker) {
                 // Ha ez az első valódi GPS jel, oda ugrik a térkép
+                initMapFollow();
                 if (!hasFetchedRealGPS) {
-                    map.setView([lat, lng], 17);
+                    mapMoveSelf(() => map.setView([lat, lng], 17));
                     hasFetchedRealGPS = true;
                     logMessage("[GPS] Valódi pozíció rögzítve, épületek betöltése...");
                 }
@@ -216,6 +241,7 @@ function startTracking() {
                 // A megtett távot, a fáradtságot és a mozgásért járó XP-t a szerver számolja
                 // a beküldött pozíciókból (a GPS pontosságát is elküldjük a szűréshez).
                 playerMarker.setLatLng([lat, lng]);
+                if (hasFetchedRealGPS) followPlayer(lat, lng); // v0.1.158: követés
 
                 sendMyPosition(lat, lng, accuracy);
                 updateArea(lat, lng);  // folyamatos betöltés: előtted megjelennek, mögötted eltűnnek az épületek
@@ -223,7 +249,7 @@ function startTracking() {
             }
 
             if (!isMapInitialized && map && hasFetchedRealGPS) {
-                map.setView([lat, lng], 17);
+                mapMoveSelf(() => map.setView([lat, lng], 17));
                 isMapInitialized = true;
             }
         }, error => {
@@ -934,7 +960,29 @@ function initMapAndGame() {
         return;
     }
     if (!explained && 'geolocation' in navigator) { showGpsExplain(); return; } // régebbi iPhone: nincs Permissions API
+    iosHomeGpsTip();
     gpsStart();
+}
+// v0.1.158: iPhone, kezdőképernyőről indítva minden indításkor rákérdezhet a helyzetre, ha a Safari helyengedélye „Kérdezzen”.
+// Ilyenkor (naponta legfeljebb egyszer) egy kis sáv mutatja, hol lehet ezt egyszer s mindenkorra átállítani (a lépések a „?” mögött).
+function iosHomeGpsTip() {
+    try {
+        const standalone = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        if (!isAppleDevice() || !standalone) return;
+        const day = new Date().toISOString().slice(0, 10);
+        if (localStorage.getItem('sgIosGpsTip') === day) return;
+        const show = () => {
+            localStorage.setItem('sgIosGpsTip', day);
+            const d = document.createElement('div'); d.id = 'sg-ios-gps';
+            d.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(96px + env(safe-area-inset-top));z-index:4000;background:#1d2117f2;border:1.5px solid #c9a24a;border-radius:12px;padding:8px 10px;color:#e9e3cf;font:600 13px var(--sg-font);box-shadow:0 6px 18px #000a';
+            d.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><span style="flex:1">Minden indításkor kéri a helyzetedet?</span><b onclick="this.closest('#sg-ios-gps').remove()" style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid #6d6a5c;cursor:pointer">✕</b></div>
+                <div class="sg-tip">Ez az iPhone sajátossága: a kezdőképernyőre tett webes játéknál az iPhone nem jegyzi meg a helyengedélyt, minden indításkor újra kéri. Ilyenkor csak nyomd meg az <b>Engedélyezés</b> gombot.<br>Ha nem szeretnéd, hogy kérdezzen: játssz <b>Safariban</b> (a címet tedd a Kedvencek közé), és ott a címsor bal oldalán az <b>aA</b> (vagy a lap) ikon → <b>Webhely-beállítások → Helyzet → Engedélyezés</b>. Safariban ezt megjegyzi.</div>`;
+            document.body.appendChild(d);
+            setTimeout(() => { const x = document.getElementById('sg-ios-gps'); if (x && !x.querySelector('.sg-tip.open')) x.remove(); }, 25000);
+        };
+        if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(st => { if (!st || st.state !== 'granted') show(); }).catch(show);
+        else show();
+    } catch (e) { }
 }
 let gpsStarted = false;
 function gpsStart() {

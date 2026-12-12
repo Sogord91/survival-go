@@ -230,6 +230,7 @@
         .sg-recenter { position: absolute; z-index: 1000; right: 14px; bottom: calc(var(--sg-safe-b) + 162px); width: 50px; height: 50px; border-radius: 50%;
             border: 2px solid var(--sg-dark); box-shadow: 0 3px 6px rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .sg-recenter:active { transform: scale(.93); }
+        .sg-recenter.following { border-color: #e8b03c; box-shadow: 0 0 0 3px rgba(232,176,60,.45), 0 3px 6px rgba(0,0,0,.6); } /* v0.1.158: követés be */
         /* v0.1.137 hullazsák-nyíl a térkép szélén */
         .sg-carrow { position: absolute; z-index: 1001; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; pointer-events: auto; }
         .sg-carrow.below { flex-direction: column-reverse; }
@@ -2668,7 +2669,7 @@
         </div>
 
         <!-- UGRÁS A KARAKTERRE (map.js: recenterOnPlayer) -->
-        <button id="btn-recenter" onclick="recenterOnPlayer()" title="Ugrás a karakterre" aria-label="Ugrás a karakterre" class="sg-canvas sg-recenter">
+        <button id="btn-recenter" onclick="recenterOnPlayer()" title="Követés: ugrás a karakterre" aria-label="Követés: ugrás a karakterre" class="sg-canvas sg-recenter">
             <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="8" fill="none" stroke="#e9e3cf" stroke-width="2"/><circle cx="13" cy="13" r="2.5" fill="#e9e3cf"/><path d="M13 1v5M13 20v5M1 13h5M20 13h5" stroke="#e9e3cf" stroke-width="2"/></svg>
         </button>
 
