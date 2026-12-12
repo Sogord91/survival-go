@@ -296,7 +296,7 @@
         let d; try { d = await api('/api/admin/deploy/status', { quiet: true }); } catch (e) { return; }
         if (!d || !d.success || !d.owner) { card.classList.add('hidden'); return; }
         card.classList.remove('hidden');
-        if (!d.token) { $('dep-status').innerHTML = 'Még nincs beállítva: a szerveren hiányzik a <b>GITHUB_DEPLOY_TOKEN</b> (az /etc/survival-go-env fájlban). Amíg nincs, a frissítést a gépről, git push-sal kell feltölteni.'; $('dep-form').classList.add('hidden'); return; }
+        if (!d.token) { $('dep-status').innerHTML = 'Még nincs beállítva: a szerveren hiányzik a <b>GITHUB_DEPLOY_TOKEN</b> (az /etc/survival-go.env fájlban). Amíg nincs, a frissítést a gépről, git push-sal kell feltölteni.'; $('dep-form').classList.add('hidden'); return; }
         const h = d.head;
         $('dep-status').innerHTML = 'Töltsd fel a kapott zipet: megmutatja, mi változik, aztán választhatsz, hogy most frissüljön a játék, vagy ráér éjfélkor.'
             + (h && !h.error ? `<br><span class="mono" style="font-size:12px">Legutóbbi verzió a GitHubon: ${E(h.sha)} · ${E(h.msg)}</span>` : h && h.error ? `<br><span style="color:#ef7a62">${E(h.error)}</span>` : '')

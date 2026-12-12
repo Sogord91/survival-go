@@ -1,6 +1,6 @@
 // FRISSÍTÉS AZ ADMIN PANELBŐL (v0.1.154)
 // A tulajdonos feltölti a kapott zipet → a szerver megnézi, mi van benne (új / változott / azonos a GitHubon lévőhöz képest) →
-// jóváhagyás után egyetlen commitként felteszi a GitHubra (GITHUB_DEPLOY_TOKEN kell hozzá az /etc/survival-go-env fájlban) →
+// jóváhagyás után egyetlen commitként felteszi a GitHubra (GITHUB_DEPLOY_TOKEN kell hozzá az /etc/survival-go.env fájlban) →
 // „most” esetén szól a játékosoknak, és egy jelzőfájllal megkéri a cront (scripts/ejfeli-frissites.sh), hogy azonnal frissítsen;
 // különben az éjféli automatikus frissítés viszi ki.
 const zlib = require('zlib');
