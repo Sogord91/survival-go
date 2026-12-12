@@ -338,6 +338,10 @@ function setup(c) {
         const base = (u) => ({ name: u.username, lvl: num(pd(u).level) || 1, seen: num(pd(u).lastSeen) || null, reg: regTime(u), online: !!activePlayers[u.username] });
         const newbies = () => users.filter(u => regTime(u) >= from);
         if (kind === 'active') return { title: 'Aktív az elmúlt 24 órában', cols: ['Név', 'Szint', 'Utoljára', 'Regisztrált'], rows: users.filter(u => pd(u).lastSeen && now - pd(u).lastSeen < DAY).map(base).sort((a, b) => b.seen - a.seen).map(r => [r.name + (r.online ? ' ●' : ''), r.lvl, r.seen, r.reg]), types: ['name', 'num', 'time', 'date'] };
+        if (kind === 'all') return { title: `Összes játékos (${users.length})`, cols: ['Név', 'Szint', 'Regisztrált', 'Utoljára', 'Épület', 'Állapot'],
+            rows: users.map(u => ({ ...base(u), looted: num(pd(u).stats && pd(u).stats.buildingsLooted), ban: !!(u.bannedUntil && u.bannedUntil > now) })).sort((a, b) => (b.seen || 0) - (a.seen || 0))
+                .map(r => [r.name + (r.online ? ' ●' : ''), r.lvl, r.reg, r.seen, r.looted, r.ban ? 'kitiltva' : r.online ? 'online' : !r.seen ? 'még nem játszott' : now - r.seen < DAY ? 'ma aktív' : now - r.seen < 7 * DAY ? 'a héten aktív' : 'régóta nem jött']),
+            types: ['name', 'num', 'date', 'time', 'num', 'text'] };
         if (kind === 'online') return { title: 'Most online', cols: ['Név', 'Szint', 'Regisztrált'], rows: users.filter(u => activePlayers[u.username]).map(base).sort((a, b) => b.lvl - a.lvl).map(r => [r.name, r.lvl, r.reg]), types: ['name', 'num', 'date'] };
         if (kind === 'new' || kind === 'gps' || kind === 'loot') {
             const ev = await EventModel.find({ t: { $gte: from - DAY }, type: 'gps_error' }, { user: 1, t: 1, data: 1 }).lean();
