@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.161', date: '2026-12-13', title: 'Pénzautomaták', items: [
+            'A valódi pénzautomaták (ATM) megjelentek a térképen. Koppints rá: befizethetsz, pénzt vehetsz fel és utalhatsz, mint a bankban. A pénzfelvétel díja itt 2% (a bankban 1%).',
+            'Néhány automata sérült (figyelmeztető jel van rajta). Feszítővassal vagy bontókalapáccsal feltörheted, a forrasztólámpa segít. Ha sikerül, pénzt találsz benne; ha nem, megszólal a riasztó, és megsérülsz. Naponta legfeljebb 3-at törhetsz fel.',
+            'A térkép környékenként fokozatosan frissül, ezért az automaták nem mindenhol jelennek meg rögtön.'
+        ] },
         { v: '0.1.159', date: '2026-12-13', title: 'Felpakolás és rendezés', items: [
             'Új FELPAKOL gomb a menedék raktáránál és a rejtekhelyen: minden, ami ott már megvan (pl. hüvely, szövet), egy koppintással a hátizsákodból a többi mellé kerül.',
             'A RENDEZ gomb most megkérdezi, mi szerint rendezzen: típus, név, érték, súly, darabszám vagy ritkaság. A választást megjegyzi. A hátizsákban, a raktárban, a rejtekhelyen és a kereskedő eladás-rácsában is működik.'

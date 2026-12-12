@@ -246,7 +246,8 @@ const userSchema = new mongoose.Schema({
         insuredKeep: { type: mongoose.Schema.Types.Mixed, default: null },// a biztosítás által megtartott tárgy (újrakezdéskor visszajár)       // bankszéf: { slots, items } – halál után is megmarad (v0.1.57)                        // ennyi pénz van a pénztárcában (egységben, v0.1.53)
         blessing: { type: Number, default: 0 },                            // v0.1.129: Szilvánusz atya áldása (a 10. bizalmi szinten; a halállal elfogy)
         deathInfo: { type: mongoose.Schema.Types.Mixed, default: null },  // v0.1.129: ki ölt meg (a hullazsák őre) és hol
-        traderDay: { type: mongoose.Schema.Types.Mixed, default: null },  // kereskedő: { day, sold } a napi felvásárlási kerethez (v0.1.53)
+        traderDay: { type: mongoose.Schema.Types.Mixed, default: null },
+        atmDay: { type: mongoose.Schema.Types.Mixed, default: null },     // ATM feltörés: { d: nap, n: hány } (v0.1.161)  // kereskedő: { day, sold } a napi felvásárlási kerethez (v0.1.53)
         dangerUntil: { type: mongoose.Schema.Types.Mixed, default: {} },  // személyes zárak menekülés után: { épület-azonosító: lejárat }
         stats: { type: mongoose.Schema.Types.Mixed, default: {} },        // életre szóló statisztika (a halál után is megmarad; v0.1.10)
         lifeStartedAt: { type: Number, default: null },                   // a mostani túlélő mikor indult (a leghosszabb élethez)
@@ -775,6 +776,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         blessing: num(p.blessing, 0) > 0 ? 1 : 0,
         deathInfo: p.deathInfo && typeof p.deathInfo === 'object' ? p.deathInfo : null,
         safe: { slots: clamp(Math.floor(num(p.safe && p.safe.slots, 0)), 0, 20), items: normalizeItemList(p.safe && p.safe.items) },
+        atmDay: p.atmDay && typeof p.atmDay === 'object' ? { d: String(p.atmDay.d || ''), n: Math.max(0, Math.floor(num(p.atmDay.n, 0))) } : null, // v0.1.161
         traderDay: p.traderDay && typeof p.traderDay === 'object' ? { day: String(p.traderDay.day || ''), sold: Math.max(0, num(p.traderDay.sold, 0)), by: p.traderDay.by && typeof p.traderDay.by === 'object' ? p.traderDay.by : {}, bought: p.traderDay.bought && typeof p.traderDay.bought === 'object' ? p.traderDay.bought : {} } : null,
         lifeStartedAt: (p.lifeStartedAt === null || p.lifeStartedAt === undefined) ? null : num(p.lifeStartedAt, null)
     };
@@ -2659,7 +2661,7 @@ const CELL_CACHE_LIMIT = 3000;
 const CELL_FETCH_CHUNK = 9;    // egy Overpass lekérdezésben legfeljebb ennyi cella (kb. 600 x 600 m)
 
 // Ha az épületek besorolása változik (pl. új bolttípusok), ezt emeljük: a régebbi cellákat újra lekérdezzük.
-const CELL_CLASSIFY_VERSION = 4; // 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
+const CELL_CLASSIFY_VERSION = 5; // 5: pénzautomaták (v0.1.161); 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
 // v0.1.123: az ÜRES cella csak 12 óráig friss. Ha a térképszerver épp hiányos választ adott, egy lakott utca
 // ne maradjon napokig épület nélkül (Veresegyház-eset); a valóban üres mező/erdő 12 óránként egy olcsó újrakérdezés.
 const EMPTY_CELL_TTL_MS = 12 * 60 * 60 * 1000;
@@ -4037,6 +4039,7 @@ io.on('connection', (socket) => {
             return { error: 'Nem sikerült azonosítani az épületet. Próbáld újra egy kicsit később!' };
         }
         if (building.type === OWN_HOUSE_TYPE) return { error: 'Ez egy játékos saját háza: itt nincs mit átkutatni.' }; // v0.1.146
+        if (SurvivalBuildings.isAtm(building.type)) return { error: 'Egy pénzautomatát nem lehet átkutatni. Koppints rá: pénzt vehetsz fel vagy fizethetsz be.' }; // v0.1.161
         // partnerhely (v0.1.51): csak amikor be van kapcsolva és szezon van; az alatta lévő OSM épület nem kutatható külön
         if (building.type === 'Partnerhely' && !(partnerHooks && partnerHooks.liveByBuilding(buildingId))) return { error: 'Ez a hely most zárva van.' };
         if (building.type !== 'Partnerhely' && partnerHooks && partnerHooks.isHidden(building)) return { error: 'Ez az épület nem található.' };
@@ -6383,6 +6386,7 @@ io.on('connection', (socket) => {
             if (partnerHooks && (building.type === 'Partnerhely' || partnerHooks.isHidden(building) || partnerHooks.zoneAt(building))) {
                 return { save: false, error: 'Egy partnerhely biztonságos zónájában nem lehet menedéked.' };
             }
+            if (SurvivalBuildings.isAtm(building.type)) return { save: false, error: 'Egy pénzautomata nem lehet menedék.' }; // v0.1.161
             const distance = homeDistance(entry, building); // v0.1.120: ugráló GPS-nél az utolsó percek mediánja is számít
             if (distance > SurvivalShelter.RANGE_METERS) return { save: false, error: `Menj közelebb az épülethez! (${Math.round(distance)} m). Ha épületen belül vagy, és a GPS ugrál, állj meg 1-2 percre (ablak mellett a legjobb), és próbáld újra.` };
             // Az elfoglaláshoz kell egy Menedékalapító Csomag (elfogy)
@@ -6964,12 +6968,12 @@ io.on('connection', (socket) => {
             const herePos = deadAt && deadAt.lat !== null && deadAt.lat !== undefined ? { lat: deadAt.lat, lng: deadAt.lng } : null;
             const cash = { money: Math.max(0, Math.floor(num(p.money, 0))), pos: (di.pos && typeof di.pos.lat === 'number') ? di.pos : herePos, items: corpseItems(p, wear), blessed, enemy, wear };
             if (!cash.pos) { cash.money = 0; cash.items = []; }
-            const keepTraderDay = p.traderDay || null;
+            const keepTraderDay = p.traderDay || null; const keepAtmDay = p.atmDay || null; // v0.1.161
             const keepSafe = p.safe || null; // a bankszéf tartalma megmarad (v0.1.57)
             const keepCollections = p.collections || null; // a gyűjtőlapok megmaradnak (v0.1.75)
             const keepIns = { gymPass: num(p.gymPass, 0), insuredUntil: num(p.insuredUntil, 0), keep: p.insuredKeep || null }; // bérlet, biztosítás (v0.1.60)
             const keepStrength = { kg: Math.round(SurvivalStats.trainingKg(p) * SurvivalStats.TRAIN.KEEP_ON_DEATH * 100) / 100, next: 0 }; // az Erőnlét fele megmarad (v0.1.45)
-            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, pass: keepPass, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, bankOpened: !!p.bankOpened, aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))), ownHouse: typeof p.ownHouse === 'string' ? p.ownHouse : null, relic: null, reinforce: null, collector: p.collector || null, traderDay: keepTraderDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
+            Object.assign(p, newPlayerData(), { lastSeen: Date.now(), stats: keepStats, tutorial: keepTutorial, daily: keepDaily, quests: keepQuests, season: keepSeason, advent: keepAdvent, winter: keepWinter, premiumSlots: keepSlots, pass: keepPass, shelter: keepShelter, blueprints: [], books: null, newyear: keepNewyear || 0, strength: keepStrength, bank: keepBank, bankOpened: !!p.bankOpened, aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))), ownHouse: typeof p.ownHouse === 'string' ? p.ownHouse : null, relic: null, reinforce: null, collector: p.collector || null, traderDay: keepTraderDay, atmDay: keepAtmDay, safe: keepSafe, collections: keepCollections, walletGift: 1, gymPass: keepIns.gymPass, insuredUntil: keepIns.insuredUntil, insuredKeep: null, lifeStartedAt: Date.now() });
             ensureKeepsake(p, username); // v0.1.153: az emléktárgy újra a hátizsákba kerül
             if (keepIns.keep && itemDatabase[keepIns.keep.key]) pushItem(p, keepIns.keep.key, 1, keepIns.keep.dur); // a biztosított tárgy visszajár
             const entry = activePlayers[username];
@@ -7138,7 +7142,9 @@ marketHooks = require('./market').setup({
     announceAs: (title, text) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert(title, text, { toast: true }) : null), // v0.1.144: Zsibárus vásárnap
     queueNotice,
     log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } },
-    teamPrice
+    teamPrice,
+    lockBuilding: (id, who, now, until) => lockBuilding(id, who, now, until), currentLock: (id) => currentLock(id), // v0.1.161: ATM feltörés
+    playerStats: (p) => playerStats(p)
 });
 if (process.env.SG_TEST) global.__marketHooks = marketHooks;
 servicesHooks = require('./services').setup({

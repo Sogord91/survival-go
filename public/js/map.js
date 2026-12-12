@@ -460,7 +460,11 @@ function buildingMarkerIcon(bData, state) {
     if (state === 'cache') iconHtml = mk('#fbbf24', '📦', 'sg-poi-glow');        // otthagyott holmi: bárki elviheti 30 percig
     else if (state === 'danger') iconHtml = mk('#fb923c', '⚠️', 'sg-poi-dash');   // elmenekültél onnan
     else if (state === 'locked') iconHtml = mk('#ef4444', '🔒', 'sg-poi-dim');    // kifosztva
+    else if (SurvivalBuildings.atmBroken && SurvivalBuildings.atmBroken(bData)) { // v0.1.161: a sérült automata saját képet kap
+        iconHtml = `<div class="sg-poi" style="--ring:${poiRing('#c0603a')}" data-noicon>${typeof sgIcon === 'function' ? sgIcon('atm-broken', 'sg-poi-img') : '🏧'}</div>`;
+    }
     else { const c = SurvivalBuildings.typeInfo(bData.type); iconHtml = mk(SurvivalBuildings.familyOf ? SurvivalBuildings.familyOf(bData.type).color : c.color, c.icon); } // v0.1.95: színcsalád
+    if (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(bData.type)) return L.divIcon({ className: 'custom-icon sg-atm', html: iconHtml, iconSize: [26, 26], iconAnchor: [13, 13] }); // v0.1.161: kisebb jelölő
     return L.divIcon({ className: 'custom-icon', html: iconHtml, iconSize: [33, 33], iconAnchor: [16, 16] });
 }
 
@@ -541,7 +545,7 @@ function refreshMapMarkers() {
 // A kör szeletei a bent lévő helyek színcsaládjai. Koppintásra lista nyílik, onnan választod ki az épületet.
 let clusterLayer = null, clusterTimer = null;
 // v0.1.102: a szolgáltató helyek (kereskedő, bank, kórház) soha nem bújnak el egy csoportban: mindig külön látszanak
-function isServiceSpot(o) { return SurvivalBuildings.isBank(o.type) || SurvivalBuildings.traderAt(o) || SurvivalBuildings.isHospital(o.type); }
+function isServiceSpot(o) { return SurvivalBuildings.isBank(o.type) || (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(o.type)) || SurvivalBuildings.traderAt(o) || SurvivalBuildings.isHospital(o.type); }
 function clusterable(o) { return o.visible !== false && o.type !== 'Partnerhely' && (o.state === 'free' || o.state === 'locked') && !isServiceSpot(o); }
 function showBuildingMarker(o, on) {
     if (o.visible === false) return;
@@ -683,7 +687,7 @@ function interactWithBuilding(b) {
 
     // v0.1.47: műhely / olvasztó / edzőterem: körmenü (átkutatás, műhely, olvasztó, edzés)
     const tInfo = SurvivalBuildings.typeInfo(b.type);
-    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type) || (typeof npcActionsFor === 'function' && npcActionsFor(b).length > 0) || (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type)); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60), városháza (v0.1.147)
+    const svc = (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(b.type)) || SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type) || (typeof npcActionsFor === 'function' && npcActionsFor(b).length > 0) || (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type)); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60), városháza (v0.1.147)
     if (!b.__direct && (SurvivalBuildings.stationsAt(b).length || tInfo.gym || svc) && typeof radialMenu === 'function') { buildingActions(b, tInfo); return; }
     b.__direct = false;
 
@@ -751,6 +755,13 @@ function buildingActions(b, info) {
     const el = b.marker && b.marker.getElement && b.marker.getElement(), rc = el ? el.getBoundingClientRect() : null;
     const x = rc ? rc.left + rc.width / 2 : innerWidth / 2, y = rc ? rc.top + rc.height / 2 : innerHeight / 2;
     const locked = b.lockedUntil && Date.now() < b.lockedUntil;
+    if (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(b.type)) { // v0.1.161: pénzautomata: működik (bankolás) vagy sérült (feltörés)
+        const broken = SurvivalBuildings.atmBroken(b);
+        const it = broken ? [{ ic: '🔨', t: locked ? 'Kifosztva' : 'Feltörés', js: 'atmCrack(window.__actB)' }] : [{ ic: '🏧', t: 'ATM', js: 'openBank(window.__actB)' }];
+        it.push({ ic: '❌', t: 'Mégse', js: '' });
+        radialMenu({ img: '/images/icons/' + (broken ? 'atm-broken' : 'atm') + '.webp', title: broken ? 'Sérült pénzautomata' : 'Pénzautomata', sub: broken ? 'feltörhető' : 'be- és kifizetés, utalás' }, it, x, y);
+        return;
+    }
     const items = [{ ic: '🔍', t: locked ? 'Kifosztva' : 'Átkutatás', js: 'window.__actB.__direct=true;interactWithBuilding(window.__actB)' }];
     SurvivalBuildings.stationsAt(b).forEach(s => items.push({ ic: ({ smelter: '🔥', lab: '🧪', distiller: '🥃' })[s] || '🔨', t: SurvivalBuildings.STATION_LABELS[s], js: `openStation(window.__actB,'${s}')` }));
     if (info.gym) items.push({ ic: '💪', t: 'Edzés', js: 'trainStart(window.__actB)' });
