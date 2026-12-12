@@ -329,6 +329,63 @@ function setup(c) {
     }
     { const t1 = setTimeout(alertCheck, 3 * 60000), t2 = setInterval(alertCheck, 30 * 60000); if (t1.unref) t1.unref(); if (t2.unref) t2.unref(); }
 
+    // v0.1.159: A FŐ SZÁMOK RÉSZLETEI – a kártyára kattintva ki az, aki mögötte van (név, mikor, mit csinált)
+    const GPS_CODE = { 1: 'nem adott engedélyt', 2: 'nincs jel', 3: 'túl lassú jel' };
+    async function kpiDetail(kind, span) {
+        const now = Date.now(), from = now - span * DAY;
+        const users = await allUsers();
+        const pd = (u) => u.playerData || {};
+        const base = (u) => ({ name: u.username, lvl: num(pd(u).level) || 1, seen: num(pd(u).lastSeen) || null, reg: regTime(u), online: !!activePlayers[u.username] });
+        const newbies = () => users.filter(u => regTime(u) >= from);
+        if (kind === 'active') return { title: 'Aktív az elmúlt 24 órában', cols: ['Név', 'Szint', 'Utoljára', 'Regisztrált'], rows: users.filter(u => pd(u).lastSeen && now - pd(u).lastSeen < DAY).map(base).sort((a, b) => b.seen - a.seen).map(r => [r.name + (r.online ? ' ●' : ''), r.lvl, r.seen, r.reg]), types: ['name', 'num', 'time', 'date'] };
+        if (kind === 'online') return { title: 'Most online', cols: ['Név', 'Szint', 'Regisztrált'], rows: users.filter(u => activePlayers[u.username]).map(base).sort((a, b) => b.lvl - a.lvl).map(r => [r.name, r.lvl, r.reg]), types: ['name', 'num', 'date'] };
+        if (kind === 'new' || kind === 'gps' || kind === 'loot') {
+            const ev = await EventModel.find({ t: { $gte: from - DAY }, type: 'gps_error' }, { user: 1, t: 1, data: 1 }).lean();
+            const gps = new Map(); ev.forEach(e => { if (e.user && !gps.has(e.user)) gps.set(e.user, e.data || {}); });
+            let list = newbies().map(u => ({ ...base(u), looted: num(pd(u).stats && pd(u).stats.buildingsLooted), walked: Math.round(num(pd(u).stats && pd(u).stats.walkedMeters) / 100) / 10, g: gps.get(u.username) }));
+            if (kind === 'gps') list = list.filter(r => r.g);
+            if (kind === 'loot') list = list.sort((a, b) => (a.looted > 0) - (b.looted > 0));
+            const gtxt = (g) => g ? [GPS_CODE[g.code] || 'hiba', g.browser, g.os, g.pwa ? 'telepítve' : ''].filter(Boolean).join(' · ') : '';
+            return {
+                title: kind === 'gps' ? 'GPS-hibába futott újak' : kind === 'loot' ? 'Új játékosok: eljutottak-e az első épületig' : 'Új játékosok',
+                cols: ['Név', 'Regisztrált', 'Szint', 'Épület', 'Séta (km)', 'GPS', 'Utoljára'],
+                rows: list.sort((a, b) => kind === 'loot' ? 0 : b.reg - a.reg).map(r => [r.name + (r.online ? ' ●' : ''), r.reg, r.lvl, r.looted, r.walked, gtxt(r.g), r.seen]),
+                types: ['name', 'time', 'num', 'num', 'num', 'text', 'time']
+            };
+        }
+        if (kind === 'retention') {
+            const ev = await EventModel.find({ t: { $gte: now - 15 * DAY }, user: { $ne: null } }, { user: 1, t: 1 }).lean();
+            const act = new Map(); ev.forEach(e => { const k = dayKey(e.t); if (!act.has(k)) act.set(k, new Set()); act.get(k).add(e.user); });
+            const rows = [];
+            for (let i = 14; i >= 1; i--) {
+                const d0 = now - i * DAY, k0 = dayKey(d0), k1 = dayKey(d0 + DAY);
+                const regs = users.filter(u => dayKey(regTime(u)) === k0);
+                const back = regs.filter(u => act.has(k1) && act.get(k1).has(u.username));
+                const wk = regs.filter(u => { for (let j = 1; j <= 7; j++) { const s = act.get(dayKey(d0 + j * DAY)); if (s && s.has(u.username)) return true; } return false; });
+                rows.push([k0, regs.length, back.length, regs.length ? Math.round(100 * back.length / regs.length) + '%' : '–', wk.length, back.map(u => u.username).join(', ')]);
+            }
+            return { title: 'Visszatérés napi bontásban (regisztráció napja szerint)', cols: ['Nap', 'Új', 'Másnap vissza', '%', 'Első héten', 'Kik jöttek vissza másnap'], rows: rows.reverse(), types: ['text', 'num', 'num', 'text', 'num', 'text'] };
+        }
+        if (kind === 'play') {
+            const ev = await EventModel.find({ t: { $gte: from }, type: 'session' }, { user: 1, data: 1 }).lean();
+            const m = new Map(); ev.forEach(e => { if (!e.user) return; const r = m.get(e.user) || { min: 0, n: 0 }; r.min += num(e.data && e.data.ms) / 60000; r.n++; m.set(e.user, r); });
+            const lv = new Map(users.map(u => [u.username, num(pd(u).level) || 1]));
+            return { title: `Játékidő játékosonként (${span === 1 ? 'ma' : span + ' nap'})`, cols: ['Név', 'Szint', 'Perc', 'Alkalom', 'Átlag / alkalom'], rows: [...m.entries()].sort((a, b) => b[1].min - a[1].min).map(([n, r]) => [n, lv.get(n) || '', Math.round(r.min), r.n, Math.round(r.min / Math.max(1, r.n))]), types: ['name', 'num', 'num', 'num', 'num'] };
+        }
+        if (kind === 'rating') {
+            const ev = await EventModel.find({ type: 'feedback' }, { user: 1, t: 1, data: 1 }).sort({ t: -1 }).limit(500).lean();
+            const rated = ev.filter(e => e.data && !e.data.skip && num(e.data.r) > 0);
+            const dist = [5, 4, 3, 2, 1].map(r => [r + ' ★', rated.filter(e => num(e.data.r) === r).length]);
+            return { title: `Értékelések (${rated.length} db)`, summary: dist, cols: ['Mikor', 'Név', 'Csillag', 'Vélemény', 'Eszköz'], rows: rated.map(e => [e.t, e.user, '★'.repeat(num(e.data.r)), e.data.text || '', e.data.os || '']), types: ['time', 'name', 'text', 'text', 'text'] };
+        }
+        return { error: 'Ismeretlen adat.' };
+    }
+    if (process.env.SG_TEST) global.__kpi = kpiDetail;
+    route('get', '/api/admin/kpi', async (req, res) => {
+        const span = Math.max(1, Math.min(45, Math.round(Number(req.query.days) || 7)));
+        const d = await kpiDetail(String(req.query.kind || ''), span);
+        res.json({ success: !d.error, ...d });
+    });
     function redact(data, role) {
         if (Roles.can(role, 'server')) return data;
         return { ...data, server: { ...data.server, recentErrors: [] } };

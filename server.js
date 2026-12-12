@@ -2938,7 +2938,17 @@ async function releaseBuildingLock(id, username, lockedUntil) {
 // Leltár sorrend: fegyver, lőszer, felszerelés, gyógyszer, étel, ital, eszköz, alapanyag, értéktárgy
 const INVENTORY_TYPE_ORDER = ['weapon', 'ammo', 'throwable', 'attachment', 'helmet', 'torso', 'armor', 'legs', 'shoes', 'gloves', 'backpack', 'blueprint', 'book',
     'medicine', 'food', 'drink', 'tool', 'event', 'curio', 'carcass', 'trophy', 'material', 'mod', 'valuable', 'collectible', 'artifact'];
-function sortInventory(inventory) {
+// v0.1.159: rendezési módok: típus (alap), név, érték, súly, darabszám, ritkaság (tier)
+const SORT_MODES = ['type', 'name', 'value', 'weight', 'count', 'tier'];
+function sortInventory(inventory, mode) {
+    if (mode && mode !== 'type' && SORT_MODES.includes(mode)) {
+        const it = (s) => itemDatabase[s.key] || {};
+        const nm = (s) => it(s).name || s.key;
+        const val = (s) => { try { return MarketValue(itemDatabase, s) * (s.count || 1); } catch (e) { return 0; } };
+        const kg = (s) => (Number(it(s).weight) || 0) * (s.count || 1);
+        const key = { name: (s) => 0, value: (s) => -val(s), weight: (s) => -kg(s), count: (s) => -(s.count || 1), tier: (s) => -(Number(it(s).tier) || 0) - (it(s).plus || 0) * 0.1 }[mode];
+        return inventory.slice().sort((a, b) => (key(a) - key(b)) || nm(a).localeCompare(nm(b), 'hu') || ((b.dur ?? Infinity) - (a.dur ?? Infinity)));
+    }
     const rank = (s) => {
         const item = itemDatabase[s.key];
         const i = item ? INVENTORY_TYPE_ORDER.indexOf(item.type) : -1;
@@ -3687,16 +3697,18 @@ io.on('connection', (socket) => {
         })).then(reply('move_result')).catch(logError("Hiba a tárgy áthelyezése során:"));
     });
 
-    socket.on('sort_inventory', () => {
+    socket.on('sort_inventory', (data) => {
+        const mode = data && SORT_MODES.includes(data.mode) ? data.mode : 'type';
         withPlayer(username, freeOnly((p) => {
-            p.inventory = sortInventory(p.inventory);
+            p.inventory = sortInventory(p.inventory, mode);
             return { message: 'Leltár rendezve.' };
         })).then(reply('sort_result')).catch(logError("Hiba a leltár rendezése során:"));
     });
-    socket.on('shelter_sort', () => { // v0.1.118: a menedék raktárának rendezése (bárhonnan, csak a sorrend változik)
+    socket.on('shelter_sort', (data) => { // v0.1.118: a menedék raktárának rendezése (bárhonnan, csak a sorrend változik)
+        const mode = data && SORT_MODES.includes(data.mode) ? data.mode : 'type';
         withPlayer(username, freeOnly((p) => {
             if (!p.shelter || !Array.isArray(p.shelter.stash)) return { save: false, error: 'Nincs menedéked.' };
-            p.shelter.stash = sortInventory(p.shelter.stash);
+            p.shelter.stash = sortInventory(p.shelter.stash, mode);
             return { message: 'Raktár rendezve.' };
         })).then(reply('sort_result')).catch(logError("Hiba a raktár rendezése során:"));
     });
@@ -6411,6 +6423,32 @@ io.on('connection', (socket) => {
     });
 
     // Betevés a raktárba: a leltár egy helyéről (stackelhetőnél count darab, alapból mind)
+    // v0.1.159: FELPAKOLÁS – minden, ami a raktárban már megvan, a hátizsákból a többi mellé kerül (egy koppintással)
+    socket.on('shelter_stack_all', () => {
+        if (residentHome(username)) return io.to(socket.id).emit('shelter_result', { success: false, message: 'A közös raktárba egyenként tudsz betenni.' });
+        withPlayer(username, freeOnly((p) => {
+            const at = atShelter(activePlayers[username], p.shelter);
+            if (at.error) return { save: false, error: at.error };
+            const stash = p.shelter.stash, cap = SurvivalShelter.stashSlots(p.shelter);
+            const have = new Set(stash.map(s => s.key));
+            let moved = 0, kinds = new Set(), full = false;
+            for (let i = p.inventory.length - 1; i >= 0; i--) {
+                const slot = p.inventory[i];
+                if (!slot || !have.has(slot.key) || (itemDatabase[slot.key] || {}).bound || bindCheck(username, i)) continue;
+                if (isStackable(slot.key)) {
+                    const existing = stash.find(s => s.key === slot.key && sameBatch(s, slot.exp));
+                    if (existing) { mergeExp(existing, existing.count, slot.count, slot.exp); existing.count += slot.count; }
+                    else if (stash.length < cap) { const ns = slot.dur !== undefined ? { key: slot.key, count: slot.count, dur: slot.dur } : { key: slot.key, count: slot.count }; if (slot.exp) ns.exp = slot.exp; stash.push(ns); }
+                    else { full = true; continue; }
+                } else { if (stash.length >= cap) { full = true; continue; } stash.push({ ...slot }); }
+                moved += slot.count || 1; kinds.add(slot.key); p.inventory.splice(i, 1);
+            }
+            if (!moved) return { save: false, error: full ? 'Megtelt a raktár!' : 'Nincs nálad olyan tárgy, ami már a raktárban van.' };
+            questEvent(p, username, 'stash', { count: moved }, qFlags());
+            Admin.logEvent('shelter_put', username, { stackAll: true, kinds: kinds.size, count: moved });
+            return { message: `Felpakolva: ${moved} db, ${kinds.size} féle tárgy a többi mellé.${full ? ' (Néhány nem fért el, megtelt a raktár.)' : ''}` };
+        })).then(reply('shelter_result')).catch(logError('Hiba a felpakoláskor:'));
+    });
     socket.on('shelter_deposit', (data) => {
         if (!data || !Number.isInteger(data.index)) return;
         if (activePlayers[username] && bindCheck(username, data.index)) return io.to(socket.id).emit('shelter_result', { success: false, message: 'Az emléktárgyat nem teheted a raktárba (a menedéked Ritkaságpolcára kiteheted).' }); // v0.1.153
@@ -7105,6 +7143,7 @@ marketHooks = require('./market').setup({
 if (process.env.SG_TEST) global.__marketHooks = marketHooks;
 servicesHooks = require('./services').setup({
     io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, removeItem,
+    sortInventory: (inv, mode) => sortInventory(inv, mode), isStackable: (k) => isStackable(k), sortModes: SORT_MODES, // v0.1.159
     cellBuildings: (id) => { const c = cellCache.get(id); return c ? c.buildings : null; },
     positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000,
     notify: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'lotto' }).catch(() => { }); },

@@ -166,6 +166,7 @@
         Object.entries(trSel).forEach(([i, n]) => { const it = (d.items || []).find(x => x.idx === Number(i)); if (it && it.price) { total += it.price * n; pcs += n; } });
         return { total, pcs, lines: Object.keys(trSel).length };
     }
+    window.trRerender = function () { try { renderTrader(); } catch (e) { } };
     function renderTrader() {
         const d = view.data, buy = traderTab === 'buy', zs = traderTab === 'zsib';
         const usedPct = d.daily ? Math.max(0, Math.min(100, Math.round((d.daily - d.left) / d.daily * 100))) : 0;
@@ -180,7 +181,7 @@
         let body = '', foot = '';
         if (zs) { const z = zsibHtml(); body = z.body; foot = z.foot; }
         else if (!buy) {
-            const items = d.items;
+            const items = d.items && typeof sgSortLocal === 'function' ? sgSortLocal(d.items.slice(), 'trader') : d.items; // v0.1.159: rendezés
             if (items === null) body = '<div class="mk-empty">Betöltés…</div>';
             else if (!items.length) body = '<div class="mk-empty">Nincs nálad semmi, amit eladhatnál.</div>';
             else {
@@ -193,7 +194,7 @@
                 const minCells = Math.max(10, Math.ceil(cells.length / 5) * 5);
                 while (cells.length < minCells) cells.push('<div class="inv-tile empty"></div>');
                 const allSel = sellable.length && sellable.every(it => trSel[it.idx] === it.count);
-                body = `<div class="tr-sec"><span>HÁTIZSÁK <small>${items.length} tárgy · koppints, amit eladnál</small></span><button class="tr-mini" onclick="trPickAll(${allSel ? 0 : 1})">${allSel ? 'SEMMIT' : 'MINDET'}</button></div>
+                body = `<div class="tr-sec"><span>HÁTIZSÁK <small>${items.length} tárgy · koppints, amit eladnál</small></span><span style="display:flex;gap:6px"><button class="tr-mini" onclick="sgSortMenu('trader', this)">⇅ RENDEZ</button><button class="tr-mini" onclick="trPickAll(${allSel ? 0 : 1})">${allSel ? 'SEMMIT' : 'MINDET'}</button></span></div>
                     <div class="tr-grid">${cells.join('')}</div>
                     <div class="tr-legend"><span class="tr-price">1 200</span> ár / darab · <span class="tr-price gold">kincs</span> nem számít a keretbe · <span class="tr-price">–</span> nem veszi meg</div>`;
                 const sel = Object.entries(trSel).map(([i, n]) => ({ it: items.find(x => x.idx === Number(i)), n })).filter(x => x.it)

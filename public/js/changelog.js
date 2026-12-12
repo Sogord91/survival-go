@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.159', date: '2026-12-13', title: 'Felpakolás és rendezés', items: [
+            'Új FELPAKOL gomb a menedék raktáránál és a rejtekhelyen: minden, ami ott már megvan (pl. hüvely, szövet), egy koppintással a hátizsákodból a többi mellé kerül.',
+            'A RENDEZ gomb most megkérdezi, mi szerint rendezzen: típus, név, érték, súly, darabszám vagy ritkaság. A választást megjegyzi. A hátizsákban, a raktárban, a rejtekhelyen és a kereskedő eladás-rácsában is működik.'
+        ] },
         { v: '0.1.158', date: '2026-12-13', title: 'Térképkövetés, iPhone helyengedély', items: [
             'A térkép követi a karakteredet séta közben. Ha elhúzod a térképet, a követés kikapcsol, a célkereszt gombra koppintva újra bekapcsol (arany keret jelzi, ha be van kapcsolva). A nagyítás nem kapcsolja ki. Köszi az ötletet, Fruit Bácsi!',
             'iPhone-on a kezdőképernyőről indított játék minden indításkor újra kéri a helyzetet (ez az iPhone sajátossága). Egy kis sáv a ? mögött megmutatja, hogyan játszhatsz Safariban úgy, hogy ne kérdezzen többet.'

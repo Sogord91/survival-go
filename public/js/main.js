@@ -1092,9 +1092,37 @@ function toggleInvAuto() {
     if (typeof showToast === 'function') showToast(invAuto ? 'Automatikus rendezés bekapcsolva: az új tárgyak elöl, a többi típus szerint.' : 'Automatikus rendezés kikapcsolva.');
     updateUI();
 }
-function sortInventory() {
-    dropSelection = new Set(); dropConfirmArmed = false; // a helyek sorrendje megváltozik
-    if (typeof socket !== 'undefined' && socket) socket.emit('sort_inventory');
+// v0.1.159: rendezés több szempont szerint (a választás megmarad)
+const SORT_LABELS = [['type', 'Típus'], ['name', 'Név (A–Z)'], ['value', 'Érték'], ['weight', 'Súly'], ['count', 'Darabszám'], ['tier', 'Ritkaság']];
+function sortInventory(btn) { sgSortMenu('inv', btn); }
+// helyben rendezés (pl. a kereskedő eladási rácsa: a sorrend csak a kijelzésé)
+function sgSortLocal(list, where) {
+    let mode = 'type'; try { mode = localStorage.getItem('sgSort_' + where) || 'type'; } catch (e) { }
+    const it = (x) => itemDatabase[x.key] || {}, nm = (x) => x.name || it(x).name || x.key, cnt = (x) => x.count || 1;
+    const TYPES = ['weapon', 'ammo', 'throwable', 'attachment', 'helmet', 'torso', 'armor', 'legs', 'shoes', 'gloves', 'backpack', 'blueprint', 'book', 'medical', 'food', 'drink', 'material', 'tool'];
+    const k = { type: (x) => { const i = TYPES.indexOf(it(x).type); return i < 0 ? 99 : i; }, name: () => 0, value: (x) => -((x.price || 0) * cnt(x)), weight: (x) => -((Number(it(x).weight) || 0) * cnt(x)), count: (x) => -cnt(x), tier: (x) => -(Number(it(x).tier) || 0) - (it(x).plus || 0) * 0.1 }[mode] || (() => 0);
+    return list.sort((a, b) => (k(a) - k(b)) || String(nm(a)).localeCompare(String(nm(b)), 'hu'));
+}
+function sgSortMenu(where, btn) {
+    const memKey = where.startsWith('hide:') ? 'hide' : where; let last = 'type'; try { last = localStorage.getItem('sgSort_' + memKey) || 'type'; } catch (e) { }
+    let m = document.getElementById('sg-sort-menu'); if (m) m.remove();
+    m = document.createElement('div'); m.id = 'sg-sort-menu';
+    m.style.cssText = 'position:fixed;z-index:7000;background:#1d2117;border:1.5px solid #c9a24a;border-radius:12px;padding:6px;display:grid;gap:4px;box-shadow:0 8px 24px #000c;min-width:170px';
+    m.innerHTML = `<div style="font:800 11px var(--sg-font);letter-spacing:.14em;color:#a9a38c;padding:2px 6px">RENDEZÉS</div>` + SORT_LABELS.map(([k, l]) => `<button data-k="${k}" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid ${k === last ? '#e8b03c' : '#3d4430'};background:${k === last ? '#2c3120' : '#151810'};color:#e9e3cf;font:700 14px var(--sg-font)">${l}</button>`).join('');
+    document.body.appendChild(m);
+    const r = btn && btn.getBoundingClientRect ? btn.getBoundingClientRect() : { left: 20, bottom: 120, top: 100 };
+    const h = m.offsetHeight, w = m.offsetWidth;
+    m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+    m.style.top = (r.bottom + h + 8 < window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
+    m.querySelectorAll('button').forEach(b => b.onclick = (e) => {
+        e.stopPropagation(); const mode = b.dataset.k; try { localStorage.setItem('sgSort_' + memKey, mode); } catch (er) { }
+        m.remove();
+        if (where === 'stash') socket.emit('shelter_sort', { mode });
+        else if (where.startsWith('hide:')) socket.emit('hideout_sort', { id: where.slice(5), mode });
+        else if (where === 'trader') { if (typeof trRerender === 'function') trRerender(); }
+        else { dropSelection = new Set(); dropConfirmArmed = false; socket.emit('sort_inventory', { mode }); }
+    });
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('click', off, true); } }, true), 0);
 }
 
 function toggleDropMode(on) {

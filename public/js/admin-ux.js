@@ -128,7 +128,9 @@
         const regC = sum(cur, 'regs'), regP = sum(prev, 'regs'), actC = Math.round(sum(cur, 'active') / SPAN), actP = Math.round(sum(prev, 'active') / SPAN);
         const nb = OVd.newbies || { cur: { n: 0 }, prev: { n: 0 } }, c = nb.cur, p = nb.prev;
         const gC = pct(c.gps, c.n), gP = pct(p.gps, p.n), lC = pct(c.looted, c.n), lP = pct(p.looted, p.n);
-        const k = (label, v, s, cls, sp) => `<div class="card kpi sgx-kpi ${cls || ''}"><h3>${label}</h3><div class="v">${v}</div><div class="s">${s}</div>${sp || ''}</div>`;
+        const KIND = [['Aktív', 'active'], ['Új játékos', 'new'], ['Másnap', 'retention'], ['GPS', 'gps'], ['Első épület', 'loot'], ['Játékidő', 'play'], ['Értékelés', 'rating'], ['Online', 'online']];
+        const kindOf = (label) => (KIND.find(([p]) => label.startsWith(p)) || [])[1] || '';
+        const k = (label, v, s, cls, sp) => `<div class="card kpi sgx-kpi sgx-click ${cls || ''}" data-kpi="${kindOf(label)}" title="Kattints a részletekért"><h3>${label}</h3><div class="v">${v}</div><div class="s">${s}</div>${sp || ''}</div>`;
         // kis trendgörbe a doboz alján (mint egy árfolyam): az utolsó időszak napi értékei
         const spark = (vals, color) => { if (!vals || vals.length < 2) return ''; const W = 120, H = 28, mx = Math.max(1, ...vals), mn = Math.min(...vals), r = Math.max(1, mx - mn);
             const pts = vals.map((v, i) => `${(i * W / (vals.length - 1)).toFixed(1)},${(H - 2 - (H - 4) * (v - mn) / r).toFixed(1)}`).join(' ');
@@ -330,6 +332,56 @@
     };
     let depSeen = false;
     setInterval(() => { const on = !!document.querySelector('#tabs button.on[data-t="srv"]'); if (on && !depSeen) depStatus(); depSeen = on; }, 700);
+
+    // ---------- RÉSZLETEK ABLAKBAN (v0.1.159): a fő számokra kattintva kis, mozgatható, átméretezhető ablak, benne kik vannak mögötte ----------
+    document.addEventListener('click', (e) => {
+        const c = e.target.closest && e.target.closest('.sgx-kpi[data-kpi]');
+        if (!c || e.target.closest('.sgx-q, .sgx-pop, button')) return;
+        if (c.dataset.kpi) sgxWin(c.dataset.kpi);
+    });
+    const fmtT = (t) => { if (!t) return '–'; const d = Date.now() - t; if (d < 0) return '–'; if (d < 3600e3) return Math.max(1, Math.round(d / 60e3)) + ' perce'; if (d < 86400e3) return Math.round(d / 3600e3) + ' órája';
+        const x = new Date(t); return `${String(x.getMonth() + 1).padStart(2, '0')}.${String(x.getDate()).padStart(2, '0')} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+    const fmtD = (t) => { if (!t) return '–'; const x = new Date(t); return `${x.getFullYear()}.${String(x.getMonth() + 1).padStart(2, '0')}.${String(x.getDate()).padStart(2, '0')}`; };
+    let winZ = 9000, winN = 0;
+    const winPos = (k) => { try { return JSON.parse(localStorage.getItem('sgx-win-' + k) || 'null'); } catch (e) { return null; } };
+    const winSave = (k, el) => { try { localStorage.setItem('sgx-win-' + k, JSON.stringify({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })); } catch (e) { } };
+    window.sgxWin = async function (kind) {
+        let w = $('sgx-w-' + kind);
+        if (!w) {
+            w = document.createElement('div'); w.id = 'sgx-w-' + kind; w.className = 'sgx-fw';
+            const p = winPos(kind), n = winN++ % 6;
+            if (window.innerWidth > 700) { w.style.left = (p ? p.x : 280 + n * 28) + 'px'; w.style.top = (p ? p.y : 120 + n * 28) + 'px'; if (p) { w.style.width = p.w + 'px'; w.style.height = p.h + 'px'; } }
+            w.innerHTML = `<div class="sgx-fw-h"><b>Betöltés…</b><button class="sgx-fw-b" data-a="r" title="Frissítés">⟳</button><button class="sgx-fw-b" data-a="x" title="Bezár">✕</button></div><div class="sgx-fw-c"></div>`;
+            document.body.appendChild(w);
+            w.querySelector('[data-a=x]').onclick = () => w.remove();
+            w.querySelector('[data-a=r]').onclick = () => sgxWin(kind);
+            w.addEventListener('pointerdown', () => { w.style.zIndex = ++winZ; });
+            const h = w.querySelector('.sgx-fw-h');
+            h.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button') || window.innerWidth <= 700) return;
+                const sx = e.clientX - w.offsetLeft, sy = e.clientY - w.offsetTop; h.setPointerCapture(e.pointerId);
+                const mv = (ev) => { w.style.left = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - sx)) + 'px'; w.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - sy)) + 'px'; };
+                const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); winSave(kind, w); };
+                h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+            });
+            new ResizeObserver(() => { if (w.isConnected && window.innerWidth > 700) winSave(kind, w); }).observe(w);
+        }
+        w.style.zIndex = ++winZ;
+        let d; try { d = await api(`/api/admin/kpi?kind=${encodeURIComponent(kind)}&days=${window.sgxDays || 7}`, { quiet: true }); } catch (e) { d = { error: 'Nem sikerült betölteni.' }; }
+        if (!d || d.error) { w.querySelector('.sgx-fw-c').innerHTML = `<p style="color:#ef7a62">${E((d && d.error) || 'Hiba')}</p>`; return; }
+        w.querySelector('.sgx-fw-h b').textContent = d.title;
+        w._d = d; w._sort = w._sort || null; renderWin(w);
+    };
+    function renderWin(w) {
+        const d = w._d, ty = d.types || [];
+        let rows = d.rows.slice();
+        if (w._sort) { const { i, dir } = w._sort; rows.sort((a, b) => { const x = a[i], y = b[i]; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x || '').localeCompare(String(y || ''), 'hu')) * dir; }); }
+        const cell = (v, t) => t === 'time' ? fmtT(v) : t === 'date' ? fmtD(v) : t === 'name' ? `<a href="#" onclick="event.preventDefault();typeof openPlayer==='function'&&openPlayer('${E(String(v).replace(' ●', '')).replace(/'/g, '')}')">${E(v)}</a>` : E(v === null || v === undefined ? '' : v);
+        const sum = d.summary ? `<div class="sgx-fw-sum">${d.summary.map(([a, b]) => `<span>${E(a)} <b>${b}</b></span>`).join('')}</div>` : '';
+        w.querySelector('.sgx-fw-c').innerHTML = sum + (rows.length ? `<table><tr>${d.cols.map((c, i) => `<th data-i="${i}">${E(c)}${w._sort && w._sort.i === i ? (w._sort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((v, i) => `<td class="${ty[i] === 'num' ? 'n' : ''}">${cell(v, ty[i])}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="muted">Nincs adat ebben az időszakban.</p>')
+            + `<div class="sgx-fw-f">${rows.length} sor</div>`;
+        w.querySelectorAll('th').forEach(th => th.onclick = () => { const i = Number(th.dataset.i); w._sort = w._sort && w._sort.i === i ? { i, dir: -w._sort.dir } : { i, dir: ty[i] === 'num' || ty[i] === 'time' || ty[i] === 'date' ? -1 : 1 }; renderWin(w); });
+    }
 
     // ---------- „bent vagyok az adminban” jelzés: amíg a panel látszik, a karaktered nem éhezik / szomjazik ----------
     setInterval(() => { if (!document.hidden && typeof api === 'function') api('/api/admin/me').catch(() => { }); }, 60000);

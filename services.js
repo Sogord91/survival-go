@@ -513,6 +513,34 @@ function setup(ctx) {
             await HideoutModel.updateOne({ _id: v.h._id }, { $set: { items: (v.h.items || []).concat([moved]) } });
             await hideSend(d.id);
         })));
+        // v0.1.159: rendezés és felpakolás a rejtekhelyen is
+        socket.on('hideout_sort', guard(async (d) => locked(String(d.id), async () => {
+            const v = await hideView(username, d.id); if (v.error) return res(v);
+            const mode = d && (ctx.sortModes || []).includes(d.mode) ? d.mode : 'type';
+            await HideoutModel.updateOne({ _id: v.h._id }, { $set: { items: ctx.sortInventory((v.h.items || []).slice(), mode) } });
+            await hideSend(d.id);
+        })));
+        socket.on('hideout_stack_all', guard(async (d) => locked(String(d.id), async () => {
+            const v = await hideView(username, d.id); if (v.error) return res(v);
+            const items = (v.h.items || []).map(x => ({ ...x })), have = new Set(items.map(x => x.key));
+            let moved = 0, kinds = new Set(), full = false;
+            await act((p) => {
+                for (let i = p.inventory.length - 1; i >= 0; i--) {
+                    const s = p.inventory[i];
+                    if (!s || !have.has(s.key) || s.key === 'baby_rattle' || (itemDatabase[s.key] || {}).bound) continue;
+                    const ex = ctx.isStackable(s.key) && !s.kg ? items.find(x => x.key === s.key && (x.exp || 0) === (s.exp || 0) && x.dur === s.dur) : null;
+                    if (ex) ex.count += s.count;
+                    else if (items.length < S.HIDEOUT_SLOTS) items.push({ ...s });
+                    else { full = true; continue; }
+                    moved += s.count || 1; kinds.add(s.key); p.inventory.splice(i, 1);
+                }
+                if (!moved) return { save: false, error: full ? 'Tele a rejtekhely.' : 'Nincs nálad olyan tárgy, ami már a rejtekhelyen van.' };
+                return { message: `Felpakolva: ${moved} db, ${kinds.size} féle tárgy a többi mellé.${full ? ' (Néhány nem fért el.)' : ''}` };
+            });
+            if (!moved) return;
+            await HideoutModel.updateOne({ _id: v.h._id }, { $set: { items } });
+            await hideSend(d.id);
+        })));
         socket.on('hideout_take', guard(async (d) => locked(String(d.id), async () => {
             const v = await hideView(username, d.id); if (v.error) return res(v);
             const items = (v.h.items || []).slice(), i = Number(d.idx), s = items[i];

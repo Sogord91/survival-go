@@ -346,9 +346,9 @@
         for (let i = h.items.length; i < h.slots; i++) cells.push('<div class="inv-tile empty"></div>');
         const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="socket.emit('hideout_put',{id:'${J(h.id)}',idx:${i},key:'${J(s.key)}'})" title="${E((item(s.key) || {}).name || s.key)} – elrejt">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
         show('hide', `${head('🗝', 'REJTEKHELY', h.name)}
-            <div class="mk-sub">A REJTEKHELYEN <b>${h.items.length} / ${h.slots}</b> <small>koppints, és kiveszed</small></div>
+            <div class="mk-sub">A REJTEKHELYEN <b>${h.items.length} / ${h.slots}</b> ${(player.inventory || []).some(x => h.items.some(y => y.key === x.key)) ? `<button class="sg-sh-sort" onclick="socket.emit('hideout_stack_all',{id:'${J(h.id)}'})">⇣ FELPAKOL</button>` : ''} ${h.items.length > 1 ? `<button class="sg-sh-sort" onclick="sgSortMenu('hide:${J(h.id)}', this)">⇅ RENDEZ</button>` : ''}</div>
             <div class="mk-grid">${cells.join('')}</div>
-            <div class="mk-sub">A HÁTIZSÁKOD <small>koppints, és elrejted</small></div>
+            <div class="mk-sub">A HÁTIZSÁKOD ${(player.inventory || []).length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory(this)">⇅ RENDEZ</button>` : ''}</div>
             <div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>
             <div class="text-[10px] text-amber-300/80 mt-2 text-center">Csak te látod és nyithatod ki. Halál után is megmarad.</div>
             <div class="flex gap-2 mt-3"><button class="${BTN}" ${h.items.length ? 'disabled' : ''} onclick="if(confirm('Kiásod a ládát? (Üresnek kell lennie.)'))socket.emit('hideout_dig',{id:'${J(h.id)}'})">Kiásom</button><button class="${BTN}" onclick="svClose()">Bezár</button></div>`);
