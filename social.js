@@ -55,7 +55,7 @@ function setup(ctx) {
     const { FriendModel, TeamModel } = makeModels();
     const prem = () => (ctx.premium ? ctx.premium() : null);
     const push = () => (ctx.push ? ctx.push() : null);
-    const notify = (user, title, body) => { const p = push(); if (p && !activePlayers[user]) p.notifyUser(user, { title, body, url: '/', tag: 'social' }).catch(() => { }); };
+    const notify = (user, title, body, tag) => { const p = push(); if (p && !activePlayers[user]) p.notifyUser(user, { title, body, url: '/', tag: tag || 'social' }).catch(() => { }); }; // v0.1.173: kategória
     const emitTo = (user, evt, data) => { const a = activePlayers[user]; if (a) io.to(a.socketId).emit(evt, data); };
 
     // ---------- jutalom kiosztása (online és offline játékosnak is) ----------
@@ -167,12 +167,12 @@ function setup(ctx) {
     }
 
     // ---------- CSAPATOK (teams.js, v0.1.22) ----------
-    const teams = require('./teams').setup({ PlayerModel, activePlayers, Admin, weekKey, seasonMonth, reward, notify, emitTo, TeamModel, withPlayer, sendPlayerState, premium: ctx.premium, itemDatabase });
+    const teams = require('./teams').setup({ PlayerModel, activePlayers, Admin, weekKey, seasonMonth, reward, notify: (u, t, b) => notify(u, t, b, 'team'), emitTo, TeamModel, withPlayer, sendPlayerState, premium: ctx.premium, itemDatabase });
     const onWalk = (u, m) => teams.onWalk(u, m);
     // ---------- JÁTÉKOSPROFIL (profile.js, v0.1.25) ----------
     const profile = require('./profile').setup({ PlayerModel, activePlayers, Admin, teams, FriendModel, pairId, seasonMonth, xpForLevel: ctx.xpForLevel || ((L) => 50 * Math.max(1, L || 1) * (Math.max(1, L || 1) - 1)) });
     // ---------- PRIVÁT ÜZENETEK (dm.js, v0.1.25) ----------
-    const dm = require('./dm').setup({ PlayerModel, activePlayers, Admin, emitTo, notify,
+    const dm = require('./dm').setup({ PlayerModel, activePlayers, Admin, emitTo, notify: (u, t, b) => notify(u, t, b, 'dm'),
         isFriend: async (a, b) => { const f = await FriendModel.findById(pairId(a, b)).lean(); return !!(f && f.status === 'ok'); },
         levelOf: async (n) => { const a = (activePlayers[n] && activePlayers[n].level) || 0; const u = await PlayerModel.findOne({ username: n }, { 'playerData.level': 1 }).lean(); return Math.max(a, (u && u.playerData && u.playerData.level) || 1); } });
     // ---------- RÁDIÓ (radio.js, v0.1.49) ----------

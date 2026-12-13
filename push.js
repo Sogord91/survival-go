@@ -103,6 +103,17 @@ function defaultSend(endpoint, headers, body) {
     });
 }
 
+// v0.1.173: értesítés-kategóriák (a tag alapján)
+const PUSH_CATS = [
+    { key: 'daily', name: 'Napi emlékeztető', desc: 'ha aznap még nem jártál a Zónában, és a „hiányzol” üzenetek' },
+    { key: 'team', name: 'Csapat', desc: 'meghívó, felvétel, csapatküldetés, csapatcsevegés' },
+    { key: 'dm', name: 'Üzenetek', desc: 'ha valaki privát üzenetet küld' },
+    { key: 'social', name: 'Barátok', desc: 'barátkérés, ajándék, meghívásod jutalma' },
+    { key: 'bank', name: 'Bank és kereskedés', desc: 'futár, Zsibárus (elkelt, csere, keresés), átutalás' },
+    { key: 'pvp', name: 'Támadás', desc: 'ha egy másik túlélő megtámad, vagy a hullazsákodhoz nyúlnak' },
+    { key: 'lotto', name: 'Lottó', desc: 'nyeremény, húzás' },
+    { key: 'support', name: 'A stáb üzenetei', desc: 'válasz a hibajelentésedre, fontos ügyek (nem kapcsolható ki)', always: true }
+];
 function setup(ctx) {
     const { app, SettingModel, activePlayers, authToken } = ctx;
     const PushSubModel = makeModel();
@@ -140,7 +151,16 @@ function setup(ctx) {
         return false;
     }
     // Egy játékos összes eszközére
+    // v0.1.173: KATEGÓRIÁK – a játékos egyenként kikapcsolhatja őket (a stáb üzenetei mindig mennek)
+    const offCache = new Map();
+    async function offOf(user) {
+        const c = offCache.get(user); if (c && c.t > Date.now() - 300000) return c.v;
+        let v = []; try { const u = ctx.PlayerModel && await ctx.PlayerModel.findOne({ username: user }, { pushOff: 1 }).lean(); v = (u && Array.isArray(u.pushOff)) ? u.pushOff : []; } catch (e) { v = []; }
+        offCache.set(user, { v, t: Date.now() }); return v;
+    }
     async function notifyUser(user, msg) {
+        const cat = msg && msg.tag && PUSH_CATS.some(c => c.key === msg.tag) ? msg.tag : null;
+        if (cat && cat !== 'support' && (await offOf(user)).includes(cat)) return 0;
         const subs = await PushSubModel.find({ user }).lean();
         let ok = 0;
         for (const s of subs) if (await sendTo(s, msg)) ok++;
@@ -150,8 +170,10 @@ function setup(ctx) {
     async function notifyAll(msg, filter) {
         const subs = await PushSubModel.find({}).lean();
         let ok = 0, tried = 0;
+        const cat = msg && msg.tag && PUSH_CATS.some(c => c.key === msg.tag) && msg.tag !== 'support' ? msg.tag : null;
         for (const s of subs) {
             if (filter && !(await filter(s.user))) continue;
+            if (cat && (await offOf(s.user)).includes(cat)) continue; // v0.1.173: kikapcsolt kategória
             tried++;
             if (await sendTo(s, msg)) ok++;
         }
@@ -172,6 +194,15 @@ function setup(ctx) {
             PushSubModel.updateOne({ _id }, { _id, user, endpoint: data.endpoint, p256dh: data.keys.p256dh.slice(0, 200), auth: data.keys.auth.slice(0, 100), t: Date.now(), ua: String(data.ua || '').slice(0, 200) }, { upsert: true })
                 .then(() => socket.emit('push_result', { success: true, message: '🔔 Értesítések bekapcsolva ezen a telefonon.' }))
                 .catch(() => socket.emit('push_result', { success: false, message: 'Nem sikerült bekapcsolni az értesítéseket.' }));
+        });
+        socket.on('push_prefs', async (data) => { // v0.1.173: kategóriák lekérése / mentése
+            const user = socket.data && socket.data.username; if (!user || !ctx.PlayerModel) return;
+            if (data && Array.isArray(data.off)) {
+                const off = data.off.map(String).filter(k => PUSH_CATS.some(c => c.key === k && !c.always)).slice(0, 20);
+                await ctx.PlayerModel.updateOne({ username: user }, { $set: { pushOff: off } }).catch(() => { });
+                offCache.set(user, { v: off, t: Date.now() });
+            }
+            socket.emit('push_prefs', { cats: PUSH_CATS, off: await offOf(user) });
         });
         socket.on('push_unsubscribe', (data) => {
             if (!data || typeof data.endpoint !== 'string') return;
@@ -208,4 +239,4 @@ function setup(ctx) {
     return { attach, notifyUser, notifyAll, stats, dailyReminder, ready, PushSubModel };
 }
 
-module.exports = { setup, encrypt, decrypt, vapidHeader, makeVapidKeys, b64u, unb64u };
+module.exports = { PUSH_CATS, setup, encrypt, decrypt, vapidHeader, makeVapidKeys, b64u, unb64u };

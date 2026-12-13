@@ -117,6 +117,25 @@
         .zs-offers { margin-top: -6px; padding: 4px 6px 6px; border: 1px solid rgba(240,214,138,.5); border-top: 0; border-radius: 0 0 8px 8px; background: rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 4px; }
         .zs-off { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.05); } .zs-off:last-child { border-bottom: 0; }
         .zs-warn { margin-bottom: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(240,144,122,.5); background: rgba(120,40,20,.25); color: #f3d3c6; font-size: 12.5px; line-height: 1.45; }
+        .sg-pp-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,.06); cursor: pointer; }
+        .sg-pp-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: #b07a12; flex: none; } .sg-pp-row span b { display: block; } .sg-pp-row small { color: #a8a390; font-size: 12px; } .sg-pp-row.off { opacity: .6; }
+        /* v0.1.173: helyengedély – útmutató, ha elutasította */
+        .sg-gps-modal { position: fixed; inset: 0; z-index: 6000; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .sg-gps-card { width: min(94vw, 400px); max-height: 90vh; overflow: auto; background: #1d2117; border: 1.5px solid #c9a24a; border-radius: 14px; padding: 18px 16px; color: #e9e3cf; font: 500 14px/1.45 var(--sg-font); box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+        .sg-gps-card h3 { color: #f0d68a; font: 800 18px var(--sg-font); margin: 4px 0 8px; text-align: center; } .sg-gps-big { font-size: 40px; text-align: center; }
+        .sg-gps-card p { margin: 0 0 8px; } .sg-gps-small { font-size: 12px; color: #a8a390; }
+        .sg-gps-card ol { margin: 6px 0 12px 20px; padding: 0; } .sg-gps-card li { margin-bottom: 6px; } .sg-gps-card b { color: #f2ecd6; }
+        .sg-gps-card button { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 0; border-radius: 10px; font: 800 14px var(--sg-font); }
+        .sg-gps-go { background: #b07a12; color: #fff; } .sg-gps-later { background: rgba(255,255,255,.08); color: #c8bfa6; }
+        /* v0.1.172: első kutatás – villogó gyűrű és sáv; értesítés-kérés */
+        .sg-first-ring { pointer-events: none; } .sg-first-ring i { position: absolute; inset: 0; border: 3px solid #f0d68a; border-radius: 50%; animation: sgFirstPulse 1.8s ease-out infinite; opacity: 0; }
+        .sg-first-ring i + i { animation-delay: .9s; }
+        @keyframes sgFirstPulse { 0% { transform: scale(.35); opacity: .95; } 100% { transform: scale(1.25); opacity: 0; } }
+        .sg-first-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 900; width: min(92vw, 380px); padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(240,214,138,.7); background: rgba(20,22,14,.92); color: #f2ecd6; font: 600 13px/1.35 var(--sg-font); text-align: left; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+        .sg-first-bar b { color: #f0d68a; }
+        .sg-push-ask { position: fixed; left: 50%; transform: translateX(-50%); top: calc(90px + env(safe-area-inset-top)); z-index: 1200; width: min(92vw, 380px); padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(240,214,138,.7); background: rgba(20,22,14,.96); color: #e9e3cf; font: 500 13px/1.4 var(--sg-font); box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+        .sg-push-ask b { display: block; color: #f0d68a; font-size: 15px; margin-bottom: 3px; } .sg-push-ask div { display: flex; gap: 8px; margin-top: 10px; }
+        .sg-push-ask button { flex: 1; padding: 9px 6px; border-radius: 8px; font: 800 12px var(--sg-font); border: 0; } .sg-push-ask .yes { background: #b07a12; color: #fff; } .sg-push-ask .no { background: rgba(255,255,255,.08); color: #c8bfa6; }
         /* v0.1.166: közös pult – csere, keresem-tábla, csomagok */
         .zs-kinds button { font-size: 12.5px; } .zs-kinds { margin-bottom: 6px; }
         .zs-want { color: #f0d68a; font-weight: 800; } .zs-row .zs-mid small { line-height: 1.45; display: block; }
@@ -2579,6 +2598,7 @@
                     <button class="sg-mt" onclick="openNewsletter()"><b>E-mail értesítések</b><small>hírlevél</small></button>
                     <button class="sg-mt" onclick="openPwChange()"><b>Jelszó módosítása</b><small>fiók</small></button>
                     <button id="btn-push" class="sg-mt"><b>Telefonos értesítések</b><small>bekapcsolás</small></button>
+                    <button class="sg-mt" onclick="openPushPrefs()"><b>Miről kérsz értesítést?</b><small>kategóriák</small></button>
                     <button id="btn-install" class="sg-mt"><b>Letöltés a telefonra</b><small>alkalmazásként</small></button>
                 </div>
                 <div id="install-help" class="hidden text-[11px] text-amber-200/90 bg-amber-950/40 border border-amber-700/50 rounded-xl p-2.5 mt-2"></div>
@@ -2843,6 +2863,7 @@
                 <span class="flex gap-1.5">
                     <button id="btn-inv-sort" onclick="sortInventory(this)" class="inv-tool-btn" title="Rendezés: típus, név, érték, súly, darabszám, ritkaság">⇅ Rendez</button>
                     <button id="btn-inv-auto" onclick="toggleInvAuto()" class="inv-tool-btn" title="Automatikus rendezés: az új tárgyak elöl">AUTO</button>
+                    <button id="btn-inv-spoiled" onclick="discardSpoiled()" class="inv-tool-btn hidden" title="Az összes romlott étel kidobása egy koppintással" style="border-color:#a05a3a;color:#f0b49a">🥩 Romlott</button>
                     <button id="btn-inv-dropmode" onclick="toggleDropMode()" class="inv-tool-btn" title="Több tárgy kidobása egyszerre">🗑️ Kidobás</button>
                 </span>
             </div>

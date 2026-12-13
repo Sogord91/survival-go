@@ -179,6 +179,7 @@ const userSchema = new mongoose.Schema({
     dmBlocks: { type: [String], default: [] },   // privát üzenet: letiltott játékosok (v0.1.25, dm.js)
     dmFriendsOnly: { type: Boolean, default: false }, // csak a barátok írhatnak
     radioMute: { type: Number, default: 0 },     // rádió: a stáb eddig némította (v0.1.49, radio.js)
+    pushOff: { type: [String], default: [] },    // v0.1.173: kikapcsolt értesítés-kategóriák (push.js PUSH_CATS)
     qrClaimed: { type: [String], default: [] },  // beváltott QR-matricák (v0.1.24, qrstickers.js)
     qrFrom: { type: String, default: null },     // melyik matricáról regisztrált
     qrDay: { type: mongoose.Schema.Types.Mixed, default: null }, // napi beváltási korlát
@@ -3826,6 +3827,15 @@ io.on('connection', (socket) => {
     });
 
     // --- TÁRGY ELDOBÁSA (az eldobott tárgy eltűnik) ---
+    // v0.1.173: az összes romlott étel kidobása egy koppintással
+    socket.on('discard_spoiled', () => {
+        withPlayer(username, freeOnly((p) => {
+            const n = p.inventory.reduce((a, s) => a + (s && s.key === 'spoiled_food' ? s.count : 0), 0);
+            if (!n) return { save: false, error: 'Nincs nálad romlott étel.' };
+            p.inventory = p.inventory.filter(s => !(s && s.key === 'spoiled_food'));
+            return { message: `Kidobtál ${n} db romlott ételt.` };
+        })).then(reply('discard_result')).catch(logError('Hiba a romlott étel kidobásakor:'));
+    });
     socket.on('drop_item', (data) => {
         if (!data || typeof data.itemKey !== 'string') return;
         const count = data.count === undefined ? 1 : Math.floor(Number(data.count));
@@ -4391,7 +4401,10 @@ io.on('connection', (socket) => {
             // partnerhely (v0.1.51): a partner saját tárgyai és kuponja; a biztonságos zónában nincs mutánstámadás
             const partner = partnerHooks ? partnerHooks.liveByBuilding(buildingId) : null;
             const safeZone = partner || (partnerHooks && partnerHooks.zoneAt(building));
-            if (!safeZone && Math.random() < Math.min(0.6, info.encounter * ENCOUNTER_MULT) * (1 - Math.min(0.6, skillFx(p).encounterSave || 0)) * (1 - Math.min(0.6, SurvivalStats.buffSum(p, 'calm')))) { // Csendes léptek, Csendfű-füstölő (v0.1.93)
+            // v0.1.172: AZ ELSŐ KUTATÁSOK – az első kutatáson nincs ellenség, és az első 3 sosem üres (hogy az első percben megérje)
+            const firstFinds = num(p.stats && p.stats.buildingsLooted, 0) < 3;
+            const firstEver = num(p.stats && p.stats.buildingsLooted, 0) < 1;
+            if (!safeZone && !firstEver && Math.random() < Math.min(0.6, info.encounter * ENCOUNTER_MULT) * (1 - Math.min(0.6, skillFx(p).encounterSave || 0)) * (1 - Math.min(0.6, SurvivalStats.buffSum(p, 'calm')))) { // Csendes léptek, Csendfű-füstölő (v0.1.93)
                 // Körös harc indul: a lootot csak győzelem után kapja meg (menekülésnél semmit)
                 const night = SurvivalSun.isNight(building.lat, building.lng, new Date(Date.now())); // éjjel Árnyék is jöhet
                 p.combat = Combat.createCombat(p, { id: buildingId, name: building.name, type: building.type }, info, undefined, { night, itemDatabase });
@@ -4407,6 +4420,10 @@ io.on('connection', (socket) => {
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
                 : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), { ...skillFx(p), lucky: check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) });
+            if (firstFinds && !partner && !found.length) { // v0.1.172: kezdőként biztosan találsz valami hasznosat
+                const starter = [['canned_food', 1], ['water_bottle', 1], ['bandage', 1], ['crackers', 2], ['rag', 2]].filter(([k]) => itemDatabase[k]);
+                const [k, n] = starter[Math.floor(Math.random() * starter.length)]; found.push({ key: k, count: n });
+            }
             // hírszerző tippje (v0.1.60): a megjelölt épületben egy Zóna láda vár
             const intelCrate = servicesHooks ? servicesHooks.intelOnLoot(p, buildingId) : null;
             if (intelCrate) found.push({ key: intelCrate, count: 1 });

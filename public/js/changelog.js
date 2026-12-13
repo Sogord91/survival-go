@@ -2,6 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.173', date: '2026-12-14', title: 'Könnyebb kezdés', items: [
+            'Új túlélőknek: amíg nem kutattál át egy épületet, a térképen villogó gyűrű mutatja a legközelebbit, alul pedig egy sáv, hogy merre van és mit kell tenni. A sávra koppintva a térkép odaugrik.',
+            'Ha nem engedélyezted a helymeghatározást, a játék lépésről lépésre megmutatja, hogyan kapcsolhatod vissza a te telefonodon (Android, Samsung, iPhone, kezdőképernyős app).',
+            'A romlott ételt egy koppintással kidobhatod: a hátizsák fejlécében megjelenik a 🥩 Romlott gomb, ha van nálad (vagy a romlott étel lapján: Az összes romlottat kidobom).',
+            'Értesítés-kategóriák: Menü → Miről kérsz értesítést? Külön ki- és bekapcsolhatod a napi emlékeztetőt, a csapat, az üzenetek, a barátok, a bank és kereskedés, a támadás és a lottó értesítéseit. (mefi80 ötlete)',
+            'Wiki: tárgyak összehasonlítása. A tárgy adatlapján pipáld be az „Összehasonlításhoz” jelölőt (legfeljebb 6 tárgyat), és az alsó sávon az ÖSSZEHASONLÍTOM gombbal egymás mellett látod őket. A jobb érték zölddel kiemelve. (mefi80 ötlete)',
+            'A játék egyszer, egy jó pillanatban megkérdezi, kérsz-e telefonos értesítést (futár, Zsibárus, napi bónusz). A Menüben bármikor be- vagy kikapcsolhatod.'
+        ] },
         { v: '0.1.169', date: '2026-12-14', title: 'Rejtekház', items: [
             'Új: Rejtekház, egy második, kisebb hely a menedékedtől távol (legalább 1 km), például a nyaralóban, a munkahelyed mellett vagy a rokonoknál. Van benne egy ágy és egy 50 helyes raktár.',
             'Az ágy úgy működik, mint a menedék 1-es fekhelye: ha mellette pihensz, gyorsabban kipihened magad, és az életed is töltődik, kilépve is.',

@@ -872,6 +872,7 @@ function renderItemSheet() {
         if (item.storage) actions += btn('🏠 Beépítem a menedékbe', 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();placeStorage('${ref.key}')`); // v0.1.60
         if (item.trap) actions += btn('🪤 Kihelyezem', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();socket.emit('trap_place',{key:'${ref.key}'})`); // v0.1.61
         if (ref.key === 'hideout_box') actions += btn('🕳 Elásom itt', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();buryHideout()`);
+        if (ref.key === 'spoiled_food') actions += btn('🗑 Az összes romlottat kidobom', 'bg-red-900 hover:bg-red-800', `closeItemSheet();discardSpoiled()`); // v0.1.173
         if (ref.key === 'safehouse_kit') actions += btn('🏚 Itt rendezem be a rejtekházat', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();placeSafehouse()`); // v0.1.169
         if (item.collect && window.SurvivalCollect) { // téli gyűjtemény (v0.1.75)
             const onSheet = ((player.collections || {})[item.collect] || []).includes(ref.key);
@@ -1664,3 +1665,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
 });
+
+// v0.1.173: romlott étel kidobása egy koppintással (a hátizsák fejlécében, ha van nálad)
+function discardSpoiled() {
+    const n = ((typeof player !== 'undefined' && player.inventory) || []).reduce((a, s) => a + (s.key === 'spoiled_food' ? s.count : 0), 0);
+    if (!n) return;
+    if (!confirm(`Kidobod az összes romlott ételt (${n} db)? Halcsalinak vagy a komposztálóba még jó lehet.`)) return;
+    socket.emit('discard_spoiled');
+}
+function spoiledBtnUpdate() {
+    const b = document.getElementById('btn-inv-spoiled'); if (!b) return;
+    const n = ((typeof player !== 'undefined' && player.inventory) || []).reduce((a, s) => a + (s.key === 'spoiled_food' ? s.count : 0), 0);
+    b.classList.toggle('hidden', !n); b.textContent = `🥩 Romlott (${n})`;
+}
+socket.on('player_state', () => setTimeout(spoiledBtnUpdate, 0));
+socket.on('discard_result', (d) => { if (d && d.message && typeof showToast === 'function') showToast(d.message); });

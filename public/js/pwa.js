@@ -218,3 +218,25 @@ function iosInstallHint() {
     d.querySelector('button').onclick = () => d.remove();
     document.body.appendChild(d);
 }
+
+
+// ===== ÉRTESÍTÉS-KATEGÓRIÁK (v0.1.173): miről kérsz telefonos értesítést =====
+let pushPrefs = null;
+function openPushPrefs() { socket.emit('push_prefs'); pushPrefsOpen = true; }
+let pushPrefsOpen = false;
+function renderPushPrefs() {
+    if (!pushPrefs) return;
+    let d = document.getElementById('sg-push-prefs');
+    if (!d) { d = document.createElement('div'); d.id = 'sg-push-prefs'; d.className = 'sg-gps-modal'; d.onclick = (e) => { if (e.target === d) { d.remove(); pushPrefsOpen = false; } }; document.body.appendChild(d); }
+    const off = new Set(pushPrefs.off || []);
+    d.innerHTML = `<div class="sg-gps-card"><h3>Miről kérsz értesítést?</h3>
+        <p class="sg-gps-small">A telefonos értesítéseket a Menüben kapcsolhatod be. Itt azt választod ki, miről szóljon a játék.</p>
+        ${pushPrefs.cats.map(c => `<label class="sg-pp-row${c.always ? ' off' : ''}"><input type="checkbox" ${off.has(c.key) ? '' : 'checked'} ${c.always ? 'disabled' : ''} onchange="pushPrefToggle('${c.key}', this.checked)"><span><b>${c.name}</b><small>${c.desc}</small></span></label>`).join('')}
+        <button class="sg-gps-go" onclick="document.getElementById('sg-push-prefs').remove();pushPrefsOpen=false">KÉSZ</button></div>`;
+}
+function pushPrefToggle(key, on) {
+    if (!pushPrefs) return;
+    const off = new Set(pushPrefs.off || []); if (on) off.delete(key); else off.add(key);
+    pushPrefs.off = [...off]; socket.emit('push_prefs', { off: pushPrefs.off });
+}
+socket.on('push_prefs', (d) => { if (!d || !Array.isArray(d.cats)) return; pushPrefs = d; if (pushPrefsOpen) renderPushPrefs(); });

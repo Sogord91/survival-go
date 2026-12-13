@@ -421,3 +421,63 @@ socket.on('push_result', (d) => { if (d && d.message) logMessage(d.message); });
         if (lv !== null) prev = lv;
     });
 })();
+
+// ===== v0.1.172: AZ ELSŐ KUTATÁS – villogó jelölés a legközelebbi épületen, amíg az első kutatás meg nem volt =====
+let firstLootRing = null, firstLootBar = null, firstLootTarget = null;
+function firstLootTick() {
+    try {
+        const need = player && !player.dead && player.tutorial && player.tutorial.introSeen && !(player.tutorial.done && player.tutorial.done.loot) && (player.level || 1) <= 3;
+        if (!need || typeof map === 'undefined' || !map || typeof playerMarker === 'undefined' || !playerMarker || typeof savedBuildings === 'undefined') { firstLootClear(); return; }
+        const me = playerMarker.getLatLng(), now = Date.now();
+        let best = null, bd = Infinity;
+        savedBuildings.forEach(b => {
+            if (!b || b.type === 'Partnerhely' || b.type === 'Pénzautomata (ATM)' || (b.lockedUntil && b.lockedUntil > now)) return;
+            const d = SurvivalBuildings.distanceToBuilding({ lat: me.lat, lng: me.lng }, b);
+            if (d < bd) { bd = d; best = b; }
+        });
+        if (!best) { firstLootClear(); return; }
+        firstLootTarget = best;
+        if (!firstLootRing) firstLootRing = L.marker([best.lat, best.lng], { icon: L.divIcon({ className: 'sg-first-ring', html: '<i></i><i></i>', iconSize: [70, 70], iconAnchor: [35, 35] }), interactive: false, zIndexOffset: -10 }).addTo(map);
+        else firstLootRing.setLatLng([best.lat, best.lng]);
+        const reach = typeof lootReachMeters === 'function' ? lootReachMeters(best) : 30, d = Math.round(bd);
+        if (!firstLootBar) { firstLootBar = document.createElement('button'); firstLootBar.className = 'sg-first-bar'; firstLootBar.onclick = () => { if (firstLootTarget) map.setView([firstLootTarget.lat, firstLootTarget.lng], Math.max(map.getZoom(), 17)); }; document.body.appendChild(firstLootBar); }
+        firstLootBar.innerHTML = d <= reach
+            ? `<b>Első lépés:</b> koppints a villogó épületre (${escapeAttr(best.name || best.type)}), és kutasd át!`
+            : `<b>Első lépés:</b> a villogó épület ${d} m-re van. Sétálj közelebb, aztán koppints rá!`;
+        firstLootBar.style.display = document.querySelector('.modal:not(.hidden)') ? 'none' : '';
+    } catch (e) { /* */ }
+}
+function firstLootClear() { if (firstLootRing) { firstLootRing.remove(); firstLootRing = null; } if (firstLootBar) { firstLootBar.remove(); firstLootBar = null; } }
+setInterval(firstLootTick, 3000);
+
+// ===== v0.1.172: ÉRTESÍTÉS-KÉRÉS JÓ PILLANATBAN – az első sikeres kutatás vagy szintlépés után (3 naponta legfeljebb egyszer) =====
+let pushAskTimer = null;
+async function pushAskMaybe(reason) {
+    try {
+        if (typeof pushSupported !== 'function' || !pushSupported() || !window.Notification || Notification.permission !== 'default') return;
+        const last = Number(localStorage.getItem('sg_push_ask') || 0); if (Date.now() - last < 3 * 86400000) return;
+        if (typeof pushCurrent === 'function' && await pushCurrent()) return;
+        clearTimeout(pushAskTimer);
+        pushAskTimer = setTimeout(() => {
+            if (document.querySelector('.modal:not(.hidden)') || document.getElementById('sg-push-ask')) return;
+            localStorage.setItem('sg_push_ask', String(Date.now()));
+            const d = document.createElement('div'); d.id = 'sg-push-ask'; d.className = 'sg-push-ask';
+            d.innerHTML = `<b>${reason === 'level' ? 'Szintet léptél!' : 'Szép fogás!'}</b><span>Szóljunk, ha megjön a futár, elkel valami a Zsibárusnál, vagy vár a napi bónuszod?</span>
+                <div><button class="yes">IGEN, SZÓLJATOK</button><button class="no">MOST NEM</button></div>`;
+            d.querySelector('.yes').onclick = () => { d.remove(); pushEnable(); };
+            d.querySelector('.no').onclick = () => d.remove();
+            document.body.appendChild(d);
+            setTimeout(() => { if (d.isConnected) d.remove(); }, 30000);
+        }, 4000);
+    } catch (e) { /* */ }
+}
+let pushAskPrev = null;
+socket.on('player_state', (data) => {
+    const p = data && data.player; if (!p) return;
+    const loot = !!(p.tutorial && p.tutorial.done && p.tutorial.done.loot), lvl = p.level || 1;
+    if (pushAskPrev) {
+        if (loot && !pushAskPrev.loot) pushAskMaybe('loot');
+        else if (lvl > pushAskPrev.lvl && lvl >= 2) pushAskMaybe('level');
+    }
+    pushAskPrev = { loot, lvl };
+});

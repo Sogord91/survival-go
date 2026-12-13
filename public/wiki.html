@@ -73,6 +73,14 @@ ol li, ul li { margin: 4px 0; }
   header .logo span { display: none; }
   header { gap: 8px; padding: 8px 10px; } #q { min-width: 0; }
 }
+  /* v0.1.173: összehasonlítás */
+  .cmp-chk { display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; cursor: pointer; }
+  #cmp-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 50; display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(20,22,14,.96); border: 1px solid rgba(240,214,138,.6); box-shadow: 0 6px 20px rgba(0,0,0,.5); max-width: 94vw; }
+  #cmp-bar span { display: flex; gap: 4px; align-items: center; } #cmp-bar span img, #cmp-bar span svg { width: 26px; height: 26px; } #cmp-bar b { margin-left: 6px; font-size: 13px; white-space: nowrap; }
+  #cmp-bar button { padding: 8px 12px; border-radius: 8px; border: 0; background: #b07a12; color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  #cmp-bar button:disabled { opacity: .5; cursor: default; } #cmp-bar button.x { background: rgba(255,255,255,.1); color: #ddd; }
+  .tbl.cmp table { min-width: 100%; } .tbl.cmp th, .tbl.cmp td { vertical-align: top; text-align: center; } .tbl.cmp tr > th:first-child { text-align: left; white-space: nowrap; }
+  .tbl.cmp th img, .tbl.cmp th svg { width: 48px; height: 48px; } .cmp-win { color: #9fd36a; font-weight: 700; background: rgba(110,160,60,.12); }
 </style>
 </head>
 <body>
@@ -1115,7 +1123,8 @@ function itemPage(key) {
   const it = ITEMS[key]; if (!it) return notFound();
   const found = whereFound(key), by = craftedBy(key), uses = usedIn(key), drops = droppedBy(key);
   const daily = [...new Set(Object.values(SurvivalDaily.SETS).flatMap(st => st.days.map((r, i) => ({ ...r, day: i + 1 })).filter(r => r.items.some(i => i.key === key)).map(r => `${st.name}, ${r.day}. nap`)))];
-  return `<div class="head">${icon(it, true)}<div><h1>${esc(it.name)}</h1><div class="muted">${esc(TYPE_HU[it.type] || it.type)}${it.tier ? ' · tier ' + it.tier : ''}</div></div></div>
+  return `<div class="head">${icon(it, true)}<div><h1>${esc(it.name)}</h1><div class="muted">${esc(TYPE_HU[it.type] || it.type)}${it.tier ? ' · tier ' + it.tier : ''}</div>
+    <label class="cmp-chk"><input type="checkbox" ${cmpList().includes(key) ? 'checked' : ''} onchange="cmpToggle('${key}', this.checked)"> Összehasonlításhoz</label></div></div>
     <div class="paper">${esc(it.desc || '')}</div>
     <div class="tbl"><table>${itemFacts(it).map(([a, b]) => `<tr><th style="width:190px">${a}</th><td>${b}</td></tr>`).join('')}</table></div>
     <h2>Hol található?</h2>${found.length ? `<p>${found.map(f => { const [l, c] = rarity(f.w); return `<a class="pill ${c}" href="#/epulet/${slug(f.name)}">${f.info.icon} ${esc(f.name)} · ${l}</a>`; }).join('')}</p>` : (it.eventLoot ? '<p>Szilveszterkor (dec. 31. – jan. 1.) bármilyen épületben akadhat, és a <a href="#/oldal/szilveszter">szilveszteri csomagban</a> is benne lehet.</p>' : '<p class="muted">Épületekben nem található.</p>')}
@@ -1124,6 +1133,38 @@ function itemPage(key) {
     ${by.length ? `<h2>Hogyan készíthető?</h2>${by.map(recipeHtml).join('')}` : ''}
     ${uses.length ? `<h2>Mire jó? (${uses.length} recept)</h2>${uses.map(recipeHtml).join('')}` : ''}`;
 }
+// ===== ÖSSZEHASONLÍTÁS (v0.1.173): a tárgylapokon bejelölt tárgyak egymás mellett (a böngésző megjegyzi) =====
+const CMP_MAX = 6;
+function cmpList() { try { return (JSON.parse(localStorage.getItem('sg_wiki_cmp') || '[]') || []).filter(k => ITEMS[k]).slice(0, CMP_MAX); } catch (e) { return []; } }
+function cmpSave(l) { try { localStorage.setItem('sg_wiki_cmp', JSON.stringify(l.slice(0, CMP_MAX))); } catch (e) { } cmpBar(); }
+function cmpToggle(key, on) {
+  let l = cmpList().filter(k => k !== key);
+  if (on) { if (l.length >= CMP_MAX) { alert(`Legfeljebb ${CMP_MAX} tárgyat hasonlíthatsz össze egyszerre.`); route(); return; } l.push(key); }
+  cmpSave(l);
+}
+function cmpBar() {
+  let b = document.getElementById('cmp-bar'); const l = cmpList();
+  if (!l.length || location.hash.startsWith('#/osszehasonlit')) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'cmp-bar'; document.body.appendChild(b); }
+  b.innerHTML = `<span>${l.map(k => icon(ITEMS[k])).join('')}<b>${l.length} kiválasztva</b></span>
+    <button ${l.length < 2 ? 'disabled' : ''} onclick="location.hash='#/osszehasonlit'">${l.length < 2 ? 'Jelölj még egyet' : 'ÖSSZEHASONLÍTOM'}</button><button class="x" onclick="cmpSave([]);route()">Törlés</button>`;
+}
+function comparePage() {
+  const l = cmpList();
+  if (l.length < 2) return `<h1>Összehasonlítás</h1><p class="lead">Jelölj be legalább két tárgyat az adatlapjukon („Összehasonlításhoz”), és itt egymás mellett látod őket.</p><p><a href="#/targyak">Tárgyak</a></p>`;
+  const facts = l.map(k => new Map(itemFacts(ITEMS[k])));
+  const rows = []; facts.forEach(m => m.forEach((v, label) => { if (!rows.includes(label)) rows.push(label); }));
+  // a jobb érték kiemelése (több sebzés, védelem, élet, hely, teherbírás, tartósság; kisebb súly)
+  const more = ['Sebzés', 'Védelem', 'Max élet', 'Hátizsák hely', 'Teherbírás', 'Tartósság', 'Szint (tier)'], less = ['Súly'];
+  const numOf = (v) => { const m = String(v || '').replace(/<[^>]+>/g, '').replace(',', '.').match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
+  const best = (label) => { const vals = facts.map(m => numOf(m.get(label))); const ok = vals.filter(v => v !== null); if (ok.length < 2) return null;
+    if (more.includes(label)) return Math.max(...ok); if (less.includes(label)) return Math.min(...ok); return null; };
+  return `<h1>Összehasonlítás</h1><p class="lead">${l.length} tárgy egymás mellett. A zölddel jelölt a jobb érték. <a href="#" onclick="event.preventDefault();cmpSave([]);location.hash='#/targyak'">Mind törlése</a></p>
+    <div class="tbl cmp"><table><tr><th></th>${l.map(k => `<th><a href="#/targy/${k}">${icon(ITEMS[k])}<br>${esc(ITEMS[k].name)}</a><br><a class="muted" href="#" onclick="event.preventDefault();cmpToggle('${k}', false);route()">✕ kivesz</a></th>`).join('')}</tr>
+    ${rows.map(label => { const b = best(label); return `<tr><th>${label}</th>${facts.map(m => { const v = m.get(label); const win = b !== null && numOf(v) === b; return `<td${win ? ' class="cmp-win"' : ''}>${v === undefined ? '<span class="muted">–</span>' : v}</td>`; }).join('')}</tr>`; }).join('')}</table></div>`;
+}
+window.addEventListener('hashchange', () => setTimeout(cmpBar, 0));
+setTimeout(cmpBar, 500);
 function recipesPage(cat) {
   const cats = (window.CRAFT_CATEGORIES || [...new Set(RECIPES.map(r => r.cat))]).filter(c => RECIPES.some(r => r.cat === c));
   const c = cats.find(x => slug(x) === cat);
@@ -1228,6 +1269,7 @@ function route() {
   else if (p1 === 'epulet') { html = buildingPage(p2); active = '#/epuletek'; }
   else if (p1 === 'partnerek') html = partnersPage();
   else if (p1 === 'kereses') html = searchPage(p2 || '');
+  else if (p1 === 'osszehasonlit') html = comparePage();
   else html = notFound();
   $('main').innerHTML = html + `<div class="foot">A wiki a játék saját adataiból készül, ezért mindig naprakész. Hibát találtál? Írj nekünk a játékban (Menü → Üzenet a stábnak) vagy az <a href="mailto:info@survivalgo.hu">info@survivalgo.hu</a> címre.</div>`;
   renderNav(active);

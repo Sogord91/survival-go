@@ -30,8 +30,8 @@ function packFor(p, now) {
 
 function pushText(days) {
     return days >= 12
-        ? { title: 'Hiányzol a Zónából', body: 'Rég jártál erre, túlélő. Azóta sok minden változott, és egy nagyobb csomag vár rád, ha visszatérsz.', url: '/', tag: 'sg-comeback' }
-        : { title: 'Hiányzol a Zónából', body: 'Pár napja nem láttunk. Egy csomag vár rád a következő belépéskor, és közben új dolgok kerültek a játékba.', url: '/', tag: 'sg-comeback' };
+        ? { tag: 'daily', title: 'Hiányzol a Zónából', body: 'Rég jártál erre, túlélő. Azóta sok minden változott, és egy nagyobb csomag vár rád, ha visszatérsz.', url: '/', tag: 'sg-comeback' }
+        : { tag: 'daily', title: 'Hiányzol a Zónából', body: 'Pár napja nem láttunk. Egy csomag vár rád a következő belépéskor, és közben új dolgok kerültek a játékba.', url: '/', tag: 'sg-comeback' };
 }
 
 function setup(ctx) {
