@@ -239,4 +239,5 @@ function pushPrefToggle(key, on) {
     const off = new Set(pushPrefs.off || []); if (on) off.delete(key); else off.add(key);
     pushPrefs.off = [...off]; socket.emit('push_prefs', { off: pushPrefs.off });
 }
-socket.on('push_prefs', (d) => { if (!d || !Array.isArray(d.cats)) return; pushPrefs = d; if (pushPrefsOpen) renderPushPrefs(); });
+// a pwa.js a socket.js előtt töltődik be, ezért a feliratkozás a teljes betöltés után
+document.addEventListener('DOMContentLoaded', () => { socket.on('push_prefs', (d) => { if (!d || !Array.isArray(d.cats)) return; pushPrefs = d; if (pushPrefsOpen) renderPushPrefs(); }); });
