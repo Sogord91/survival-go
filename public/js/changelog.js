@@ -2,6 +2,13 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.164', date: '2026-12-15', title: 'Kerítések, fény és felfedezés', items: [
+            'Bekerített telepeken (gyár, raktár, rendezőpályaudvar, roncstelep, vízmű, trafó, katonai terület, téesz) nem kell bemenned: elég a kerítés mellett, kívül állnod, onnan átkutathatod a telep épületeit. A kerítést szaggatott vonal mutatja a térképen. Kérjük, soha ne mássz át kerítésen!',
+            'A Csapszegvágóval „átjutsz a kerítésen”: bekerített helyen kevesebbszer üres a kutatás, és szerencsésebb a zsákmány.',
+            'A fényforrás ki- és bekapcsolható: koppints éjjel az óra alatti holdas jelre (vagy a lámpa lapján). Lekapcsolva nem fogy. A lángot (gyertya, fáklya, petróleumlámpa) újragyújtani gyufával lehet.',
+            'Új térképréteg: a felfedezett területeid (zöld) és a csapattársaidéi (kék), mellette a mai számláló (hányadik új terület a napi 20-ból). Új területnél a játék szól.',
+            'A térkép környékenként egyszer újratöltődik, hogy a kerítések felkerüljenek.'
+        ] },
         { v: '0.1.163', date: '2026-12-14', title: 'A menedék helyiségei és új tárolók', items: [
             'A menedék helyiségekre bomlott: Konyha, Nappali, Háló, Garázs, Pince, Kert és Ház körül, mindegyik saját képpel. Felül választod ki, hová mész, így sokkal áttekinthetőbb.',
             'Új tárolók, mindegyik 3 szinten bővíthető: Hűtő, Ruhásszekrény, Gyógyszeres szekrény, Fegyverszekrény, Szerszámosláda, Fatároló, Fészer és Szállítókonténer (akár 400 hely). Együtt majdnem 1 200 új hely.',

@@ -230,6 +230,12 @@
         .sg-recenter { position: absolute; z-index: 1000; right: 14px; bottom: calc(var(--sg-safe-b) + 162px); width: 50px; height: 50px; border-radius: 50%;
             border: 2px solid var(--sg-dark); box-shadow: 0 3px 6px rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .sg-recenter:active { transform: scale(.93); }
+        /* v0.1.164: felfedezett területek gomb és jelmagyarázat */
+        .sg-explore-btn { bottom: calc(var(--sg-safe-b) + 266px) !important; padding: 0; display: flex; align-items: center; justify-content: center; }
+        .sg-explore-btn img { width: 24px; height: 24px; object-fit: contain; }
+        .sg-explore-btn.on { border-color: #6ee7b7 !important; box-shadow: 0 0 0 3px rgba(110,231,183,.35); }
+        .sg-explore-legend { position: absolute; z-index: 951; right: 64px; bottom: calc(var(--sg-safe-b) + 264px); padding: 5px 9px; border-radius: 9px; background: rgba(10,12,8,.85); border: 1px solid #3f4433; font: 700 12px var(--sg-font); letter-spacing: .04em; color: #e9e3cf; line-height: 1.35; text-align: right; pointer-events: none; }
+        .sg-explore-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 8px; vertical-align: -1px; }
         .sg-recenter.following { border-color: #e8b03c; box-shadow: 0 0 0 3px rgba(232,176,60,.45), 0 3px 6px rgba(0,0,0,.6); } /* v0.1.158: követés be */
         /* v0.1.137 hullazsák-nyíl a térkép szélén */
         .sg-carrow { position: absolute; z-index: 1001; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; pointer-events: auto; }
@@ -2718,6 +2724,8 @@
         </div>
         <button id="log-toggle" class="sg-log-tg" onclick="toggleGameLog()">NAPLÓ ▴</button>
         <button class="sg-map-help" onclick="sgHelp('terkep')" title="Mit jelentenek a térkép jelei?" aria-label="Térkép súgó">?</button>
+        <button id="btn-explore" class="sg-map-help sg-explore-btn" onclick="toggleExplore()" title="Felfedezett területek" aria-label="Felfedezett területek"><img src="/images/icons/compass.webp" alt=""></button>
+        <div id="explore-legend" class="sg-explore-legend hidden"></div>
         <!-- v0.1.153: vékony állapotcsík a képernyő legalján, ablakok fölött is látszik (élet, étel, víz, erő) -->
         <div id="mini-stats" class="sg-mini"><i><b id="mini-hp" style="background:#d6453a"></b></i><i><b id="mini-hunger" style="background:#e0a238"></b></i><i><b id="mini-thirst" style="background:#5b9bd0"></b></i><i><b id="mini-fatigue" style="background:#b5c25a"></b></i></div>
 

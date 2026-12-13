@@ -252,7 +252,8 @@ const userSchema = new mongoose.Schema({
         stats: { type: mongoose.Schema.Types.Mixed, default: {} },        // életre szóló statisztika (a halál után is megmarad; v0.1.10)
         lifeStartedAt: { type: Number, default: null },                   // a mostani túlélő mikor indult (a leghosszabb élethez)
         quickbar: { type: Array, default: [] },                           // gyorssáv: 3 kitűzött fogyasztható tárgy kulcsa (vagy null)
-        tutorial: { type: mongoose.Schema.Types.Mixed, default: null },   // Első lépések: { introSeen, done: { lépés: időpont }, finalClaimed }
+        tutorial: { type: mongoose.Schema.Types.Mixed, default: null },
+        lightOff: { type: Boolean, default: false },                        // v0.1.164: kézzel lekapcsolt fényforrás   // Első lépések: { introSeen, done: { lépés: időpont }, finalClaimed }
         npc: { type: mongoose.Schema.Types.Mixed, default: null },        // NPC-megbízások (v0.1.110): { a, story, rep, rc }
         shelterQuest: { type: mongoose.Schema.Types.Mixed, default: null }, // Saját menedék küldetéssor: { start, step, lootBase, ready, skip } (v0.1.91)
         rescue: { type: Array, default: [] },
@@ -728,6 +729,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         stats: normalizeStats(p.stats),
         quickbar: normalizeQuickbar(p.quickbar),
         tutorial: normalizeTutorial(p.tutorial),
+        lightOff: !!p.lightOff, // v0.1.164
         shelterQuest: normalizeShelterQuest(p.shelterQuest),
         rescue: normalizeRescue(p.rescue),
         avatarChanges: Math.max(0, Math.floor(num(p.avatarChanges, 0))),
@@ -1193,6 +1195,10 @@ function questEvent(p, username, kind, data, winter) {
     try { if (npcHooks) npcHooks.onEvent(p, username, kind, data); } catch (err) { console.error('NPC esemény hiba:', err); } // NPC-megbízások (v0.1.110)
     let levels = 0;
     if (r.newCell) seasonAdd(p, 'cells', 1);
+    if (r.newCell) { // v0.1.164: szóljon, ha új területet fedezett fel, és hogy hányadik ma (a napi XP-s keretből)
+        const M = SurvivalQuests.EXPLORE_XP_DAILY_MAX, n = Math.min(M, q.exploreXp || 0);
+        queueNotice(username, r.exploreXp ? `Új területet fedeztél fel! Ma ${n} / ${M} (+${Math.round(r.exploreXp * (1 + (skillFx(p).exploreXp || 0)))} XP).` : `Új területet fedeztél fel! (A mai ${M} XP-s felfedezést már megkaptad.)`);
+    }
     if (r.completed.length) seasonAdd(p, 'quests', r.completed.length);
     if (socialHooks && !process.env.SG_NO_TEAMQ) { // heti csapatküldetések (teams.js, v0.1.22)
         if (kind === 'loot' || kind === 'win') socialHooks.onTeamEvent(username, kind, 1);
@@ -1371,6 +1377,7 @@ function stoveWarm(p, hs, now) {
 }
 function fenceBonus(p, entry, building) {
     if (!building || !SurvivalBuildings.isFenced(building.type)) return 0;
+    if (building.site) return 0; // v0.1.164: ha ismert a telep kerítése, onnan mérünk (nem kell plusz táv)
     if (!(p.inventory || []).some(s => s && baseKeyOf(s.key) === 'bolt_cutters' && s.count > 0)) return 0;
     if (!entry || !entry.lastMovedAt || Date.now() - entry.lastMovedAt > 10 * 60000) return 0;
     const hs = homeShelterOf(p, p.__user); // v0.1.142: a közös menedék mellől sem
@@ -1642,7 +1649,7 @@ function sendPlayerState(username, p, extra) {
     if (!entry) return;
     if (Array.isArray(p.inventory)) lastInv.set(username, p.inventory.map(x => ({ key: x.key }))); // v0.1.153: emléktárgy-ellenőrzéshez
     entry.level = p.level;                                                  // a többiek ezt látják
-    entry.hasLight = (p.equipment && p.equipment.helmet === 'night_vision') || !!SurvivalStats.findUsableLight(p.inventory, itemDatabase); // éjszakai látótávolsághoz (v0.1.148: viselt éjjellátóval is)
+    entry.hasLight = (p.equipment && p.equipment.helmet === 'night_vision') || (!p.lightOff && !!SurvivalStats.findUsableLight(p.inventory, itemDatabase)); // v0.1.164: lekapcsolt fény // éjszakai látótávolsághoz (v0.1.148: viselt éjjellátóval is)
     entry.foodNight = SurvivalStats.buffSum(p, 'night'); // étel- és szerhatás (v0.1.92–93)
     entry.hasBinoculars = hasItem(p, 'binoculars');                          // messzebbre látsz
     // v0.1.34: álca, rádió, adó-vevő (a térképes láthatósághoz és a lövések hallásához)
@@ -2192,7 +2199,7 @@ setInterval(() => {
 
             // Éjszaka (a játékos helyén) ég a fényforrás
             let notices = [];
-            if (entry.lat !== null && SurvivalSun.isNight(entry.lat, entry.lng, new Date(now)) && !(p.equipment && p.equipment.helmet === 'night_vision')) notices = burnLight(p, dt / 60000); // v0.1.148: éjjellátóval nem fogy a lámpa
+            if (entry.lat !== null && !p.lightOff && SurvivalSun.isNight(entry.lat, entry.lng, new Date(now)) && !(p.equipment && p.equipment.helmet === 'night_vision')) notices = burnLight(p, dt / 60000); // v0.1.164: lekapcsolva nem fogy // v0.1.148: éjjellátóval nem fogy a lámpa
 
             // esővízgyűjtő: 6 óránként egy palack víz a raktárba (v0.1.34)
             if (p.shelter && SurvivalShelter.level(p.shelter, 'rain') >= 1) {
@@ -2224,6 +2231,7 @@ const buildingSchema = new mongoose.Schema({
     name: { type: String },
     lat: { type: Number },
     bounds: { type: mongoose.Schema.Types.Mixed, default: null }, // befoglaló téglalap (nagy létesítményeknél a széltől mérünk)
+    site: { type: mongoose.Schema.Types.Mixed, default: null },   // v0.1.164: a bekerített telep körvonala (a kerítéstől mérünk)
     lng: { type: Number },
     lockedUntil: { type: Number, default: 0 },
     lastLootedBy: { type: String, default: null },
@@ -2686,6 +2694,36 @@ function landuseZones(elements) {
     });
     return zones;
 }
+// v0.1.164: bekerített telepek (ipari, vasúti, katonai, mezőgazdasági terület, trafó, vízmű, börtön, repülőtér, lerakó)
+const FENCE_LANDUSE = ['industrial', 'railway', 'military', 'farmyard', 'landfill', 'quarry'];
+function fenceSites(elements) {
+    const out = [];
+    const add = (pts) => {
+        if (!pts || pts.length < 4) return;
+        let minlat = 90, maxlat = -90, minlon = 180, maxlon = -180;
+        const all = pts.map(g => { minlat = Math.min(minlat, g.lat); maxlat = Math.max(maxlat, g.lat); minlon = Math.min(minlon, g.lon); maxlon = Math.max(maxlon, g.lon); return [g.lat, g.lon]; });
+        const step = Math.max(1, Math.ceil(all.length / 60)); // egyszerűsített körvonal (legfeljebb ~60 pont)
+        const poly = all.filter((p, i) => i % step === 0).map(([a, b]) => [Math.round(a * 1e6) / 1e6, Math.round(b * 1e6) / 1e6]);
+        out.push({ poly, minlat, maxlat, minlon, maxlon, area: (maxlat - minlat) * (maxlon - minlon) });
+    };
+    elements.forEach(el => {
+        const t = (el && el.tags) || {};
+        const fence = FENCE_LANDUSE.includes(t.landuse) || t.military || t.aeroway === 'aerodrome' || t.amenity === 'prison' || ['substation', 'plant'].includes(t.power) || ['wastewater_plant', 'water_works'].includes(t.man_made);
+        if (!fence) return;
+        if (el.type === 'way' && Array.isArray(el.geometry)) add(el.geometry);
+        else if (el.type === 'relation' && Array.isArray(el.members)) el.members.forEach(m => { if (m.role !== 'inner' && Array.isArray(m.geometry)) add(m.geometry); });
+    });
+    return out;
+}
+// a bekerített típusú épülethez a legkisebb telep, amelyen áll (ha a telep érdemben nagyobb az épületnél)
+function siteOf(b, sites) {
+    if (!sites.length || !SurvivalBuildings.isFenced(b.type)) return;
+    const hit = sites.filter(z => b.lat >= z.minlat && b.lat <= z.maxlat && b.lng >= z.minlon && b.lng <= z.maxlon && inPoly(b.lat, b.lng, z.poly)).sort((x, y) => x.area - y.area)[0];
+    if (!hit) return;
+    const st = SurvivalBuildings.cleanSite({ poly: hit.poly });
+    if (!st) return;
+    b.site = { poly: st.poly };
+}
 function inPoly(lat, lng, poly) {
     let inside = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -2745,7 +2783,7 @@ const CELL_CACHE_LIMIT = 3000;
 const CELL_FETCH_CHUNK = 9;    // egy Overpass lekérdezésben legfeljebb ennyi cella (kb. 600 x 600 m)
 
 // Ha az épületek besorolása változik (pl. új bolttípusok), ezt emeljük: a régebbi cellákat újra lekérdezzük.
-const CELL_CLASSIFY_VERSION = 5; // 5: pénzautomaták (v0.1.161); 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
+const CELL_CLASSIFY_VERSION = 6; // 6: bekerített telepek körvonala (v0.1.164); // 5: pénzautomaták (v0.1.161); 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
 // v0.1.123: az ÜRES cella csak 12 óráig friss. Ha a térképszerver épp hiányos választ adott, egy lakott utca
 // ne maradjon napokig épület nélkül (Veresegyház-eset); a valóban üres mező/erdő 12 óránként egy olcsó újrakérdezés.
 const EMPTY_CELL_TTL_MS = 12 * 60 * 60 * 1000;
@@ -2808,9 +2846,11 @@ async function fetchCellsFromOsm(cellIds) {
     const query = `[out:json][timeout:25][bbox:${bbox}];` +
         '(node[shop];node[amenity];node[tourism];node[leisure];node[building];)->.n;' +
         '(way[building];way[shop];way[amenity];)->.w;' +
+        '(way[military];way[aeroway=aerodrome];way[amenity=prison];way[power~"^(substation|plant)$"];way[man_made~"^(wastewater_plant|water_works)$"];way[landuse~"^(landfill|quarry)$"];)->.f;' + // v0.1.164: bekerített telepek
         `(way[landuse~"^(${SurvivalBuildings.ZONE_LANDUSE.join('|')})$"];relation[landuse~"^(${SurvivalBuildings.ZONE_LANDUSE.join('|')})$"];)->.l;` +
-        '.n out body;.w out tags bb;.l out geom;';
+        '.n out body;.w out tags bb;.l out geom;.f out geom;';
     const json = await overpassQuery(query, config.AREA_OVERPASS_TIMEOUT_MS);
+    const sites = fenceSites(json.elements);        // v0.1.164: bekerített telepek körvonala
 
     const result = new Map(cellIds.map(id => [id, []]));
     const seen = new Set();
@@ -2822,6 +2862,7 @@ async function fetchCellsFromOsm(cellIds) {
         if (!b || seen.has(b.id)) return;
         adoptShopType(b, el, shopTypeAt);
         zoneTypeOf(b, el, zones);
+        siteOf(b, sites);
         const list = result.get(SurvivalBuildings.cellOf(b.lat, b.lng));
         if (!list) return; // a közös téglalap szélén, de nem a kért cellákban
         seen.add(b.id);
@@ -2835,7 +2876,7 @@ async function fetchCellsFromOsm(cellIds) {
         await BuildingModel.bulkWrite(all.map(b => ({
             updateOne: {
                 filter: { _id: b.id },
-                update: { $set: { type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds, fetchedAt: now },
+                update: { $set: { type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds, site: b.site || null, fetchedAt: now },
                           $setOnInsert: { lockedUntil: 0 } },
                 upsert: true
             }
@@ -2867,9 +2908,9 @@ async function getCells(cellIds) {
         const docs = await CellModel.find({ _id: { $in: missing } });
         if (docs.length > 0) {
             const ids = [].concat(...docs.map(d => d.ids || []));
-            const stored = ids.length > 0 ? await BuildingModel.find({ _id: { $in: ids } }, '_id type name lat lng bounds') : [];
+            const stored = ids.length > 0 ? await BuildingModel.find({ _id: { $in: ids } }, '_id type name lat lng bounds site') : [];
             const byId = new Map(stored.map(d => [d._id, {
-                id: d._id, type: d.type, name: d.name, lat: d.lat, lng: d.lng, bounds: SurvivalBuildings.cleanBounds(d.bounds)
+                id: d._id, type: d.type, name: d.name, lat: d.lat, lng: d.lng, bounds: SurvivalBuildings.cleanBounds(d.bounds), site: SurvivalBuildings.cleanSite(d.site) || undefined
             }]));
             docs.forEach(d => {
                 const list = (d.ids || []).map(id => byId.get(id)).filter(b => b && typeof b.lat === 'number' && typeof b.name === 'string');
@@ -2962,7 +3003,7 @@ async function getBuilding(id) {
         const stored = await BuildingModel.findOne({ _id: id });
         let building;
         if (stored && stored.type && typeof stored.lat === 'number' && typeof stored.lng === 'number') {
-            building = { id, type: stored.type, name: stored.name, lat: stored.lat, lng: stored.lng, bounds: SurvivalBuildings.cleanBounds(stored.bounds) };
+            building = { id, type: stored.type, name: stored.name, lat: stored.lat, lng: stored.lng, bounds: SurvivalBuildings.cleanBounds(stored.bounds), site: SurvivalBuildings.cleanSite(stored.site) || undefined };
         } else {
             try {
                 building = await fetchBuildingFromOsm(id);
@@ -4145,7 +4186,9 @@ io.on('connection', (socket) => {
                 ? ((p.inventory || []).some(s => s && baseKeyOf(s.key) === 'bolt_cutters') ? ' A kerítésen át csak akkor jutsz be, ha gyalog jöttél ide, és nem a menedéked mellől.' : ' Egy Csapszegvágóval átjutnál a kerítésen.') : '';
             return { error: `Túl messze vagy az épülettől! (${Math.round(distance)} m - menj ${range} méteren belülre)${hint}` };
         }
-        return { entry, building, now, fenced: distance > range + config.LOOT_RANGE_TOLERANCE_METERS + slack };
+        // v0.1.164: „átjutottál a kerítésen”: bekerített helyen, csapszegvágóval – jobb zsákmány (kevesebb üres, nagyobb szerencse), a vágó kopik
+        const cutIn = SurvivalBuildings.isFenced(building.type) && (p.inventory || []).some(s => s && baseKeyOf(s.key) === 'bolt_cutters' && s.count > 0);
+        return { entry, building, now, fenced: cutIn || distance > range + config.LOOT_RANGE_TOLERANCE_METERS + slack };
     }
 
     // --- ÁTKUTATÁS KEZDETE (v0.1.10) ---
@@ -4305,7 +4348,7 @@ io.on('connection', (socket) => {
 
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
-                : rollBuildingLoot(building, pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100 });
+                : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), { ...skillFx(p), lucky: check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100 });
             // hírszerző tippje (v0.1.60): a megjelölt épületben egy Zóna láda vár
             const intelCrate = servicesHooks ? servicesHooks.intelOnLoot(p, buildingId) : null;
             if (intelCrate) found.push({ key: intelCrate, count: 1 });
@@ -4514,7 +4557,7 @@ io.on('connection', (socket) => {
                 if (partnerHooks) list = partnerHooks.filterCell(id, list, SurvivalBuildings.cellOf);
                 assignTraders(list); // v0.1.86: ha a cella még a kereskedők betöltése előtt került a gyorsítótárba
                 { const own = customHousesIn(id); if (own.length) { const have = new Set(list.map(b => b.id)); list = list.concat(own.filter(b => !have.has(b.id))); } } // v0.1.146: saját házak
-                out[id] = list.map(b => ({ id: b.id, type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds, trader: SurvivalBuildings.TRADER_IDS.has(b.id) || undefined }));
+                out[id] = list.map(b => ({ id: b.id, type: b.type, name: b.name, lat: b.lat, lng: b.lng, bounds: b.bounds, site: b.site || undefined, trader: SurvivalBuildings.TRADER_IDS.has(b.id) || undefined }));
                 list.forEach(b => ids.push(b.id));
             });
             const caches = {};
@@ -5172,6 +5215,51 @@ io.on('connection', (socket) => {
     });
 
     // Lámpa feltöltése kézzel: elem / olaj, vagy powerbank (v0.1.19)
+    // v0.1.164: FÉNYFORRÁS KI/BE – a lekapcsolt fény nem fogy, de sötétben vagy. A lángot (gyertya, fáklya, petróleumlámpa,
+    // mécses) újragyújtani csak gyufával lehet; az elemes lámpa szabadon kapcsolható.
+    const matchUses = global.__sgMatchUses || (global.__sgMatchUses = new Map()); // szerver-szintű (újracsatlakozással sem nullázódik)
+    const FLAME_LIGHTS = ['candle', 'torch', 'flare', 'kerosene_lantern', 'grave_lantern'];
+    socket.on('light_toggle', () => {
+        withPlayer(username, aliveOnly((p) => {
+            if (!p.lightOff) { p.lightOff = true; return { message: 'Lekapcsoltad a fényforrásodat. Nem fogy, de éjjel csak a közvetlen környezetedet látod.' }; }
+            const light = SurvivalStats.findUsableLight(p.inventory, itemDatabase);
+            if (!light) { p.lightOff = false; return { message: 'Nincs működő fényforrásod. Ha lesz, magától világít.' }; }
+            const flame = FLAME_LIGHTS.includes(baseKeyOf(light.slot.key));
+            let boxGone = false;
+            if (flame) { // egy doboz gyufa 5 gyújtásra elég
+                if (countItem(p, 'matchbox') < 1) return { save: false, error: `A(z) ${light.item.name} meggyújtásához gyufa kell.` };
+                const n = (matchUses.get(username) || 0) + 1;
+                if (n >= 5) { removeItem(p, 'matchbox', 1); matchUses.set(username, 0); boxGone = true; } else matchUses.set(username, n);
+            }
+            p.lightOff = false;
+            return { message: flame ? `Meggyújtottad: ${light.item.name}.${boxGone ? ' Kifogyott egy doboz gyufa.' : ''}` : `Felkapcsoltad: ${light.item.name}.` };
+        })).then(reply('light_result')).catch(logError('Hiba a fény kapcsolásakor:'));
+    });
+    // v0.1.164: FELFEDEZETT TERÜLETEK a térképre – a sajátod és a csapattársaidé (a környéken), meg a mai számláló
+    let exploreAt = 0;
+    socket.on('explore_cells', async () => {
+        if (Date.now() - exploreAt < 4000) return; exploreAt = Date.now();
+        try {
+            const e = activePlayers[username]; if (!e) return;
+            const u = await PlayerModel.findOne({ username }, { 'playerData.quests': 1, team: 1 }).lean();
+            const q = (u && u.playerData && u.playerData.quests) || {};
+            const near = (c) => { if (e.lat == null) return true; const [a, b] = c.split(':').map(Number); return Math.abs((a + 0.5) * SurvivalQuests.CELL_LAT - e.lat) < 0.2 && Math.abs((b + 0.5) * SurvivalQuests.CELL_LNG - e.lng) < 0.3; };
+            const mine = (q.cells || []).filter(near);
+            let team = [];
+            if (u && u.team && mongoose.models.SurvivalTeam) {
+                const t = await mongoose.models.SurvivalTeam.findById(u.team, { members: 1 }).lean();
+                const others = ((t && t.members) || []).filter(m => m !== username).slice(0, 40);
+                if (others.length) {
+                    const rows = await PlayerModel.find({ username: { $in: others } }, { 'playerData.quests.cells': 1 }).lean();
+                    const set = new Set(mine), out = new Set();
+                    rows.forEach(r => ((r.playerData && r.playerData.quests && r.playerData.quests.cells) || []).forEach(c => { if (!set.has(c) && near(c)) out.add(c); }));
+                    team = [...out].slice(0, 6000);
+                }
+            }
+            const today = q.day === SurvivalQuests.dayKey(Date.now()) ? Math.min(SurvivalQuests.EXPLORE_XP_DAILY_MAX, q.exploreXp || 0) : 0;
+            io.to(socket.id).emit('explore_cells', { mine, team, today, max: SurvivalQuests.EXPLORE_XP_DAILY_MAX, total: (q.cells || []).length, cellLat: SurvivalQuests.CELL_LAT, cellLng: SurvivalQuests.CELL_LNG });
+        } catch (err) { console.error('Felfedezés hiba:', err.message); }
+    });
     socket.on('refuel_light', (data) => {
         const index = Math.floor(num(data && data.index, -1));
         const how = data && data.with === 'power_bank' ? 'power_bank' : 'fuel';

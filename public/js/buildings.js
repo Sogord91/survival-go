@@ -75,9 +75,10 @@
     };
 
     // v0.1.141: bekerített (ipari) helyek – a Csapszegvágóval a kerítésen át messzebbről is átkutathatók, ha gyalog jöttél
-    const FENCED_TYPES = ['Elhagyatott raktár', 'Ipari létesítmény / Gyár', 'Autóbontó / Roncstelep', 'Vasútállomás / Rendezőpályaudvar', 'Víztorony / Vízmű', 'Elektromos Alállomás / Trafóház'];
+    const FENCED_TYPES = ['Elhagyatott raktár', 'Ipari létesítmény / Gyár', 'Autóbontó / Roncstelep', 'Vasútállomás / Rendezőpályaudvar', 'Víztorony / Vízmű', 'Elektromos Alállomás / Trafóház',
+        'Katonai bázis', 'Elhagyatott Katonai Ellenőrzőpont / Blokád', 'Katasztrófavédelmi / Vegyvédelmi Központ', 'Kormányzati Bunker / Óvóhely', 'Mezőgazdasági Géptelep / Téesz', 'Malom / Gabonasiló']; // v0.1.164: + katonai és mezőgazdasági telepek
     const FENCE_BONUS_M = 40;
-    const isFenced = (type) => FENCED_TYPES.includes(type);
+    function isFenced(type) { return FENCED_TYPES.includes(type); }
 
     // Kiskereskedelmi típusok: ha egy sima épületben ilyen pont (bolt) van, az épület is ezt a típust kapja
     const RETAIL_TYPES = ['Élelmiszerbolt', 'Kisbolt / Trafik', 'Barkácsáruház', 'Diszkont / Áruház', 'Ruházati bolt',
@@ -264,7 +265,44 @@
 
     // Távolság az épülettől: nagy létesítménynél (repülőtér, gyár) a SZÉLÉTŐL, egyébként a középpontjától.
     // Ha a játékos a területen belül van, 0.
+    // v0.1.164: BEKERÍTETT TELEP – ha az épület egy telepen (gyár, katonai terület, rendezőpályaudvar…) áll, a telep kerítésétől mérünk,
+    // így senkinek nem kell bemennie: elég a kerítés mellett, kívül állni. site: { minlat, minlon, maxlat, maxlon, poly: [[lat, lng], ...] }
+    function cleanSite(st) {
+        if (!st || !Array.isArray(st.poly) || st.poly.length < 3) return null;
+        const poly = st.poly.filter(p => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).slice(0, 80);
+        if (poly.length < 3) return null;
+        let minlat = 90, maxlat = -90, minlon = 180, maxlon = -180;
+        poly.forEach(([a, b]) => { minlat = Math.min(minlat, a); maxlat = Math.max(maxlat, a); minlon = Math.min(minlon, b); maxlon = Math.max(maxlon, b); });
+        if (haversine(minlat, minlon, maxlat, maxlon) > 6000) return null; // irreálisan nagy telep
+        return { minlat, minlon, maxlat, maxlon, poly };
+    }
+    function inPolygon(lat, lng, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const [yi, xi] = poly[i], [yj, xj] = poly[j];
+            if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+        }
+        return inside;
+    }
+    function distanceToSite(point, st) {
+        if (inPolygon(point.lat, point.lng, st.poly)) return 0;
+        const ky = 111320, kx = 111320 * Math.cos(point.lat * Math.PI / 180);
+        let best = Infinity;
+        for (let i = 0, j = st.poly.length - 1; i < st.poly.length; j = i++) {
+            const ax = (st.poly[j][1] - point.lng) * kx, ay = (st.poly[j][0] - point.lat) * ky, bx = (st.poly[i][1] - point.lng) * kx, by = (st.poly[i][0] - point.lat) * ky;
+            const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+            const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+            const cx = ax + t * dx, cy = ay + t * dy;
+            best = Math.min(best, Math.sqrt(cx * cx + cy * cy));
+        }
+        return best;
+    }
     function distanceToBuilding(point, building) {
+        const st = building && building.site && isFenced(building.type) ? cleanSite(building.site) : null;
+        if (st) return Math.min(distanceToSite(point, st), distanceToBuildingOnly(point, building));
+        return distanceToBuildingOnly(point, building);
+    }
+    function distanceToBuildingOnly(point, building) {
         const b = building && cleanBounds(building.bounds);
         if (b) {
             const lat = Math.min(b.maxlat, Math.max(b.minlat, point.lat));
@@ -454,7 +492,7 @@
     function familyOf(type) { const k = FAMILY_OF[type] || 'living'; return { key: k, ...FAMILIES[k] }; }
 
     const api = {
-        BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS, FENCED_TYPES, FENCE_BONUS_M, isFenced,
+        BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS, FENCED_TYPES, FENCE_BONUS_M, isFenced, cleanSite, inPolygon, distanceToSite,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
         buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isAtm, atmBroken, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,

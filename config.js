@@ -93,6 +93,7 @@ module.exports = {
     AREA_MAX_CELLS_PER_10S: 60,         // kéréskorlát játékosonként
 
     // --- HARC (a részletes harcszabályok a combat-engine.js-ben) ---
+    FENCE_EMPTY_FACTOR: 0.6,            // v0.1.164: csapszegvágóval bekerített helyen ennyiszeresére csökken az üres kutatás esélye (és szerencsés a zsákmány)
     COMBAT_STALE_MINUTES: 60,           // v0.1.162: ennyi perc tétlenség után a magára hagyott harc menekülésként zárul (belépéskor)
     FLEE_LOCK_MINUTES: 10,              // menekülés után ennyi percig NEKED zárva az épület (másoknak nem)
     COMBAT_WIN_EMPTY_FACTOR: 0.5,       // győzelem után feleakkora eséllyel üres az épület

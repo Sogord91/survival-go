@@ -46,8 +46,10 @@ socket.on('player_state', (data) => {
 });
 
 // Rövid szerverüzenet (pl. GPS-ugrás miatti figyelmeztetés)
+socket.on('light_result', (d) => { if (d && d.message) { logMessage(d.message); if (typeof showToast === 'function') showToast(d.message); } if (typeof updateNightState === 'function') setTimeout(updateNightState, 100); }); // v0.1.164
 socket.on('player_notice', (data) => {
     if (data && data.message) logMessage(data.message);
+    if (data && data.message && /^Új területet/.test(data.message) && typeof exploreOn !== 'undefined' && exploreOn) setTimeout(() => socket.emit('explore_cells'), 500); // v0.1.164
 });
 
 socket.on('game_over', () => {
@@ -901,6 +903,8 @@ function renderItemSheet() {
             });
         }
         if (repairInfo) actions += btn('Javít', `bg-sky-800 hover:bg-sky-700${repairInfo.ok ? '' : ' opacity-50'}`, `itemSheetAction('repair')`);
+        // v0.1.164: fényforrás ki/be (a lekapcsolt fény nem fogy; lángot csak gyufával lehet újragyújtani)
+        if (item.light && ref.source === 'inv') actions += btn(player.lightOff ? 'Fény bekapcsolása' : 'Fény lekapcsolása', 'bg-stone-700 hover:bg-stone-600', `socket.emit('light_toggle');closeItemSheet()`);
         // Lámpa: elem / olaj behelyezése vagy powerbankos töltés (kézzel, v0.1.19)
         const lampSlot = player.inventory[ref.index];
         if (item.light && item.light.fuel && lampSlot && lampSlot.dur !== undefined && lampSlot.dur < item.durability - 0.5) {

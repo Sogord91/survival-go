@@ -97,6 +97,7 @@ const nightState = { night: false, light: false };
 // Van-e működő fényforrás (nem merült le, vagy van hozzá elem / lámpaolaj) – ugyanaz, mint a szerveren
 function hasLightSource() {
     if (player.equipment && player.equipment.helmet === 'night_vision') return true; // v0.1.148: viselt éjjellátó
+    if (player.lightOff) return false; // v0.1.164: kézzel lekapcsolva
     return !!SurvivalStats.findUsableLight(player.inventory, itemDatabase);
 }
 
@@ -116,7 +117,12 @@ function updateNightState() {
     const indicator = document.getElementById('night-indicator');
     if (indicator) {
         indicator.classList.toggle('hidden', !night);
-        indicator.textContent = night ? (light ? '🌙🔦' : `🌙 ${nightMeters()} m`) : '';
+        const hasAny = !!(player && SurvivalStats.findUsableLight(player.inventory || [], itemDatabase));
+        indicator.textContent = night ? (light ? '🌙🔦 BE' : player.lightOff && hasAny ? `🌙 ${nightMeters()} m · KI` : `🌙 ${nightMeters()} m`) : '';
+        // v0.1.164: koppintásra ki-/bekapcsolod a fényforrást
+        indicator.title = hasAny ? (player.lightOff ? 'Koppints: fény bekapcsolása (lángnál gyufa kell)' : 'Koppints: fény lekapcsolása (nem fogy)') : '';
+        indicator.style.cursor = hasAny ? 'pointer' : '';
+        indicator.onclick = hasAny ? () => socket.emit('light_toggle') : null;
     }
     if (typeof updateWatch === 'function') updateWatch(); // a karórán NAP / ÉJ
 }
@@ -490,6 +496,7 @@ const markerById = new Map(); // épület-azonosító -> { id, lat, lng, name, t
 function refreshMapMarkers() {
     if (!map) return;
     updateNightState();
+    drawFenceSites(); // v0.1.164
     const now = Date.now();
     const alive = new Set();
 
@@ -641,7 +648,7 @@ function lootReachMeters(b) {
     try { if (typeof SurvivalSkills !== 'undefined' && typeof player !== 'undefined') fx = SurvivalSkills.fxOf(player) || {}; } catch (e) { fx = {}; }
     const newbie = (typeof player !== 'undefined' && player && (player.level || 1) <= 3) ? 50 : 0; // v0.1.133: kezdő hatótáv a 3. szintig
     // v0.1.141: bekerített ipari helynél a Csapszegvágóval a kerítésen át (a szerver azt is nézi, hogy gyalog jöttél-e)
-    const fence = b && SurvivalBuildings.isFenced && SurvivalBuildings.isFenced(b.type) && typeof player !== 'undefined' && player && (player.inventory || []).some(s => s && (window.ItemKeys ? ItemKeys.base(s.key) : s.key) === 'bolt_cutters') ? SurvivalBuildings.FENCE_BONUS_M : 0;
+    const fence = b && !b.site && SurvivalBuildings.isFenced && SurvivalBuildings.isFenced(b.type) && typeof player !== 'undefined' && player && (player.inventory || []).some(s => s && (window.ItemKeys ? ItemKeys.base(s.key) : s.key) === 'bolt_cutters') ? SurvivalBuildings.FENCE_BONUS_M : 0;
     return 30 + (fx.lootRange || 0) + ((b && SurvivalBuildings.typeInfo(b.type).lootRangeBonus) || 0) + newbie + fence;
 }
 
@@ -1300,3 +1307,58 @@ setInterval(() => {
     if (!myReachRing) myReachRing = L.circle(ll, { radius: r, color: '#7cc4ff', weight: 1.5, opacity: 0.55, fillColor: '#7cc4ff', fillOpacity: 0.06, interactive: false }).addTo(map);
     else { myReachRing.setLatLng(ll); if (myReachRing.getRadius() !== r) myReachRing.setRadius(r); }
 }, 1000);
+
+
+// ===== FELFEDEZETT TERÜLETEK (v0.1.164) – kapcsolható réteg: zöld a sajátod, kék a csapattársaidé; és a mai számláló =====
+let exploreOn = false, exploreLayer = null, exploreData = null, exploreTimer = null, exploreRenderer = null;
+function toggleExplore() {
+    exploreOn = !exploreOn;
+    try { localStorage.setItem('sgExplore', exploreOn ? '1' : '0'); } catch (e) { }
+    const b = document.getElementById('btn-explore'); if (b) b.classList.toggle('on', exploreOn);
+    const lg = document.getElementById('explore-legend'); if (lg) lg.classList.toggle('hidden', !exploreOn);
+    clearInterval(exploreTimer);
+    if (exploreOn) { socket.emit('explore_cells'); exploreTimer = setInterval(() => socket.emit('explore_cells'), 90000); }
+    else if (exploreLayer) { exploreLayer.remove(); exploreLayer = null; }
+}
+function exploreDraw() {
+    if (!exploreOn || !exploreData || typeof map === 'undefined' || !map) return;
+    if (!exploreRenderer) exploreRenderer = L.canvas({ padding: 0.5 });
+    if (exploreLayer) exploreLayer.remove();
+    exploreLayer = L.layerGroup().addTo(map);
+    const d = exploreData, bb = map.getBounds().pad(0.4);
+    const rect = (c, col, op) => { const [a, b] = c.split(':').map(Number); const s = a * d.cellLat, w = b * d.cellLng;
+        if (s > bb.getNorth() || s + d.cellLat < bb.getSouth() || w > bb.getEast() || w + d.cellLng < bb.getWest()) return;
+        L.rectangle([[s, w], [s + d.cellLat, w + d.cellLng]], { renderer: exploreRenderer, stroke: true, weight: 1, color: col, opacity: 0.35, fillColor: col, fillOpacity: op, interactive: false }).addTo(exploreLayer); };
+    (d.team || []).forEach(c => rect(c, '#60a5fa', 0.14));
+    (d.mine || []).forEach(c => rect(c, '#6ee7b7', 0.2));
+    const lg = document.getElementById('explore-legend');
+    if (lg) lg.innerHTML = `MA: ${d.today} / ${d.max} ÚJ TERÜLET${d.today >= d.max ? ' (XP már nem jár)' : ''}<br><i style="background:#6ee7b7"></i>saját (${d.total})${(d.team || []).length ? `<i style="background:#60a5fa"></i>csapat` : ''}`;
+}
+socket.on('explore_cells', (d) => { exploreData = d; exploreDraw(); });
+setTimeout(() => {
+    try { if (localStorage.getItem('sgExplore') === '1') toggleExplore(); } catch (e) { }
+    const hook = () => { if (typeof map !== 'undefined' && map && map.on) map.on('moveend', exploreDraw); else setTimeout(hook, 1500); }; hook();
+}, 1500);
+
+
+// ===== BEKERÍTETT TELEPEK (v0.1.164): a kerítés vonala szaggatottan – innen, kívülről lehet kutatni, nem kell bemenni =====
+let fenceLayer = null, fenceKeys = '';
+function drawFenceSites() {
+    if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+    const show = map.getZoom() >= 15;
+    const bb = map.getBounds().pad(0.3), seen = new Map();
+    if (show) savedBuildings.forEach(b => {
+        const st = b && b.site && SurvivalBuildings.cleanSite && SurvivalBuildings.isFenced(b.type) ? SurvivalBuildings.cleanSite(b.site) : null;
+        if (!st || st.maxlat < bb.getSouth() || st.minlat > bb.getNorth() || st.maxlon < bb.getWest() || st.minlon > bb.getEast()) return;
+        const k = st.poly[0].join(',') + ':' + st.poly.length;
+        if (!seen.has(k)) seen.set(k, st);
+    });
+    const keys = [...seen.keys()].sort().join('|');
+    if (keys === fenceKeys && fenceLayer) return;
+    fenceKeys = keys;
+    if (fenceLayer) fenceLayer.remove();
+    fenceLayer = L.layerGroup();
+    seen.forEach(st => L.polygon(st.poly, { color: '#d9b45a', weight: 1.6, opacity: 0.75, dashArray: '6 6', fill: true, fillColor: '#d9b45a', fillOpacity: 0.04, interactive: false }).addTo(fenceLayer));
+    fenceLayer.addTo(map);
+}
+setTimeout(function fenceHook() { if (typeof map !== 'undefined' && map && map.on) map.on('moveend zoomend', drawFenceSites); else setTimeout(fenceHook, 1500); }, 1500);

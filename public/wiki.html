@@ -365,7 +365,7 @@ const GUIDES = [
     <h1>Épületek és átkutatás</h1><p class="lead">A zsákmány nagy része az épületekből jön. Minden valódi épület a térképen egy kifosztható hely.</p>
     <ol>
       <li>Menj ${R().lootRangeMeters} méteren belülre (a GPS pontatlansága miatt egy kis ráhagyás van). <b>Kezdőként</b> (a ${R().newbieMaxLevel || 3}. szintig) ${(R().lootRangeMeters || 30) + (R().newbieRange || 50)} méterről is átkutathatod, így otthonról is elérsz néhány házat.</li>
-      <li><b>Bekerített helyek</b> (elhagyatott raktár, gyár, roncstelep, vasútállomás, vízmű, trafóház): egy <a href="#/targy/bolt_cutters">Csapszegvágóval</a> átvágod a kerítést, és 40 méterrel messzebbről is átkutathatod őket, ha gyalog jöttél (az utóbbi 10 percben mozogtál, és nem a menedéked mellett állsz). Kerítésvágásonként kopik.</li>
+      <li><b>Bekerített telepek</b> (gyár, raktár, roncstelep, rendezőpályaudvar, vízmű, trafó, katonai terület, téesz, malom): <b>nem kell bemenned!</b> A térképen szaggatott vonal mutatja a telep kerítését; elég kívül, a kerítés mellett állnod (30 méteren belül), és onnan átkutathatod a telepen álló épületeket. Kérjük, soha ne mássz át kerítésen, és ne menj be magánterületre vagy katonai területre! Ha nálad van egy <a href="#/targy/bolt_cutters">Csapszegvágó</a>, „átjutsz a kerítésen”: kevesebbszer lesz üres a kutatás, és szerencsésebb a zsákmány. Ilyenkor a vágó kopik. Ahol a térkép nem ismeri a kerítést, ott a vágóval 40 méterrel messzebbről kutathatsz.</li>
       <li>Koppints az épületre → <b>Átkutatás</b>. A keresés ideje az épület méretétől függ: kis házak 8, közepesek 15, nagy létesítmények 30 másodperc.</li>
       <li>A végén megjelenik, mit találtál. Amit nem teszel el, még ${R().lootCacheMinutes} percig ott marad – de bárki elviheti!</li>
     </ol>
@@ -493,6 +493,7 @@ const GUIDES = [
       <li>Éjjel megjelenhet az <a href="#/ellenfel/shade">Árnyék</a>, és a ghoulok meg a kutyafalkák gyakoribbak.</li></ul>
     <h2>Fényforrások</h2>
     <p>Ha van nálad működő fényforrás, éjjel is rendesen látsz. Csak éjjel fogy, percenként 1-et.</p>
+    <p><b>Ki- és bekapcsolás:</b> éjjel az óra alatti holdas jelre koppintva (vagy a lámpa lapján) lekapcsolhatod a fényt: így nem fogy, de csak a közvetlen környezetedet látod. Az elemes lámpa szabadon kapcsolható; a lángot (gyertya, fáklya, petróleumlámpa, mécses) újra meggyújtani csak <b>gyufával</b> lehet (egy doboz kb. 5 gyújtásra elég).</p>
     <p><b>A lemerült lámpába neked kell betenni az új elemet</b> (vagy olajat): koppints a lámpára a hátizsákban, és nyomd meg az „… be” gombot, vagy egyszerűen húzd rá az elemet a lámpára. Az elemes lámpákat ${itemLink('power_bank')} is feltöltheti ugyanígy. Magától nem cserél, így te döntöd el, mire használod az elemeidet.</p>
     <div class="grid">${Object.entries(ITEMS).filter(([, it]) => it.light).map(([k, it]) => card(k, it, it.light.fuel ? 'újratölthető' : it.durability + ' percig ég')).join('')}</div>` },
   { slug: 'barkacs', title: 'Barkácsolás', group: 'Útmutatók', render: () => `
@@ -581,6 +582,7 @@ const GUIDES = [
       <li>❄️ <b>A Fagyos Csend alatt</b> (dec. 1. – jan. 6.) a mozgásos küldetések egyike mindig téli: díszt akasztani egy karácsonyfára, hétvégén ajándékcsomagot keresni. Néha az otthoni is: adventi ablak vagy díszbarkácsolás.</li></ul>
     <h2>🧭 Felfedező bónusz</h2>
     <p>A térkép kb. 500 méteres területekre oszlik. Minden olyan terület, ahol a játékkal még sosem jártál, <b>+${Q.EXPLORE_XP} XP</b>-t ér (naponta legfeljebb ${Q.EXPLORE_XP_DAILY_MAX} területig).</p>
+    <p><b>Felfedezett területek a térképen:</b> a jobb oldali iránytű-gombbal bekapcsolhatod a réteget: zölddel a saját felfedezett területeid, kékkel a csapattársaidéi. Mellette látszik, hányadik új területnél tartasz ma a napi keretből. Ha új területre lépsz, a játék szól.</p>
     <h2>🏠 Mi számít „otthonnak”?</h2>
     <p>A <a href="#/oldal/menedek">menedéked</a>, vagy ha még nincs, az a terület, ahol a legtöbbet kutatsz. A „messze otthonról” küldetéseknél ettől mérjük a távolságot.</p>
     <div class="box tip"><b>Csak gyalog!</b> Járműből (${'15 km/h'} fölött) a megtett út nem számít, és a GPS-ugrások sem.</div>
