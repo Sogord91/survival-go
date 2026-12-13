@@ -86,13 +86,15 @@
     // ---------- BANK ----------
     window.openBank = function (b) {
         if (!b) return;
-        view = { kind: 'bank', data: { buildingId: b.id, name: b.name || 'Bank', cash: (player && player.money) || 0, bank: (player && player.bank) || 0 } };
+        const atm = !!(window.SurvivalBuildings && SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(b.type)); // v0.1.161
+        view = { kind: 'bank', data: { atm, fee: atm ? 0.02 : 0.01, buildingId: b.id, name: atm ? 'Pénzautomata' : (b.name || 'Bank'), cash: (player && player.money) || 0, bank: (player && player.bank) || 0 } };
         renderBank();
         socket.emit('bank_open', { buildingId: b.id });
     };
     function renderBank() {
         const d = view.data;
-        show(`${head('🏦', 'BANK', '', d.name)}
+        const pct = Math.round((d.fee || 0.01) * 100);
+        show(`${d.atm ? head('🏧', 'PÉNZAUTOMATA', '', 'be- és kifizetés, utalás') : head('🏦', 'BANK', '', d.name)}
             <div class="mk-sum"><span>KÉSZPÉNZ</span><b id="mk-bank-cash">${ft(d.cash)}</b></div>
             <div class="mk-sum bank"><span>SZÁMLÁD</span><b>${ft(d.bank)}</b></div>
             <div class="mk-row"><input id="mk-amt" type="number" inputmode="numeric" min="100" step="100" placeholder="Összeg (Ft)"><span>Ft</span></div>
@@ -103,12 +105,12 @@
                 <button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkBank('in',true)">Mindet be</button>
                 <button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkBank('out',true)">Mindet ki</button>
             </div>
-            <div class="sg-tip sg-pv-note">A számlán lévő pénz halál után is megmarad. 100 Ft-os lépésekben lehet mozgatni.</div>
+            <div class="sg-tip sg-pv-note">A számlán lévő pénz halál után is megmarad. 100 Ft-os lépésekben lehet mozgatni. Pénzfelvétel díja: ${pct}%, legalább 100 Ft.${d.atm ? ' A bankban olcsóbb (1%), és ott van széf, biztosítás és lottó is.' : ''}</div>
             <div class="mk-sub" style="margin-top:10px">ÁTUTALÁS <small>bárkinek, a számládról az övére · díj: 2%, legalább 100 Ft</small></div>
             <div class="mk-row"><input id="mk-tr-to" type="text" placeholder="Kinek? (túlélő neve)" autocomplete="off"></div>
             <div class="mk-row"><input id="mk-tr-amt" type="number" inputmode="numeric" min="100" step="100" placeholder="Összeg (Ft)"><span>Ft</span><button onclick="mkTransfer()">UTALOK</button></div>
-            ${safeHtml(d)}
-            ${typeof bankExtrasHtml === 'function' ? bankExtrasHtml(d.buildingId) : ''}`);
+            ${d.atm ? '' : safeHtml(d)}
+            ${!d.atm && typeof bankExtrasHtml === 'function' ? bankExtrasHtml(d.buildingId) : ''}`);
     }
     // BANKSZÉF (v0.1.57): rekeszenként egy tárgy, halál után is megmarad
     function safeHtml(d) {
@@ -142,6 +144,24 @@
         if (!view || view.kind !== 'bank') { if (d && d.error) toast(d.error); return; }
         if (d.error) { toast(d.error); if (d.buildingId) { view.data = d; renderBank(); } return; }
         view.data = d; renderBank(); toast(d.message);
+    });
+
+    // ---------- SÉRÜLT PÉNZAUTOMATA (v0.1.161) ----------
+    window.atmCrack = function (b) {
+        if (!b) return;
+        if (!confirm('Feltöröd a sérült automatát?\n\nKell hozzá feszítővas vagy bontókalapács, a forrasztólámpa segít. Ha nem sikerül, megszólal a riasztó, és megsérülsz. Naponta legfeljebb 3 automatát törhetsz fel.')) return;
+        socket.emit('atm_crack', { buildingId: b.id });
+    };
+    socket.on('atm_crack_result', (d) => {
+        if (!d) return;
+        if (d.locks && typeof savedBuildings !== 'undefined') {
+            Object.entries(d.locks).forEach(([id, until]) => { const b = savedBuildings.find(x => x && x.id === id); if (b) b.lockedUntil = until; });
+            if (typeof refreshMapMarkers === 'function') refreshMapMarkers();
+        }
+        if (d.error) { toast(d.error); return; }
+        if (typeof playSound === 'function') playSound(d.ok ? 'loot' : 'hit');
+        if (typeof logMessage === 'function') logMessage(d.message);
+        toast(d.message);
     });
 
     // ---------- KERESKEDŐ (csak felvásárol) ----------

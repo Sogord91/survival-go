@@ -19,6 +19,7 @@
         'Képességek (': ['Melyik ágban hány képességet tanultak a kiválasztott időszakban.', 'Ha egy ág nagyon elmarad, az gyenge vagy nem érthető.', 'Kiegyensúlyozott eloszlás.'],
         'Szezon · top': ['A havi szezon első 5 helyezettje pontszám szerint (a stáb nélkül).', 'Itt látod, kik a legaktívabbak, ők a jutalmazottak hónap végén.', ''],
         'Frissítés feltöltése': ['Ide töltöd fel a kapott frissítés zipjét. Megmutatja, melyik fájl új vagy változott, aztán felteszi a GitHubra, ugyanúgy, mint a git push.', 'Így telefonról is ki tudod adni a frissítést, gép nélkül.', '„Éjfélkor”: az automatikus éjféli frissítés viszi ki. „Most”: 2 perc figyelmeztetés után a játék kb. egy percre újraindul.'],
+        'Összes játékos': ['Hány fiók van összesen a játékban (a kitiltottakkal együtt).', 'Ebből látod, mekkora a közösség; a görbe a növekedést mutatja.', 'Folyamatos emelkedés.'],
         'Online most': ['Hányan vannak épp bent a játékban.', 'Este és hétvégén a legtöbb.', ''],
         'Aktív 24 óra': ['Hányan léptek be az elmúlt 24 órában.', 'Ez a legfontosabb napi mutató: mennyi a valódi játékos.', 'Minél több; a regisztráltak 25–35%-a már jó.'],
         'Korai túlélő': ['Az első 100 regisztráló jelvényt és bővebb kezdőcsomagot kapott.', '', ''],
@@ -128,7 +129,7 @@
         const regC = sum(cur, 'regs'), regP = sum(prev, 'regs'), actC = Math.round(sum(cur, 'active') / SPAN), actP = Math.round(sum(prev, 'active') / SPAN);
         const nb = OVd.newbies || { cur: { n: 0 }, prev: { n: 0 } }, c = nb.cur, p = nb.prev;
         const gC = pct(c.gps, c.n), gP = pct(p.gps, p.n), lC = pct(c.looted, c.n), lP = pct(p.looted, p.n);
-        const KIND = [['Aktív', 'active'], ['Új játékos', 'new'], ['Másnap', 'retention'], ['GPS', 'gps'], ['Első épület', 'loot'], ['Játékidő', 'play'], ['Értékelés', 'rating'], ['Online', 'online']];
+        const KIND = [['Összes', 'all'], ['Aktív', 'active'], ['Új játékos', 'new'], ['Másnap', 'retention'], ['GPS', 'gps'], ['Első épület', 'loot'], ['Játékidő', 'play'], ['Értékelés', 'rating'], ['Online', 'online']];
         const kindOf = (label) => (KIND.find(([p]) => label.startsWith(p)) || [])[1] || '';
         const k = (label, v, s, cls, sp) => `<div class="card kpi sgx-kpi sgx-click ${cls || ''}" data-kpi="${kindOf(label)}" title="Kattints a részletekért"><h3>${label}</h3><div class="v">${v}</div><div class="s">${s}</div>${sp || ''}</div>`;
         // kis trendgörbe a doboz alján (mint egy árfolyam): az utolsó időszak napi értékei
@@ -142,6 +143,7 @@
         const T = OVd.totals || {}, R = OVd.retention || {}, a24 = T.active24h || 0;
         const d1 = R.d1Base ? R.d1 : null, A = ANA;
         box.innerHTML = [
+            k('Összes játékos', huNum(T.users || 0), `az elmúlt 7 napban +${T.week || 0} · ${T.active7d || 0} aktív a héten`, '', spark(trendDays.map((x, i) => (T.users || 0) - trendDays.slice(i + 1).reduce((a, y) => a + (y.regs || 0), 0)), '#c9b98a')),
             k('Aktív (24 óra)', a24, SPAN === 1 ? delta(a24, (d[d.length - 2] || {}).active || 0, true) : delta(a24, actP, true), '', spark(trendDays.map(x => x.active), '#8fc24f')),
             k(`Új játékos (${spanName(SPAN)})`, regC, delta(regC, regP, true), '', spark(trendDays.map(x => x.regs), '#e8b03c')),
             k('Másnap visszajött', d1 === null ? '–' : d1 + '%', R.d1Base ? `${R.d1Base} főből · ${R.d7}% az első héten` : 'még kevés adat', d1 !== null && d1 < 25 ? 'sgx-bad' : ''),

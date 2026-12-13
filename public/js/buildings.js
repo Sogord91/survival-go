@@ -14,6 +14,7 @@
         'Étterem / Kávézó / Fagyizó / Csárda':           { icon: '☕', color: '#ec4899', groups: ['kitchen', 'drinks'], empty: 0.40, encounter: 0.05 },
         // v0.1.53: bank (a számlán lévő pénz halál után is megmarad) és piac (mindig van kereskedő); nincs bennük ellenség
         'Bank / Pénzintézet':                            { icon: '🏦', color: '#3b6e8f', groups: ['office', 'valuables'], empty: 0.55, encounter: 0, bank: true },
+        'Pénzautomata (ATM)':                            { icon: '🏧', color: '#3b6e8f', groups: [], empty: 1, encounter: 0, atm: true }, // v0.1.161: be- és kifizetés, utalás; a sérült feltörhető
         'Piac / Vásárcsarnok':                           { icon: '🛒', color: '#5d8a3a', groups: ['grocery', 'farm', 'smallgoods'], empty: 0.45, encounter: 0 },
         'Benzinkút / Kút':                               { icon: '⛽', color: '#dc2626', groups: ['drinks', 'smallgoods', 'auto'], empty: 0.40, encounter: 0.05 },
         'Kocsma / Pub / Söröző':                         { icon: '🍺', color: '#f97316', groups: ['drinks', 'kitchen'], empty: 0.40, encounter: 0.05, stations: ['distiller'] },
@@ -147,6 +148,7 @@
         if (tags.industrial || tags.building === 'factory') return 'Ipari létesítmény / Gyár';
         if (tags.amenity === 'fuel') return 'Benzinkút / Kút';
         if (tags.amenity === 'bank' || tags.amenity === 'bureau_de_change') return 'Bank / Pénzintézet'; // v0.1.53
+        if (tags.amenity === 'atm') return 'Pénzautomata (ATM)'; // v0.1.161
         if (tags.amenity === 'marketplace') return 'Piac / Vásárcsarnok';
         if (tags.building === 'garages' || tags.amenity === 'parking') return 'Garázs';
         if (tags.landuse === 'garages') return 'Autóbontó / Roncstelep';
@@ -311,6 +313,9 @@
     function isTraderCandidate(b) { return !!(b && b.id && TRADER_CHANCE[b.type]); }
     function traderAt(b) { if (!b || !b.id) return false; if (b.trader !== undefined) return !!b.trader; return TRADER_IDS.has(b.id); }
     function isBank(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].bank); }
+    // PÉNZAUTOMATA (v0.1.161): minden ötödik „sérült”: nem lehet vele bankolni, de szerszámmal feltörhető (az azonosítóból, mindenkinek ugyanaz)
+    function isAtm(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].atm); }
+    function atmBroken(b) { return !!(b && b.id && isAtm(b.type) && idHash('atm:' + b.id) % 100 < 20); }
     function isHospital(type) { return type === 'Kórház'; } // orvos (v0.1.57)
     const SERVICE_ZONE_METERS = 120; // a bank és a kereskedő körül biztonságos zóna (nincs PvP)
     function stationsAt(b) {
@@ -438,7 +443,7 @@
         'Gyógyszertár': 'medical', 'Kórház': 'medical',
         'Katonai bázis': 'military', 'Kormányzati Bunker / Óvóhely': 'military', 'Elhagyatott Katonai Ellenőrzőpont / Blokád': 'military', 'Katasztrófavédelmi / Vegyvédelmi Központ': 'military',
         'Rendőrség': 'office', 'Tűzoltóság': 'office', 'Iskola / Óvoda': 'office', 'Könyvtár': 'office', 'Városháza / Polgármesteri Hivatal': 'office', 'Bíróság / Ügyvédi Iroda': 'office',
-        'Bank / Pénzintézet': 'money',
+        'Bank / Pénzintézet': 'money', 'Pénzautomata (ATM)': 'money',
         'Templom / Kápolna': 'culture', 'Kolostor / Apátság': 'culture', 'Múzeum / Kiállítóterem': 'culture', 'Mozi / Színház / Művelődési Ház': 'culture', 'Temető': 'culture',
         'Elhagyatott raktár': 'industry', 'Ipari létesítmény / Gyár': 'industry', 'Autószerviz / Gumis': 'industry', 'Autóbontó / Roncstelep': 'industry', 'Garázs': 'industry', 'Vasútállomás / Rendezőpályaudvar': 'industry',
         'Benzinkút / Kút': 'industry', 'Víztorony / Vízmű': 'industry', 'Elektromos Alállomás / Trafóház': 'industry',
@@ -451,7 +456,7 @@
     const api = {
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS, FENCED_TYPES, FENCE_BONUS_M, isFenced,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
-        buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
+        buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isAtm, atmBroken, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,
         CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance, FAMILIES, FAMILY_OF, familyOf
     };

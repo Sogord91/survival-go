@@ -43,6 +43,9 @@ const M = {
     DETOX_MIN: 20,              // méregtelenítés: 2000 Ft + függőségi pontonként 150 Ft (v0.1.96)
     DETOX_PER_PT: 1.5,              // orvos: legalább 500 Ft (életpontonként 100 Ft, v0.1.58)
     WITHDRAW_FEE: 0.01,         // banki pénzfelvétel díja: 1%, legalább 100 Ft (v0.1.58)
+    ATM_WITHDRAW_FEE: 0.02,     // v0.1.161: ATM-es pénzfelvétel díja: 2%, legalább 100 Ft (a bankban 1%)
+    ATM_CRACK: { tools: ['crowbar', 'sledgehammer', 'demo_hammer'], boost: 'blowtorch', chance: 0.5, boostChance: 0.15, fatigue: 8, failFatigue: 10, failHp: 0.15,
+        money: [20, 60], jackpot: 0.05, jackpotMoney: [150, 250], lockOkH: 24, lockFailH: 6, perDay: 3 }, // feltörés: 2 000–6 000 Ft, ritkán 15 000–25 000 Ft
     TRANSFER_FEE: 0.02,         // banki átutalás díja: 2%, legalább 100 Ft (v0.1.66)
     TRANSFER_MAX: 100000,       // egy átutalás legfeljebb 10 000 000 Ft
     SERVICE_RANGE: 45,          // ennyire kell megközelíteni a bankot / kereskedőt (m)
@@ -186,8 +189,11 @@ function setup(ctx) {
     async function nearService(username, buildingId, kind) {
         if (typeof buildingId !== 'string' || !SurvivalBuildings.parseBuildingId(buildingId)) return { error: 'Ismeretlen épület.' };
         let b; try { b = await getBuilding(buildingId); } catch (e) { return { error: 'Az épület most nem érhető el.' }; }
-        const ok = kind === 'bank' ? SurvivalBuildings.isBank(b.type) : kind === 'doctor' ? SurvivalBuildings.isHospital(b.type) : SurvivalBuildings.traderAt(b);
-        if (!ok) return { error: kind === 'bank' ? 'Itt nincs bank.' : kind === 'doctor' ? 'Itt nincs orvos.' : 'Itt nincs kereskedő.' };
+        const atm = SurvivalBuildings.isAtm(b.type);
+        if (kind === 'money' && atm && SurvivalBuildings.atmBroken(b)) return { error: 'Ez az automata nem működik. Valaki már megrongálta…' };
+        if (kind === 'atmBroken' && !(atm && SurvivalBuildings.atmBroken(b))) return { error: 'Ez az automata működik, nincs mit feltörni rajta.' };
+        const ok = kind === 'money' ? (SurvivalBuildings.isBank(b.type) || atm) : kind === 'atmBroken' ? true : kind === 'bank' ? SurvivalBuildings.isBank(b.type) : kind === 'doctor' ? SurvivalBuildings.isHospital(b.type) : SurvivalBuildings.traderAt(b);
+        if (!ok) return { error: kind === 'bank' || kind === 'money' ? 'Itt nincs bank.' : kind === 'doctor' ? 'Itt nincs orvos.' : 'Itt nincs kereskedő.' };
         const e = activePlayers[username];
         if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
         const d = SurvivalBuildings.distanceToBuilding(e, b);
@@ -201,7 +207,8 @@ function setup(ctx) {
     const slotPub = (s, i) => { const it = itemDatabase[s.key] || {}; return { idx: i, key: s.key, count: s.count, kg: s.kg || 0, name: it.name || s.key, icon: it.icon || '' }; };
     function bankView(p, b) {
         const safe = p.safe || { slots: 0, items: [] };
-        return { buildingId: b.id, name: b.name || 'Bank', cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0),
+        const atm = SurvivalBuildings.isAtm(b.type); // v0.1.161: az ATM-nél csak be- és kifizetés, utalás
+        return { atm, fee: atm ? M.ATM_WITHDRAW_FEE : M.WITHDRAW_FEE, buildingId: b.id, name: atm ? 'Pénzautomata' : (b.name || 'Bank'), cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0),
             safe: { slots: safe.slots || 0, items: (safe.items || []).map(slotPub), price: safePrice(p) }, inv: (p.inventory || []).map(slotPub) };
     }
 
@@ -403,14 +410,14 @@ function setup(ctx) {
 
         // --- BANK ---
         socket.on('bank_open', guard(async (d) => {
-            const n = await nearService(username, d.buildingId, 'bank');
+            const n = await nearService(username, d.buildingId, 'money');
             if (n.error) return res('bank_view', { error: n.error });
             let opened = false;
             const r = await withPlayer(username, (p) => { if (!p.bankOpened) { p.bankOpened = true; opened = true; } return { save: opened, view: bankView(p, n.b) }; }); // v0.1.144: az első bankos látogatás megnyitja a számlát
             if (r) res('bank_view', opened ? { ...r.result.view, message: 'Megnyitottad a bankszámládat. Mostantól Zsibárus Kálmánnál is árulhatsz: az eladásaid pénze ide érkezik.' } : r.result.view);
         }));
         socket.on('bank_move', guard(async (d) => {
-            const n = await nearService(username, d.buildingId, 'bank');
+            const n = await nearService(username, d.buildingId, 'money');
             if (n.error) return res('bank_view', { error: n.error });
             const dir = d.dir === 'out' ? 'out' : 'in';
             const r = await withPlayer(username, (p) => {
@@ -424,10 +431,11 @@ function setup(ctx) {
                 if (dir === 'in') { p.money = have - amt; p.bank = Math.floor(p.bank || 0) + amt; }
                 else {
                     // pénzfelvétel díja: 1%, legalább 100 Ft; a számláról vonja le (ha nem fér bele, kevesebbet ad ki)
-                    fee = Math.max(1, Math.ceil(amt * M.WITHDRAW_FEE));
+                    fee = Math.max(1, Math.ceil(amt * (SurvivalBuildings.isAtm(n.b.type) ? M.ATM_WITHDRAW_FEE : M.WITHDRAW_FEE)));
                     let out = amt; if (out + fee > have) out = have - fee;
                     if (out < 1) return { save: false, error: 'Ennyi a díjjal együtt már nincs a számládon.' };
                     p.bank = have - out - fee; p.money = Math.floor(p.money || 0) + out; flow(username, 'bank_fee', -fee);
+                    if (SurvivalBuildings.isAtm(n.b.type) && ctx.log) ctx.log('atm', username, { dir: 'out', amount: out });
                     return { message: `Felvéve: ${ftx(out)} (díj: ${ftx(fee)}).`, view: bankView(p, n.b) };
                 }
                 return { message: `Befizetve: ${ftx(amt)}. A bankban halál után is megmarad.`, view: bankView(p, n.b) };
@@ -436,6 +444,51 @@ function setup(ctx) {
             if (r.result.error) return res('bank_view', { error: r.result.error });
             sendPlayerState(username, r.p);
             res('bank_view', { ...r.result.view, message: r.result.message });
+        }));
+
+        // --- SÉRÜLT PÉNZAUTOMATA FELTÖRÉSE (v0.1.161): feszítővas / bontókalapács kell, a forrasztólámpa segít.
+        // Sikerül: pénz, az automata 24 órára kiürül (mindenkinek). Nem sikerül: megszólal a riasztó, megsérülsz, 6 óráig nem lehet újra.
+        socket.on('atm_crack', guard(async (d) => {
+            const n = await nearService(username, d.buildingId, 'atmBroken');
+            if (n.error) return res('atm_crack_result', { error: n.error });
+            const C = M.ATM_CRACK, now = Date.now();
+            const lockedTill = ctx.currentLock ? await ctx.currentLock(n.b.id) : 0;
+            if (lockedTill > now) return res('atm_crack_result', { error: `Ezt az automatát nemrég feltörték, üres. (kb. ${Math.max(1, Math.ceil((lockedTill - now) / 3600000))} óra)`, locks: { [n.b.id]: lockedTill } });
+            const IK = globalThis.ItemKeys, base = (k) => (k && IK ? IK.base(k) : k);
+            const has = (p, k) => (p.inventory || []).some(x => x && x.count > 0 && base(x.key) === k) || Object.values(p.equipment || {}).some(x => base(x) === k);
+            let outcome = null;
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                if ((p.fatigue || 0) >= 100) return { save: false, error: 'Teljesen kimerültél, ehhez pihenned kell.' };
+                const tool = C.tools.find(k => has(p, k));
+                if (!tool) return { save: false, error: `Ehhez feszítővas vagy bontókalapács kell (nálad vagy a kezedben).` };
+                const day = new Date(now).toISOString().slice(0, 10);
+                if (!p.atmDay || p.atmDay.d !== day) p.atmDay = { d: day, n: 0 };
+                if (p.atmDay.n >= C.perDay) return { save: false, error: `Mára elég volt: naponta legfeljebb ${C.perDay} automatát törhetsz fel.` };
+                p.atmDay.n += 1;
+                const torch = has(p, C.boost);
+                const ok = Math.random() < C.chance + (torch ? C.boostChance : 0);
+                p.fatigue = Math.min(100, (p.fatigue || 0) + C.fatigue + (ok ? 0 : C.failFatigue));
+                if (ok) {
+                    const jack = Math.random() < C.jackpot, rg = jack ? C.jackpotMoney : C.money;
+                    const amt = rg[0] + Math.floor(Math.random() * (rg[1] - rg[0] + 1));
+                    p.money = Math.floor(p.money || 0) + amt; flow(username, 'atm_crack', amt);
+                    outcome = { ok: true, amt, jack, tool, torch };
+                    return { message: jack ? `Telitalálat! Az automata tele volt: ${ftx(amt)} a tiéd.` : `Sikerült feltörni az automatát: ${ftx(amt)} a tiéd.` };
+                }
+                const max = ctx.maxHp ? ctx.maxHp(p) : p.maxHp || 100, hurt = Math.max(1, Math.round(max * C.failHp));
+                p.hp = Math.max(1, Math.floor((p.hp || 0) - hurt));
+                outcome = { ok: false, hurt, tool, torch };
+                return { message: `Megszólalt a riasztó! Menekülés közben megsérültél (−${hurt} életerő). Ez az automata most egy ideig őrzött.` };
+            });
+            if (!r) return;
+            if (r.result.error) return res('atm_crack_result', { error: r.result.error });
+            const until = now + (outcome.ok ? C.lockOkH : C.lockFailH) * 3600000;
+            if (ctx.lockBuilding) await ctx.lockBuilding(n.b.id, username, now, until).catch(() => { });
+            if (ctx.log) ctx.log('atm_crack', username, { ok: outcome.ok, amount: outcome.amt || 0, jackpot: !!outcome.jack, torch: !!outcome.torch });
+            sendPlayerState(username, r.p);
+            res('atm_crack_result', { ok: outcome.ok, message: r.result.message, locks: { [n.b.id]: until } });
         }));
 
         // --- ZÓNA LÁDA KINYITÁSA (v0.1.59) ---
@@ -471,7 +524,7 @@ function setup(ctx) {
 
         // --- BANKI ÁTUTALÁS (v0.1.66): a számládról bárki számlájára, 2% díjjal ---
         socket.on('bank_transfer', guard(async (d) => {
-            const n = await nearService(username, d.buildingId, 'bank');
+            const n = await nearService(username, d.buildingId, 'money');
             if (n.error) return res('bank_view', { error: n.error });
             const to = String(d.to || '').trim();
             const amt = Math.floor(num(d.amount, 0));
