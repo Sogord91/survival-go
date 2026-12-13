@@ -233,7 +233,7 @@ const craftingRecipes = [
     { key: 'tarp_shelter', cat: 'Fafeldolgozás', name: 'Ponyvás Tároló', desc: 'Bútor a menedékbe: külön tároló', req: { timber_beam: 3, rag: 6, hemp_rope: 2 }, tools: ['claw_hammer'] },
     { key: 'palisade_stake', cat: 'Menedék', count: 2, name: 'Kihegyezett Karó', desc: 'Egy gerendából két karó', req: { timber_beam: 1 }, tools: [['axe', 'forged_axe', 'machete', 'bow_saw']] },
     { key: 'storm_shutter', cat: 'Menedék', name: 'Viharzsalu', desc: 'Deszkából zsanéros ablaktábla', req: { wall_planks: 1, hinge_latch: 1, nails: 4 }, tools: ['claw_hammer'] },
-    { key: 'plank_door', cat: 'Menedék', name: 'Deszkaajtó', desc: 'A fa barakk ajtaja, tolózárral', req: { wall_planks: 2, timber_beam: 1, hinge_latch: 1, sliding_bolt: 1, nails: 6 }, tools: ['claw_hammer'] },
+    { key: 'plank_door', cat: 'Menedék', name: 'Deszkaajtó', desc: 'A menedék deszkafalának ajtaja, tolózárral (Falak → Deszkafalak)', req: { wall_planks: 2, timber_beam: 1, hinge_latch: 1, sliding_bolt: 1, nails: 6 }, tools: ['claw_hammer'] },
     { key: 'corrugated_wall_panel', cat: 'Menedék', name: 'Hullámlemez Falpanel', desc: 'Két hullámlemez gerendára csavarozva', req: { corrugated_sheet: 2, timber_beam: 1, rusty_bolts: 4 }, tools: [['socket_wrench', 'screwdriver']] },
     { key: 'reinforced_door', station: 'workshop', cat: 'Menedék', name: 'Megerősített Ajtó', desc: 'Deszkaajtó vaslemezzel borítva', req: { plank_door: 1, iron_sheet: 2, rusty_bolts: 6 }, tools: [['socket_wrench', 'screwdriver']] },
     { key: 'supply_crate', cat: 'Menedék', name: 'Fa Ellátmányláda', desc: 'Láda a raktár bővítéséhez', req: { wall_planks: 2, nails: 6 }, tools: ['claw_hammer'] },

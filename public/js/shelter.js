@@ -25,7 +25,7 @@
             name: 'Falak', tab: 'defense', icon: '🧱',
             levels: [
                 { name: 'Nincs fal' },
-                { name: 'Fa barakk', desc: 'Deszkafalak, deszkaajtó', req: { wall_planks: 6, timber_beam: 4, plank_door: 1, nails: 10 }, minutes: 30, hp: 300, img: 'SURV-1913_wall_plank_bundle' },
+                { name: 'Deszkafalak', desc: 'Deszkafalak, deszkaajtó (régi nevén Fa barakk)', req: { wall_planks: 6, timber_beam: 4, plank_door: 1, nails: 10 }, minutes: 30, hp: 300, img: 'SURV-1913_wall_plank_bundle' },
                 { name: 'Fém falak', desc: 'Hullámlemez falak, megerősített ajtó', req: { corrugated_wall_panel: 6, timber_beam: 2, reinforced_door: 1, rusty_bolts: 10 }, minutes: 240, hp: 800, img: 'SURV-1962_corrugated_metal_wall_panel', requires: { wall: 1 } }
             ]
         },
@@ -349,7 +349,7 @@
         if (def.levels[next].bp && !(known || []).includes(def.levels[next].bp)) return 'Ehhez előbb el kell olvasnod a tervrajzát.';
         const reqs = def.levels[next].requires || {};
         for (const k of Object.keys(reqs)) {
-            if (level(shelter, k) < reqs[k]) return `Előbb kell: ${STRUCTURES[k].levels[reqs[k]].name}.`;
+            if (level(shelter, k) < reqs[k]) return `Előbb építsd meg: ${STRUCTURES[k].name} → ${STRUCTURES[k].levels[reqs[k]].name} (${reqs[k]}. szint).`; // v0.1.173: a csoport neve is látszik
         }
         return null;
     }

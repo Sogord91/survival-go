@@ -330,7 +330,7 @@ const ITEM_DB_RAW = {
     'palisade_stake': { name: 'Kihegyezett Karó', type: 'material', icon: '🪵', img: 'SURV-1918_palisade_stake', desc: 'Fa barikádhoz', weight: 1.5, stackable: true, loot: { farm: 1 } },
     'plywood_panel': { name: 'Rétegelt Lemez', type: 'material', icon: '🟫', img: 'SURV-1956_plywood_wall_panel', desc: 'Ablakok bedeszkázásához', weight: 3, stackable: true, loot: { hardware: 4, warehouse: 3, industrial: 1 } },
     'storm_shutter': { name: 'Viharzsalu', type: 'material', icon: '🪟', img: 'SURV-1954_hinged_storm_shutter', desc: 'Zárható ablaktábla a barikádhoz', weight: 3, stackable: true, loot: { hardware: 1 } },
-    'plank_door': { name: 'Deszkaajtó', type: 'material', icon: '🚪', img: 'SURV-1946_plank_cabin_door', desc: 'A fa barakk ajtaja', weight: 6, stackable: true },
+    'plank_door': { name: 'Deszkaajtó', type: 'material', icon: '🚪', img: 'SURV-1946_plank_cabin_door', desc: 'A menedék deszkafalának ajtaja (Falak → Deszkafalak)', weight: 6, stackable: true },
     'corrugated_sheet': { name: 'Hullámlemez', type: 'material', icon: '⬜', img: 'SURV-1939_corrugated_metal_roofing', desc: 'Fém barikádhoz, falpanelhez', weight: 4, stackable: true, loot: { scrap: 4, industrial: 3, farm: 2, warehouse: 2, auto: 1 } },
     'corrugated_wall_panel': { name: 'Hullámlemez Falpanel', type: 'material', icon: '⬜', img: 'SURV-1962_corrugated_metal_wall_panel', desc: 'A fém falak eleme', weight: 6, stackable: true },
     'reinforced_door': { name: 'Megerősített Ajtó', type: 'material', icon: '🚪', img: 'SURV-1947_reinforced_shelter_door', desc: 'Lemezzel borított ajtó a fém falakhoz', weight: 12, stackable: true },
