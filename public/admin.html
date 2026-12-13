@@ -1339,7 +1339,9 @@ function renderAlt() {
   const grp = (g) => {
     const mine = r.flags.filter(f => g.users.includes(f.user) && g.users.includes(f.with));
     return `<div class="card" style="padding:8px 10px;margin-bottom:6px${g.flagged ? ';border-left:3px solid #e07a5f' : g.acked ? ';border-left:3px solid #6b7a4a' : ''}">
-      ${g.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">${why(g)} · utoljára ${when(g.last)}${g.flagged ? ' · <b style="color:#e07a5f">mozgattak egymás között</b>' : ''}</small>
+      ${g.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">${why(g)} · utoljára ${when(g.last)}</small>
+      ${(g.pairs || []).length ? `<div style="margin:4px 0 2px;font-size:12px;line-height:1.5">${g.pairs.sort((x, y) => (y.dev - x.dev)).map(p => { const V = { one: ['#ef7a62', 'egy készülék: valószínűleg egy ember (vagy közös telefon)'], two: ['#9fd36a', `két külön készülék, egyszerre is játszanak (${Math.round(p.together / 60 * 10) / 10} óra együtt): valószínűleg két ember, pl. pár, család`], alt: ['#e8b03c', 'két készülék, de sosem játszanak egyszerre: felváltva, gyanús'], unknown: ['#a8a390', 'még kevés adat'] }[p.verdict || 'unknown'];
+          return `<span style="${p.dev ? 'color:#f0c08a' : 'opacity:.75'}">${esc(p.a)} – ${esc(p.b)}: <b>${p.dev ? (p.ip ? 'böngésző + hálózat' : 'ugyanaz a böngésző') : 'csak hálózat'}</b></span> · <b style="color:${V[0]}">${V[1]}</b>`; }).join('<br>')}</div>` : ''}<small class="muted">${g.flagged ? ' · <b style="color:#e07a5f">mozgattak egymás között</b>' : ''}</small>
       ${g.coMove ? `<br><small style="color:#e0b05f"><b>Együtt mozognak:</b> ${g.coMove.n}× láttuk őket egymás mellett (25 m-en belül), séta közben · együtt kb. ${g.coMove.km} km · utoljára ${when(g.coMove.last)}</small>` : ''}
       ${g.warned ? `<br><small class="muted">Figyelmeztetve: ${when(g.warned.t)}${g.warned.by ? ' (' + esc(g.warned.by) + ')' : ''}</small>` : ''}
       ${g.acked ? `<br><small class="muted">Nyugtázta: ${esc(g.ackBy || '?')}, ${when(g.ackT)}${g.ackNote ? ' · ' + esc(g.ackNote) : ''}</small>
@@ -1348,8 +1350,10 @@ function renderAlt() {
       : `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost" onclick='altAck(${JSON.stringify(g.users).replace(/'/g, '&#39;')})'>NYUGTÁZ (ismerem, rendben)</button><button class="btn ghost" onclick='altWarn(${JSON.stringify(g.users).replace(/'/g, '&#39;')})'>FIGYELMEZTETÉS</button></div><small class="muted">Tiltás: kattints a névre, és az adatlapon a FELFÜGGESZT gombbal.</small>`}</div>`;
   };
   const gOpen = r.groups.filter(g => !g.acked), gAck = r.groups.filter(g => g.acked);
+  // v0.1.171: sok fiókos hálózatok (mobilnet, nyilvános wifi): nem bizonyíték, csak tájékoztatásul
+  const sharedHtml = (r.shared || []).length ? `<details style="margin-top:18px"><summary style="cursor:pointer"><b>Közös nyilvános hálózatok (${r.shared.length})</b> <span class="muted">– mobilnet vagy nyilvános wifi, legalább ${r.sharedMin} fiók ugyanazon a címen. Ez önmagában nem bizonyíték, ezért nem kötöttük össze őket.</span></summary>${r.shared.map(s => `<div class="card" style="padding:6px 10px;margin:6px 0;opacity:.75;font-size:13px">${s.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">utoljára ${when(s.last)}</small></div>`).join('')}</details>` : '';
   document.getElementById('alt-groups').innerHTML = (gOpen.length ? gOpen.map(grp).join('') : '<p class="muted">Nincs nyugtázatlan kapcsolódó fiók.</p>')
-    + (gAck.length ? `<h3 style="margin:18px 0 6px">Nyugtázott fiókcsoportok</h3><p class="muted" style="margin:0 0 8px">Ezeket ismered (pl. család, lakótársak). A közös pénz- és tárgymozgásukat itt, külön gyűjtjük, és nem számolnak a jelzések közé.</p>${gAck.map(grp).join('')}` : '');
+    + (gAck.length ? `<h3 style="margin:18px 0 6px">Nyugtázott fiókcsoportok</h3><p class="muted" style="margin:0 0 8px">Ezeket ismered (pl. család, lakótársak). A közös pénz- és tárgymozgásukat itt, külön gyűjtjük, és nem számolnak a jelzések közé.</p>${gAck.map(grp).join('')}` : '') + sharedHtml;
   const b = document.getElementById('alt-badge'); if (b) { const n = open.filter(f => Date.now() - f.t < 7 * 86400000).length; b.textContent = n; b.classList.toggle('hidden', !n); }
 }
 async function altWarn(users) {

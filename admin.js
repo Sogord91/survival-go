@@ -39,11 +39,16 @@ function noteAccess(user, ip, dev) {
     AccessModel.updateOne({ _id: `${user}|${ih}|${dh}` }, { $set: { u: user, ip: ih, dev: dh, last: t, at: new Date(t) }, $setOnInsert: { first: t }, $inc: { n: 1 } }, { upsert: true }).catch(() => { });
 }
 // közös hálózat vagy böngésző két fiók között (az utolsó 30 napban)
+// v0.1.171: a hálózat csak akkor számít, ha kevesen használják (otthoni net); a sok fiókos cím mobilnet vagy nyilvános wifi, az nem bizonyíték
+const SHARED_IP_MIN = 4;
 async function linkBetween(a, b) {
     if (!a || !b || a === b) return null;
     const rows = await AccessModel.find({ u: { $in: [a, b] } }, { u: 1, ip: 1, dev: 1 }).lean();
     const A = rows.filter(r => r.u === a), B = rows.filter(r => r.u === b);
-    const dev = A.some(x => x.dev && B.some(y => y.dev === x.dev)), ip = A.some(x => x.ip && B.some(y => y.ip === x.ip));
+    const dev = A.some(x => x.dev && B.some(y => y.dev === x.dev));
+    const common = [...new Set(A.filter(x => x.ip && B.some(y => y.ip === x.ip)).map(x => x.ip))];
+    let ip = false;
+    if (common.length) { const since = Date.now() - LINK_KEEP_DAYS * 86400000; for (const h of common) { const us = await AccessModel.distinct('u', { ip: h, last: { $gt: since } }).catch(() => []); if (us.length < SHARED_IP_MIN) { ip = true; break; } } }
     return dev || ip ? { dev, ip } : null;
 }
 const FLOW_PARTNER = { transfer: (d) => d && d.to, trade: (d) => d && d.with, zsib_sold: (d) => d && d.buyer, zsib_swap: (d) => d && d.by, zsib_want: (d) => d && d.by, pvp_loot: (d) => d && d.owner };
@@ -835,15 +840,34 @@ function setup(c) {
         // összekötjük a fiókokat, amelyek közös böngészőn vagy hálózaton osztoznak (union-find)
         const par = {}; const f = (x) => (par[x] === undefined ? (par[x] = x) : par[x] === x ? x : (par[x] = f(par[x])));
         const join = (a, b) => { par[f(a)] = f(b); };
-        const why = {};
-        ['dev', 'ip'].forEach(k => { const by = {}; rows.forEach(r => { if (r[k]) (by[r[k]] = by[r[k]] || new Set()).add(r.u); });
-            Object.values(by).forEach(set => { const arr = [...set]; if (arr.length < 2) return; arr.slice(1).forEach(u => { join(arr[0], u); }); arr.forEach(u => { (why[u] = why[u] || new Set()).add(k); }); }); });
+        const why = {}, pairWhy = new Map(), shared = [];
+        const pk = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+        ['dev', 'ip'].forEach(k => { const by = {}, lastBy = {}; rows.forEach(r => { if (r[k]) { (by[r[k]] = by[r[k]] || new Set()).add(r.u); lastBy[r[k]] = Math.max(lastBy[r[k]] || 0, r.last || 0); } });
+            Object.entries(by).forEach(([h, set]) => { const arr = [...set]; if (arr.length < 2) return;
+                // v0.1.171: sok fiókos hálózat (mobilnet, nyilvános wifi) – nem kötjük össze, külön listában
+                if (k === 'ip' && arr.length >= SHARED_IP_MIN) { shared.push({ users: arr.sort(), last: lastBy[h] }); return; }
+                arr.slice(1).forEach(u => { join(arr[0], u); }); arr.forEach(u => { (why[u] = why[u] || new Set()).add(k); });
+                arr.forEach((u, i) => arr.slice(i + 1).forEach(w => { const key = pk(u, w); const o = pairWhy.get(key) || { a: u < w ? u : w, b: u < w ? w : u, dev: false, ip: false }; o[k] = true; pairWhy.set(key, o); })); }); });
         const groups = {}; rows.forEach(r => { if (why[r.u]) (groups[f(r.u)] = groups[f(r.u)] || new Set()).add(r.u); });
         const flags = await EventModel.find({ type: 'alt_flag', t: { $gt: since } }).sort({ t: -1 }).limit(200).lean();
         const flagged = new Set(); flags.forEach(x => { flagged.add(x.user); if (x.data && x.data.with) flagged.add(x.data.with); });
         const list = Object.values(groups).map(set => [...set].sort()).filter(g => g.length > 1).map(g => ({ users: g, dev: g.some(u => why[u].has('dev')), ip: g.some(u => why[u].has('ip')),
+            pairs: [...pairWhy.values()].filter(p => g.includes(p.a) && g.includes(p.b)), // v0.1.171: ki kivel és miben egyezik
             last: Math.max(...rows.filter(r => g.includes(r.u)).map(r => r.last)), flagged: g.some(u => flagged.has(u)) }))
             .sort((a, b) => (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
+        // v0.1.172: egyszerre játszanak-e? (a munkamenetek átfedése) – két külön telefonon egyszerre = valószínűleg két ember
+        try {
+            const inG = [...new Set(list.flatMap(g => g.users))];
+            const ses = inG.length ? await EventModel.find({ type: 'session', user: { $in: inG }, t: { $gt: since } }, { user: 1, t: 1, data: 1 }).lean() : [];
+            const iv = {}; ses.forEach(e => { const ms = Number(e.data && e.data.ms) || 0; if (ms > 0) (iv[e.user] = iv[e.user] || []).push([e.t - ms, e.t]); });
+            const overlap = (a, b) => { let m = 0; (iv[a] || []).forEach(([s1, e1]) => (iv[b] || []).forEach(([s2, e2]) => { const o = Math.min(e1, e2) - Math.max(s1, s2); if (o > 0) m += o; })); return Math.round(m / 60000); };
+            const total = (u) => Math.round((iv[u] || []).reduce((s, [a, b]) => s + (b - a), 0) / 60000);
+            list.forEach(g => (g.pairs || []).forEach(p => {
+                p.together = overlap(p.a, p.b); p.minA = total(p.a); p.minB = total(p.b);
+                const both = p.minA >= 30 && p.minB >= 30;
+                p.verdict = p.dev ? 'one' : !both ? 'unknown' : p.together >= Math.min(60, Math.min(p.minA, p.minB) * 0.2) ? 'two' : p.together < 5 ? 'alt' : 'unknown';
+            }));
+        } catch (e) { /* elemzés nélkül is megy */ }
         const co = new Map((await CoMoveModel.find({}).lean()).map(x => [x._id, x]));
         const warns = await EventModel.find({ type: 'alt_warn', t: { $gt: Date.now() - 30 * 86400000 } }).sort({ t: -1 }).lean();
         list.forEach(g => { const w = warns.find(x => x.data && Array.isArray(x.data.users) && g.users.filter(u => x.data.users.includes(u)).length >= 2); if (w) g.warned = { t: w.t, by: w.data.by }; });
@@ -857,7 +881,7 @@ function setup(c) {
             if (ak) { g.ackBy = ak.by; g.ackT = ak.t; g.ackNote = ak.note || ''; }
             g.flagged = flags.some(x => x.data && g.users.includes(x.user) && g.users.includes(x.data.with) && !isAck(x.user, x.data.with)); });
         list.sort((a, b) => (a.acked - b.acked) || (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
-        res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}), acked: !!(x.data && isAck(x.user, x.data.with)) })) });
+        res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, shared: shared.sort((a, b) => b.last - a.last).slice(0, 30), sharedMin: SHARED_IP_MIN, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}), acked: !!(x.data && isAck(x.user, x.data.with)) })) });
     }, 'view');
     // v0.1.150: figyelmeztetés a kapcsolódó fiókoknak (egy ember – egy fiók)
     route('post', '/api/admin/links/warn', async (req, res) => {
