@@ -827,7 +827,7 @@ function renderItemSheet() {
     document.getElementById('item-sheet-meta').textContent = `Súly: ${weight} kg` + (ref.source === 'eq' ? ' · Felszerelve' : ref.source === 'belt' ? ' · Kiegészítőként rajtad: hat' : SurvivalStats.isBeltItem && SurvivalStats.isBeltItem(ref.key, item) ? ' · Csak kiegészítőként hat' : '') + realDmg + (modNames.length ? ` · Kiegészítők: ${modNames.join(', ')}` : '') + (partNames.length ? ` · Beépítve: ${partNames.join(', ')}` : '')
         + (item.type === 'blueprint' && (player.blueprints || []).includes(item.learn) ? ' · Már ismered' : '');
     // Tartósság: a leltárban a slot "dur" mezője, felvett tárgynál az equipmentDur
-    const durSlot = ref.source === 'inv' || ref.source === 'belt' ? slot : { key: ref.key, dur: SurvivalStats.equipmentDur(player, ref.slot) ?? undefined };
+    const durSlot = ref.source === 'inv' || ref.source === 'belt' ? slot : { key: ref.key, dur: SurvivalStats.equipmentDur(player, ref.slot) ?? undefined, rep: (player.equipmentRep && player.equipmentRep[ref.slot]) || 0 };
     const broken = item.wear && durSlot && durSlot.dur !== undefined && durSlot.dur <= 0;
     const repairInfo = item.wear && durSlot && durSlot.dur !== undefined && durSlot.dur < item.durability ? repairRequirement(item) : null;
     // a tönkrement tárgy értékei áthúzva: most nem adnak semmit
@@ -872,6 +872,7 @@ function renderItemSheet() {
         if (item.storage) actions += btn('🏠 Beépítem a menedékbe', 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();placeStorage('${ref.key}')`); // v0.1.60
         if (item.trap) actions += btn('🪤 Kihelyezem', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();socket.emit('trap_place',{key:'${ref.key}'})`); // v0.1.61
         if (ref.key === 'hideout_box') actions += btn('🕳 Elásom itt', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();buryHideout()`);
+        if (ref.key === 'safehouse_kit') actions += btn('🏚 Itt rendezem be a rejtekházat', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();placeSafehouse()`); // v0.1.169
         if (item.collect && window.SurvivalCollect) { // téli gyűjtemény (v0.1.75)
             const onSheet = ((player.collections || {})[item.collect] || []).includes(ref.key);
             actions += btn('🔮 Megnézem', 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();viewCollectible('${ref.key}')`);
@@ -1433,7 +1434,8 @@ function durabilityHtml(slot, item) {
     if (!item || !item.durability || slot.dur === undefined) return '';
     const pct = Math.max(0, Math.min(100, (slot.dur / item.durability) * 100));
     const color = pct > 50 ? 'bg-emerald-500' : pct > 20 ? 'bg-amber-500' : 'bg-red-500';
-    const label = item.light ? `${Math.ceil(slot.dur)}/${item.durability} perc` : item.wear ? `Tartósság: ${slot.dur}/${item.durability}` : `${slot.dur}/${item.durability}`;
+    const rp = item.wear && item.type !== 'tool' ? Number(slot.rep) || 0 : 0; // v0.1.170: javítások száma (minden javítás -8% a legnagyobb tartósságból)
+    const label = item.light ? `${Math.ceil(slot.dur)}/${item.durability} perc` : item.wear ? `Tartósság: ${slot.dur}/${item.durability}${rp ? ` · javítva ${rp}× (${rp >= 8 ? 'elhasználódott, nem javítható' : `legfeljebb ${Math.round(item.durability * (1 - 0.08 * Math.min(8, rp + 1)))}-ig javítható`})` : ''}` : `${slot.dur}/${item.durability}`;
     return `<div class="flex items-center gap-1 mt-0.5"><div class="w-16 h-1.5 bg-gray-900 rounded overflow-hidden"><div class="${color} h-full" style="width:${pct}%"></div></div><span class="text-[9px] text-gray-400">${label}</span></div>`;
 }
 

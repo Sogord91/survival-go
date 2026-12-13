@@ -553,7 +553,7 @@ function renderShelterModal() {
             <div class="sg-sh-free">+ még ${Math.max(0, cap - list.length)} szabad hely${bin === 'stash' && SurvivalShelter.spacePrice(sh) && near && !sh.shared ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
             ${sh.shared || bin === 'all' ? '' : shelterStructureCard(bin, sh, near)}
             ${unbuilt.length && bin === 'stash' ? `<div class="sg-tip sg-sh-hint">Még építhető tárolók: ${unbuilt.map(k => SurvivalShelter.STRUCTURES[k].name).join(', ')} (a Menedék fülön, a helyiségeknél).</div>` : ''}
-            <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${!sh.shared && inv.length ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_stack_all')" title="Ami már valamelyik tárolóban van, a többi mellé kerül; ami nincs sehol, a hozzá illő tárolóba (étel a hűtőbe, ruha a szekrénybe, fa a fatárolóba). A többi nálad marad.">▲ BEPAKOL</button> ` : ''}${inv.length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory(this)" title="Rendezés: típus, név, érték, súly, darabszám, ritkaság">⇅ RENDEZ</button> ` : ''}${inv.length} / ${player.maxInv || 10}</span></div>
+            <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${!sh.shared ? `<button class="sg-sh-sort" onclick="socket.emit('box_take_home')" title="Futárral érkezett vagy a Zsibárusnál rád váró csomagok átvétele">📦 CSOMAGOK</button> ` : ''}${!sh.shared && inv.length ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_stack_all')" title="Ami már valamelyik tárolóban van, a többi mellé kerül; ami nincs sehol, a hozzá illő tárolóba (étel a hűtőbe, ruha a szekrénybe, fa a fatárolóba). A többi nálad marad.">▲ BEPAKOL</button> ` : ''}${inv.length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory(this)" title="Rendezés: típus, név, érték, súly, darabszám, ritkaság">⇅ RENDEZ</button> ` : ''}${inv.length} / ${player.maxInv || 10}</span></div>
             <div class="sg-tip sg-sh-hint">Koppints egy tárgyra (a fent kiválasztott tárolóba kerül), vagy húzd fel. A BEPAKOL egyszerre a helyére tesz mindent, ami a tárolókba illik.</div>
             <div class="sg-sh-grid" data-drop="bag">${bag}</div>${(player.maxInv || 10) > bagShown ? `<div class="sg-sh-free">+ még ${(player.maxInv || 10) - inv.length} szabad hely</div>` : ''}`;
     } else if (shelterTab === 'home') {
@@ -707,3 +707,6 @@ setInterval(requestShelters, 60000);
 let shelterFirstFetch = setInterval(() => {
     if (typeof playerMarker !== 'undefined' && playerMarker && socket.connected) { requestShelters(); clearInterval(shelterFirstFetch); }
 }, 2000);
+
+// v0.1.167: csomagok átvétele a menedékben (futár, Zsibárus)
+if (typeof socket !== 'undefined') socket.on('box_result', (d) => { if (!d) return; if (typeof showToast === 'function') showToast(d.error || d.message); else if (typeof toast === 'function') toast(d.error || d.message); });

@@ -537,7 +537,7 @@ function setup(ctx) {
     // tárgy a zsákból a hátizsákba: a romlandó étel lejárata és a hal súlya megmarad (v0.1.55)
     function putSlot(p, s) {
         if (s.kg) { for (let k = 0; k < s.count; k++) p.inventory.push({ key: s.key, count: 1, kg: s.kg, ...(s.exp ? { exp: s.exp } : {}) }); return; }
-        pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
+        pushItem(p, s.key, s.count, s.dur, s.exp || s.rep ? { exp: s.exp, rep: s.rep } : undefined);
     }
     const bagLocks = new Map();
     async function bagTake(name, id, idx) {

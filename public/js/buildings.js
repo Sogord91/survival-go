@@ -396,10 +396,39 @@
     // v0.1.52: valamivel kevesebb étel és ital az épületekben (a játékosok túl sokat találtak; a friss étel romlik is). A kiválasztott étel ennyi
     // eséllyel marad meg, különben az a hely üres – a többi zsákmány esélye nem változik. A partnerhelyek külön dobnak.
     const FOOD_KEEP = { food: 0.6, drink: 0.65 }; // v0.1.151: ritkább étel és ital (eddig 0.7 / 0.75)
+    // v0.1.168: TÁJ SZERINTI ZSÁKMÁNY – az általános épületekben vidéken több falusi holmi (mezőgazdaság, szerszám, befőtt, fa),
+    // kevesebb gyógyszer, lőszer és lőfegyver; városban több gyógyszer, elem, lőszer. Az össz-mennyiség (üres esély, darabszám) nem változik.
+    const LAND_TYPES = ['Romos ház', 'Garázs', 'Kisbolt / Trafik', 'Üzlet / Bolt', 'Piac / Vásárcsarnok', 'Kocsma / Pub / Söröző', 'Motel / Kamionos pihenő', 'Szálloda / Hotel / Panzió'];
+    const LAND_CORE = ['Romos ház', 'Garázs']; // a település sűrűségét a többi (nem lakó) épület száma adja
+    function landTable(type, itemDatabase, land) {
+        const table = lootTable(type, itemDatabase);
+        if (!land || !LAND_TYPES.includes(type)) return table;
+        const gun = (it) => it.type === 'ammo' || !!it.reqAmmo;
+        const map = new Map(table);
+        if (land === 'rural') {
+            const base = table.reduce((a, [, w]) => a + w, 0) / Math.max(1, table.length);
+            for (const key in itemDatabase) { // falusi holmi a tanyákról, téeszekből (fegyver és lőszer nélkül)
+                const it = itemDatabase[key]; if (!it.loot || !it.loot.farm || gun(it) || it.plus) continue;
+                map.set(key, (map.get(key) || 0) + Math.min(Number(it.loot.farm) || 0, base) * 0.5);
+            }
+        }
+        return [...map].map(([key, w]) => {
+            const it = itemDatabase[key] || {};
+            let f = 1;
+            if (land === 'rural') { if (it.type === 'medicine') f = 0.75; else if (gun(it)) f = 0.7; }
+            else if (land === 'urban') {
+                if (it.type === 'medicine') f = 1.3; else if (gun(it)) f = 1.25; else if (/batter/.test(key)) f = 1.3;
+                // városban kevesebb a háztáji: állatos, kerti holmi, mag, virág, fa
+                else if ((it.loot && it.loot.farm) || /^seed_|flower|herb|plant|wood|plank|branch|firewood|log_|timber|feed|egg|hay|straw/.test(key)) f = 0.5;
+                else if (it.type === 'food') f = 0.9;
+            }
+            return [key, w * f];
+        });
+    }
     function rollLoot(type, itemDatabase, random, opts) {
         random = random || Math.random;
         const info = typeInfo(type);
-        const table = lootTable(type, itemDatabase);
+        const table = opts && opts.land ? landTable(type, itemDatabase, opts.land) : lootTable(type, itemDatabase);
         const emptyFactor = opts && typeof opts.emptyFactor === 'number' ? opts.emptyFactor : 1;
         if (table.length === 0 || random() < info.empty * emptyFactor) return [];
         const picks = weightedPick(LOOT_COUNT_WEIGHTS, random);
@@ -408,6 +437,7 @@
             const key = weightedPick(table, random);
             const keep = FOOD_KEEP[itemDatabase[key].type];
             if (keep !== undefined && random() > keep) continue;
+            if (itemDatabase[key].lootKeep && random() > itemDatabase[key].lootKeep) continue; // v0.1.165: túl gyakori holmi helyett inkább üres
             const range = itemDatabase[key].lootCount;
             const count = Array.isArray(range)
                 ? range[0] + Math.floor(random() * (range[1] - range[0] + 1))
@@ -492,6 +522,7 @@
     function familyOf(type) { const k = FAMILY_OF[type] || 'living'; return { key: k, ...FAMILIES[k] }; }
 
     const api = {
+        LAND_TYPES, LAND_CORE, landTable,
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS, FENCED_TYPES, FENCE_BONUS_M, isFenced, cleanSite, inPolygon, distanceToSite,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
         buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isAtm, atmBroken, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,

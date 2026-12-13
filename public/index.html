@@ -3,7 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
-    <title>Survival GO</title>
+    <title>Survival GO – túlélés a saját utcáidon</title>
+    <!-- Megosztási előnézet (Facebook, Messenger, Discord) -->
+    <meta name="description" content="Ingyenes, GPS-es túlélőjáték a böngésződben. Járd a valódi utcákat, kutass át épületeket, építsd a menedékedet, és élj túl a csapatoddal.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Survival GO">
+    <meta property="og:url" content="https://survivalgo.hu/">
+    <meta property="og:title" content="Survival GO – túlélés a saját utcáidon">
+    <meta property="og:description" content="Ingyenes, GPS-es túlélőjáték a böngésződben. Járd a valódi utcákat, kutass át épületeket, építsd a menedékedet, és élj túl a csapatoddal.">
+    <meta property="og:image" content="https://survivalgo.hu/images/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Survival GO – túlélőjáték">
+    <meta property="og:locale" content="hu_HU">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://survivalgo.hu/images/og-image.jpg">
     <!-- Ikonok és telepíthető alkalmazás (PWA): "Hozzáadás a kezdőképernyőhöz" -->
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=w26">
@@ -103,6 +117,12 @@
         .zs-offers { margin-top: -6px; padding: 4px 6px 6px; border: 1px solid rgba(240,214,138,.5); border-top: 0; border-radius: 0 0 8px 8px; background: rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 4px; }
         .zs-off { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.05); } .zs-off:last-child { border-bottom: 0; }
         .zs-warn { margin-bottom: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(240,144,122,.5); background: rgba(120,40,20,.25); color: #f3d3c6; font-size: 12.5px; line-height: 1.45; }
+        /* v0.1.166: közös pult – csere, keresem-tábla, csomagok */
+        .zs-kinds button { font-size: 12.5px; } .zs-kinds { margin-bottom: 6px; }
+        .zs-want { color: #f0d68a; font-weight: 800; } .zs-row .zs-mid small { line-height: 1.45; display: block; }
+        .zs-buy:disabled { opacity: .45; filter: grayscale(.6); }
+        .zs-swap, .zs-want-row { flex-wrap: wrap; } .zs-swap .zs-buy, .zs-want-row .zs-buy { flex: 1 1 100%; margin-top: 2px; }
+        .zs-swap .zs-mid b, .zs-want-row .zs-mid b { white-space: normal; } .zs-mid small b.zs-want { display: inline; font-size: inherit; }
         .zs-form { display: flex; gap: 10px; margin: 8px 0 4px; } .zs-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #c8bfa6; } .zs-price { width: 120px; }
         .inv-tile.empty, .eq-tile.empty { background: rgba(2, 20, 12, 0.35); border-style: dashed; border-color: rgba(16, 185, 129, 0.2); }
         .eq-tile.empty .tile-emoji { opacity: 0.25; filter: grayscale(1); }

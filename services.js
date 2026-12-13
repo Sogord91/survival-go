@@ -24,7 +24,8 @@ const S = {
     // v0.1.136: számhúzásos lottó (4 a 20-ból) a LOTTO2_FROM héttől. 2 találat = a szelvény ára vissza, 3 = fix nyeremény,
     // 4 = főnyeremény (a befizetés 40%-a + az előző hetekből átgördült összeg; ha senki nem talál, továbbmegy)
     LOTTO2_FROM: '2026-12-07', LOTTO_PICK: 4, LOTTO_NUMS: 20, LOTTO_P2: 10, LOTTO_P3: 200, LOTTO_JP_SHARE: 0.4, LOTTO_SEED: 500,
-    HIDEOUT_MAX: 3, HIDEOUT_SLOTS: 12, HIDEOUT_RANGE: 25,              // rejtekhely: legfeljebb 3, egyenként 12 hely, 25 m-ről nyitható
+    HIDEOUT_MAX: 3, HIDEOUT_SLOTS: 12, HIDEOUT_RANGE: 25,
+    HOUSE_SLOTS: 50, HOUSE_RANGE: 30, HOUSE_MOVE_DAYS: 3, HOUSE_SHELTER_GAP: 1000, // v0.1.169: Rejtekház – 1 db, ágy + 50 helyes raktár; 3 naponta áthelyezhető              // rejtekhely: legfeljebb 3, egyenként 12 hely, 25 m-ről nyitható
     TRAP_MAX: 4, TRAP_USES: 5, TRAP_RANGE: 25,                         // csapdák (v0.1.61): legfeljebb 4 kint, 5 fogásig bírja
     TRAPS: { snare: { item: 'rabbit_snare', readyMs: 2 * 3600000, chance: 0.6 }, fish: { item: 'fish_trap', readyMs: 3 * 3600000, chance: 0.65, water: 40 } }
 };
@@ -35,7 +36,7 @@ const INTEL_GROUPS = ['military', 'police', 'valuables', 'hazmat', 'hospital', '
 function makeModels() {
     const mongoose = require('mongoose');
     const Mixed = mongoose.Schema.Types.Mixed;
-    const hide = new mongoose.Schema({ _id: String, owner: { type: String, index: true }, name: String, lat: Number, lng: Number, items: Mixed, t: Number });
+    const hide = new mongoose.Schema({ _id: String, owner: { type: String, index: true }, name: String, lat: Number, lng: Number, items: Mixed, t: Number, kind: String }); // v0.1.169: kind 'house' = rejtekház
     const trap = new mongoose.Schema({ _id: String, owner: { type: String, index: true }, kind: String, lat: Number, lng: Number, t: Number, uses: Number });
     const lotto = new mongoose.Schema({ _id: String, tickets: Mixed, drawn: Boolean, winner: String, pot: Number, t: Number, nums: [Number], h2: Number, h3: Number, h4: Number, winners: [String], carry: Boolean, res: Mixed });
     return {
@@ -226,7 +227,10 @@ function setup(ctx) {
     if (!process.env.SG_NO_TIMERS) setInterval(lottoDraw, 10 * 60000);
 
     // ---------- rejtekhely ----------
-    const hidePub = (h) => ({ id: h._id, name: h.name, lat: h.lat, lng: h.lng, n: (h.items || []).length, slots: S.HIDEOUT_SLOTS });
+    const isHouse = (h) => !!h && h.kind === 'house';
+    const slotsOf = (h) => isHouse(h) ? S.HOUSE_SLOTS : S.HIDEOUT_SLOTS;
+    const hidePub = (h) => ({ id: h._id, name: h.name, lat: h.lat, lng: h.lng, n: (h.items || []).length, slots: slotsOf(h), kind: h.kind || 'box',
+        ...(isHouse(h) ? { moveAt: (h.t || 0) + S.HOUSE_MOVE_DAYS * 86400000 } : {}) });
     async function myHideouts(username) { return (await HideoutModel.find({ owner: username }).lean().catch(() => [])) || []; }
     async function hideView(username, id) {
         const h = await HideoutModel.findById(String(id || '')).lean();
@@ -234,7 +238,7 @@ function setup(ctx) {
         const e = activePlayers[username];
         if (!freshPos(e)) return { error: 'Várd meg a friss GPS pozíciót!' };
         const d = SurvivalBuildings.haversine(e.lat, e.lng, h.lat, h.lng);
-        if (d > S.HIDEOUT_RANGE) return { error: `Menj közelebb a rejtekhelyhez! (${Math.round(d)} m)` };
+        if (d > (isHouse(h) ? S.HOUSE_RANGE : S.HIDEOUT_RANGE)) return { error: `Menj közelebb ${isHouse(h) ? 'a rejtekházhoz' : 'a rejtekhelyhez'}! (${Math.round(d)} m)` };
         return { h };
     }
     const slotPub = (s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, name: name(s.key), icon: (itemDatabase[s.key] || {}).icon || '' });
@@ -310,15 +314,21 @@ function setup(ctx) {
             const at = await atBuilding(username, d.buildingId, isWorkshop, 'műhely'); if (at.error) return res(at);
             await act((p) => {
                 let key, cur, set;
-                if (d.source === 'eq') { key = p.equipment && p.equipment[d.slot]; cur = p.equipmentDur && p.equipmentDur[d.slot]; set = (v) => { p.equipmentDur[d.slot] = v; }; }
-                else { const s = p.inventory[Number(d.index)]; if (!s) return { save: false, error: 'Ez a tárgy már nincs nálad.' }; key = s.key; cur = s.dur; set = (v) => { s.dur = v; }; }
+                let rep = 0, setRep = () => { };
+                if (d.source === 'eq') { key = p.equipment && p.equipment[d.slot]; cur = p.equipmentDur && p.equipmentDur[d.slot]; set = (v) => { p.equipmentDur[d.slot] = v; };
+                    rep = (p.equipmentRep && Number(p.equipmentRep[d.slot])) || 0; setRep = (v) => { p.equipmentRep = p.equipmentRep || {}; p.equipmentRep[d.slot] = v; }; }
+                else { const s = p.inventory[Number(d.index)]; if (!s) return { save: false, error: 'Ez a tárgy már nincs nálad.' }; key = s.key; cur = s.dur; set = (v) => { s.dur = v; }; rep = Number(s.rep) || 0; setRep = (v) => { s.rep = v; }; }
                 const it = key && itemDatabase[key];
                 if (!it || !it.durability) return { save: false, error: 'Ezt nem lehet felújítani.' };
-                if (cur === undefined || cur === null || cur >= it.durability) return { save: false, error: 'Ez a tárgy nem szorul felújításra.' };
+                // v0.1.170: a felújítás is javításnak számít (elhasználódás: -8% a legnagyobb tartósságból, 8 után nem javítható)
+                const wear = it.wear && it.type !== 'tool';
+                if (wear && rep >= 8) return { save: false, error: `${it.name}: annyiszor javították már, hogy elhasználódott, többé nem javítható.` };
+                const top = wear ? Math.max(1, Math.round(it.durability * (1 - 0.08 * (rep + 1)))) : it.durability;
+                if (cur === undefined || cur === null || cur >= top) return { save: false, error: 'Ez a tárgy nem szorul felújításra.' };
                 const cost = Math.max(S.RENOVATE_MIN, Math.round(Market.baseValue(itemDatabase, key) * 0.5));
                 const e = pay(p, cost, 'renovate'); if (e) return { save: false, error: e };
-                set(it.durability);
-                return { message: `✨ Felújíttattad: ${it.name} (${it.durability}/${it.durability}). Fizettél: ${ftx(cost)}.` };
+                set(top); if (wear) setRep(rep + 1);
+                return { message: `✨ Felújíttattad: ${it.name} (${top}/${it.durability}). Fizettél: ${ftx(cost)}.${wear ? ` ${rep + 1}. javítás.` : ''}` };
             });
         }));
 
@@ -483,7 +493,7 @@ function setup(ctx) {
         socket.on('hideout_place', guard(async (d) => {
             const e = activePlayers[username];
             if (!freshPos(e)) return res({ error: 'Várd meg a friss GPS pozíciót!' });
-            const mine = await myHideouts(username);
+            const mine = (await myHideouts(username)).filter(h => !isHouse(h));
             if (mine.length >= S.HIDEOUT_MAX) return res({ error: `Legfeljebb ${S.HIDEOUT_MAX} rejtekhelyed lehet. Ásd ki valamelyiket!` });
             if (mine.some(h => SurvivalBuildings.haversine(e.lat, e.lng, h.lat, h.lng) < 50)) return res({ error: 'Itt a közelben már van egy rejtekhelyed.' });
             let ok = false;
@@ -496,11 +506,30 @@ function setup(ctx) {
             await HideoutModel.create(h);
             socket.emit('hideouts', { list: (await myHideouts(username)).map(hidePub) });
         }));
+        // v0.1.169: REJTEKHÁZ – második, kisebb hely: ágy (pihenés, életpont) és 50 helyes raktár; főzni, építeni csak a menedékben
+        socket.on('safehouse_place', guard(async (d) => {
+            const e = activePlayers[username];
+            if (!freshPos(e)) return res({ error: 'Várd meg a friss GPS pozíciót!' });
+            const all = await myHideouts(username);
+            if (all.some(isHouse)) return res({ error: 'Már van rejtekházad. Ha máshová vinnéd, előbb pakold össze (üresen, 3 naponta).' });
+            if (all.some(h => SurvivalBuildings.haversine(e.lat, e.lng, h.lat, h.lng) < 50)) return res({ error: 'Itt a közelben már van egy rejtekhelyed.' });
+            let ok = false;
+            await act((p) => {
+                if (p.shelter && typeof p.shelter.lat === 'number' && SurvivalBuildings.haversine(e.lat, e.lng, p.shelter.lat, p.shelter.lng) < S.HOUSE_SHELTER_GAP) return { save: false, error: `A rejtekház legalább ${S.HOUSE_SHELTER_GAP / 1000} km-re legyen a menedékedtől: ez a távoli helyekre való (nyaraló, munkahely, rokonok).` };
+                if (!ctx.removeItem(p, 'safehouse_kit', 1)) return { save: false, error: 'Ehhez egy Rejtekház-csomag kell (Barkács → Menedék).' };
+                p.safehouse = { lat: e.lat, lng: e.lng, t: now() };
+                ok = true; return { message: 'Berendezted a rejtekházat: van egy ágyad és egy 50 helyes raktárad. Csak te látod a térképen.' };
+            });
+            if (!ok) return;
+            const h = { _id: 'h' + crypto.randomBytes(5).toString('hex'), owner: username, kind: 'house', name: String(d.name || '').trim().slice(0, 30) || 'Rejtekház', lat: e.lat, lng: e.lng, items: [], t: now() };
+            await HideoutModel.create(h);
+            socket.emit('hideouts', { list: (await myHideouts(username)).map(hidePub) });
+        }));
         const hideSend = async (id) => { const v = await hideView(username, id); socket.emit('hideout_view', v.error ? { error: v.error } : { ...hidePub(v.h), items: (v.h.items || []).map(slotPub), inv: [] }); };
         socket.on('hideout_open', guard(async (d) => hideSend(d.id)));
         socket.on('hideout_put', guard(async (d) => locked(String(d.id), async () => {
             const v = await hideView(username, d.id); if (v.error) return res(v);
-            if ((v.h.items || []).length >= S.HIDEOUT_SLOTS) return res({ error: 'Tele a rejtekhely.' });
+            if ((v.h.items || []).length >= slotsOf(v.h)) return res({ error: isHouse(v.h) ? 'Tele a rejtekház.' : 'Tele a rejtekhely.' });
             let moved = null;
             await act((p) => {
                 const i = Number(d.idx), s = p.inventory[i];
@@ -530,7 +559,7 @@ function setup(ctx) {
                     if (!s || !have.has(s.key) || s.key === 'baby_rattle' || (itemDatabase[s.key] || {}).bound) continue;
                     const ex = ctx.isStackable(s.key) && !s.kg ? items.find(x => x.key === s.key && (x.exp || 0) === (s.exp || 0) && x.dur === s.dur) : null;
                     if (ex) ex.count += s.count;
-                    else if (items.length < S.HIDEOUT_SLOTS) items.push({ ...s });
+                    else if (items.length < slotsOf(v.h)) items.push({ ...s });
                     else { full = true; continue; }
                     moved += s.count || 1; kinds.add(s.key); p.inventory.splice(i, 1);
                 }
@@ -548,7 +577,7 @@ function setup(ctx) {
             let ok = false;
             await act((p) => {
                 if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
-                if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
+                if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp || s.rep ? { exp: s.exp, rep: s.rep } : undefined);
                 ok = true; return { message: `Kivetted: ${name(s.key)}${s.count > 1 ? ` ×${s.count}` : ''}.` };
             });
             if (!ok) return;
@@ -559,6 +588,16 @@ function setup(ctx) {
         socket.on('hideout_dig', guard(async (d) => locked(String(d.id), async () => {
             const v = await hideView(username, d.id); if (v.error) return res(v);
             if ((v.h.items || []).length) return res({ error: 'Előbb vedd ki belőle a holmit!' });
+            if (isHouse(v.h)) { // v0.1.169: a rejtekház 3 naponta helyezhető át (a csomag visszajár)
+                const at = (v.h.t || 0) + S.HOUSE_MOVE_DAYS * 86400000;
+                if (at > now()) return res({ error: `A rejtekházat ${S.HOUSE_MOVE_DAYS} naponta lehet áthelyezni. Legközelebb: ${new Date(at).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.` });
+                let ok = false;
+                await act((p) => { if (!canAddItem(p, 'safehouse_kit', 1).ok) return { save: false, error: 'Nem fér el a csomag a hátizsákodban.' }; pushItem(p, 'safehouse_kit', 1); p.safehouse = null; ok = true; return { message: 'Összepakoltad a rejtekházat. A csomagot máshol újra felállíthatod.' }; });
+                if (!ok) return;
+                await HideoutModel.deleteOne({ _id: v.h._id });
+                socket.emit('hideout_view', null);
+                return socket.emit('hideouts', { list: (await myHideouts(username)).map(hidePub) });
+            }
             await act((p) => { if (!canAddItem(p, 'hideout_box', 1).ok) return { save: false, error: 'Nem fér el a láda a hátizsákodban.' }; pushItem(p, 'hideout_box', 1); return { message: 'Kiástad a rejtekhely ládáját, máshol újra elásthatod.' }; });
             await HideoutModel.deleteOne({ _id: v.h._id });
             socket.emit('hideout_view', null);

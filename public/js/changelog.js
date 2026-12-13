@@ -2,7 +2,28 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
-        { v: '0.1.164', date: '2026-12-15', title: 'Kerítések, fény és felfedezés', items: [
+        { v: '0.1.169', date: '2026-12-14', title: 'Rejtekház', items: [
+            'Új: Rejtekház, egy második, kisebb hely a menedékedtől távol (legalább 1 km), például a nyaralóban, a munkahelyed mellett vagy a rokonoknál. Van benne egy ágy és egy 50 helyes raktár.',
+            'Az ágy úgy működik, mint a menedék 1-es fekhelye: ha mellette pihensz, gyorsabban kipihened magad, és az életed is töltődik, kilépve is.',
+            'Főzni, barkácsolni és építeni továbbra is csak a fő menedékben lehet. Egy rejtekházad lehet, 3 naponta áthelyezheted (üresen összepakolod, és máshol újra berendezed).',
+            'Elkészítés: Barkács → Menedék → Rejtekház-csomag (6 deszka, 20 szög, 10 rongy, 2 ragasztószalag, 2 vászontekercs, 1 tolózár, 1 hálózsák, kalapáccsal). A csomagra koppintva: „Itt rendezem be a rejtekházat”.'
+        ] },
+        { v: '0.1.167', date: '2026-12-14', title: 'Futáros csere', items: [
+            'Barátoddal és csapattársaddal mostantól messziről is cserélhetsz: a profilján a CSERE gombbal. Ugyanaz a csereablak, mint személyesen.',
+            'A holmi futárral érkezik: 1 óra, és 50 km-enként még 1 óra (legfeljebb 6 óra). A futár díja a küldött holmi értékének 2%-a (legalább 100 Ft). A pénz azonnal a bankszámlára megy.',
+            'A megérkezett csomagot bármelyik kereskedőnél (Zsibárus → Csomagjaim) vagy a menedékedben (📦 CSOMAGOK gomb) veheted át. Értesítést kapsz, amikor megérkezik.'
+        ] },
+        { v: '0.1.166', date: '2026-12-14', title: 'Csere és keresés az országos pulton', items: [
+            'Zsibárus: mostantól cserélni is lehet. Kiteszel egy tárgyat, és megadod, mit kérsz érte (pl. 3 konzerv egy doboz lőszerért). Bárki elcserélheti veled bármelyik kereskedőnél, az ország másik végéből is. Cserénél nincs jutalék.',
+            'Új keresem-tábla: kiírod, mire van szükséged, és mennyit fizetsz darabjáért. A pénzt Kálmán a bankszámládról félreteszi, aki hoz belőle, azonnal megkapja. Részletekben is teljesülhet.',
+            'A Pult fülön új szűrő: „Nálam van, amit keresnek”. Egy pillantással látod, mivel köthetsz most üzletet.',
+            'Új Csomagjaim fül: amit cseréből vagy a keresésedre kaptál, bármelyik kereskedőnél átveheted.',
+            'Mostantól minden este 8-kor a Discordon előre szólunk, mi érkezik az éjféli frissítéssel.'
+        ] },
+        { v: '0.1.165', date: '2026-12-14', title: 'Zsebesebb ruhák', items: [
+            'A ruhák (felső, nadrág, mellény, sapka, cipő) 20%-kal több helyet adnak, és mostantól teherbírást is: helyenként kb. 0,3 kg-ot.'
+        ] },
+        { v: '0.1.164', date: '2026-12-14', title: 'Kerítések, fény és felfedezés', items: [
             'Bekerített telepeken (gyár, raktár, rendezőpályaudvar, roncstelep, vízmű, trafó, katonai terület, téesz) nem kell bemenned: elég a kerítés mellett, kívül állnod, onnan átkutathatod a telep épületeit. A kerítést szaggatott vonal mutatja a térképen. Kérjük, soha ne mássz át kerítésen!',
             'A Csapszegvágóval „átjutsz a kerítésen”: bekerített helyen kevesebbszer üres a kutatás, és szerencsésebb a zsákmány.',
             'A fényforrás ki- és bekapcsolható: koppints éjjel az óra alatti holdas jelre (vagy a lámpa lapján). Lekapcsolva nem fogy. A lángot (gyertya, fáklya, petróleumlámpa) újragyújtani gyufával lehet.',

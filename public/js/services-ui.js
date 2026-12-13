@@ -174,6 +174,12 @@
 
     // ---------- TÁROLÓ BEÉPÍTÉSE, REJTEKHELY ELÁSÁSA (a tárgy lapjáról) ----------
     window.placeStorage = function (key) { socket.emit('shelter_place_storage', { key }); };
+    window.placeSafehouse = function () { // v0.1.169
+        if (!confirm('Itt rendezed be a rejtekházadat? Legalább 1 km-re kell lennie a menedékedtől, és csak 3 nap múlva helyezheted át.')) return;
+        const n = prompt('Adj nevet a rejtekháznak (csak te látod), pl. Nyaraló:', 'Rejtekház');
+        if (n === null) return;
+        socket.emit('safehouse_place', { name: n.trim() });
+    };
     window.buryHideout = function () {
         const n = prompt('Adj nevet a rejtekhelynek (csak te látod):', '');
         if (n === null) return;
@@ -334,7 +340,7 @@
         const keep = new Set();
         ((d && d.list) || []).forEach(h => {
             keep.add(h.id);
-            const icon = L.divIcon({ className: 'custom-icon', html: `<div class="sg-poi" style="--ring:#8a6a3a" data-noicon>${typeof sgEmojiIcon === 'function' ? sgEmojiIcon('🗝', 'sg-poi-img') : ''}<span class="sg-poi-badge" style="font:700 10px var(--sg-font);color:#fff">${h.n}</span></div>`, iconSize: [33, 33], iconAnchor: [16, 16] });
+            const icon = L.divIcon({ className: 'custom-icon', html: `<div class="sg-poi" style="--ring:${h.kind === 'house' ? '#c9a24a' : '#8a6a3a'}" data-noicon>${h.kind === 'house' ? '<img class="gi gi-img sg-poi-img" src="/images/icons/safehouse.webp" alt="">' : typeof sgEmojiIcon === 'function' ? sgEmojiIcon('🗝', 'sg-poi-img') : ''}<span class="sg-poi-badge" style="font:700 10px var(--sg-font);color:#fff">${h.n}</span></div>`, iconSize: [33, 33], iconAnchor: [16, 16] });
             if (hideMarkers[h.id]) { hideMarkers[h.id].setIcon(icon); return; }
             hideMarkers[h.id] = L.marker([h.lat, h.lng], { icon, zIndexOffset: 400 }).addTo(map).on('click', () => socket.emit('hideout_open', { id: h.id }));
         });
@@ -347,12 +353,14 @@
         const cells = h.items.map(it => `<button class="inv-tile" onclick="socket.emit('hideout_take',{id:'${J(h.id)}',idx:${it.idx},key:'${J(it.key)}'})" title="${E(it.name)} – kivesz">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</button>`);
         for (let i = h.items.length; i < h.slots; i++) cells.push('<div class="inv-tile empty"></div>');
         const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="socket.emit('hideout_put',{id:'${J(h.id)}',idx:${i},key:'${J(s.key)}'})" title="${E((item(s.key) || {}).name || s.key)} – elrejt">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
-        show('hide', `${head('🗝', 'REJTEKHELY', h.name)}
-            <div class="mk-sub">A REJTEKHELYEN <b>${h.items.length} / ${h.slots}</b> ${(player.inventory || []).some(x => h.items.some(y => y.key === x.key)) ? `<button class="sg-sh-sort" onclick="socket.emit('hideout_stack_all',{id:'${J(h.id)}'})">⇣ FELPAKOL</button>` : ''} ${h.items.length > 1 ? `<button class="sg-sh-sort" onclick="sgSortMenu('hide:${J(h.id)}', this)">⇅ RENDEZ</button>` : ''}</div>
+        const house = h.kind === 'house'; // v0.1.169: rejtekház
+        show('hide', `${head(house ? '🏚' : '🗝', house ? 'REJTEKHÁZ' : 'REJTEKHELY', h.name)}
+            ${house ? '<div class="sg-tip" style="font-size:12px;margin-bottom:6px">Van itt egy ágyad: ha a közelében pihensz (egy helyben maradsz), fáradtságod csökken és az életed töltődik, ahogy a menedék 1-es fekhelyén. Kilépve is gyógyulsz itt.</div>' : ''}
+            <div class="mk-sub">${house ? 'A REJTEKHÁZBAN' : 'A REJTEKHELYEN'} <b>${h.items.length} / ${h.slots}</b> ${(player.inventory || []).some(x => h.items.some(y => y.key === x.key)) ? `<button class="sg-sh-sort" onclick="socket.emit('hideout_stack_all',{id:'${J(h.id)}'})">⇣ FELPAKOL</button>` : ''} ${h.items.length > 1 ? `<button class="sg-sh-sort" onclick="sgSortMenu('hide:${J(h.id)}', this)">⇅ RENDEZ</button>` : ''}</div>
             <div class="mk-grid">${cells.join('')}</div>
             <div class="mk-sub">A HÁTIZSÁKOD ${(player.inventory || []).length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory(this)">⇅ RENDEZ</button>` : ''}</div>
             <div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>
             <div class="text-[10px] text-amber-300/80 mt-2 text-center">Csak te látod és nyithatod ki. Halál után is megmarad.</div>
-            <div class="flex gap-2 mt-3"><button class="${BTN}" ${h.items.length ? 'disabled' : ''} onclick="if(confirm('Kiásod a ládát? (Üresnek kell lennie.)'))socket.emit('hideout_dig',{id:'${J(h.id)}'})">Kiásom</button><button class="${BTN}" onclick="svClose()">Bezár</button></div>`);
+            <div class="flex gap-2 mt-3"><button class="${BTN}" ${h.items.length || (house && h.moveAt > Date.now()) ? 'disabled' : ''} onclick="if(confirm('${house ? 'Összepakolod a rejtekházat? (Üresnek kell lennie, a csomag visszajár.)' : 'Kiásod a ládát? (Üresnek kell lennie.)'}'))socket.emit('hideout_dig',{id:'${J(h.id)}'})">${house ? (h.moveAt > Date.now() ? `Áthelyezhető: ${new Date(h.moveAt).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })}` : 'Összepakolom') : 'Kiásom'}</button><button class="${BTN}" onclick="svClose()">Bezár</button></div>`);
     });
 })();

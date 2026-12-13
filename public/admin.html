@@ -667,6 +667,7 @@ main { max-width: 1500px; }
       <div class="card"><h3>Akik abbahagyták (7 napja nem jártak itt)</h3><div id="ana-churn"></div></div>
       <div class="card"><h3>Szintek</h3><div id="ana-lvl"></div></div>
       <div class="card" style="grid-column:1/-1"><h3>Épületek: átkutatás, üres, támadás</h3><div id="ana-bld"></div></div>
+      <div class="card" style="grid-column:1/-1"><h3>Zsákmány: mi esik gyakran és mi ritkán</h3><div id="ana-loot"></div><p class="muted">A tárgylistát a v0.1.165 óta naplózza a játék, a régebbi kutatások itt nem számítanak. „Minden hányadik”: átlagosan hány kutatásonként akad egy.</p></div>
       <div class="card" style="grid-column:1/-1"><h3>Ellenfelek: győzelem, menekülés, vereség, elvesztett élet</h3><div id="ana-fight"></div></div>
       <div class="card"><h3>Legtöbbet barkácsolt receptek</h3><div id="ana-craft"></div></div>
       <div class="card"><h3>Legtöbbet használt tárgyak</h3><div id="ana-use"></div></div>
@@ -1090,6 +1091,15 @@ async function loadAna() {
   const lmax = Math.max(1, ...A.levelDist.map(b => b.n));
   $('ana-lvl').innerHTML = A.levelDist.map(b => `<div style="display:grid;grid-template-columns:70px 1fr;gap:6px;align-items:center"><span>${b.label}</span>${pbar(b.n, lmax, fmt(b.n))}</div>`).join('') + `<h4 style="margin-top:8px">Mennyi idő eljutni (a regisztrációtól, medián)</h4>${tbl(['Szint', { t: 'Elérte', n: 1 }, { t: 'Idő', n: 1 }], A.levelTime.map(x => `<tr><td>${x.level}.</td><td class="n">${x.n}</td><td class="n">${x.n ? (x.medianH >= 48 ? Math.round(x.medianH / 24 * 10) / 10 + ' nap' : x.medianH + ' óra') : '–'}</td></tr>`))}`;
   $('ana-bld').innerHTML = A.buildings.length ? tbl(['Épülettípus', { t: 'Kutatás', n: 1 }, { t: 'Üres', n: 1 }, { t: 'Támadás', n: 1 }, { t: 'Tárgy / siker', n: 1 }], A.buildings.map(b => `<tr><td>${esc(b.type)}</td><td class="n">${fmt(b.n)}</td><td class="n">${pc(b.emptyPct)}</td><td class="n">${pc(b.encPct)}</td><td class="n">${String(b.avgItems).replace('.', ',')}</td></tr>`)) : '<p class="muted">Még nincs adat (az új naplózás most indult).</p>';
+  { const L = A.loot || {}; let lootTab = window._lootTab || 'top';
+    const row = (r) => `<tr><td>${esc(r.name)}${r.tier ? ' <span class="muted">T' + r.tier + '</span>' : ''}</td><td class="n">${fmt(r.n)}</td><td class="n">${fmt(r.pcs)}</td><td class="n">${pc(r.share)}</td><td class="n">${r.every ? fmt(r.every) + '.' : '–'}</td></tr>`;
+    const draw = () => { const list = L[lootTab] || [];
+      $('ana-loot').innerHTML = !L.searches ? '<p class="muted">Még nincs adat (a v0.1.165 élesítése után gyűlik).</p>' :
+        `<p>${fmt(L.searches)} kutatás · üres: ${pc(L.emptyPct)} · ${fmt(L.finds)} találat · ${fmt(L.kinds)} féle tárgy · ${fmt(L.never)} tárgy még egyszer sem esett</p>
+         <div style="display:flex;gap:6px;margin:6px 0">${[['top', 'Leggyakoribb'], ['valuable', 'Értékes (fegyver, T3+, kincs)'], ['rare', 'Legritkább']].map(([k, t]) => `<button class="btn${k === lootTab ? ' on' : ''}" data-lt="${k}">${t}</button>`).join('')}</div>
+         ${list.length ? tbl(['Tárgy', { t: 'Találat', n: 1 }, { t: 'Darab', n: 1 }, { t: 'Arány', n: 1 }, { t: 'Minden hányadik', n: 1 }], list.map(row)) : '<p class="muted">Nincs ilyen.</p>'}`;
+      document.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { lootTab = window._lootTab = b.dataset.lt; draw(); }); };
+    draw(); }
   $('ana-fight').innerHTML = A.fights.length ? tbl(['Ellenfél', { t: 'Harc', n: 1 }, { t: 'Győzelem', n: 1 }, { t: 'Menekülés', n: 1 }, { t: 'Vereség', n: 1 }, { t: 'Elvesztett élet', n: 1 }, { t: 'Kör', n: 1 }, { t: 'Átl. szint', n: 1 }], A.fights.map(f => `<tr><td>${esc(f.name)}${f.hunt ? ' <span class="muted">(vadászat)</span>' : ''}</td><td class="n">${fmt(f.n)}</td><td class="n">${pc(f.wonPct)}</td><td class="n">${pc(f.fledPct)}</td><td class="n" style="${f.lostPct >= 20 ? 'color:#e07a6a' : ''}">${pc(f.lostPct)}</td><td class="n">${f.avgDmg}</td><td class="n">${String(f.avgRounds).replace('.', ',')}</td><td class="n">${String(f.avgLvl).replace('.', ',')}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
   const list = (arr) => arr.length ? tbl(['Név', { t: 'Db', n: 1 }], arr.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmt(x.n)}</td></tr>`)) : '<p class="muted">Még nincs adat.</p>';
   $('ana-craft').innerHTML = list(A.crafted); $('ana-use').innerHTML = list(A.used);

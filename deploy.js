@@ -8,8 +8,39 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
+const vm = require('vm');
+const { dayKey, hourOf } = require('./tz');
+
 const REPO = process.env.GITHUB_DEPLOY_REPO || 'Sogord91/survival-go';
 const BRANCH = 'main';
+// v0.1.166: NAPI RITMUS – este 8-ig feltöltött frissítés még aznap éjfélkor kimegy (20:00-kor Discord-előzetessel);
+// 20:00 és 01:00 között („éjfélkor” gombbal) feltöltött frissítés a `next` ágra kerül, amit a szerver hajnali 1 után
+// beolvaszt a main ágba – így másnap 20:00-kor kap előzetest, és másnap éjfélkor kerül ki. A „most” gomb mindig azonnal megy.
+const NEXT = 'next';
+const CUTOFF_H = 20;
+const afterCutoff = (t) => { const h = hourOf(t || Date.now()); return h >= CUTOFF_H || h < 1; };
+const minuteOf = (t) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', minute: '2-digit' }).format(new Date(t || Date.now())));
+const vnum = (v) => String(v || '').split('.').map(Number).reduce((a, x) => a * 1000 + (Number.isFinite(x) ? x : 0), 0);
+function parseChangelog(src) {
+    const sb = { module: { exports: {} } }; sb.exports = sb.module.exports;
+    vm.runInNewContext(String(src), sb, { timeout: 1000 });
+    return Array.isArray(sb.module.exports.CHANGELOG) ? sb.module.exports.CHANGELOG : [];
+}
+// Discord: a csatorna webhookja a szerveren van (DISCORD_WEBHOOK_URL az /etc/survival-go.env fájlban), ide sosem kerül
+async function discord(title, entries, footer) {
+    const url = process.env.DISCORD_WEBHOOK_URL;
+    if (!url || !/^https:\/\/(canary\.|ptb\.)?(discord|discordapp)\.com\/api\/webhooks\//.test(url)) return false;
+    let text = '';
+    for (const e of entries) {
+        const block = `**v${e.v} – ${e.title}**\n${(e.items || []).map(x => '• ' + x).join('\n')}\n\n`;
+        if ((text + block).length > 3600) { text += '…és még több: a játékban Menü → Újdonságok.\n'; break; }
+        text += block;
+    }
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'Survival GO', allowed_mentions: { parse: [] }, embeds: [{ title, description: (text + (footer || '')).trim(), color: 0xc9a24a, url: 'https://survivalgo.hu/' }] }) });
+    if (!r.ok) throw new Error('Discord hiba: ' + r.status);
+    return true;
+}
 const FLAG = path.join(__dirname, '.frissit-most');
 const MAX_FILES = 300, MAX_BYTES = 25 * 1024 * 1024;
 
@@ -58,14 +89,65 @@ async function gh(method, url, body) {
     return d;
 }
 
-function setup({ route, audit, io }) {
+function setup({ route, audit, io, SettingModel, noTimers }) {
+    const getS = async (k) => { try { const d = SettingModel && await SettingModel.findById(k).lean(); return d ? d.value : undefined; } catch (e) { return undefined; } };
+    const setS = (k, v) => SettingModel ? SettingModel.updateOne({ _id: k }, { $set: { value: v } }, { upsert: true }).catch(() => { }) : Promise.resolve();
+    // a `next` ág: ha még nincs, vagy már be van olvasztva, a main legújabb állapotára állítjuk
+    async function ensureNext() {
+        const main = await gh('GET', `/git/ref/heads/${BRANCH}`);
+        let nx = null; try { nx = await gh('GET', `/git/ref/heads/${NEXT}`); } catch (e) { nx = null; }
+        if (!nx) { await gh('POST', '/git/refs', { ref: `refs/heads/${NEXT}`, sha: main.object.sha }); return NEXT; }
+        const cmp = await gh('GET', `/compare/${BRANCH}...${NEXT}`);
+        if (!cmp.ahead_by && nx.object.sha !== main.object.sha) await gh('PATCH', `/git/refs/heads/${NEXT}`, { sha: main.object.sha, force: true });
+        return NEXT;
+    }
+    async function nextPending() { try { const c = await gh('GET', `/compare/${BRANCH}...${NEXT}`); return c.ahead_by || 0; } catch (e) { return 0; } }
+    // ---- időzített feladatok: 20:00 előzetes, hajnali beolvasztás, újraindulás utáni „Frissült” poszt ----
+    async function teaser() {
+        const day = dayKey(Date.now());
+        if (await getS('discordTeaserDay') === day) return;
+        await setS('discordTeaserDay', day);
+        const local = require('./public/js/changelog.js').latest;
+        const c = await gh('GET', `/contents/public/js/changelog.js?ref=${BRANCH}`);
+        const list = parseChangelog(Buffer.from(c.content || '', 'base64').toString('utf8')).filter(e => vnum(e.v) > vnum(local)).reverse();
+        if (!list.length) return;
+        await discord('Ma éjfélkor érkezik', list, '\nA játék éjfél után pár percre újraindul.');
+    }
+    async function mergeNext() {
+        const day = dayKey(Date.now());
+        if (await getS('nextMergeDay') === day) return;
+        await setS('nextMergeDay', day);
+        if (!(await nextPending())) return;
+        try { await gh('POST', '/merges', { base: BRANCH, head: NEXT, commit_message: 'A tegnap esti feltöltés (next) a mai csomagba' }); await setS('nextMergeError', null); }
+        catch (e) { console.error('next beolvasztás hiba:', e.message); await setS('nextMergeError', e.message); }
+    }
+    async function announceBoot() {
+        const CL = require('./public/js/changelog.js');
+        const last = await getS('discordLastV');
+        if (!last) return setS('discordLastV', CL.latest);
+        if (vnum(CL.latest) <= vnum(last)) return;
+        await setS('discordLastV', CL.latest);
+        const list = CL.CHANGELOG.filter(e => vnum(e.v) > vnum(last)).reverse();
+        if (list.length) await discord('Frissült a játék!', list, '\nHa nyitva van a játék, töltsd újra az oldalt.');
+    }
+    if (!noTimers && !process.env.SG_NO_TIMERS) {
+        setTimeout(() => announceBoot().catch(e => console.error('Discord (frissült) hiba:', e.message)), 90000);
+        setInterval(() => {
+            const h = hourOf(Date.now()), m = minuteOf();
+            if (h === CUTOFF_H && m < 15 && process.env.GITHUB_DEPLOY_TOKEN) teaser().catch(e => console.error('Discord (előzetes) hiba:', e.message));
+            if (h === 1 && m >= 5 && m < 30 && process.env.GITHUB_DEPLOY_TOKEN) mergeNext().catch(e => console.error('next hiba:', e.message));
+        }, 60000);
+    }
+
     const pending = new Map(); // id → { t, files, user }
     const owner = (req, res) => { if (req.role !== 'owner') { res.status(403).json({ success: false, message: 'Frissítést csak a tulajdonos tölthet fel.' }); return false; } return true; };
 
     route('get', '/api/admin/deploy/status', async (req, res) => {
         let head = null;
         if (process.env.GITHUB_DEPLOY_TOKEN && req.role === 'owner') { try { const c = await gh('GET', `/commits/${BRANCH}`); head = { sha: c.sha.slice(0, 7), msg: (c.commit.message || '').split('\n')[0], at: c.commit.committer && c.commit.committer.date }; } catch (e) { head = { error: e.message }; } }
-        res.json({ success: true, owner: req.role === 'owner', token: !!process.env.GITHUB_DEPLOY_TOKEN, repo: REPO, head, nowPending: fs.existsSync(FLAG) });
+        const next = process.env.GITHUB_DEPLOY_TOKEN && req.role === 'owner' ? await nextPending() : 0;
+        res.json({ success: true, owner: req.role === 'owner', token: !!process.env.GITHUB_DEPLOY_TOKEN, repo: REPO, head, nowPending: fs.existsSync(FLAG),
+            afterCutoff: afterCutoff(), cutoff: CUTOFF_H, next, nextError: await getS('nextMergeError') || null, discord: !!process.env.DISCORD_WEBHOOK_URL });
     }, 'server');
 
     route('post', '/api/admin/deploy/preview', async (req, res) => {
@@ -82,13 +164,14 @@ function setup({ route, audit, io }) {
         if (tops.size === 1 && files.every(f => f.path.includes('/')) && ![...tops][0].match(/^(public|scripts)$/)) files.forEach(f => { f.path = f.path.split('/').slice(1).join('/'); });
         const bad = files.map(f => ({ p: f.path, why: badPath(f.path) })).filter(x => x.why);
         if (bad.length) return res.status(400).json({ success: false, message: 'Nem engedett fájl a zipben: ' + bad.slice(0, 5).map(b => `${b.p} (${b.why})`).join(', ') });
-        const tree = await gh('GET', `/git/trees/${BRANCH}?recursive=1`);
+        const tb = afterCutoff() ? await ensureNext() : BRANCH; // v0.1.166: este 8 után a holnapi csomaghoz hasonlítunk
+        const tree = await gh('GET', `/git/trees/${tb}?recursive=1`);
         const remote = new Map((tree.tree || []).filter(e => e.type === 'blob').map(e => [e.path, e]));
         const list = files.map(f => { const r = remote.get(f.path); const sha = gitSha(f.data); return { path: f.path, size: f.data.length, status: !r ? 'új' : r.sha === sha ? 'azonos' : 'változott' }; }).sort((a, b) => a.path.localeCompare(b.path));
         const id = crypto.randomBytes(8).toString('hex');
         for (const [k, v] of pending) if (Date.now() - v.t > 30 * 60000) pending.delete(k);
         pending.set(id, { t: Date.now(), files, user: req.admin });
-        res.json({ success: true, id, files: list, changed: list.filter(f => f.status !== 'azonos').length });
+        res.json({ success: true, id, files: list, changed: list.filter(f => f.status !== 'azonos').length, afterCutoff: afterCutoff() });
     }, 'server');
 
     route('post', '/api/admin/deploy/commit', async (req, res) => {
@@ -96,9 +179,10 @@ function setup({ route, audit, io }) {
         const b = req.body || {}, p = pending.get(String(b.id || ''));
         if (!p) return res.status(400).json({ success: false, message: 'Lejárt vagy ismeretlen feltöltés. Töltsd fel újra a zipet.' });
         const message = String(b.message || '').trim().slice(0, 300) || 'Frissítés az admin panelből';
-        const ref = await gh('GET', `/git/ref/heads/${BRANCH}`), parent = ref.object.sha;
+        const tb = !b.now && afterCutoff() ? await ensureNext() : BRANCH; // v0.1.166: este 8 után a holnapi csomagba
+        const ref = await gh('GET', `/git/ref/heads/${tb}`), parent = ref.object.sha;
         const base = await gh('GET', `/git/commits/${parent}`);
-        const tree = await gh('GET', `/git/trees/${BRANCH}?recursive=1`);
+        const tree = await gh('GET', `/git/trees/${tb}?recursive=1`);
         const remote = new Map((tree.tree || []).filter(e => e.type === 'blob').map(e => [e.path, e]));
         const entries = [];
         for (const f of p.files) {
@@ -110,10 +194,11 @@ function setup({ route, audit, io }) {
         if (!entries.length) { pending.delete(b.id); return res.json({ success: true, nothing: true, message: 'Minden fájl azonos a GitHubon lévővel, nincs mit feltölteni.' }); }
         const nt = await gh('POST', '/git/trees', { base_tree: base.tree.sha, tree: entries });
         const commit = await gh('POST', '/git/commits', { message: message + `\n\nFeltöltve az admin panelből (${req.admin}).`, tree: nt.sha, parents: [parent] });
-        await gh('PATCH', `/git/refs/heads/${BRANCH}`, { sha: commit.sha, force: false });
+        await gh('PATCH', `/git/refs/heads/${tb}`, { sha: commit.sha, force: false });
         pending.delete(b.id);
-        audit(req, 'deploy', null, { sha: commit.sha.slice(0, 7), files: entries.length, now: !!b.now });
-        let when = 'éjfélkor';
+        audit(req, 'deploy', null, { sha: commit.sha.slice(0, 7), files: entries.length, now: !!b.now, branch: tb });
+        let when = 'éjfélkor (20:00-kor Discord-előzetest kap)';
+        if (tb === NEXT) when = 'holnap éjfélkor (a holnapi csomagban, holnap 20:00-kor Discord-előzetessel)';
         if (b.now) {
             // a játékosok 2 perces figyelmeztetést kapnak, aztán a cron (percenként néz rá) elvégzi a frissítést
             if (io) io.emit('update_notice', { minutes: 2 });
@@ -124,4 +209,4 @@ function setup({ route, audit, io }) {
     }, 'server');
 }
 
-module.exports = { setup, readZip, badPath, gitSha };
+module.exports = { setup, readZip, badPath, gitSha, parseChangelog, vnum, afterCutoff };

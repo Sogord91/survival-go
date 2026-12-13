@@ -20,8 +20,17 @@ const Z = {
 const listingSchema = new mongoose.Schema({
     seller: { type: String, index: true }, item: mongoose.Schema.Types.Mixed, key: { type: String, index: true }, count: Number,
     price: Number, fee: Number, at: Number, until: { type: Number, index: true }, status: { type: String, default: 'open', index: true },
-    buyer: String, soldAt: Number
+    buyer: String, soldAt: Number,
+    // v0.1.166: KÖZÖS PULT – kind: 'sell' (tárgy → pénz, a régi), 'swap' (tárgy → tárgy), 'want' (pénz → tárgy, keresem-tábla)
+    kind: { type: String, default: 'sell' }, wantKey: String, wantCount: Number, left: Number, unit: Number, escrow: Number
 }, { versionKey: false });
+// v0.1.167: TÁVOLI CSERE FUTÁRRAL – barát vagy csapattárs messziről is cserélhet; a holmi futárral, órák alatt ér oda
+const REMOTE = { BASE_H: 1, PER_KM: 50, MAX_H: 6, FEE: 0.02, MIN_FEE: 1 };
+const remoteHours = (km) => Math.min(REMOTE.MAX_H, REMOTE.BASE_H + Math.floor(Math.max(0, km) / REMOTE.PER_KM));
+// v0.1.166: CSOMAGOK – ami a pulton neked jött (cseréből, keresésből), bármelyik kereskedőnél átveheted
+const boxSchema = new mongoose.Schema({ owner: { type: String, index: true }, item: mongoose.Schema.Types.Mixed, from: String, note: String, at: Number, taken: { type: Boolean, default: false, index: true },
+    readyAt: { type: Number, default: 0 }, notified: { type: Boolean, default: true } }, { versionKey: false }); // v0.1.167: futár – readyAt-kor érkezik
+const BoxModel = mongoose.models.SurvivalBox || mongoose.model('SurvivalBox', boxSchema);
 const ListingModel = mongoose.models.SurvivalListing || mongoose.model('SurvivalListing', listingSchema);
 // a hét vásárnapja: hetente egy véletlen (de mindenkinek ugyanaz) nap, amikor fél a jutalék
 function bpParts(t) {
@@ -257,6 +266,19 @@ function setup(ctx) {
         if (ctx.inFight && (ctx.inFight(a) || ctx.inFight(b))) return { error: 'Harc közben nem lehet cserélni.' };
         return { ok: true };
     }
+    // v0.1.167: ha nem vagytok egymás mellett, de barátok vagy csapattársak vagytok, futárral is cserélhettek
+    async function canTrade(a, b) {
+        const m = canMeet(a, b);
+        if (m.ok) return { ok: true, remote: false };
+        const ea = activePlayers[a], eb = activePlayers[b];
+        if (!eb) return m;
+        if (ctx.inFight && (ctx.inFight(a) || ctx.inFight(b))) return m;
+        if (!/Túl messze/.test(m.error || '') && !(ea && eb && (ea.lat === null || eb.lat === null))) return m;
+        if (!ctx.linked || !(await ctx.linked(a, b).catch(() => false))) return { error: (m.error || '') + ' Messziről csak barátoddal vagy csapattársaddal cserélhetsz (futárral).' };
+        const km = ea && eb && ea.lat !== null && eb.lat !== null ? haversine(ea.lat, ea.lng, eb.lat, eb.lng) / 1000 : 0;
+        return { ok: true, remote: true, km, hours: remoteHours(km) };
+    }
+    const remoteFee = (got) => Math.max(REMOTE.MIN_FEE, Math.ceil(got.reduce((sum, s) => sum + valueOf(itemDatabase, { ...s, count: 1 }) * (s.count || 1), 0) * REMOTE.FEE));
     function sideOf(t, name) { return t.a === name ? 'a' : t.b === name ? 'b' : null; }
     function itemLabel(s) {
         const it = itemDatabase[s.key] || {};
@@ -268,8 +290,9 @@ function setup(ctx) {
             return { idx: o.idx, key: o.key, count: o.count, kg: o.kg || 0, name: it.name || o.key, img: it.img || null, icon: it.icon || '' };
         }) });
         const a = pub('a'), b = pub('b');
-        emitTo(t.a, 'trade_state', { id: t.id, me: a, other: b });
-        emitTo(t.b, 'trade_state', { id: t.id, me: b, other: a });
+        const rm = t.remote ? { hours: t.hours, km: Math.round(t.km || 0), fee: REMOTE.FEE, minFee: REMOTE.MIN_FEE } : null;
+        emitTo(t.a, 'trade_state', { id: t.id, me: a, other: b, remote: rm });
+        emitTo(t.b, 'trade_state', { id: t.id, me: b, other: a, remote: rm });
     }
     function closeTrade(t, msg) {
         trades.delete(t.id); tradeOf.delete(t.a); tradeOf.delete(t.b);
@@ -293,6 +316,7 @@ function setup(ctx) {
             if (s.dur !== undefined && s.dur !== null) part.dur = s.dur;
             if (s.exp) part.exp = s.exp;
             if (s.kg) part.kg = s.kg;
+            if (s.rep) part.rep = s.rep; // v0.1.170: javítások száma
             out.push(part);
             s.count -= o.count;
             if (s.count <= 0) inv.splice(o.idx, 1);
@@ -302,7 +326,7 @@ function setup(ctx) {
     }
     function insertSlot(p, s) {
         if (s.kg) { p.inventory.push({ ...s, count: 1 }); return; }
-        pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
+        pushItem(p, s.key, s.count, s.dur, s.exp || s.rep ? { exp: s.exp, rep: s.rep } : undefined);
     }
     // mindent vagy semmit: ha nem fér el, visszaállít
     function giveAll(p, list) {
@@ -319,8 +343,61 @@ function setup(ctx) {
         took.got.forEach(s => insertSlot(p, s)); // visszakapja (a helye az előbb még megvolt)
     }
 
+    // v0.1.167: távoli csere – mindkét fél ajánlata kikerül, a díjat (2%, min. 100 Ft) a küldő fizeti, a holmi futárral érkezik (Csomagjaim)
+    async function executeRemote(t) {
+        const A = t.a, B = t.b;
+        const chk = await canTrade(A, B);
+        if (chk.error) { t.busy = false; t.ready.a = t.ready.b = false; await tradeState(t); return { error: chk.error }; }
+        const took = {}, fees = {};
+        const takeSide = (name, side) => withPlayer(name, (p) => {
+            if (p.dead) return { save: false, error: 'Halott karakterrel nem lehet cserélni.' };
+            const backup = { inv: p.inventory.map(s => ({ ...s })), money: p.money };
+            const r = takeOffer(p, t.offer[side]); if (r.error) return { save: false, error: r.error };
+            const fee = r.got.length ? remoteFee(r.got) : 0;
+            const cash = Math.floor(p.money || 0), bank = Math.floor(p.bank || 0);
+            if (cash + bank < fee) { p.inventory = backup.inv; p.money = backup.money; return { save: false, error: `${name}: nincs elég pénz a futár díjára (${ftx(fee)}).` }; }
+            const fc = Math.min(cash, fee); p.money = cash - fc; p.bank = bank - (fee - fc);
+            took[side] = r; fees[side] = fee; return {};
+        });
+        const ra = await takeSide(A, 'a');
+        if (!ra || ra.result.error) { t.busy = false; t.ready.a = t.ready.b = false; await tradeState(t); return { error: (ra && ra.result.error) || 'Hiba a cserénél.' }; }
+        const rb = await takeSide(B, 'b');
+        if (!rb || rb.result.error) {
+            await withPlayer(A, (p) => { refund(p, took.a); p.bank = Math.floor(p.bank || 0) + fees.a; return {}; }).then(r => r && sendPlayerState(A, r.p));
+            t.busy = false; t.ready.a = t.ready.b = false; await tradeState(t); return { error: (rb && rb.result.error) || 'Hiba a cserénél.' };
+        }
+        const readyAt = Date.now() + chk.hours * 3600000;
+        const ship = async (to, from, r) => {
+            if (r.got.length) await BoxModel.insertMany(r.got.map(item => ({ owner: to, item, from, note: 'futár', at: Date.now(), readyAt, notified: false })));
+            if (r.money) await withPlayer(to, (p) => { p.bank = Math.floor(p.bank || 0) + r.money; return {}; }).then(x => x && sendPlayerState(to, x.p));
+        };
+        await ship(B, A, took.a); await ship(A, B, took.b);
+        sendPlayerState(A, ra.p); sendPlayerState(B, rb.p);
+        const sum = (r) => [...r.got.map(itemLabel), r.money ? ftx(r.money) + ' (a bankszámlára)' : ''].filter(Boolean).join(', ') || 'semmit';
+        trades.delete(t.id); tradeOf.delete(A); tradeOf.delete(B); clearTimeout(t.timer);
+        const when = `kb. ${chk.hours} óra múlva`;
+        emitTo(A, 'trade_closed', { done: true, message: `Futárral elküldve ${B} túlélőnek (díj: ${ftx(fees.a)}). Amit kapsz (${sum(took.b)}), ${when} érkezik: bármelyik kereskedőnél vagy a menedékedben átveheted (Csomagjaim).` });
+        emitTo(B, 'trade_closed', { done: true, message: `Futárral elküldve ${A} túlélőnek (díj: ${ftx(fees.b)}). Amit kapsz (${sum(took.a)}), ${when} érkezik: bármelyik kereskedőnél vagy a menedékedben átveheted (Csomagjaim).` });
+        if (ctx.log) ctx.log('trade', A, { with: B, gave: sum(took.a), got: sum(took.b), remote: true, hours: chk.hours });
+        return { ok: true };
+    }
+    // a megérkezett futárcsomagokról értesítés
+    async function courierTick() {
+        let list = [];
+        try { list = await BoxModel.find({ taken: false, notified: false, readyAt: { $lte: Date.now() } }).limit(200).lean(); } catch (e) { return; }
+        if (!list.length) return;
+        await BoxModel.updateMany({ _id: { $in: list.map(b => b._id) } }, { $set: { notified: true } }).catch(() => { });
+        const by = {}; list.forEach(b => { (by[b.owner] = by[b.owner] || []).push(b); });
+        Object.entries(by).forEach(([who, bs]) => {
+            const msg = `Megérkezett a futár: ${bs.map(b => `${(itemDatabase[b.item && b.item.key] || {}).name || (b.item && b.item.key)}${b.item && b.item.count > 1 ? ` ×${b.item.count}` : ''}`).join(', ')} (${bs[0].from}). Bármelyik kereskedőnél vagy a menedékedben átveheted.`;
+            if (ctx.queueNotice) ctx.queueNotice(who, msg);
+            if (ctx.notify) ctx.notify(who, 'Megérkezett a futár!', msg);
+        });
+    }
+    if (!process.env.SG_NO_TIMERS) setInterval(() => courierTick().catch(() => { }), 60000);
     async function execute(t) {
         t.busy = true;
+        if (t.remote) return executeRemote(t);
         const A = t.a, B = t.b;
         const near = canMeet(A, B);
         if (near.error) { t.busy = false; t.ready.a = t.ready.b = false; await tradeState(t); return { error: near.error }; }
@@ -374,20 +451,43 @@ function setup(ctx) {
         if (!it || it.type === 'quest' || String(s.key).slice(0, 3) === 'dr_') return 0; // küldetéstárgy és deres (prémium kinézet) nem
         return valueOf(itemDatabase, s);
     };
-    const zPub = (l, me) => { const it = itemDatabase[l.key] || {}; return { id: String(l._id), key: l.key, count: l.count, price: l.price, seller: l.seller, mine: l.seller === me, until: l.until, at: l.at,
-        name: it.name || l.key, dur: l.item && l.item.dur, maxDur: it.maxDur || 0, kg: (l.item && l.item.kg) || 0, status: l.status }; };
+    const zPub = (l, me) => { const it = itemDatabase[l.key] || {}, w = itemDatabase[l.wantKey] || {}; return { id: String(l._id), kind: l.kind || 'sell', key: l.key, count: l.count, price: l.price, seller: l.seller, mine: l.seller === me, until: l.until, at: l.at,
+        name: it.name || l.key, dur: l.item && l.item.dur, maxDur: it.maxDur || 0, kg: (l.item && l.item.kg) || 0, status: l.status,
+        ...(l.kind === 'swap' || l.kind === 'want' ? { wantKey: l.wantKey, wantName: w.name || l.wantKey, wantCount: l.wantCount, left: l.kind === 'want' ? l.left : l.wantCount, unit: l.unit || 0 } : {}) }; };
+    // v0.1.166: amit a pult kérhet – pénzben értékelhető, nem küldetés- vagy prémium tárgy, nem mérlegelt (hal, vad)
+    const zWantable = (key) => { const it = itemDatabase[key]; return !!it && !it.plus && !it.unique && !it.bound && it.type !== 'quest' && String(key).slice(0, 3) !== 'dr_' && valueOf(itemDatabase, { key, count: 1 }) > 0; };
+    let zVals = null; // a kérhető tárgyak kereskedői értéke (a kliens ebből javasol árat)
+    const zValMap = () => { if (!zVals) { zVals = {}; Object.keys(itemDatabase).forEach(k => { try { if (zWantable(k)) zVals[k] = valueOf(itemDatabase, { key: k, count: 1 }); } catch (e) { /* */ } }); } return zVals; };
+    // a kért darabok a hátizsákból: csak ép (legalább félig jó állapotú), nem mérlegelt darabok; a legjobb állapotúak előbb
+    const zOkSlot = (key) => { const it = itemDatabase[key] || {}, max = Number(it.maxDur || it.durability || 0); return (s) => s && s.key === key && s.count > 0 && !s.kg && (!max || typeof s.dur !== 'number' || s.dur >= max * 0.5); };
+    const zHaveCount = (p, key) => { const ok = zOkSlot(key); return (p.inventory || []).reduce((n, s) => n + (ok(s) ? s.count : 0), 0); };
+    function zTakeWanted(p, key, count) {
+        const it = itemDatabase[key] || {}, max = Number(it.maxDur || it.durability || 0);
+        const ok = zOkSlot(key);
+        const have = p.inventory.reduce((n, s) => n + (ok(s) ? s.count : 0), 0);
+        if (have < count) return { error: `Nincs nálad elég: ${it.name || key} (kell ${count} db${max ? ', legalább félig jó állapotban' : ''}, nálad ${have} db).` };
+        const idx = p.inventory.map((s, i) => i).filter(i => ok(p.inventory[i])).sort((a, b) => (p.inventory[b].dur ?? 1e9) - (p.inventory[a].dur ?? 1e9));
+        const out = []; let need = count;
+        idx.forEach(i => { if (need <= 0) return; const s = p.inventory[i], n = Math.min(need, s.count); const part = { key: s.key, count: n }; if (typeof s.dur === 'number') part.dur = s.dur; if (s.exp) part.exp = s.exp; out.push(part); s.count -= n; need -= n; });
+        p.inventory = p.inventory.filter(s => s.count > 0);
+        return { got: out };
+    }
+    const zBox = (owner, items, from, note) => BoxModel.insertMany(items.map(item => ({ owner, item, from, note, at: Date.now() }))).catch(e => console.error('Csomag hiba:', e.message));
     async function zView(username, p, b, extra) {
         const now = Date.now();
-        const [open, mine, sold] = await Promise.all([
+        const [open, mine, sold, box] = await Promise.all([
             ListingModel.find({ status: 'open', until: { $gt: now } }).sort({ at: -1 }).limit(Z.LIST_MAX).lean(),
             ListingModel.find({ seller: username, status: 'open' }).sort({ at: -1 }).lean(),
-            ListingModel.countDocuments({ seller: username, status: 'sold' })
+            ListingModel.countDocuments({ seller: username, status: 'sold' }),
+            BoxModel.find({ owner: username, taken: false }).sort({ at: 1 }).limit(100).lean()
         ]);
         const lv = zLevel(sold);
         const inv = (p.inventory || []).map((s, i) => { const it = itemDatabase[s.key] || {}; const v = zSellable(s); return { idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, name: it.name || s.key, value: v, cap: v * Z.CAP }; });
         return { buildingId: b.id, open: open.filter(l => l.seller !== username).map(l => zPub(l, username)), mine: mine.map(l => ({ ...zPub(l, username), expired: l.until <= now })),
             inv, sold, level: lv, levelName: Z.NAMES[lv], next: Z.LEVELS[lv + 1] || null, slots: Z.SLOTS[lv], fee: zFee(lv, now), baseFee: Z.FEE[lv], fair: isFairDay(now),
-            cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0), bankOpened: !!p.bankOpened, days: Z.DAYS, cap: Z.CAP, ...(extra || {}) };
+            cash: Math.floor(p.money || 0), bank: Math.floor(p.bank || 0), bankOpened: !!p.bankOpened, days: Z.DAYS, cap: Z.CAP,
+            box: box.map(b => ({ id: String(b._id), key: b.item && b.item.key, count: (b.item && b.item.count) || 1, name: ((itemDatabase[b.item && b.item.key] || {}).name) || (b.item && b.item.key), from: b.from, note: b.note, at: b.at, readyAt: b.readyAt > now ? b.readyAt : 0 })),
+            ...(extra || {}) };
     }
     let fairAnnounced = '';
     function fairTick() {
@@ -781,7 +881,7 @@ function setup(ctx) {
         const zFresh = async (n, extra) => { const r = await withPlayer(username, (p) => ({ save: false })); if (r) res('zsib_view', await zView(username, r.p, n.b, extra)); };
         socket.on('zsib_open', guard(async (d) => {
             const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
-            await zFresh(n, isFairDay(Date.now()) ? { message: 'Kálmán: „Ma vásárnap van, fele annyi a jutalékom!”' } : undefined);
+            await zFresh(n, { vals: zValMap(), ...(isFairDay(Date.now()) ? { message: 'Kálmán: „Ma vásárnap van, fele annyi a jutalékom!”' } : {}) });
         }));
         socket.on('zsib_list', guard(async (d) => {
             const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
@@ -821,7 +921,7 @@ function setup(ctx) {
             const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
             const now = Date.now();
             let l;
-            try { l = await ListingModel.findOneAndUpdate({ _id: String(d.id || ''), status: 'open', until: { $gt: now }, seller: { $ne: username } }, { $set: { status: 'pending', buyer: username } }, { new: true }).lean(); } catch (e) { l = null; }
+            try { l = await ListingModel.findOneAndUpdate({ _id: String(d.id || ''), status: 'open', kind: { $nin: ['swap', 'want'] }, until: { $gt: now }, seller: { $ne: username } }, { $set: { status: 'pending', buyer: username } }, { new: true }).lean(); } catch (e) { l = null; }
             if (!l) return zErr('Ezt már valaki megvette, vagy lejárt.');
             const reopen = () => ListingModel.updateOne({ _id: l._id, status: 'pending' }, { $set: { status: 'open' }, $unset: { buyer: 1 } }).catch(() => { });
             const fee = Math.ceil(l.price * zFee(zLevel(await ListingModel.countDocuments({ seller: l.seller, status: 'sold' })), now));
@@ -852,7 +952,7 @@ function setup(ctx) {
         socket.on('zsib_back', guard(async (d) => {
             const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
             let l;
-            try { l = await ListingModel.findOneAndUpdate({ _id: String(d.id || ''), seller: username, status: 'open' }, { $set: { status: 'returning' } }, { new: true }).lean(); } catch (e) { l = null; }
+            try { l = await ListingModel.findOneAndUpdate({ _id: String(d.id || ''), seller: username, status: 'open', kind: { $ne: 'want' } }, { $set: { status: 'returning' } }, { new: true }).lean(); } catch (e) { l = null; }
             if (!l) return zErr('Ez az ajánlat már nincs a pulton.');
             const r = await withPlayer(username, (p) => {
                 if (!canAddItem(p, l.item.key, l.item.count, l.item.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban. Csinálj helyet, és próbáld újra!' };
@@ -863,6 +963,150 @@ function setup(ctx) {
             sendPlayerState(username, r.p);
             await zFresh(n, { message: `Visszavetted: ${(itemDatabase[l.key] || {}).name || l.key}${l.count > 1 ? ` ×${l.count}` : ''}.` });
         }));
+        // ---------- v0.1.166: CSEREPULT (tárgy → tárgy) és KERESEM-TÁBLA (pénz → tárgy) ----------
+        const zSlotsOk = async () => { const [cnt, sold] = await Promise.all([ListingModel.countDocuments({ seller: username, status: 'open' }), ListingModel.countDocuments({ seller: username, status: 'sold' })]);
+            const lv = zLevel(sold); return cnt >= Z.SLOTS[lv] ? `Most legfeljebb ${Z.SLOTS[lv]} ajánlatod lehet egyszerre Kálmánnál. Várd meg, amíg teljesül valami, vagy vegyél vissza egyet.` : null; };
+        socket.on('zsib_swap_list', guard(async (d) => { // adok egy tárgyat, cserébe ezt kérem
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            const full = await zSlotsOk(); if (full) return zErr(full);
+            const wantKey = String(d.wantKey || ''), wantCount = Math.max(1, Math.min(999, Math.floor(num(d.wantCount, 1))));
+            if (!zWantable(wantKey)) return zErr('Ezt a tárgyat nem lehet kérni a pulton.');
+            const now = Date.now(); let moved = null;
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                const i = Number(d.idx), s = p.inventory[i];
+                if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                if (!zSellable({ ...s, count: 1 })) return { save: false, error: 'Ezt Kálmán nem vállalja.' };
+                if (s.key === wantKey) return { save: false, error: 'Ugyanazt nem cserélheted ugyanarra.' };
+                const count = Math.max(1, Math.min(s.count, Math.floor(num(d.count, 1))));
+                const part = { ...s, count }; s.count -= count; if (s.count <= 0) p.inventory.splice(i, 1);
+                moved = part; return {};
+            });
+            if (!r || r.result.error) return zErr(r ? r.result.error : 'Hiba.');
+            try { await ListingModel.create({ kind: 'swap', seller: username, item: moved, key: moved.key, count: moved.count, price: 0, fee: 0, wantKey, wantCount, at: now, until: now + Z.DAYS * 86400000, status: 'open' }); }
+            catch (e) { const back = await withPlayer(username, (p) => { insertSlot(p, moved); return {}; }); if (back) sendPlayerState(username, back.p); return zErr('Most nem sikerült kitenni. Próbáld újra!'); }
+            if (ctx.log) ctx.log('zsib_list', username, { key: moved.key, count: moved.count, swap: wantKey, want: wantCount });
+            sendPlayerState(username, r.p);
+            const nm = (k) => (itemDatabase[k] || {}).name || k;
+            await zFresh(n, { message: `Kálmán kitette a cserepultra: ${nm(moved.key)}${moved.count > 1 ? ` ×${moved.count}` : ''} → kéred: ${nm(wantKey)} ×${wantCount}. ${Z.DAYS} napig várja a cserepartnert.`, listed: true });
+        }));
+        socket.on('zsib_want_list', guard(async (d) => { // keresem: ennyi darab kell, ennyit fizetek darabjáért (a pénz a bankból zárolva)
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            const full = await zSlotsOk(); if (full) return zErr(full);
+            const wantKey = String(d.wantKey || ''), wantCount = Math.max(1, Math.min(999, Math.floor(num(d.wantCount, 1)))), unit = Math.floor(num(d.unit, 0));
+            if (!zWantable(wantKey)) return zErr('Ezt a tárgyat nem lehet keresni a pulton.');
+            const v = valueOf(itemDatabase, { key: wantKey, count: 1 });
+            if (unit < 1) return zErr('Adj meg egy darabárat (legalább 100 Ft).');
+            if (unit > v * Z.CAP) return zErr(`Ennyit nem érdemes adni érte: legfeljebb ${ftx(v * Z.CAP)} lehet a darabára.`);
+            const total = unit * wantCount, now = Date.now();
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (!p.bankOpened) return { save: false, error: 'Kálmán: „Előbb nyiss bankszámlát: a keresésnél a pénzt a bankszámládról tartom vissza.”' };
+                if (Math.floor(p.bank || 0) < total) return { save: false, error: `Nincs elég pénz a bankszámládon (kell: ${ftx(total)}, van: ${ftx(Math.floor(p.bank || 0))}).` };
+                p.bank = Math.floor(p.bank || 0) - total; return {};
+            });
+            if (!r || r.result.error) return zErr(r ? r.result.error : 'Hiba.');
+            try { await ListingModel.create({ kind: 'want', seller: username, item: null, key: wantKey, count: 0, price: total, fee: 0, wantKey, wantCount, left: wantCount, unit, escrow: total, at: now, until: now + Z.DAYS * 86400000, status: 'open' }); }
+            catch (e) { const back = await withPlayer(username, (p) => { p.bank = Math.floor(p.bank || 0) + total; return {}; }); if (back) sendPlayerState(username, back.p); return zErr('Most nem sikerült kitenni. Próbáld újra!'); }
+            if (ctx.log) ctx.log('zsib_list', username, { want: wantKey, count: wantCount, unit });
+            sendPlayerState(username, r.p);
+            await zFresh(n, { message: `Kálmán kiírta a táblára: keresel ${wantCount} db ${(itemDatabase[wantKey] || {}).name || wantKey}, darabja ${ftx(unit)}. ${ftx(total)} félretéve a bankszámládról.`, listed: true });
+        }));
+        socket.on('zsib_fill', guard(async (d) => { // teljesítés: cserébe odaadod a kért tárgyat (cserepult), vagy eladod a keresőnek (keresem-tábla)
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            const now = Date.now();
+            let l;
+            try { l = await ListingModel.findOneAndUpdate({ _id: String(d.id || ''), status: 'open', kind: { $in: ['swap', 'want'] }, until: { $gt: now }, seller: { $ne: username } }, { $set: { status: 'pending', buyer: username } }, { new: true }).lean(); } catch (e) { l = null; }
+            if (!l) return zErr('Ez már teljesült, vagy lejárt.');
+            const reopen = () => ListingModel.updateOne({ _id: l._id, status: 'pending' }, { $set: { status: 'open' }, $unset: { buyer: 1 } }).catch(() => { });
+            const nm = (k) => (itemDatabase[k] || {}).name || k;
+            if (l.kind === 'swap') {
+                let gave = null;
+                const r = await withPlayer(username, (p) => {
+                    if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                    if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                    const backup = p.inventory.map(s => ({ ...s }));
+                    const t = zTakeWanted(p, l.wantKey, l.wantCount); if (t.error) return { save: false, error: t.error };
+                    if (!canAddItem(p, l.item.key, l.item.count, l.item.kg).ok) { p.inventory = backup; return { save: false, error: 'Nem fér el a hátizsákodban (vagy túl nehéz lenne).' }; }
+                    insertSlot(p, l.item); gave = t.got; return {};
+                });
+                if (!r || r.result.error) { await reopen(); return zErr(r ? r.result.error : 'Hiba.'); }
+                await ListingModel.updateOne({ _id: l._id }, { $set: { status: 'sold', soldAt: now } });
+                await zBox(l.seller, gave, username, 'csere');
+                const msg = `Cserepult: ${username} elcserélte veled. Odaadtad: ${nm(l.key)}${l.count > 1 ? ` ×${l.count}` : ''}, kaptál: ${nm(l.wantKey)} ×${l.wantCount}. Bármelyik kereskedőnél átveheted (Zsibárus → Csomagjaim).`;
+                if (ctx.queueNotice) ctx.queueNotice(l.seller, msg);
+                if (ctx.notify) ctx.notify(l.seller, 'Zsibárus: sikeres csere!', msg);
+                if (ctx.log) ctx.log('zsib_swap', l.seller, { key: l.key, count: l.count, want: l.wantKey, wantCount: l.wantCount, by: username });
+                sendPlayerState(username, r.p);
+                return zFresh(n, { message: `Sikeres csere! Odaadtad: ${nm(l.wantKey)} ×${l.wantCount}, kaptál: ${nm(l.key)}${l.count > 1 ? ` ×${l.count}` : ''}.` });
+            }
+            // keresem-tábla: annyit adsz, amennyi van nálad (legfeljebb amennyi még kell)
+            const want = Math.max(1, Math.min(num(l.left, 0), Math.floor(num(d.count, l.left))));
+            let gave = null, cnt = 0;
+            const r = await withPlayer(username, (p) => {
+                if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
+                if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
+                if (!p.bankOpened) return { save: false, error: 'Kálmán: „Hová küldjem a pénzed? Előbb nyiss bankszámlát egy bankban.”' };
+                const c = Math.min(want, zHaveCount(p, l.wantKey)) || want; // annyit ad, amennyi van nála (legfeljebb amennyi kell)
+                const t = zTakeWanted(p, l.wantKey, c); if (t.error) return { save: false, error: t.error };
+                gave = t.got; cnt = c; return {};
+            });
+            if (!r || r.result.error) { await reopen(); return zErr(r ? r.result.error : 'Hiba.'); }
+            const lvSeller = zLevel(await ListingModel.countDocuments({ seller: username, status: 'sold' }));
+            const gross = l.unit * cnt, cut = Math.ceil(gross * zFee(lvSeller, now)), net = gross - cut;
+            const left = num(l.left, 0) - cnt;
+            await ListingModel.updateOne({ _id: l._id }, { $set: { status: left > 0 ? 'open' : 'sold', left, escrow: Math.max(0, num(l.escrow, 0) - gross), ...(left > 0 ? {} : { soldAt: now }) }, $unset: { buyer: 1 } });
+            const paid = await withPlayer(username, (p) => { p.bank = Math.floor(p.bank || 0) + net; return {}; });
+            await zBox(l.seller, gave, username, 'keresés');
+            const msg = `Keresem-tábla: ${username} hozott ${cnt} db ${nm(l.wantKey)}-t (${ftx(gross)}).${left > 0 ? ` Még ${left} db hiányzik.` : ' Megvan minden, amit kerestél!'} Bármelyik kereskedőnél átveheted (Zsibárus → Csomagjaim).`;
+            if (ctx.queueNotice) ctx.queueNotice(l.seller, msg);
+            if (ctx.notify) ctx.notify(l.seller, 'Zsibárus: megjött, amit kerestél!', msg);
+            flow(l.seller, 'zsib_buy', -gross); flow(username, 'zsib_sell', net);
+            if (ctx.log) ctx.log('zsib_want', l.seller, { key: l.wantKey, count: cnt, unit: l.unit, fee: cut, by: username });
+            sendPlayerState(username, (paid || r).p);
+            return zFresh(n, { message: `Eladtad a keresőnek: ${cnt} db ${nm(l.wantKey)}. Jutalék után ${ftx(net)} került a bankszámládra.` });
+        }));
+        socket.on('zsib_want_back', guard(async (d) => { // keresés visszavonása: a maradék pénz visszamegy a bankszámlára
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            let l;
+            try { l = await ListingModel.findOneAndUpdate({ _id: String(d.id || ''), seller: username, status: 'open', kind: 'want' }, { $set: { status: 'returned' } }, { new: true }).lean(); } catch (e) { l = null; }
+            if (!l) return zErr('Ez a keresés már nincs a táblán.');
+            const back = Math.max(0, num(l.escrow, 0));
+            const r = await withPlayer(username, (p) => { p.bank = Math.floor(p.bank || 0) + back; return {}; });
+            if (r) sendPlayerState(username, r.p);
+            await zFresh(n, { message: `Levetted a tábláról. ${ftx(back)} visszakerült a bankszámládra.` });
+        }));
+        socket.on('zsib_box_take', guard(async (d) => { // csomag átvétele (egy vagy mind)
+            const n = await nearService(username, d.buildingId, 'trader'); if (n.error) return zErr(n.error);
+            const q = { owner: username, taken: false }; if (d.id) q._id = String(d.id);
+            let list; try { list = (await BoxModel.find(q).sort({ at: 1 }).limit(100).lean()).filter(b => !(b.readyAt > Date.now())); } catch (e) { list = []; }
+            if (!list.length) return zErr('Nincs átvehető csomagod (ami úton van, az még nem érkezett meg).');
+            const r0 = await boxTake(list); if (r0.error) return zErr(r0.error);
+            return zFresh(n, { message: r0.message });
+        }));
+        // v0.1.167: átvétel a menedékben is
+        socket.on('box_take_home', guard(async () => {
+            let list; try { list = (await BoxModel.find({ owner: username, taken: false }).sort({ at: 1 }).limit(100).lean()); } catch (e) { list = []; }
+            const ready = list.filter(b => !(b.readyAt > Date.now())), way = list.length - ready.length;
+            const chk = await withPlayer(username, (p) => ({ save: false, err: ctx.atShelterOf ? ctx.atShelterOf(p, username) : 'Most nem lehet.' }));
+            if (!chk || chk.result.err) return res('box_result', { error: (chk && chk.result.err) || 'Hiba.' });
+            if (!ready.length) return res('box_result', { error: way ? `Nincs még megérkezett csomagod (${way} úton van).` : 'Nincs átvehető csomagod.' });
+            const r0 = await boxTake(ready);
+            res('box_result', r0.error ? { error: r0.error } : { message: r0.message + (way ? ` Még ${way} csomag úton van.` : '') });
+        }));
+        async function boxTake(list) {
+            const took = [];
+            const r = await withPlayer(username, (p) => {
+                list.forEach(b => { const it = b.item; if (!it || !itemDatabase[it.key]) { took.push(b); return; } if (canAddItem(p, it.key, it.count, it.kg).ok) { insertSlot(p, it); took.push(b); } });
+                return took.length ? {} : { save: false, error: 'Nem fér el a hátizsákodban. Csinálj helyet, és próbáld újra!' };
+            });
+            if (!r || r.result.error) return { error: r ? r.result.error : 'Hiba.' };
+            await BoxModel.updateMany({ _id: { $in: took.map(b => b._id) } }, { $set: { taken: true } });
+            sendPlayerState(username, r.p);
+            const rest = list.length - took.length;
+            return { message: `Átvetted: ${took.map(b => `${(itemDatabase[b.item.key] || {}).name || b.item.key}${b.item.count > 1 ? ` ×${b.item.count}` : ''}`).join(', ')}.${rest ? ` ${rest} csomag nem fért el, az még vár.` : ''}` };
+        }
         // a vásárnapot belépéskor is jelezzük
         if (isFairDay(Date.now())) setTimeout(() => socket.emit('server_notice', { text: 'Ma vásárnap van Zsibárus Kálmánnál: egész nap fél jutalék! (a kereskedőknél)' }), 6000);
         // --- CSERE ---
@@ -871,18 +1115,18 @@ function setup(ctx) {
             if (to === username) return;
             if (tradeOf.has(username)) return res('trade_closed', { message: 'Már van egy nyitott cseréd.' });
             if (tradeOf.has(to)) return res('trade_closed', { message: `${to} éppen mással cserél.` });
-            const m = canMeet(username, to); if (m.error) return res('trade_closed', { message: m.error });
+            const m = await canTrade(username, to); if (m.error) return res('trade_closed', { message: m.error });
             invites.set(username + '>' + to, now() + M.INVITE_MS);
-            emitTo(to, 'trade_invite', { from: username });
-            res('trade_closed', { info: true, message: `Cserét ajánlottál ${to} túlélőnek. Várd meg, amíg elfogadja.` });
+            emitTo(to, 'trade_invite', { from: username, remote: m.remote ? { hours: m.hours, km: Math.round(m.km) } : null });
+            res('trade_closed', { info: true, message: `Cserét ajánlottál ${to} túlélőnek${m.remote ? ` (messziről, futárral: kb. ${m.hours} óra)` : ''}. Várd meg, amíg elfogadja.` });
         }));
         socket.on('trade_accept', guard(async (d) => {
             const from = String(d.from || ''), k = from + '>' + username;
             if ((invites.get(k) || 0) < now()) { invites.delete(k); return res('trade_closed', { message: 'Ez az ajánlat már lejárt.' }); }
             invites.delete(k);
             if (tradeOf.has(username) || tradeOf.has(from)) return res('trade_closed', { message: 'Valamelyikőtöknek már van nyitott cseréje.' });
-            const m = canMeet(username, from); if (m.error) return res('trade_closed', { message: m.error });
-            const t = { id: 't' + (++seq), a: from, b: username, offer: { a: { items: [], money: 0 }, b: { items: [], money: 0 } }, ready: { a: false, b: false } };
+            const m = await canTrade(username, from); if (m.error) return res('trade_closed', { message: m.error });
+            const t = { id: 't' + (++seq), a: from, b: username, offer: { a: { items: [], money: 0 }, b: { items: [], money: 0 } }, ready: { a: false, b: false }, remote: !!m.remote, km: m.km || 0, hours: m.hours || 0 };
             trades.set(t.id, t); tradeOf.set(from, t.id); tradeOf.set(username, t.id); touch(t);
             await tradeState(t);
         }));
@@ -943,4 +1187,4 @@ function setup(ctx) {
     return { attach, serviceZoneAt, valueOf: (s) => valueOf(itemDatabase, s), M, _trades: trades, isFairDay, ListingModel };
 }
 
-module.exports = { setup, valueOf, baseValue, isTreasure, M, SHOP, shopPrice, FIXED, Z, isFairDay, fairDayOfWeek };
+module.exports = { setup, valueOf, baseValue, isTreasure, M, SHOP, shopPrice, FIXED, Z, isFairDay, fairDayOfWeek, REMOTE, remoteHours };

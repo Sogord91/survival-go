@@ -302,7 +302,12 @@
         const h = d.head;
         $('dep-status').innerHTML = 'Töltsd fel a kapott zipet: megmutatja, mi változik, aztán választhatsz, hogy most frissüljön a játék, vagy ráér éjfélkor.'
             + (h && !h.error ? `<br><span class="mono" style="font-size:12px">Legutóbbi verzió a GitHubon: ${E(h.sha)} · ${E(h.msg)}</span>` : h && h.error ? `<br><span style="color:#ef7a62">${E(h.error)}</span>` : '')
-            + (d.nowPending ? '<br><b style="color:#e8b03c">Azonnali frissítés folyamatban…</b>' : '');
+            + (d.nowPending ? '<br><b style="color:#e8b03c">Azonnali frissítés folyamatban…</b>' : '')
+            // v0.1.166: napi ritmus – este 8-ig ma éjjel, utána a holnapi csomagba
+            + `<br><span style="font-size:12.5px">${d.afterCutoff ? `<b style="color:#e8b03c">Este ${d.cutoff} óra után vagyunk:</b> az „éjfélkor” gombbal feltöltött frissítés a <b>holnapi csomagba</b> kerül (holnap ${d.cutoff}:00-kor Discord-előzetes, holnap éjfélkor élesedik).` : `Ma ${d.cutoff}:00-ig feltöltött frissítés ma éjfélkor élesedik, ${d.cutoff}:00-kor Discord-előzetest kap.`}`
+            + (d.next ? ` A holnapi csomagban már vár ${d.next} feltöltés.` : '')
+            + (d.nextError ? `<br><span style="color:#ef7a62">A holnapi csomagot nem sikerült beolvasztani: ${E(d.nextError)}. Szólj a fejlesztőnek!</span>` : '')
+            + (d.discord ? '' : '<br><span class="muted">Discord-posztolás kikapcsolva: a szerveren nincs DISCORD_WEBHOOK_URL.</span>') + '</span>';
         $('dep-form').classList.remove('hidden');
     }
     window.depPreview = async function () {
@@ -317,7 +322,7 @@
             const ver = (f.name.match(/v?\d+\.\d+\.\d+/) || [''])[0];
             $('dep-list').innerHTML = d.files.map(x => `<div class="dep-f ${cls[x.status] || ''}"><span>${E(x.path)}</span><span class="muted">${kb(x.size)}</span><em>${E(x.status)}</em></div>`).join('')
                 + (d.changed ? `<input id="dep-msg" placeholder="Mi változott? (rövid leírás)" value="${E(ver ? ver + ' ' : '')}">`
-                    + `<div class="dep-btns"><button class="btn" onclick="depCommit(false, this)">FELTÖLTÉS · FRISSÍTÉS ÉJFÉLKOR</button><button class="btn gold" onclick="depCommit(true, this)">FELTÖLTÉS · FRISSÍTÉS MOST</button></div>`
+                    + `<div class="dep-btns"><button class="btn" onclick="depCommit(false, this)">${d.afterCutoff ? 'FELTÖLTÉS · HOLNAP ÉJFÉLKOR' : 'FELTÖLTÉS · FRISSÍTÉS ÉJFÉLKOR'}</button><button class="btn gold" onclick="depCommit(true, this)">FELTÖLTÉS · FRISSÍTÉS MOST</button></div>`
                     + '<p class="muted" style="font-size:12.5px;margin-top:8px">„Most” esetén a játékosok 2 perces figyelmeztetést kapnak, utána a játék kb. egy percre újraindul.</p>'
                     : '<p class="muted">Minden fájl azonos a GitHubon lévővel, nincs mit feltölteni.</p>');
         } catch (e) { $('dep-list').innerHTML = `<p style="color:#ef7a62">Nem sikerült feltölteni: ${E(e.message)}</p>`; }

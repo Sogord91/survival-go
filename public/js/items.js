@@ -825,6 +825,8 @@ Object.assign(itemDatabase, {
     // v0.1.152: nagyobb tárolók
     add('tarp_crate', { name: 'Ponyvás Raktárláda', type: 'tool', storage: 40, icon: '📦', img: 'SURV-2201_wooden_supply_crate', desc: 'Építsd be a menedékedbe: +40 raktárhely (legfeljebb 3 darab).', weight: 16, stackable: false, loot: { warehouse: 0.08, military: 0.05, farm: 0.04 } });
     add('army_chest', { name: 'Vasalt Konténerláda', type: 'tool', storage: 60, icon: '🧰', img: 'new/army_chest', desc: 'Építsd be a menedékedbe: +60 raktárhely (legfeljebb 3 darab).', weight: 25, stackable: false, loot: { military: 0.03, warehouse: 0.02 } });
+    add('safehouse_kit', { name: 'Rejtekház-csomag', type: 'tool', icon: '🏚', img: 'new/safehouse_kit', weight: 6, stackable: false,
+        desc: 'Egy második, kisebb hely a menedékedtől távol (legalább 1 km): ágy pihenéshez és gyógyuláshoz, és egy 50 helyes raktár. Főzni, barkácsolni és építeni csak a menedékben lehet. Csak egy rejtekházad lehet, 3 naponta áthelyezheted.' });
     add('hideout_box', { name: 'Rejtekhely Láda', type: 'tool', icon: '🕳', img: 'new/hideout_box', desc: 'Áss el bárhol: 12 helyes titkos rejtekhely, amit csak te látsz a térképen és csak te nyithatsz ki. Legfeljebb 3 lehet.', weight: 3, stackable: true, loot: { warehouse: 0.1, farm: 0.1 } });
 })();
 
@@ -1324,6 +1326,37 @@ itemDatabase.wave_stone = { name: 'Hullámkő', type: 'material', icon: '💠', 
 itemDatabase.blessed_oil = { name: 'Áldott Olaj', type: 'material', icon: '🫙', img: 'new/blessed_oil', weight: 0.2, stackable: true,
     desc: 'Szilvánusz atya áldását hordozó fegyverolaj. Fejlesztéskor a barkácsasztalnál felhasználva +10% esélyt ad a sikerre. Elhasználódik.',
     loot: { church: 0.05, cemetery: 0.015 } };
+
+// RITKÍTÁS (v0.1.165): a túl gyakran eső holmik ~35%-ában inkább nem találsz semmit (lootKeep, buildings.js rollLoot) – így a kincsek
+// esélye nem nő, csak kicsit több lesz az üres kutatás
+(function () {
+    const LESS = ['tshirt', 'shorts', 'cap', 'slippers', 'canvas_shoes', 'market_tote', 'fanny_pack', 'knife', 'wrench',
+        'band_aid', 'gauze_pad', 'broken_chair', 'broken_wardrobe', 'candle', 'matchbox', 'aa_batteries', 'battery'];
+    LESS.forEach(k => { if (itemDatabase[k]) itemDatabase[k].lootKeep = 0.65; });
+    if (itemDatabase.band_aid) itemDatabase.band_aid.lootCount = [1, 3];
+    // v0.1.170: barkácsszerszámok 20%-kal ritkábban (helyettük üres a kutatás)
+    ['claw_hammer', 'screwdriver', 'pliers', 'multitool', 'socket_wrench', 'tin_snips', 'sewing_kit', 'file_set', 'hand_drill', 'wood_chisel', 'hand_plane', 'pipe_wrench', 'hacksaw', 'bow_saw', 'toolbox', 'gun_cleaning_kit', 'hand_riveter']
+        .forEach(k => { if (itemDatabase[k] && itemDatabase[k].loot) itemDatabase[k].lootKeep = 0.8; });
+    if (itemDatabase.gauze_pad) itemDatabase.gauze_pad.lootCount = [1, 2];
+})();
+
+// RUHÁK ZSEBEI (v0.1.165): a ruhák (felső, nadrág, mellény, sapka, cipő) +20% helyet adnak, és helyenként 0,3 kg teherbírást is
+(function () {
+    const CLOTH = ['torso', 'legs', 'armor', 'helmet', 'shoes'];
+    Object.values(itemDatabase).forEach(it => {
+        if (!it || !CLOTH.includes(it.type) || !(Number(it.bonusSlots) > 0) || it._pockets) return;
+        const old = Number(it.bonusSlots);
+        it.bonusSlots = Math.max(old + 1, Math.round(old * 1.2));
+        const kg = Math.max(1, Math.round(it.bonusSlots * 0.3));
+        it.maxWeightBonus = Number(it.maxWeightBonus || 0) + kg;
+        it._pockets = true;
+        if (typeof it.desc === 'string' && /\+\d+ hely/.test(it.desc)) {
+            it.desc = it.desc.replace(/\+\d+ hely/, `+${it.bonusSlots} hely`);
+            if (/\+\d+ kg/.test(it.desc)) it.desc = it.desc.replace(/\+\d+ kg/, `+${it.maxWeightBonus} kg`);
+            else if (!/\+\d+ kg/.test(it.desc)) it.desc = it.desc.replace(`+${it.bonusSlots} hely`, `+${it.bonusSlots} hely, +${it.maxWeightBonus} kg`);
+        } else if (typeof it.desc === 'string') it.desc = it.desc.replace(/\(([^)]*Véd\.[^)]*)\)/, (m, inner) => `(${inner}, +${it.bonusSlots} hely, +${it.maxWeightBonus} kg)`);
+    });
+})();
 
 // ERŐSÍTETT TÁRGYAK (v0.1.152): minden fegyvernek, ruhának és táskának van +1..+5 változata (kulcs: <alap>__p<n>).
 // A szint a tárgyé: vele megy, ha eladod, elcseréled vagy meghalsz. A menedékben lehet erősíteni (Trófeák → Erősítés).

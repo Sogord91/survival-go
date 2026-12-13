@@ -165,6 +165,17 @@ function setup(ctx) {
         const cnt = (list, f) => { const m = {}; list.forEach(e => { const k = f(e); if (k) m[k] = (m[k] || 0) + (num(e.data && e.data.n) || 1); }); return m; };
         const top = (m, n, nameOf) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => ({ key: k, name: nameOf ? nameOf(k) : k, n: v }));
         const itemName = (k) => (items[k] && items[k].name) || k;
+        // v0.1.165: zsákmány-statisztika – mi esik gyakran, mi ritkán (a v0.1.165 előtti kutatásoknál nincs tárgylista)
+        const lootM = {}; let lootSearches = 0, lootEmpty = 0;
+        by('search').forEach(e => { const d = e.data || {}; if (d.enc || !Array.isArray(d.it)) return; lootSearches++; if (!d.it.length) lootEmpty++;
+            d.it.forEach(x => { const k = Array.isArray(x) ? x[0] : x; if (typeof k !== 'string') return; const m = lootM[k] = lootM[k] || { n: 0, pcs: 0 }; m.n++; m.pcs += num(Array.isArray(x) ? x[1] : 1) || 1; }); });
+        const lootFinds = Object.values(lootM).reduce((s, m) => s + m.n, 0);
+        const lootRow = ([k, m]) => { const it = items[k] || {}; return { key: k, name: it.name || k, type: it.type || '', tier: num(it.tier), n: m.n, pcs: m.pcs, share: pct(m.n, lootFinds), every: m.n ? Math.round(lootSearches / m.n) : 0 }; };
+        const lootAll = Object.entries(lootM).map(lootRow).sort((a, b) => b.n - a.n);
+        const loot = { searches: lootSearches, empty: lootEmpty, emptyPct: pct(lootEmpty, lootSearches), finds: lootFinds, kinds: lootAll.length,
+            top: lootAll.slice(0, 60), rare: lootAll.slice(-40).reverse(),
+            valuable: lootAll.filter(r => r.type === 'weapon' || r.tier >= 3 || ['valuable', 'artifact', 'blueprint', 'attachment', 'mod'].includes(r.type)).slice(0, 40),
+            never: Object.keys(items).filter(k => { const it = items[k]; return it && it.loot && !it.plus && !lootM[k]; }).length };
         const crafted = cnt(by('craft_r'), e => e.data && e.data.r);
         const used = cnt(by('use'), e => e.data && e.data.k);
         const consumables = Object.keys(items).filter(k => { const it = items[k]; return it && (it.effects || it.herb) && !['event'].includes(it.type); });
@@ -207,7 +218,7 @@ function setup(ctx) {
 
         return {
             days, generatedAt: now, players: users.length, active: activeUsers.size,
-            session, retention, churn, features, buildings, fights,
+            session, retention, churn, features, buildings, fights, loot,
             crafted: top(crafted, 20, k => (recipeOf[k] && recipeOf[k].name) || k), used: top(used, 20, itemName), neverUsed: neverUsed.slice(0, 80), neverUsedCount: neverUsed.length,
             neverCrafted: neverCrafted.slice(0, 80), neverCraftedCount: neverCrafted.length,
             money: Object.values(money).sort((a, b) => (b.in + b.out) - (a.in + a.out)), levelDist, levelTime, quests, skills, towns, heat, tech, errors, feedback

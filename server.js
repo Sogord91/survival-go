@@ -215,6 +215,8 @@ const userSchema = new mongoose.Schema({
         lastSeen: { type: Number, default: null }, // utolsó online pillanat (az offline pihenéshez)
         courier: { type: mongoose.Schema.Types.Mixed, default: [] }, // v0.1.142: csapatfutár – úton lévő csomagok [{ key, count, dur?, exp?, kg?, at }]
         residentOf: { type: String, default: null }, // v0.1.142: lakótársként kinek a menedékében lakik (ilyenkor nincs saját menedéke)
+        safehouse: { type: mongoose.Schema.Types.Mixed, default: null }, // v0.1.169: rejtekház helye { lat, lng, t } (az ágyhoz)
+        equipmentRep: { type: mongoose.Schema.Types.Mixed, default: {} }, // v0.1.170: a felvett tárgyak javításainak száma
         homeBed: { type: Number, default: 0 },     // v0.1.139: a fekhely szintje, ha legutóbb otthon (a menedéknél) volt – kilépve is gyógyul
         dead: { type: Boolean, default: false },   // halott karakter: csak az újrakezdés (respawn) engedélyezett
         equipmentDur: { type: mongoose.Schema.Types.Mixed, default: {} }, // a felvett tárgyak tartóssága: { slot: érték }
@@ -253,6 +255,7 @@ const userSchema = new mongoose.Schema({
         lifeStartedAt: { type: Number, default: null },                   // a mostani túlélő mikor indult (a leghosszabb élethez)
         quickbar: { type: Array, default: [] },                           // gyorssáv: 3 kitűzött fogyasztható tárgy kulcsa (vagy null)
         tutorial: { type: mongoose.Schema.Types.Mixed, default: null },
+        lootHist: { type: mongoose.Schema.Types.Mixed, default: {} },      // v0.1.166: kifosztottság – { épületId: [időpontok] } az utóbbi 3 napból
         lightOff: { type: Boolean, default: false },                        // v0.1.164: kézzel lekapcsolt fényforrás   // Első lépések: { introSeen, done: { lépés: időpont }, finalClaimed }
         npc: { type: mongoose.Schema.Types.Mixed, default: null },        // NPC-megbízások (v0.1.110): { a, story, rep, rc }
         shelterQuest: { type: mongoose.Schema.Types.Mixed, default: null }, // Saját menedék küldetéssor: { start, step, lootBase, ready, skip } (v0.1.91)
@@ -686,7 +689,7 @@ function normalizeItemList(list) {
             const item = itemDatabase[s.key];
             if (item && !item.stackable) {
                 // nem stackelhető: darabonként; a kopó tárgyak (szerszámok) megtartják a tartósságukat
-                for (let i = 0; i < count; i++) { const ns = newSlot(s.key, s.dur); if (item.kg && num(s.kg, 0) > 0) ns.kg = Math.round(num(s.kg, 0) * 100) / 100; if (item.shelfH && Number(s.exp) > 0) ns.exp = Number(s.exp); inventory.push(ns); }
+                for (let i = 0; i < count; i++) { const ns = newSlot(s.key, s.dur); if (num(s.rep, 0) > 0) ns.rep = Math.min(REPAIR_WEAR.MAX, Math.floor(num(s.rep, 0))); if (item.kg && num(s.kg, 0) > 0) ns.kg = Math.round(num(s.kg, 0) * 100) / 100; if (item.shelfH && Number(s.exp) > 0) ns.exp = Number(s.exp); inventory.push(ns); }
             } else {
                 const exp = item && item.shelfH && Number(s.exp) > 0 ? Number(s.exp) : 0; // romlandó étel lejárata (v0.1.52)
                 const existing = inventory.find(x => x.key === s.key && sameBatch(x, exp));
@@ -717,10 +720,12 @@ function normalizePlayerFields(p, equipment, inventory) {
         inventory,
         equipment,
         equipmentDur: normalizeEquipmentDur(equipment, p.equipmentDur),
+        equipmentRep: (() => { const o = {}; Object.entries(p.equipmentRep || {}).forEach(([k, v]) => { if (equipment && equipment[k] && num(v, 0) > 0) o[k] = Math.min(REPAIR_WEAR.MAX, Math.floor(num(v, 0))); }); return o; })(), // v0.1.170
         walkMeters: Math.max(0, num(p.walkMeters, 0)),
         wearVersion: WEAR_VERSION,
         lastSeen: (p.lastSeen === null || p.lastSeen === undefined) ? null : num(p.lastSeen, null),
         homeBed: Math.max(0, Math.min(4, Math.floor(num(p.homeBed, 0)))),
+        safehouse: p.safehouse && typeof p.safehouse.lat === 'number' && typeof p.safehouse.lng === 'number' ? { lat: p.safehouse.lat, lng: p.safehouse.lng, t: num(p.safehouse.t, 0) } : null, // v0.1.169
         residentOf: typeof p.residentOf === 'string' && p.residentOf ? p.residentOf.slice(0, 40) : null,
         courier: (Array.isArray(p.courier) ? p.courier : []).filter(c => c && itemDatabase[c.key] && num(c.count, 0) >= 1).slice(0, 20),
         dead: !!p.dead,
@@ -730,6 +735,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         quickbar: normalizeQuickbar(p.quickbar),
         tutorial: normalizeTutorial(p.tutorial),
         lightOff: !!p.lightOff, // v0.1.164
+        lootHist: normalizeLootHist(p.lootHist), // v0.1.166
         shelterQuest: normalizeShelterQuest(p.shelterQuest),
         rescue: normalizeRescue(p.rescue),
         avatarChanges: Math.max(0, Math.floor(num(p.avatarChanges, 0))),
@@ -1837,8 +1843,14 @@ function pushItem(p, key, count, dur, opts) {
         else p.inventory.push(exp ? { key, count, exp } : { key, count });
         return;
     }
-    for (let i = 0; i < count; i++) p.inventory.push(newSlot(key, dur)); // dur: a levett felszerelés kopottsága
+    for (let i = 0; i < count; i++) { const ns = newSlot(key, dur); if (opts && opts.rep > 0) ns.rep = opts.rep; p.inventory.push(ns); } // dur: a levett felszerelés kopottsága; rep: hányszor javították (v0.1.170)
 }
+// v0.1.170: ELHASZNÁLÓDÁS – minden javítás 8%-kal csökkenti a felszerelés legnagyobb tartósságát; 8 javítás után már nem javítható
+const REPAIR_WEAR = { STEP: 0.08, MAX: 8 };
+const TOOL_EXTRA_WEAR = 0.25; // v0.1.170: a barkácsszerszámok átlagosan 25%-kal gyorsabban kopnak (minden 4. használat 2-t koptat)
+const repCap = (item, rep) => Math.max(1, Math.round(Number(item.durability || 0) * (1 - REPAIR_WEAR.STEP * Math.min(REPAIR_WEAR.MAX, rep || 0))));
+const eqRep = (p, slot) => (p.equipmentRep && Number(p.equipmentRep[slot])) || 0;
+function setEqRep(p, slot, rep) { p.equipmentRep = p.equipmentRep || {}; if (rep > 0) p.equipmentRep[slot] = rep; else delete p.equipmentRep[slot]; p.markModified && p.markModified('equipmentRep'); }
 
 function slotsNeeded(p, key, count) {
     return isStackable(key) ? (findSlot(p, key) ? 0 : 1) : count;
@@ -2168,15 +2180,18 @@ setInterval(() => {
             const { critical } = Admin.inAdminPanel(username) ? { critical: false } : applySurvival(p, dt); // v0.1.154: admin panelben nem fogy az étel és a víz
 
             // v0.1.139: otthon van-e (a fekhelyes menedéknél) – kilépéskor ez dönti el, gyógyul-e offline
-            const hs = homeShelterOf(p, username); // v0.1.142: lakótársként a közös menedék fekhelye
+            let hs = homeShelterOf(p, username); // v0.1.142: lakótársként a közös menedék fekhelye
+            // v0.1.169: a rejtekház ágya (1-es szintű fekhely), ha ott vagy és nem a menedékednél
+            if (p.safehouse && entry.lat !== null && distanceMeters(entry, p.safehouse) <= 30 && !(hs && SurvivalShelter.level(hs, 'bed') >= 1 && homeDistance(entry, hs) <= SurvivalShelter.RANGE_METERS))
+                hs = { lat: p.safehouse.lat, lng: p.safehouse.lng, levels: { bed: 1 }, safehouse: true };
             const bedLv = SurvivalShelter.level(hs, 'bed');
-            p.homeBed = bedLv >= 1 && entry.lat !== null && homeDistance(entry, hs) <= SurvivalShelter.RANGE_METERS ? bedLv : 0;
+            p.homeBed = bedLv >= 1 && entry.lat !== null && (hs.safehouse ? distanceMeters(entry, hs) <= 30 : homeDistance(entry, hs) <= SurvivalShelter.RANGE_METERS) ? bedLv : 0;
             // Online pihenés: ha a játékos legalább REST_IDLE_MINUTES óta egy helyben van
             if (now - entry.lastMovedAt >= config.REST_IDLE_MINUTES * 60 * 1000) {
                 // a menedék fekhelye mellett gyorsabban (v0.1.12)
                 // (pihenéskor a telefon gyakran nem küld friss GPS-t, ezért az utolsó ismert hely számít)
                 const onBed = SurvivalShelter.level(hs, 'bed') >= 1 && entry.lat !== null
-                    && homeDistance(entry, hs) <= SurvivalShelter.RANGE_METERS;
+                    && (hs.safehouse ? distanceMeters(entry, hs) <= 30 : homeDistance(entry, hs) <= SurvivalShelter.RANGE_METERS);
                 const gen = onBed && SurvivalShelter.level(hs, 'generator') >= 1;
                 const bag = !onBed && hasItem(p, 'sleeping_bag') ? 1.5 : 1; // hálózsák a szabadban (v0.1.35)
                 const bedR = SurvivalShelter.bedRest(hs);
@@ -3103,14 +3118,50 @@ function useLockpick(p) {
     return { factor: config.LOCKPICK_EMPTY_FACTOR, broke };
 }
 
+// KIFOSZTOTTSÁG (v0.1.166): ha ugyanazt az épületet 3 napon belül újra átkutatod, egyre gyengébb (neked, másnak nem):
+// ismétlésenként +15% esély az üresre, és a jó holmi (fegyver, lőszer, T3+ felszerelés, értéktárgy) egyre ritkább. Pár nap alatt visszaáll.
+const LOOT_HIST_MS = 3 * 24 * 3600000;
+function normalizeLootHist(h) {
+    const out = {}, now = Date.now();
+    if (!h || typeof h !== 'object') return out;
+    Object.entries(h).forEach(([id, list]) => { if (typeof id !== 'string' || id.length > 80 || !Array.isArray(list)) return;
+        const l = list.map(Number).filter(t => t > now - LOOT_HIST_MS && t <= now + 60000).slice(-6); if (l.length) out[id] = l; });
+    const keys = Object.keys(out); if (keys.length > 300) keys.sort((a, b) => Math.max(...out[a]) - Math.max(...out[b])).slice(0, keys.length - 300).forEach(k => delete out[k]);
+    return out;
+}
+function lootRepeat(p, id) { const l = p.lootHist && Array.isArray(p.lootHist[id]) ? p.lootHist[id] : []; return Math.min(4, l.filter(t => t > Date.now() - LOOT_HIST_MS).length); }
+function noteLootHist(p, id) { if (!id) return; p.lootHist = normalizeLootHist(p.lootHist); (p.lootHist[id] = p.lootHist[id] || []).push(Date.now()); p.lootHist[id] = p.lootHist[id].slice(-6); }
+const isGoodLoot = (it) => !!it && (it.type === 'weapon' || it.type === 'ammo' || Number(it.tier) >= 3 || ['valuable', 'artifact', 'blueprint', 'attachment', 'mod'].includes(it.type));
+
+// v0.1.168: vidék vagy város? A környék (kb. 1 km-es négyzet) nem lakó épületei (bolt, iskola, templom, hivatal...) alapján.
+// Ha a környék még nincs betöltve, semleges marad. Óránként újraszámolja.
+const LAND = { RADIUS: 2, RURAL_MAX: 10, URBAN_MIN: 50 };
+const landCache = new Map();
+function landOf(b) {
+    if (!b || typeof b.lat !== 'number' || !SurvivalBuildings.LAND_TYPES.includes(b.type)) return null;
+    const cid = SurvivalBuildings.cellOf(b.lat, b.lng), c = landCache.get(cid);
+    if (c && c.t > Date.now() - 3600000) return c.v;
+    const ids = SurvivalBuildings.cellsAround(b.lat, b.lng, LAND.RADIUS);
+    let n = 0;
+    for (const id of ids) { const cell = cellCache.get(id); if (!cell) return null; n += (cell.buildings || []).filter(x => x && !SurvivalBuildings.LAND_CORE.includes(x.type)).length; }
+    const v = n <= LAND.RURAL_MAX ? 'rural' : n >= LAND.URBAN_MIN ? 'urban' : null;
+    if (landCache.size > 20000) landCache.clear();
+    landCache.set(cid, { v, t: Date.now() });
+    return v;
+}
+
 function rollBuildingLoot(building, emptyFactor, fx) {
     fx = fx || {};
     // event: több zsákmány szorzó (kevesebb üres épület, több darab)
     const mult = Admin.lootMultiplier();
     emptyFactor = emptyFactor * (1 - Math.min(0.6, (fx.emptySave || 0) + (fx.lucky ? 0.1 : 0) + (fx.teamLoot || 0))); // Éles szem (Felderítő), kéményseprő, csapat (v0.1.69)
-    const roll = () => SurvivalBuildings.rollLoot(building.type, itemDatabase, Math.random, { emptyFactor: emptyFactor / mult })
+    const land = landOf(building); // v0.1.168
+    const roll = () => SurvivalBuildings.rollLoot(building.type, itemDatabase, Math.random, { emptyFactor: emptyFactor / mult, land })
         .map(({ key, count }) => ({ key, count: mult > 1 ? Math.max(1, Math.round(count * mult)) : count }));
-    const found = roll();
+    const rep = Math.max(0, Math.min(4, Number(fx.repeat) || 0)); // v0.1.166: kifosztottság
+    let found = roll();
+    if (rep && found.length && Math.random() < 0.15 * rep) found = []; // ismétlésenként +15% esély, hogy már nem maradt semmi
+    found = found.filter(f => !rep || !isGoodLoot(itemDatabase[f.key]) || Math.random() < 1 / (1 + 0.4 * rep)); // a jó holmi egyre ritkább
     // v0.1.41: a képességek legfeljebb 2 féle tárgyig visznek fel; 3 féle csak a ritka alapdobásból jöhet (az események külön)
     const MAX_KINDS = 2;
     if (chance(fx.extraLoot) && found.length < MAX_KINDS) { // Kincsvadász: +1 tárgy, ha van még hely
@@ -3613,11 +3664,12 @@ io.on('connection', (socket) => {
             if (taken.count > 1) taken.count -= 1; else p.inventory.splice(invIndex, 1);
 
             const currentEquipped = p.equipment[slot];
-            if (currentEquipped) pushItem(p, currentEquipped, 1, p.equipmentDur[slot]);
+            if (currentEquipped) pushItem(p, currentEquipped, 1, p.equipmentDur[slot], { rep: eqRep(p, slot) });
             if (currentEquipped) modsBack(p, slot); // a régi fegyver kiegészítői a hátizsákba kerülnek (v0.1.34, v0.1.100: mind)
             p.equipment[slot] = data.itemKey;
             if (item.durability) p.equipmentDur[slot] = taken.dur === undefined ? item.durability : clamp(Number(taken.dur), 0, item.durability);
             else delete p.equipmentDur[slot];
+            setEqRep(p, slot, num(taken.rep, 0)); // v0.1.170
 
             // Csere után is bele kell férnie (pl. kisebb hátizsákra cserélve)
             const problem = capacityProblem(p);
@@ -3638,8 +3690,8 @@ io.on('connection', (socket) => {
             if (!key) return { save: false, error: 'Ezen a helyen nincs semmi.' };
 
             p.equipment[data.slotType] = null;
-            pushItem(p, key, 1, p.equipmentDur[data.slotType]); // a levett tárgy megtartja a kopottságát
-            delete p.equipmentDur[data.slotType];
+            pushItem(p, key, 1, p.equipmentDur[data.slotType], { rep: eqRep(p, data.slotType) }); // a levett tárgy megtartja a kopottságát (és a javításai számát)
+            delete p.equipmentDur[data.slotType]; setEqRep(p, data.slotType, 0);
             modsBack(p, data.slotType); // a kiegészítők is le
 
             // A levétel után is bele kell férnie (pl. a hátizsák levétele csökkenti a helyet és a teherbírást)
@@ -3676,23 +3728,28 @@ io.on('connection', (socket) => {
                 if (cityWorkshop) inWorkshop = true;
             }
             // A javítandó darab: felvett tárgy (equipmentDur) vagy a leltár egy slotja (dur)
-            let key, current, setDur;
+            let key, current, setDur, rep, setRep;
             if (data.source === 'eq') {
                 key = p.equipment[data.slot];
                 if (!key) return { save: false, error: 'Ezen a helyen nincs semmi.' };
                 current = p.equipmentDur[data.slot];
                 setDur = (v) => { p.equipmentDur[data.slot] = v; };
+                rep = eqRep(p, data.slot); setRep = (v) => setEqRep(p, data.slot, v);
             } else {
                 const slot = p.inventory[data.index];
                 if (!slot) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
                 key = slot.key;
                 current = slot.dur;
                 setDur = (v) => { slot.dur = v; };
+                rep = num(slot.rep, 0); setRep = (v) => { slot.rep = v; };
             }
             const item = itemDatabase[key];
             if (!item || !item.wear || !item.durability) return { save: false, error: 'Ezt a tárgyat nem lehet javítani.' };
-            const max = item.durability;
-            if (current === undefined || current >= max) return { save: false, error: 'Ez a tárgy nem szorul javításra.' };
+            // v0.1.170: elhasználódás – minden javítás után kisebb a legnagyobb tartósság
+            const gearWear = !(item.type === 'tool'); // a szerszámokra nem vonatkozik
+            if (gearWear && rep >= REPAIR_WEAR.MAX) return { save: false, error: `${item.name}: annyiszor javították már (${rep}×), hogy elhasználódott, többé nem javítható. Ideje lecserélni, vagy szedd szét alapanyagnak!` };
+            const max = gearWear ? repCap(item, rep + 1) : item.durability;
+            if (current === undefined || current >= max) return { save: false, error: gearWear && rep ? `Ez a tárgy nem szorul javításra (${rep} javítás után legfeljebb ${repCap(item, rep)} lehet).` : 'Ez a tárgy nem szorul javításra.' };
 
             const isGear = GEAR_SLOTS.includes(item.type);
             const isFirearm = item.type === 'weapon' && typeof item.reqAmmo === 'string' && item.reqAmmo.startsWith('ammo_');
@@ -3751,13 +3808,14 @@ io.on('connection', (socket) => {
             for (const [mat, qty] of Object.entries(materials)) if (qty > 0) takeN(mat, qty);
             const after = Math.min(max, current + Math.ceil(max * fraction * (inWorkshop ? 2 : 1) * (1 + (skillFx(p).repairPct || 0)))); // Szerelő
             setDur(after);
-            let message = `🔧 Megjavítottad: ${item.name} (${after}/${max}).${inWorkshop ? ' A műhelyben alaposabban ment.' : ''}${workshopNote}`;
+            if (gearWear) setRep(rep + 1);
+            let message = `🔧 Megjavítottad: ${item.name} (${after}/${item.durability}).${inWorkshop ? ' A műhelyben alaposabban ment.' : ''}${workshopNote}${gearWear ? ` ${rep + 1}. javítás: a legnagyobb tartóssága már csak ${max}${rep + 1 >= REPAIR_WEAR.MAX ? ', és többé nem javítható' : ''}.` : ''}`;
             questEvent(p, username, 'repair', null, qFlags());
             const tool = tools[0];
             tools.forEach(t => { delete t.__from; });
             const toolFromStash = tool && stashArr.includes(tool);
             if (tool && tool.dur !== undefined) {
-                tool.dur -= 1;
+                tool.dur -= chance(TOOL_EXTRA_WEAR) ? 2 : 1; // v0.1.170
                 if (tool.dur <= 0) {
                     if (toolFromStash) dropShelterSlot(p.shelter, tool); else p.inventory = p.inventory.filter(s => s !== tool);
                     message += ` Eltört: ${itemName(tool.key)}.`;
@@ -4104,7 +4162,7 @@ io.on('connection', (socket) => {
                 if (slot.equipSlot) { const w = wearEquipment(p, slot.equipSlot, 1); if (w) eqWear.push(w); return; }
                 if (slot.dur === undefined) return;
                 if (chance(cfx.toolSave)) return; // Szerszámkímélés
-                slot.dur -= 1;
+                slot.dur -= chance(TOOL_EXTRA_WEAR) ? 2 : 1; // v0.1.170: 25%-kal gyorsabban kopnak
                 if (slot.dur <= 0) {
                     p.inventory = p.inventory.filter(s => s !== slot);
                     p.belt = SurvivalStats.beltList(p).filter(s => s !== slot);
@@ -4348,7 +4406,7 @@ io.on('connection', (socket) => {
 
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
-                : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), { ...skillFx(p), lucky: check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100 });
+                : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), { ...skillFx(p), lucky: check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) });
             // hírszerző tippje (v0.1.60): a megjelölt épületben egy Zóna láda vár
             const intelCrate = servicesHooks ? servicesHooks.intelOnLoot(p, buildingId) : null;
             if (intelCrate) found.push({ key: intelCrate, count: 1 });
@@ -4363,10 +4421,13 @@ io.on('connection', (socket) => {
             }
             addFatigue(p, config.FATIGUE_LOOT);
             bumpStat(p, 'buildingsLooted');
-            Admin.logEvent('search', username, { bt: building.type, n: found.length }); // elemzés (v0.1.98)
+            const repN = partner ? 0 : lootRepeat(p, building.id); // v0.1.166: kifosztottság
+            if (!partner) noteLootHist(p, building.id);
+            Admin.logEvent('search', username, { bt: building.type, n: found.length, it: found.slice(0, 6).map(f => [f.key, f.count]) }); // elemzés (v0.1.98); v0.1.165: mit talált (zsákmány-statisztika)
             markTutorial(p, 'loot');
             questEvent(p, username, 'loot', { lat: building.lat, lng: building.lng, type: building.type }, qFlags());
-            const pickNote = fenceNote + (pick.broke ? ` Eltört: ${itemDatabase.lockpick.name}.` : '') + couponNote;
+            const pickNote = fenceNote + (pick.broke ? ` Eltört: ${itemDatabase.lockpick.name}.` : '') + couponNote
+                + (repN ? ` Ezt a helyet nemrég már átkutattad (${repN}×), egyre kevesebb jó holmi maradt benne. Pár nap alatt újra feltöltődik.` : '');
 
             if (found.length === 0) {
                 return {
@@ -4613,9 +4674,10 @@ io.on('connection', (socket) => {
                 const taken = p.inventory[idx];
                 if (taken.count > 1) taken.count -= 1; else p.inventory.splice(idx, 1);
                 const cur = p.equipment[wslot];
-                if (cur) { pushItem(p, cur, 1, p.equipmentDur[wslot]); modsBack(p, wslot); }
+                if (cur) { pushItem(p, cur, 1, p.equipmentDur[wslot], { rep: eqRep(p, wslot) }); modsBack(p, wslot); }
                 p.equipment[wslot] = data.itemKey;
                 if (it.durability) p.equipmentDur[wslot] = taken.dur === undefined ? it.durability : clamp(Number(taken.dur), 0, it.durability); else delete p.equipmentDur[wslot];
+                setEqRep(p, wslot, num(taken.rep, 0)); // v0.1.170
                 p.markModified && p.markModified('equipment');
                 const events = [{ actor: 'player', type: 'equip', item: it.name }];
                 const ph = Combat.enemyPhase(p, combat, itemDatabase, Math.random, events);
@@ -4764,7 +4826,8 @@ io.on('connection', (socket) => {
                 // Győzelem után átkutatod az épületet (kisebb eséllyel üres); az ellenfélnél lévő tárgy is a zsákmányba kerül.
                 // Minden a Zsákmány ablakba megy, amit nem teszel el, az LOOT_CACHE_MINUTES percig az épületben marad.
                 const pick = useLockpick(p);
-                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100 });
+                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) });
+                noteLootHist(p, building.id); // v0.1.166: kifosztottság
                 if (pick.broke) messages.push(`Eltört: ${itemDatabase.lockpick.name}.`);
                 // v0.1.107: a kocsmai tipp ládája harc után is megvan (eddig elveszett, ha ellenség támadt az épületben)
                 const intelCrate = (servicesHooks && combat.buildingId) ? servicesHooks.intelOnLoot(p, combat.buildingId) : null;
@@ -6818,7 +6881,7 @@ io.on('connection', (socket) => {
             }) : await withPlayer(username, (p) => {
                 if (p.dead || p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
-                if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp ? { exp: s.exp } : undefined);
+                if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp || s.rep ? { exp: s.exp, rep: s.rep } : undefined);
                 return { message: `Kivetted a csapatboltból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)} ${t.cost ? ` (−${t.cost} érdem)` : ''}.` };
             });
             if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s, username, t.cost); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
@@ -7363,7 +7426,16 @@ marketHooks = require('./market').setup({
     log: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* napló nélkül is megy */ } },
     teamPrice,
     lockBuilding: (id, who, now, until) => lockBuilding(id, who, now, until), currentLock: (id) => currentLock(id), // v0.1.161: ATM feltörés
-    playerStats: (p) => playerStats(p)
+    playerStats: (p) => playerStats(p),
+    // v0.1.167: távoli csere – barátok (elfogadott) vagy csapattársak
+    linked: async (a, b) => {
+        const us = await PlayerModel.find({ username: { $in: [a, b] } }, { username: 1, team: 1 }).lean();
+        if (us.length === 2 && us[0].team && String(us[0].team) === String(us[1].team)) return true;
+        const F = mongoose.models.SurvivalFriend; if (!F) return false;
+        const f = await F.findOne({ _id: [a, b].sort().join('|') }).lean();
+        return !!(f && f.status === 'ok');
+    },
+    atShelterOf: (p, name) => { if (!p.shelter) return 'Nincs menedéked. A csomagokat bármelyik kereskedőnél is átveheted (Zsibárus → Csomagjaim).'; const r = atShelter(activePlayers[name], p.shelter); return r.error || null; }
 });
 if (process.env.SG_TEST) global.__marketHooks = marketHooks;
 servicesHooks = require('./services').setup({

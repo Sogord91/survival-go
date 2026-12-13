@@ -105,7 +105,7 @@ function profActionsHtml(d) {
     return `<div class="sg-pf-actions">
         <button class="ok" onclick="closeProfile();openDm('${n}')">✉️ ÜZENET</button>${friendBtn}
         ${d.viewerTeam && !d.sameTeam && !d.team ? `<button onclick="socket.emit('team_invite',{name:'${n}'})">🏕️ CSAPATBA HÍVOM</button>` : d.sameTeam ? `<button disabled>🏕️ CSAPATTÁRS</button>` : ''}
-        <button onclick="closeProfile();tradeRequest('${n}')">🤝 CSERE <small>50 m-en belül</small></button>
+        <button onclick="closeProfile();tradeRequest('${n}')">🤝 CSERE <small>50 m-en belül, barátnak futárral bárhonnan</small></button>
         ${d.bandit || d.bounty ? `<button class="danger" onclick="bountyPlace('${n}',${d.bounty || 0})">🎯 VÉRDÍJ <small>${d.bounty ? `most: ${ftx(d.bounty)}` : 'tűzz ki rá'}</small></button>` : ''}
         ${d.level >= 5 && !d.sameTeam && !d.staff ? `<button class="danger" onclick="closeProfile();pvpAttack('${n}',${d.level})">⚔️ TÁMADÁS <small>csak a közelben</small></button>` : `<button disabled>⚔️ TÁMADÁS <small>${d.level < 5 ? 'újoncot nem lehet' : 'nem lehet'}</small></button>`}
         <button class="more" onclick="profMore()">⋯</button></div>`;
@@ -232,7 +232,7 @@ function radialOpen(pData, x, y) {
         { ic: '👤', t: 'Profil', js: `openProfile('${n}')` },
         friend ? { ic: '✓', t: 'Barátod', off: true } : { ic: '➕', t: 'Barátnak', js: `socket.emit('friend_request',{name:'${n}'})` },
         st.team && !mate ? { ic: '🏕️', t: 'Csapatba', js: `socket.emit('team_invite',{name:'${n}'})` } : { ic: '🏕️', t: mate ? 'Csapattárs' : 'Csapat', off: true },
-        { ic: '🤝', t: 'Csere', js: `tradeRequest('${n}')` }, // v0.1.53: csere 50 m-en belül
+        { ic: '🤝', t: 'Csere', js: `tradeRequest('${n}')` }, // v0.1.53: csere 50 m-en belül; v0.1.167: barátnak, csapattársnak futárral bárhonnan
         (player && (player.level || 1) >= 5 && (pData.level || 1) >= 5 && !mate && !pData.staff) ? { ic: '⚔️', t: 'Támadás', js: `pvpAttack('${n}',${Number(pData.level) || 1})`, danger: true } : { ic: '⚔️', t: (pData.level || 1) < 5 ? 'Újonc' : 'Támadás', off: true }
     ];
     const R = Math.min(96, Math.max(80, window.innerWidth * 0.22));

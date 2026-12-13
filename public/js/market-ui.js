@@ -255,6 +255,24 @@
     // ---------- ZSIBÁRUS (v0.1.144): bizományos kereskedés játékosok között, országos pult ----------
     let zv = null, zTab = 'pult', zSel = null, zCount = 1, zPrice = 0, zQ = '';
     let zCat = 'all', zOpen = null;
+    // v0.1.166: közös pult – zKind: mit mutat a pult (sell / swap / want / match), zMode: mit teszel ki (sell / swap / want)
+    let zKind = 'sell', zMode = 'sell', zWantKey = null, zWantN = 1, zUnit = 0, zWq = '', zVals = null;
+    const zHave = (key) => (zv && zv.inv || []).reduce((n, s) => n + (s.key === key && !s.kg ? s.count : 0), 0);
+    window.zsKind = (k) => { zKind = k; zRender(); };
+    window.zsMode = (m) => { zMode = m; zWantKey = null; zWq = ''; zRender(); };
+    window.zsWq = (v) => { zWq = String(v || ''); const pos = document.activeElement && document.activeElement.selectionStart; zRender(); const el = document.querySelector('.zs-wq'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* */ } } };
+    window.zsWant = (k) => { zWantKey = k; zWq = ''; zWantN = 1; zUnit = 0; zRender(); };
+    window.zsWantN = (v) => { zWantN = Math.max(1, Math.min(999, Math.floor(Number(v)) || 1)); zRender(); };
+    window.zsUnit = (v) => { zUnit = Math.max(1, Math.round((Number(v) || 0) / 100)); zRender(); };
+    // a kért tárgy kiválasztása: kereső a kérhető tárgyak között
+    function zWantPicker() {
+        if (zWantKey) { const it = itemOf(zWantKey) || {}; return `<div class="zs-row"><span class="tr-chip-ic">${tile(zWantKey)}</span><div class="zs-mid"><b>${E(it.name || zWantKey)}</b><small>a kereskedő ${ft((zVals && zVals[zWantKey]) || 0)}-ot adna egy darabért</small></div><button class="zs-buy ghost" onclick="zsWant(null)">MÁSIK</button></div>`; }
+        const q = zWq.trim().toLowerCase();
+        const keys = q.length >= 2 && zVals ? Object.keys(zVals).filter(k => { const it = itemOf(k); return it && it.name && it.name.toLowerCase().includes(q); }).slice(0, 12) : [];
+        return `<input class="zs-q zs-wq" type="search" placeholder="Mit kérsz? Írd be, pl. konzerv, 9mm" value="${E(zWq)}" oninput="zsWq(this.value)">`
+            + (keys.length ? `<div class="zs-list">${keys.map(k => `<button class="zs-grp" onclick="zsWant('${J(k)}')"><span class="tr-chip-ic">${tile(k)}</span><span class="zs-mid"><b>${E(itemOf(k).name)}</b><small>érték: ${ft(zVals[k])}</small></span></button>`).join('')}</div>`
+                : `<div class="tr-hint">${q.length >= 2 ? 'Nincs ilyen kérhető tárgy.' : 'Írj be legalább 2 betűt.'}</div>`);
+    }
     const ZCATS = [['all', 'Mind'], ['weapon', 'Fegyver'], ['gear', 'Ruházat'], ['tool', 'Eszköz'], ['food', 'Élelem'], ['med', 'Gyógyszer'], ['mat', 'Alapanyag'], ['other', 'Egyéb']];
     const zCatOf = (key) => { const t = (itemOf(key) || {}).type;
         return ['weapon', 'ammo', 'attachment', 'mod', 'throwable'].includes(t) ? 'weapon' : ['helmet', 'torso', 'legs', 'shoes', 'armor', 'backpack', 'gloves'].includes(t) ? 'gear'
@@ -266,12 +284,30 @@
         if (!zv) return { body: '<div class="mk-empty">Kálmán előveszi a pultot…</div>', foot: '' };
         const fee = Math.round(zv.fee * 1000) / 10;
         const top = `<div class="zs-top"><div><b>Zsibárus Kálmán</b><small>${E(zv.levelName)} · jutalék ${String(fee).replace('.', ',')}% · helyek ${zv.mine.length}/${zv.slots}${zv.fair ? ' <span class="zs-fair">VÁSÁRNAP: FÉL JUTALÉK</span>' : ''}</small></div></div>
-            <div class="zs-tabs">${[['pult', 'Pult'], ['sell', 'Kiteszek'], ['mine', `Ajánlataim (${zv.mine.length})`]].map(([k, l]) => `<button class="${zTab === k ? 'on' : ''}" onclick="zsTab('${k}')">${l}</button>`).join('')}</div>`;
+            <div class="zs-tabs">${[['pult', 'Pult'], ['sell', 'Kiteszek'], ['mine', `Ajánlataim (${zv.mine.length})`], ['box', `Csomagjaim${zv.box && zv.box.length ? ` (${zv.box.length})` : ''}`]].map(([k, l]) => `<button class="${zTab === k ? 'on' : ''}" onclick="zsTab('${k}')">${l}</button>`).join('')}</div>`;
         let body = '', foot = '';
-        if (zTab === 'pult') {
+        const opn = zv.open || [];
+        const isMatch = (l) => (l.kind === 'swap' || l.kind === 'want') && zHave(l.wantKey) >= (l.kind === 'swap' ? l.wantCount : 1);
+        const kinds = `<div class="zs-cats zs-kinds">${[['sell', 'Eladó', opn.filter(l => l.kind === 'sell').length], ['swap', 'Csere', opn.filter(l => l.kind === 'swap').length], ['want', 'Keresik', opn.filter(l => l.kind === 'want').length], ['match', 'Nálam van, amit keresnek', opn.filter(isMatch).length]].map(([k, l, n]) => `<button class="${zKind === k ? 'on' : ''}" onclick="zsKind('${k}')">${l}<i>${n}</i></button>`).join('')}</div>`;
+        if (zTab === 'pult' && zKind !== 'sell') {
+            const q = zQ.trim().toLowerCase();
+            const list = opn.filter(l => (zKind === 'match' ? isMatch(l) : l.kind === zKind) && (!q || (l.name || '').toLowerCase().includes(q) || (l.wantName || '').toLowerCase().includes(q) || l.seller.toLowerCase().includes(q)));
+            const row = (l) => {
+                const have = zHave(l.wantKey);
+                if (l.kind === 'swap') {
+                    const ok = have >= l.wantCount;
+                    return `<div class="zs-row zs-swap"><span class="tr-chip-ic">${tile(l.key)}</span><div class="zs-mid"><b>${E(l.name)}${l.count > 1 ? ` ×${l.count}` : ''}</b><small>cserébe kéri: <b class="zs-want">${E(l.wantName)} ×${l.wantCount}</b> · nálad ${have} db<br>${E(l.seller)} · még ${zLeft(l.until)}${l.maxDur && typeof l.dur === 'number' ? ` · ${Math.round(l.dur / l.maxDur * 100)}% állapot` : ''}</small></div><span class="tr-chip-ic">${tile(l.wantKey)}</span><button class="zs-buy" ${ok ? '' : 'disabled'} onclick="zsFill('${J(l.id)}','swap','${J(l.wantName + ' ×' + l.wantCount)}','${J(l.name + (l.count > 1 ? ' ×' + l.count : ''))}')">CSERÉLEK</button></div>`;
+                }
+                const n = Math.min(have, l.left);
+                return `<div class="zs-row zs-want-row"><span class="tr-chip-ic">${tile(l.wantKey)}</span><div class="zs-mid"><b>Keresik: ${E(l.wantName)}</b><small>még ${l.left} db kell · darabja <b class="zs-want">${ft(l.unit)}</b> · nálad ${have} db<br>${E(l.seller)} · még ${zLeft(l.until)}</small></div><button class="zs-buy" ${n ? '' : 'disabled'} onclick="zsFill('${J(l.id)}','want','${J(l.wantName)}','',${n},${l.unit})">${n ? `ELADOK ${n} DB · ${ft(n * l.unit)}` : 'NINCS NÁLAD'}</button></div>`;
+            };
+            body = `<input class="zs-q" type="search" placeholder="Keresés" value="${E(zQ)}" oninput="zsQ(this.value)">${kinds}`
+                + (list.length ? `<div class="zs-list">${list.map(row).join('')}</div>` : `<div class="mk-empty">${zKind === 'match' ? 'Most senki nem keres olyat, ami nálad van.' : zKind === 'swap' ? 'Nincs cserére kitett holmi. Tegyél ki te elsőként (Kiteszek → Cserébe)!' : 'Most senki nem keres semmit. Te is kiírhatod, mi kell (Kiteszek → Keresek).'}</div>`);
+            foot = `<div class="tr-foot"><div class="tr-hint">${zKind === 'want' || zKind === 'match' ? 'Ha eladsz a keresőnek, a pénz (jutalék után) a bankszámládra kerül. A kért holmi legalább félig jó állapotú kell legyen.' : 'Cserénél nincs jutalék. Amit adsz, a másik bármelyik kereskedőnél átveheti.'}</div></div>`;
+        } else if (zTab === 'pult') {
             // v0.1.144: kategóriák, tárgyanként csoportosítva, a legolcsóbb darabár elöl
             const q = zQ.trim().toLowerCase();
-            const all = zv.open.map(l => ({ ...l, cat: zCatOf(l.key), unit: l.price / Math.max(1, l.count) }));
+            const all = zv.open.filter(l => l.kind === 'sell').map(l => ({ ...l, cat: zCatOf(l.key), unit: l.price / Math.max(1, l.count) }));
             const cnt = {}; all.forEach(l => { cnt[l.cat] = (cnt[l.cat] || 0) + 1; });
             const list = all.filter(l => (zCat === 'all' || l.cat === zCat) && (!q || l.name.toLowerCase().includes(q) || l.seller.toLowerCase().includes(q)));
             const groups = {}; list.forEach(l => { (groups[l.key] = groups[l.key] || { key: l.key, name: l.name, offers: [], pcs: 0 }).offers.push(l); groups[l.key].pcs += l.count; });
@@ -286,16 +322,34 @@
                 const offers = isOpen ? `<div class="zs-offers">${g.offers.map(l => `<div class="zs-off"><div class="zs-mid"><b>${l.count} db${l.count > 1 ? ` · darabja ${unitTxt(l.unit)}` : ''}</b><small>${E(l.seller)} · még ${zLeft(l.until)}${l.maxDur && typeof l.dur === 'number' ? ` · ${Math.round(l.dur / l.maxDur * 100)}% állapot` : ''}</small></div><button class="zs-buy" onclick="zsBuy('${J(l.id)}','${J(l.name + (l.count > 1 ? ' ×' + l.count : ''))}',${l.price})">${ft(l.price)}</button></div>`).join('')}</div>` : '';
                 return head + offers;
             }).join('');
-            body = `<input class="zs-q" type="search" placeholder="Keresés, pl. tolózár" value="${E(zQ)}" oninput="zsQ(this.value)">${chips}
+            body = `<input class="zs-q" type="search" placeholder="Keresés, pl. tolózár" value="${E(zQ)}" oninput="zsQ(this.value)">${kinds}${chips}
                 ${gl.length ? `<div class="zs-list">${rows}</div>` : `<div class="mk-empty">${zv.open.length ? 'Nincs ilyen ajánlat a pulton.' : 'A pult most üres. Legyél te az első, aki kitesz valamit!'}</div>`}`;
             foot = `<div class="tr-foot"><div class="tr-hint">Nálad: ${ft(zv.cash)} · bankban: ${ft(zv.bank)} (ha a készpénz nem elég, a bankból fizetsz)</div></div>`;
+        } else if (zTab === 'sell' && zMode === 'want') {
+            const modes = `<div class="zs-cats zs-kinds">${[['sell', 'Pénzért'], ['swap', 'Cserébe'], ['want', 'Keresek']].map(([k, l]) => `<button class="${zMode === k ? 'on' : ''}" onclick="zsMode('${k}')">${l}</button>`).join('')}</div>`;
+            body = modes + (zv.bankOpened ? '' : `<div class="zs-warn">Kereséshez bankszámla kell: a pénzt Kálmán a bankszámládról tartja vissza, amíg meg nem jön, amit kérsz.</div>`)
+                + `<div class="tr-sec"><span>MIT KERESEL? <small>bárki hozhatja az országból</small></span></div>` + zWantPicker();
+            if (zWantKey) {
+                const v = (zVals && zVals[zWantKey]) || 1, unit = Math.min(v * zv.cap, Math.max(1, zUnit || Math.round(v * 1.5))), total = unit * zWantN;
+                foot = `<div class="tr-foot"><div class="zs-form"><label>Darab<input class="tr-num" type="number" min="1" max="999" value="${zWantN}" inputmode="numeric" onchange="zsWantN(this.value)"></label>
+                    <label>Darabár (Ft)<input class="tr-num zs-price" type="number" min="100" step="100" max="${v * zv.cap * 100}" value="${unit * 100}" inputmode="numeric" onchange="zsUnit(this.value)"></label></div>
+                    <div class="tr-hint">Összesen <b>${ft(total)}</b>, ezt Kálmán most félreteszi a bankszámládról (bankban: ${ft(zv.bank)}). Ha valaki hoz belőle, a holmit bármelyik kereskedőnél átveheted (Csomagjaim). Ha leveszed a tábláról, a maradék pénz visszajár.</div>
+                    <button class="tr-go bg-amber-600" ${zv.mine.length >= zv.slots || !zv.bankOpened || total > zv.bank ? 'disabled' : ''} onclick="zsWantList(${unit})">${!zv.bankOpened ? 'ELŐBB NYISS BANKSZÁMLÁT' : zv.mine.length >= zv.slots ? 'NINCS SZABAD HELYED' : total > zv.bank ? 'NINCS ENNYI A BANKBAN' : `KIÍROM · ${ft(total)}`}</button></div>`;
+            } else foot = `<div class="tr-foot"><div class="sg-tip tr-hint">Írd ki, mire van szükséged, és mennyit fizetsz darabjáért. Aki talál ilyet, eladhatja neked bármelyik kereskedőnél.</div></div>`;
         } else if (zTab === 'sell') {
+            const modes = `<div class="zs-cats zs-kinds">${[['sell', 'Pénzért'], ['swap', 'Cserébe'], ['want', 'Keresek']].map(([k, l]) => `<button class="${zMode === k ? 'on' : ''}" onclick="zsMode('${k}')">${l}</button>`).join('')}</div>`;
             const cells = zv.inv.map(it => `<button class="inv-tile tr-t${zSel === it.idx ? ' selected' : ''}${it.value ? '' : ' no'}" onclick="zsPick(${it.idx})" title="${E(it.name)}">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</button>`);
             while (cells.length % 5 || cells.length < 10) cells.push('<div class="inv-tile empty"></div>');
-            body = (zv.bankOpened ? '' : `<div class="zs-warn">Kálmán: „Hová küldjem a pénzed?” Eladni csak bankszámlával lehet. Menj el egy bankba, és nyisd meg a bank ablakát: ezzel megnyílik a számlád. Vásárolni enélkül is tudsz.</div>`)
+            body = modes + (zv.bankOpened || zMode === 'swap' ? '' : `<div class="zs-warn">Kálmán: „Hová küldjem a pénzed?” Eladni csak bankszámlával lehet. Menj el egy bankba, és nyisd meg a bank ablakát: ezzel megnyílik a számlád. Vásárolni enélkül is tudsz.</div>`)
                 + `<div class="tr-sec"><span>HÁTIZSÁK <small>koppints, amit kitennél a pultra</small></span></div><div class="tr-grid">${cells.join('')}</div>`;
             const it = zSel !== null && zv.inv.find(x => x.idx === zSel);
-            if (it) {
+            if (it && zMode === 'swap') {
+                foot = `<div class="tr-foot"><div class="tr-buyinfo"><span class="tr-chip-ic big">${tile(it.key)}</span><div><b>${E(it.name)}</b>${it.count > 1 ? `<div class="zs-form"><label>Ennyit adsz<input class="tr-num" type="number" min="1" max="${it.count}" value="${zCount}" inputmode="numeric" onchange="zsCount(this.value)"></label></div>` : ''}</div></div>
+                    <div class="tr-sec"><span>MIT KÉRSZ CSERÉBE?</span></div>${zWantPicker()}
+                    ${zWantKey ? `<div class="zs-form"><label>Ennyit kérsz<input class="tr-num" type="number" min="1" max="999" value="${zWantN}" inputmode="numeric" onchange="zsWantN(this.value)"></label></div>
+                    <div class="tr-hint">Cserénél nincs jutalék. Ha valaki elcseréli, amit kaptál, bármelyik kereskedőnél átveheted (Csomagjaim). Az ajánlat ${zv.days} napig él.</div>
+                    <button class="tr-go bg-amber-600" ${zv.mine.length >= zv.slots ? 'disabled' : ''} onclick="zsSwapList()">${zv.mine.length >= zv.slots ? 'NINCS SZABAD HELYED' : 'KITESZEM CSERÉRE'}</button>` : ''}</div>`;
+            } else if (it) {
                 const cap = it.value * zCount * zv.cap, p = Math.min(cap, Math.max(1, zPrice || Math.round(it.value * zCount * 2)));
                 const net = p - Math.ceil(p * zv.fee);
                 foot = `<div class="tr-foot"><div class="tr-buyinfo"><span class="tr-chip-ic big">${tile(it.key)}</span><div><b>${E(it.name)}</b><small>Legfeljebb ${ft(cap)} lehet az ára · a kereskedő ${ft(it.value * zCount)}-ot adna érte</small></div></div>
@@ -303,9 +357,19 @@
                     <label>Ár (Ft)<input class="tr-num zs-price" type="number" min="100" step="100" max="${cap * 100}" value="${p * 100}" inputmode="numeric" onchange="zsPrice(this.value)"></label></div>
                     <div class="tr-hint">Ha elkel, a jutalék után <b>${ft(net)}</b> kerül a bankszámládra. Az ajánlat ${zv.days} napig él.</div>
                     <button class="tr-go bg-amber-600" ${zv.mine.length >= zv.slots || !zv.bankOpened ? 'disabled' : ''} onclick="zsList()">${!zv.bankOpened ? 'ELŐBB NYISS BANKSZÁMLÁT' : zv.mine.length >= zv.slots ? 'NINCS SZABAD HELYED' : `KITESZEM · ${ft(p)}`}</button></div>`;
-            } else foot = `<div class="tr-foot"><div class="sg-tip tr-hint">Amit kiteszel, Kálmán elteszi. Bármelyik Zsibárusnál (ahol kereskedő van) megveheti bárki az országban.</div></div>`;
+            } else foot = `<div class="tr-foot"><div class="sg-tip tr-hint">${zMode === 'swap' ? 'Válaszd ki, mit adnál, aztán azt, mit kérsz érte. Bárki elcserélheti veled bármelyik kereskedőnél az országban.' : 'Amit kiteszel, Kálmán elteszi. Bármelyik Zsibárusnál (ahol kereskedő van) megveheti bárki az országban.'}</div></div>`;
+        } else if (zTab === 'box') {
+            const bx = zv.box || [];
+            body = bx.length ? `<div class="zs-list">${bx.map(b => `<div class="zs-row"><span class="tr-chip-ic">${tile(b.key)}</span><div class="zs-mid"><b>${E(b.name)}${b.count > 1 ? ` ×${b.count}` : ''}</b><small>${E(b.from || '')}${b.note ? ` · ${E(b.note)}` : ''}${b.readyAt ? ` · <span style="color:#f0d68a">úton, még ${zLeft(b.readyAt)}</span>` : ''}</small></div>${b.readyAt ? '' : `<button class="zs-buy ghost" onclick="zsBoxTake('${J(b.id)}')">ÁTVESZEM</button>`}</div>`).join('')}</div>`
+                : '<div class="mk-empty">Nincs átvehető csomagod.</div>';
+            foot = `<div class="tr-foot"><div class="tr-hint">Amit cseréből, a keresésedre vagy futárral kaptál, itt vár rád: bármelyik kereskedőnél (vagy a menedékedben) átveheted. Nem jár le.</div>${bx.filter(b => !b.readyAt).length > 1 ? '<button class="tr-go bg-amber-600" onclick="zsBoxTake()">MINDET ÁTVESZEM</button>' : ''}</div>`;
         } else {
-            body = zv.mine.length ? `<div class="zs-list">${zv.mine.map(l => `<div class="zs-row"><span class="tr-chip-ic">${tile(l.key)}</span><div class="zs-mid"><b>${E(l.name)}${l.count > 1 ? ` ×${l.count}` : ''}</b><small>${ft(l.price)} · ${l.expired ? '<span style="color:#f0907a">lejárt, vedd vissza</span>' : `még ${zLeft(l.until)}`}</small></div><button class="zs-buy ghost" onclick="zsBack('${J(l.id)}')">VISSZAVESZEM</button></div>`).join('')}</div>`
+            const left = (l) => l.expired ? '<span style="color:#f0907a">lejárt, vedd vissza</span>' : `még ${zLeft(l.until)}`;
+            body = zv.mine.length ? `<div class="zs-list">${zv.mine.map(l => l.kind === 'want'
+                ? `<div class="zs-row"><span class="tr-chip-ic">${tile(l.wantKey)}</span><div class="zs-mid"><b>Keresed: ${E(l.wantName)}</b><small>még ${l.left} / ${l.wantCount} db · darabja ${ft(l.unit)} · ${left(l)}</small></div><button class="zs-buy ghost" onclick="zsWantBack('${J(l.id)}')">LEVESZEM</button></div>`
+                : l.kind === 'swap'
+                ? `<div class="zs-row"><span class="tr-chip-ic">${tile(l.key)}</span><div class="zs-mid"><b>${E(l.name)}${l.count > 1 ? ` ×${l.count}` : ''} → ${E(l.wantName)} ×${l.wantCount}</b><small>csere · ${left(l)}</small></div><button class="zs-buy ghost" onclick="zsBack('${J(l.id)}')">VISSZAVESZEM</button></div>`
+                : `<div class="zs-row"><span class="tr-chip-ic">${tile(l.key)}</span><div class="zs-mid"><b>${E(l.name)}${l.count > 1 ? ` ×${l.count}` : ''}</b><small>${ft(l.price)} · ${left(l)}</small></div><button class="zs-buy ghost" onclick="zsBack('${J(l.id)}')">VISSZAVESZEM</button></div>`).join('')}</div>`
                 : '<div class="mk-empty">Nincs kint ajánlatod.</div>';
             foot = `<div class="tr-foot"><div class="tr-hint">Hírneved: <b>${E(zv.levelName)}</b> (${zv.sold} eladás${zv.next ? `, a következő szint ${zv.next} eladásnál: több hely, kisebb jutalék` : ''}). Ha valami elkel, értesítést kapsz, és a pénz a bankszámládra kerül.</div></div>`;
         }
@@ -324,10 +388,19 @@
     };
     window.zsBuy = (id, name, price) => { if (!confirm(`Megveszed: ${name} – ${M().ftx(price)}?`)) return; socket.emit('zsib_buy', { buildingId: view.data.buildingId, id }); };
     window.zsBack = (id) => socket.emit('zsib_back', { buildingId: view.data.buildingId, id });
+    window.zsWantBack = (id) => { if (!confirm('Leveszed a keresést a tábláról? A maradék pénz visszakerül a bankszámládra.')) return; socket.emit('zsib_want_back', { buildingId: view.data.buildingId, id }); };
+    window.zsBoxTake = (id) => socket.emit('zsib_box_take', { buildingId: view.data.buildingId, id: id || null });
+    window.zsSwapList = () => { const it = zv && zv.inv.find(x => x.idx === zSel); if (!it || !zWantKey) return; socket.emit('zsib_swap_list', { buildingId: view.data.buildingId, idx: it.idx, key: it.key, count: zCount, wantKey: zWantKey, wantCount: zWantN }); };
+    window.zsWantList = (unit) => { if (!zWantKey) return; socket.emit('zsib_want_list', { buildingId: view.data.buildingId, wantKey: zWantKey, wantCount: zWantN, unit }); };
+    window.zsFill = (id, kind, give, get, n, unit) => {
+        if (kind === 'swap' ? !confirm(`Elcseréled? Odaadod: ${give}, kapsz: ${get}.`) : !confirm(`Eladod a keresőnek: ${n} db ${give}, ${M().ftx(n * unit)} (jutalék előtt)?`)) return;
+        socket.emit('zsib_fill', { buildingId: view.data.buildingId, id, count: n || undefined });
+    };
     socket.on('zsib_view', (d) => {
         if (!d) return;
         if (d.error) { toast(d.error); return; }
-        zv = d; if (d.listed) { zSel = null; zTab = 'mine'; }
+        if (d.vals) zVals = d.vals;
+        zv = d; if (d.listed) { zSel = null; zWantKey = null; zTab = 'mine'; }
         if (zSel !== null && !d.inv.find(x => x.idx === zSel)) zSel = null;
         if (view && view.kind === 'trader') renderTrader();
         toast(d.message);
@@ -438,7 +511,7 @@
         if (navigator.vibrate) try { navigator.vibrate([120, 60, 120]); } catch (e) { /* */ }
         view = { kind: 'invite', data: { from } };
         show(`${head('🤝', 'CSEREAJÁNLAT', `socket.emit('trade_decline',{from:'${J(from)}'});mkClose()`)}
-            <div class="sg-pv-note"><b>${E(from)}</b> cserélni szeretne veled. Mindketten látjátok, mit ad a másik, és csak akkor cserél gazdát bármi, ha mindketten jóváhagyjátok.</div>
+            <div class="sg-pv-note"><b>${E(from)}</b> cserélni szeretne veled. Mindketten látjátok, mit ad a másik, és csak akkor cserél gazdát bármi, ha mindketten jóváhagyjátok.${d.remote ? `<br><b>Messziről, futárral</b> (${d.remote.km} km): a holmi kb. ${d.remote.hours} óra múlva érkezik, a díj a küldött holmi értékének 2%-a (legalább 100 Ft).` : ''}</div>
             <div class="grid grid-cols-2 gap-2 mt-3 mk-acts"><button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="socket.emit('trade_accept',{from:'${J(from)}'})">Elfogadom</button><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="socket.emit('trade_decline',{from:'${J(from)}'});mkClose()">Nem</button></div>`);
     });
     socket.on('trade_state', (d) => {
@@ -498,6 +571,7 @@
                     <button class="tw-ok${mine.ready ? ' on' : ''}" onclick="socket.emit('trade_ready',{ready:${mine.ready ? 'false' : 'true'}})">${mine.ready ? 'Mégse kész' : 'Kész, mehet'}</button>
                     <button class="tw-no" onclick="socket.emit('trade_cancel')">Lemondom</button>
                 </div>
+                ${trade.remote ? `<div class="tw-note" style="border:1px solid rgba(240,214,138,.45);border-radius:8px;padding:6px 8px;margin-bottom:6px"><b>Futáros csere</b> (${trade.remote.km} km): amit kapsz, kb. ${trade.remote.hours} óra múlva érkezik, és bármelyik kereskedőnél vagy a menedékedben átveheted (Csomagjaim). A futár díja a küldött holmi értékének 2%-a (legalább 100 Ft), a pénz azonnal a bankszámlára megy.</div>` : ''}
                 <div class="tw-note">${other.ready ? `<b>${E(other.name)} már jóváhagyta.</b> ` : ''}A saját tárgyadra koppintva visszaveszed, a másikéra a leírását látod. Ha bárki módosít, újra jóvá kell hagyni. Nálad: ${ft((player && player.money) || 0)}.</div>
             </div>
             <div class="mk-sub">A HÁTIZSÁKOD <small>koppints arra, amit odaadnál</small></div>${qtyBar(inv)}

@@ -46,8 +46,8 @@ async function linkBetween(a, b) {
     const dev = A.some(x => x.dev && B.some(y => y.dev === x.dev)), ip = A.some(x => x.ip && B.some(y => y.ip === x.ip));
     return dev || ip ? { dev, ip } : null;
 }
-const FLOW_PARTNER = { transfer: (d) => d && d.to, trade: (d) => d && d.with, zsib_sold: (d) => d && d.buyer, pvp_loot: (d) => d && d.owner };
-const FLOW_NAMES = { transfer: 'átutalás', trade: 'csere', zsib_sold: 'Zsibárus-adásvétel', pvp_loot: 'a másik hullazsákjának kifosztása' };
+const FLOW_PARTNER = { transfer: (d) => d && d.to, trade: (d) => d && d.with, zsib_sold: (d) => d && d.buyer, zsib_swap: (d) => d && d.by, zsib_want: (d) => d && d.by, pvp_loot: (d) => d && d.owner };
+const FLOW_NAMES = { transfer: 'átutalás', trade: 'csere', zsib_sold: 'Zsibárus-adásvétel', zsib_swap: 'Zsibárus-csere', zsib_want: 'Zsibárus-keresés teljesítése', pvp_loot: 'a másik hullazsákjának kifosztása' };
 function checkFlow(type, user, data) {
     const pick = FLOW_PARTNER[type]; if (!pick) return;
     const other = pick(data); if (!other || other === user) return;
@@ -288,7 +288,7 @@ function setup(c) {
     const audit = (req, action, target, data) => logEvent('admin', req.admin, { action, target, ...(data || {}) });
 
     app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
-    require('./deploy').setup({ route, audit, io }); // v0.1.154: frissítés feltöltése az admin panelből (csak a tulajdonos)
+    require('./deploy').setup({ route, audit, io, SettingModel, noTimers: c.noTimers }); // v0.1.166: napi ritmus, Discord // v0.1.154: frissítés feltöltése az admin panelből (csak a tulajdonos)
 
     route('get', '/api/admin/me', async (req, res) => res.json({ success: true, username: req.admin, role: req.role, roleName: Roles.info(req.role).name, perms: Roles.permsOf(req.role) }));
 
