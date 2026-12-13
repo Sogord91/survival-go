@@ -9,6 +9,7 @@ function openSocial(tab) {
     if (tab) socialTab = tab;
     document.getElementById('social-modal').classList.remove('hidden');
     socket.emit('social_state');
+    if (socialTab === 'team' && typeof teamSub !== 'undefined' && teamSub === 'chat') socket.emit('team_chat_load'); // v0.1.163
     renderSocial();
 }
 function closeSocial() { document.getElementById('social-modal').classList.add('hidden'); if (window.sgSocialMode === 'team') window.sgSocialMode = 'all'; }
@@ -50,8 +51,11 @@ function renderSocial() {
     const typed = {};
     body.querySelectorAll('input[id]:not([type=radio]):not([type=checkbox]), textarea[id]').forEach(i => { if (i.value !== '' && i.value !== i.defaultValue) typed[i.id] = i.value; });
     const scroll = body.scrollTop;
+    // v0.1.163: a csapat csevegése maradjon alul (megnyitáskor és frissítéskor), hacsak nem görgettél épp feljebb
+    const oc = document.getElementById('tm-chat'), chatBottom = !oc || (oc.scrollHeight - oc.scrollTop - oc.clientHeight < 60), chatTop = oc ? oc.scrollTop : 0;
     body.innerHTML = html;
     body.scrollTop = scroll;
+    { const nc = document.getElementById('tm-chat'); if (nc) { if (chatBottom) { nc.scrollTop = nc.scrollHeight; if (typeof teamChatScroll === 'function') teamChatScroll(); } else nc.scrollTop = chatTop; } }
     Object.entries(typed).forEach(([id, v]) => { const i = document.getElementById(id); if (i && body.contains(i)) i.value = v; });
     if (keepId) { const i = document.getElementById(keepId); if (i) { if (i.type !== 'radio') i.value = keepVal; i.focus(); if (i.type !== 'number') { const L = i.value.length; try { i.setSelectionRange(L, L); } catch (e) { /* */ } } } }
 }

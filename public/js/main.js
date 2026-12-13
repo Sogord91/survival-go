@@ -645,7 +645,7 @@ if (typeof socket !== 'undefined' && socket) {
 function repairRequirement(item) {
     // v0.1.134: a saját menedékedben a raktár holmija is számít
     const home = !!(player.shelter && Array.isArray(player.shelter.stash) && typeof shelterNear === 'function' && shelterNear(player.shelter));
-    const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) + (home ? player.shelter.stash.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) : 0);
+    const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) + (home ? SurvivalShelter.allLists(player.shelter).flat().filter(s => s && s.key === key).reduce((sum, s) => sum + s.count, 0) : 0);
     const name = (key) => (itemDatabase[key] ? itemDatabase[key].name : key);
     const gear = ['helmet', 'torso', 'armor', 'legs', 'shoes', 'backpack', 'gloves'].includes(item.type);
     const firearm = item.type === 'weapon' && typeof item.reqAmmo === 'string' && item.reqAmmo.startsWith('ammo_');
@@ -978,7 +978,10 @@ function scrapRecipesFor(key) {
     return (window.craftingRecipes || []).filter(r => r.cat === SCRAP_CAT && !r.station && r.req && r.req[key]);
 }
 function scrapStatus(r) {
-    const have = (k) => (player.inventory || []).filter(s => s.key === k).reduce((n, s) => n + (s.count || 0), 0);
+    // v0.1.163: otthon a menedék tárolóiban lévő szerszám és anyag is számít (mint a barkácsnál; a szerver is így nézi)
+    const home = !!(player.shelter && Array.isArray(player.shelter.stash) && typeof shelterNear === 'function' && shelterNear(player.shelter));
+    const pool = (player.inventory || []).concat(home ? SurvivalShelter.allLists(player.shelter).flat() : []);
+    const have = (k) => pool.filter(s => s && (s.key === k || (window.ItemKeys && ItemKeys.base(s.key) === k))).reduce((n, s) => n + (s.count || 0), 0);
     const name = (k) => (itemDatabase[k] ? itemDatabase[k].name : k);
     const options = (entry) => (window.RecipeTools ? RecipeTools.toolOptions(entry) : (Array.isArray(entry) ? entry : [entry]));
     const missing = [];
@@ -1117,7 +1120,7 @@ function sgSortMenu(where, btn) {
     m.querySelectorAll('button').forEach(b => b.onclick = (e) => {
         e.stopPropagation(); const mode = b.dataset.k; try { localStorage.setItem('sgSort_' + memKey, mode); } catch (er) { }
         m.remove();
-        if (where === 'stash') socket.emit('shelter_sort', { mode });
+        if (where === 'stash') socket.emit('shelter_sort', { mode, bin: typeof shelterBin !== 'undefined' ? shelterBin : 'stash' }); // v0.1.163
         else if (where.startsWith('hide:')) socket.emit('hideout_sort', { id: where.slice(5), mode });
         else if (where === 'trader') { if (typeof trRerender === 'function') trRerender(); }
         else { dropSelection = new Set(); dropConfirmArmed = false; socket.emit('sort_inventory', { mode }); }
@@ -1448,7 +1451,7 @@ function renderCraftList() {
     if (!craftList) return;
     // v0.1.134: a saját menedékedben a raktár holmija is számít
     const home = !!(player.shelter && Array.isArray(player.shelter.stash) && typeof shelterNear === 'function' && shelterNear(player.shelter));
-    const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) + (home ? player.shelter.stash.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) : 0);
+    const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) + (home ? SurvivalShelter.allLists(player.shelter).flat().filter(s => s && s.key === key).reduce((sum, s) => sum + s.count, 0) : 0);
     const name = (key) => (itemDatabase[key] ? itemDatabase[key].name : key);
     const toolOptions = (entry) => (window.RecipeTools ? RecipeTools.toolOptions(entry) : (Array.isArray(entry) ? entry : [entry]));
     const fire = (window.RecipeTools && RecipeTools.FIRE_STARTERS) || ['matchbox', 'ferro_rod'];

@@ -7,6 +7,27 @@ const shelterMarkers = new Map(); // tulajdonos -> Leaflet jelölő
 let shelterClaimMode = false;     // "Menedék elfoglalása" mód: a következő épület-koppintás elfoglal
 let shelterClaimTarget = null;    // a megerősítésre váró épület
 let shelterTab = 'home'; // v0.1.79: a ház (jelenet) az alap nézet
+// v0.1.163: SZOBÁK – a menedék helyiségenként, saját háttérrel; és a külön tárolók (melyik van kiválasztva a Raktár fülön)
+var shelterBin = 'stash';
+var shelterRoom = (() => { try { return localStorage.getItem('sgShRoom') || 'kitchen'; } catch (e) { return 'kitchen'; } })();
+const SH_ROOMS = [
+    { k: 'kitchen', n: 'KONYHA', spots: { hearth: [27, 50], fridge: [80, 49], distiller: [52, 30], dryer: [52, 66] } },
+    { k: 'living', n: 'NAPPALI', spots: { stove: [25, 55], trophy_shelf: [40, 27], vitrine: [63, 38], curio_shelf: [83, 52] } },
+    { k: 'bedroom', n: 'HÁLÓ', spots: { bed: [32, 55], wardrobe: [57, 35], medcab: [79, 46] } },
+    { k: 'garage', n: 'GARÁZS', spots: { workbench: [30, 46], lab: [58, 31], smelter: [83, 44], generator: [62, 68], toolchest: [17, 62] } },
+    { k: 'cellar', n: 'PINCE', spots: { stash: [36, 50], gunlocker: [72, 40] } },
+    { k: 'garden', n: 'KERT', spots: { rain: [16, 44], garden: [42, 52], greenhouse: [74, 36], compost: [22, 69] } },
+    { k: 'outside', n: 'HÁZ KÖRÜL', spots: { wall: [30, 38], barricade: [32, 70], trap: [76, 72], shed: [70, 31], container: [84, 49], woodshed: [53, 56] } }
+];
+const SH_FURN = { living: ['storage_sofa', 'bookshelf'], kitchen: ['sideboard', 'pantry_shelf'], bedroom: ['dresser', 'nightstand'], garage: ['pegboard', 'metal_rack'], cellar: ['jar_shelf', 'storage_barrels'], outside: ['tarp_shelter'] }; // v0.1.163: bútorok
+function shRoomSet(k) { shelterRoom = k; shSheet = null; try { localStorage.setItem('sgShRoom', k); } catch (e) { } renderShelterModal(); }
+function shBinSet(k) { shelterBin = k; renderShelterModal(); }
+function shUnpack(bin) { // v0.1.163: a tároló tartalma a hátizsákba (amennyi elfér)
+    const n = ((bin === 'stash' ? (myShelter() || {}).stash : ((myShelter() || {}).bins || {})[bin]) || []).length;
+    if (!confirm(`Kipakolod a(z) ${bin === 'stash' ? 'Raktár' : (SH_SHORT[bin] || bin)} tartalmát (${n} féle tárgy) a hátizsákodba? Amennyi nem fér el, az bent marad.`)) return;
+    socket.emit('shelter_unpack', { bin });
+}
+function shOpenBin(k) { shelterBin = k; shSheet = null; setShelterTab('stash'); }
 let shSheet = null;
 let shelterTimer = null;
 let sgHomeShelter = null; // v0.1.142: lakótársként a közös menedék (a szervertől)
@@ -34,7 +55,7 @@ function fmtDuration(ms) {
     return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
 function fmtMinutes(min) { return min >= 60 ? `${Math.round(min / 60 * 10) / 10} óra` : `${min} perc`; }
-function stashCountClient(sh, key) { return sh ? sh.stash.reduce((n, s) => n + (s.key === key ? s.count : 0), 0) : 0; }
+function stashCountClient(sh, key) { return sh ? SurvivalShelter.allLists(sh).flat().reduce((n, s) => n + (s && s.key === key ? s.count : 0), 0) : 0; } // v0.1.163: a tárolókkal együtt
 function invCountClient(key) { return (player.inventory || []).reduce((n, s) => n + (s.key === key ? s.count : 0), 0); }
 
 // A menedék jelölője: ház alakú hímzett folt; a perem a fal anyaga (saját: arany)
@@ -271,6 +292,7 @@ function shelterClaimToCraft() {
 // ---------- A menedék ablaka ----------
 function openShelterModal(tab) {
     if (tab) shelterTab = tab;
+    Object.keys(shGridMax).forEach(k => delete shGridMax[k]); // új megnyitáskor újra a tartalomhoz igazodik
     socket.emit('home_request'); // v0.1.142
     document.getElementById('shelter-modal').classList.remove('hidden');
     renderShelterModal();
@@ -307,7 +329,7 @@ function shelterStructureCard(key, sh, near) {
     const building = sh.build && sh.build.key === key;
     const pips = Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
     const icon = (next && next.img) || (cur && cur.img);
-    const iconHtml = icon ? `<img src="/images/items/${icon}.webp" alt="" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">` : `<span>${def.icon}</span>`;
+    const iconHtml = SurvivalShelter.BINS[key] ? `<img src="/images/shelter/s-${key}.webp" alt="">` : icon ? `<img src="/images/items/${icon}.webp" alt="" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">` : `<span>${def.icon}</span>`; // v0.1.163: a tárolók saját képe
     let action = '';
     if (sh.shared) { // v0.1.142: lakótárs: építeni és fejleszteni csak a tulajdonos tud
         action = lvl > 0 ? `<span class="sg-sh-btn done">${lvl}. SZINT</span>` : '';
@@ -315,7 +337,8 @@ function shelterStructureCard(key, sh, near) {
         action = `<span class="sg-sh-btn time">${fmtDuration(sh.build.until - shelterNow())}</span><button class="sg-sh-btn" onclick="if(confirm('Befejezteted most ${ftx(SurvivalShelter.rushPrice(sh.build, shelterNow()))}-ért?'))socket.emit('shelter_rush')" title="Gyorsítás pénzért">${ftx(SurvivalShelter.rushPrice(sh.build, shelterNow()))}</button>`;
     } else if (next) {
         const blocker = SurvivalShelter.buildBlocker(sh, key, shelterNow(), player.blueprints);
-        const missing = Object.entries(next.req || {}).some(([k, n]) => invCountClient(k) + stashCountClient(sh, k) < n);
+        const lack = (req) => Object.entries(req || {}).some(([k, n]) => invCountClient(k) + stashCountClient(sh, k) < n);
+        const missing = lack(next.req) && (!next.alt || lack(next.alt)); // v0.1.163: megtalált tárolóval is
         const disabled = !near || blocker || missing;
         action = `<button class="sg-sh-btn${disabled ? ' dim' : ''}" ${disabled ? 'disabled' : ''} onclick="buildShelter('${key}')">${lvl === 0 ? 'ÉPÍT' : 'FEJLESZT'}</button>`;
     } else {
@@ -328,7 +351,9 @@ function shelterStructureCard(key, sh, near) {
     const title = lvl > 0 ? cur.name : def.name;
     const nextInfo = next
         ? `<div class="sg-sh-next">${building ? 'Épül' : 'Következő'}: <b>${escapeAttr(next.name)}</b> · ${escapeAttr(next.desc || '')} · ${fmtMinutes(next.minutes)}${next.hp ? ` · +${next.hp} pont` : ''}</div>
-           ${building ? '' : `<div class="sg-sh-costs">${shelterCostHtml(next.req, sh)}</div>`}
+           ${building ? '' : next.alt && !Object.entries(next.alt).some(([k, n]) => invCountClient(k) + stashCountClient(sh, k) < n)
+                ? `<div class="sg-sh-costs">${shelterCostHtml(next.alt, sh)}</div><div class="sg-sh-hint" style="color:#9fd08a">Megvan a megtalált tároló: anyag nélkül felállíthatod.</div>`
+                : `<div class="sg-sh-costs">${shelterCostHtml(next.req, sh)}</div>${next.alt ? `<div class="sg-sh-hint">Vagy anyag helyett: egy megtalált ${Object.keys(next.alt).map(k => escapeAttr((itemDatabase[k] || {}).name || k)).join(', ')}.</div>` : ''}`}
            ${!building && SurvivalShelter.buildBlocker(sh, key, shelterNow(), player.blueprints) && !(sh.build && sh.build.until > shelterNow()) ? `<div class="sg-sh-warn">${escapeAttr(SurvivalShelter.buildBlocker(sh, key, shelterNow(), player.blueprints))}</div>` : ''}`
         : `<div class="sg-sh-next">${escapeAttr(cur.desc || 'Elkészült.')}</div>`;
     return `<div class="sg-sh-card"><div class="sg-sh-ic">${iconHtml}</div><div class="sg-sh-main"><div class="sg-sh-name">${escapeAttr(title.toUpperCase())}</div>
@@ -339,7 +364,7 @@ function shelterStructureCard(key, sh, near) {
 const SH_SPOTS = { garden: [86, 30], greenhouse: [9, 34], compost: [89, 80], dryer: [36, 66], distiller: [21, 19], lab: [35, 34], stash: [24, 46], workbench: [47, 22], bed: [67, 32], hearth: [73, 47], rain: [12, 64], barricade: [51.5, 78],
     wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88],
     stove: [45, 44], trophy_shelf: [64, 68], vitrine: [38, 86], curio_shelf: [94, 47] }; // v0.1.153
-const SH_SHORT = { stove: 'Kályha', trophy_shelf: 'Trófeafal', vitrine: 'Vitrin', curio_shelf: 'Ritkaságok', distiller: 'Lepárló', lab: 'Labor', garden: 'Veteményes', greenhouse: 'Üvegház', compost: 'Komposzt', dryer: 'Szárító', stash: 'Raktár', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
+const SH_SHORT = { storage_sofa: 'Kanapé', bookshelf: 'Könyvespolc', sideboard: 'Kredenc', pantry_shelf: 'Kamrapolc', dresser: 'Komód', nightstand: 'Éjjeliszekr.', pegboard: 'Szerszámfal', metal_rack: 'Fémpolc', jar_shelf: 'Befőttespolc', storage_barrels: 'Hordók', tarp_shelter: 'Ponyva', gunlocker: 'Fegyverek', medcab: 'Gyógyszerek', fridge: 'Hűtő', wardrobe: 'Ruhás', toolchest: 'Szerszámos', woodshed: 'Fatároló', shed: 'Fészer', container: 'Konténer', stove: 'Kályha', trophy_shelf: 'Trófeafal', vitrine: 'Vitrin', curio_shelf: 'Ritkaságok', distiller: 'Lepárló', lab: 'Labor', garden: 'Veteményes', greenhouse: 'Üvegház', compost: 'Komposzt', dryer: 'Szárító', stash: 'Raktár', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
 function shOpen(k) { shSheet = k; gardenPick = null; renderShelterModal(); }
 // ---------- KERT (v0.1.94): ágyások a veteményes / üvegház lapján ----------
 let gardenPick = null; // melyik üres ágyásba ültetnénk (magválasztó)
@@ -414,20 +439,30 @@ socket.on('garden_result', (d) => {
 });
 function shClose() { shSheet = null; renderShelterModal(); }
 function shelterSceneHtml(sh, near) {
-    const spots = Object.entries(SH_SPOTS).filter(([k]) => SurvivalShelter.STRUCTURES[k]).map(([k, [x, y]]) => {
+    const room = SH_ROOMS.find(r => r.k === shelterRoom) || SH_ROOMS[0];
+    const tabs = `<div class="shs-rooms">${SH_ROOMS.map(r => {
+        const n = Object.keys(r.spots).concat(SH_FURN[r.k] || []).filter(k => SurvivalShelter.STRUCTURES[k] && (SurvivalShelter.level(sh, k) > 0 || k === 'stash')).length;
+        return `<button class="shs-room${r.k === room.k ? ' on' : ''}" onclick="shRoomSet('${r.k}')">${r.n}${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div>`;
+    const spots = Object.entries(room.spots).filter(([k]) => SurvivalShelter.STRUCTURES[k]).map(([k, [x, y]]) => {
         const def = SurvivalShelter.STRUCTURES[k], lvl = SurvivalShelter.level(sh, k), max = SurvivalShelter.maxLevel(k);
         const built = lvl > 0 || k === 'stash', building = sh.build && sh.build.key === k;
         const pips = max > 0 ? `<span class="tb-pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span>` : '';
-        return `<button class="shs-spot${built ? ' built' : ' ghost'}${building ? ' busy' : ''}" style="left:${x}%;top:${y}%" onclick="shOpen('${k}')">
+        return `<button class="shs-spot big${built ? ' built' : ' ghost'}${building ? ' busy' : ''}" style="left:${x}%;top:${y}%" onclick="shOpen('${k}')">
             <span class="shs-medal"><img src="/images/shelter/s-${k}.webp" alt=""></span><span class="tbs-name">${SH_SHORT[k] || escapeAttr(def.name)}${pips}</span>${building ? '<i class="tbs-badge">ÉPÜL</i>' : ''}</button>`;
     }).join('');
-    return `<div class="tbs-scene shs-scene"><div class="tbs-bg shs-bg"></div>${spots}</div>
-        <div class="sg-tip sg-sh-hint">Koppints a berendezésre: ott építheted és fejlesztheted. A raktár a RAKTÁR fülön van.</div>
+    const furn = (SH_FURN[room.k] || []).filter(k => SurvivalShelter.STRUCTURES[k]).map(k => {
+        const on = SurvivalShelter.level(sh, k) >= 1, busy = sh.build && sh.build.key === k, c = SurvivalShelter.BINS[k].caps[1];
+        return `<button class="shs-furn${on ? ' on' : ''}${busy ? ' busy' : ''}" onclick="shOpen('${k}')"><img src="/images/shelter/s-${k}.webp" alt=""><b>${escapeAttr(SurvivalShelter.STRUCTURES[k].name)}</b><small>${busy ? 'épül' : on ? `${((sh.bins && sh.bins[k]) || []).length}/${c} hely` : `+${c} hely`}</small></button>`; }).join('');
+    return `${tabs}<div class="tbs-scene shs-scene"><div class="tbs-bg shs-bg" style="background-image:url(/images/shelter/room-${room.k}.webp)"></div>${spots}</div>
+        ${furn ? `<div class="sg-sh-sect"><span>BÚTOROK · ${room.n}</span><span class="sg-tip">A bútorokat a Barkácsban (Fafeldolgozás) készítheted el, vagy ritkán megtalálhatod. Mindegyik külön tároló, a RAKTÁR fülön látszik.</span></div><div class="shs-furns">${furn}</div>` : ''}
+        <div class="sg-tip sg-sh-hint">Felül választhatsz helyiséget. Koppints a berendezésre: ott építheted és fejlesztheted. A tárolók tartalma a RAKTÁR fülön van.</div>
         <div class="sg-sh-note"><b>VÉDELEM: ${SurvivalShelter.structureHp(sh)} PONT.</b> A falak, a barikád és a csapda védi a menedéket. Szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe.</div>`;
 }
 function shelterSheetHtml(sh, near, k) {
     const def = SurvivalShelter.STRUCTURES[k]; if (!def) return '';
-    const extra = k === 'stash' ? `<button class="bg-emerald-800 tb-wide" onclick="shSheet=null;setShelterTab('stash')">RAKTÁR MEGNYITÁSA<small>${sh.stash.length} / ${SurvivalShelter.stashSlots(sh)} hely</small></button>`
+    const binOpen = SurvivalShelter.BINS[k] && SurvivalShelter.level(sh, k) >= 1 && !sh.shared; // v0.1.163
+    const extra = k === 'stash' ? `<button class="bg-emerald-800 tb-wide" onclick="shOpenBin('stash')">RAKTÁR MEGNYITÁSA<small>${sh.stash.length} / ${SurvivalShelter.stashSlots(sh)} hely</small></button>`
+        : binOpen ? `<button class="bg-emerald-800 tb-wide" onclick="shOpenBin('${k}')">${escapeAttr(def.name.toUpperCase())} MEGNYITÁSA<small>${SurvivalShelter.binList({ ...sh, bins: { ...(sh.bins || {}) } }, k).length} / ${SurvivalShelter.binSlots(sh, k)} hely</small></button>`
         : (k === 'garden' || k === 'greenhouse') ? gardenHtml(sh, near && shCan(sh, 'garden')) : '';
     const still = shSheetShown === k ? ' tbs-noanim' : '';
     return `<div class="tbs-sheet-veil${still}" onclick="shClose()"></div><div class="tbs-sheet${still}"><div class="tbs-sheet-head"><span class="tbs-sheet-art"><img class="tbs-img" src="/images/shelter/s-${k}.webp" alt=""></span><div><b>${escapeAttr(def.name)}</b><small>${sh.shared ? 'A közös menedékben' : 'A menedékedben'}</small></div><button class="tbs-x" onclick="shClose()">✕</button></div>
@@ -474,19 +509,34 @@ function renderShelterModal() {
 
     let html = farHtml;
     if (shelterTab === 'stash') {
-        const cap = SurvivalShelter.stashSlots(sh);
+        // v0.1.163: tárolók – a megépítettek sora; a rács a kiválasztottat mutatja
+        const bins = sh.shared ? ['stash'] : ['stash'].concat(SurvivalShelter.BIN_KEYS.filter(k => SurvivalShelter.level(sh, k) >= 1));
+        const multi = bins.length > 1; // v0.1.163: közös nézet (ÖSSZES) – minden tároló tartalma egyben, kereshetően
+        if (!bins.includes(shelterBin) && !(shelterBin === 'all' && multi)) shelterBin = 'stash';
+        const bin = shelterBin, binArr = (k) => k === 'stash' ? sh.stash : ((sh.bins && sh.bins[k]) || []);
+        const allRows = bin === 'all' ? bins.flatMap(k => binArr(k).map((slot, i) => ({ slot, bin: k, i }))) : null;
+        const list = bin === 'all' ? allRows.map(r => r.slot) : binArr(bin);
+        const cap = bin === 'all' ? bins.reduce((a, k) => a + SurvivalShelter.binSlots(sh, k), 0) : SurvivalShelter.binSlots(sh, bin);
+        const binTitle = (k) => k === 'all' ? 'Összes' : k === 'stash' ? 'Raktár' : (SH_SHORT[k] || SurvivalShelter.STRUCTURES[k].name);
+        const allCard = multi ? `<button class="shs-bin all${bin === 'all' ? ' on' : ''}" onclick="shBinSet('all')"><img src="/images/shelter/s-stash.webp" alt=""><b>Összes</b><small>${list.length && bin === 'all' ? list.length : bins.reduce((a, k) => a + binArr(k).length, 0)}/${bins.reduce((a, k) => a + SurvivalShelter.binSlots(sh, k), 0)}</small></button>` : '';
+        const strip = multi ? `<div class="shs-bins">${allCard}${bins.map(k => { const n = binArr(k).length, c = SurvivalShelter.binSlots(sh, k);
+            return `<button class="shs-bin${k === bin ? ' on' : ''}${n >= c ? ' full' : ''}" onclick="shBinSet('${k}')"><img src="/images/shelter/s-${k}.webp" alt=""><b>${binTitle(k)}</b><small>${n}/${c}</small>${k === 'fridge' ? `<em>${SurvivalShelter.fridgeCold(sh) ? 'áram van' : 'nincs áram'}</em>` : ''}</button>`; }).join('')}</div>` : '';
+        const unbuilt = sh.shared ? [] : SurvivalShelter.BIN_KEYS.filter(k => SurvivalShelter.level(sh, k) < 1);
         // a teli helyek, kiegészítve egy teljes sorra üresekkel (a 70-120 üres hely nem fér ki egyben)
-        const shown = Math.min(cap, Math.max(12, Math.ceil((sh.stash.length + 1) / 6) * 6)); // 6 oszlop (v0.1.118)
+        let shown = bin === 'all' ? Math.max(12, Math.ceil(list.length / 6) * 6) : Math.min(cap, Math.max(12, Math.ceil((list.length + 1) / 6) * 6)); // 6 oszlop (v0.1.118)
+        shown = shGridKeep('s:' + bin, shown, bin === 'all' ? Infinity : cap); // v0.1.163: kipakoláskor ne „ugorjon össze” a rács
         let grid = '';
-        for (let i = 0; i < shown; i++) {
-            const slot = sh.stash[i];
+        for (let j = 0; j < shown; j++) {
+            const slot = list[j];
             if (!slot) { grid += '<div class="inv-tile empty"></div>'; continue; }
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
-            grid += `<button class="inv-tile" data-src="stash" data-index="${i}" ${near && shCan(sh, 'take') ? `onclick="shelterTileClick('stash', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – kivétel">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
+            const sb = bin === 'all' ? allRows[j].bin : bin, i = bin === 'all' ? allRows[j].i : j; // melyik tároló hányadik helye
+            const tag = bin === 'all' ? `<img class="shs-src" src="/images/shelter/s-${sb}.webp" alt="" title="${escapeAttr(binTitle(sb))}">` : '';
+            grid += `${tag ? '<div class="shs-tilewrap">' + tag : ''}<button class="inv-tile" data-src="stash" data-bin="${sb}" data-index="${i}" ${near && shCan(sh, 'take') ? `onclick="shelterTileClick('stash', ${i}, '${sb}')"` : 'disabled'} title="${escapeAttr(item.name)} – kivétel">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>${tag ? '</div>' : ''}`;
         }
         let bag = '';
         const inv = player.inventory || [];
-        const bagShown = Math.max(inv.length, Math.min(player.maxInv || 10, Math.max(12, Math.ceil((inv.length + 1) / 6) * 6))); // v0.1.118: nem kell 100+ üres hely
+        const bagShown = shGridKeep('bag', Math.max(inv.length, Math.min(player.maxInv || 10, Math.max(12, Math.ceil((inv.length + 1) / 6) * 6))), Math.max(inv.length, player.maxInv || 10)); // v0.1.118: nem kell 100+ üres hely
         for (let i = 0; i < bagShown; i++) {
             const slot = inv[i];
             if (!slot) { bag += '<div class="inv-tile empty"></div>'; continue; }
@@ -494,14 +544,17 @@ function renderShelterModal() {
             bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near && shCan(sh, 'put') ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
-            <div class="sg-sh-sect"><span>${sh.shared ? 'KÖZÖS RAKTÁR' : 'RAKTÁR · halál után is megmarad'}</span><span class="mono">${!sh.shared && (player.inventory || []).some(x => sh.stash.some(y => y.key === x.key)) ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_stack_all')" title="Minden, ami a raktárban már megvan, a hátizsákodból a többi mellé kerül">⇣ FELPAKOL</button> ` : ''}${sh.stash.length > 1 && !sh.shared ? `<button class="sg-sh-sort" onclick="sgSortMenu('stash', this)" title="Rendezés: típus, név, érték, súly, darabszám, ritkaság">⇅ RENDEZ</button> ` : ''}${sh.stash.length} / ${cap}</span></div>
-            <div class="sg-sh-hint">${sh.shared ? `${shCan(sh, 'take') ? 'Kivehetsz a raktárból.' : 'Kivenni nem engedte a tulajdonos.'} ${shCan(sh, 'put') ? 'Betehetsz a raktárba.' : 'Betenni nem engedte a tulajdonos.'}` : 'Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba.'}</div>
+            ${strip}<div class="sg-sh-sect"><span>${sh.shared ? 'KÖZÖS RAKTÁR' : bin === 'all' ? `MINDEN TÁROLÓ · ${list.length} tárgy` : `${binTitle(bin).toUpperCase()} · ${list.length} / ${cap} hely`}</span><span class="mono">${!sh.shared && list.length && bin !== 'all' ? `<button class="sg-sh-sort" onclick="shUnpack('${bin}')" title="A tároló tartalma a hátizsákodba, amennyi elfér">▼ KIPAKOL</button> ` : ''}${list.length > 1 && bin !== 'all' ? `<button class="sg-sh-sort" onclick="sgSortMenu('stash', this)" title="Rendezés">⇅ RENDEZ</button>` : ''}</span></div>
+            ${bin === 'fridge' ? `<div class="sg-tip sg-sh-hint" style="color:${SurvivalShelter.fridgeCold(sh) ? '#9fd08a' : '#e0a060'}">${SurvivalShelter.fridgeCold(sh) ? 'Benne háromszor lassabban romlik az étel (a Generátor ad áramot).' : 'Áram nélkül csak tárol: építs Generátort, és háromszor lassabban romlik benne az étel.'}</div>` : ''}
+            <div class="sg-tip sg-sh-hint">${sh.shared ? `${shCan(sh, 'take') ? 'Kivehetsz a raktárból.' : 'Kivenni nem engedte a tulajdonos.'} ${shCan(sh, 'put') ? 'Betehetsz a raktárba.' : 'Betenni nem engedte a tulajdonos.'}` : 'Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba. A KIPAKOL ennek a tárolónak az egészét kiveszi.'}</div>
             ${typeof sgSearchHtml === 'function' ? sgSearchHtml() : ''}
             <div class="sg-sh-grid" data-drop="stash">${grid}</div>
-            <div class="sg-sh-free">+ még ${cap - sh.stash.length} szabad hely${SurvivalShelter.spacePrice(sh) && near && !sh.shared ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
-            ${sh.shared ? '' : shelterStructureCard('stash', sh, near)}
-            <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${inv.length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory(this)" title="Rendezés: típus, név, érték, súly, darabszám, ritkaság">⇅ RENDEZ</button> ` : ''}${inv.length} / ${player.maxInv || 10}</span></div>
-            <div class="sg-sh-hint">Koppints egy tárgyra, vagy húzd fel a raktárba.</div>
+            ${bin === 'all' ? `<div class="sg-tip sg-sh-hint">Itt minden tárolód tartalma egyben látszik (a kis kép mutatja, melyikben van). Keress rá, koppints, és kiveszed. Ha innen teszel be valamit, a játék a hozzá illő tárolóba teszi.</div>` : ''}
+            <div class="sg-sh-free">+ még ${Math.max(0, cap - list.length)} szabad hely${bin === 'stash' && SurvivalShelter.spacePrice(sh) && near && !sh.shared ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
+            ${sh.shared || bin === 'all' ? '' : shelterStructureCard(bin, sh, near)}
+            ${unbuilt.length && bin === 'stash' ? `<div class="sg-tip sg-sh-hint">Még építhető tárolók: ${unbuilt.map(k => SurvivalShelter.STRUCTURES[k].name).join(', ')} (a Menedék fülön, a helyiségeknél).</div>` : ''}
+            <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${!sh.shared && inv.length ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_stack_all')" title="Ami már valamelyik tárolóban van, a többi mellé kerül; ami nincs sehol, a hozzá illő tárolóba (étel a hűtőbe, ruha a szekrénybe, fa a fatárolóba). A többi nálad marad.">▲ BEPAKOL</button> ` : ''}${inv.length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory(this)" title="Rendezés: típus, név, érték, súly, darabszám, ritkaság">⇅ RENDEZ</button> ` : ''}${inv.length} / ${player.maxInv || 10}</span></div>
+            <div class="sg-tip sg-sh-hint">Koppints egy tárgyra (a fent kiválasztott tárolóba kerül), vagy húzd fel. A BEPAKOL egyszerre a helyére tesz mindent, ami a tárolókba illik.</div>
             <div class="sg-sh-grid" data-drop="bag">${bag}</div>${(player.maxInv || 10) > bagShown ? `<div class="sg-sh-free">+ még ${(player.maxInv || 10) - inv.length} szabad hely</div>` : ''}`;
     } else if (shelterTab === 'home') {
         html += shelterSceneHtml(sh, near);
@@ -520,21 +573,32 @@ function renderShelterModal() {
     if (!sh.shared) html += `<button class="sg-sh-link" onclick="startShelterClaim()">Költözés másik épületbe</button>`;
     if (shelterTab === 'home' && shSheet) html += shelterSheetHtml(sh, near, shSheet);
     const hadFocus = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('sg-item-search') && body.contains(document.activeElement);
+    // v0.1.163: frissítéskor (be-/kipakolás után) ne ugorjon a tetejére, és a vízszintes sávok (helyiségek, tárolók) se ugorjanak vissza
+    const scrollers = [document.getElementById('shelter-modal'), body, body.parentElement].filter(Boolean);
+    const keepY = scrollers.map(e => e.scrollTop);
+    const keepX = {}; body.querySelectorAll('.shs-bins, .shs-rooms').forEach(e => { keepX[e.className] = e.scrollLeft; });
     body.innerHTML = html;
+    scrollers.forEach((e, i) => { if (e.scrollTop !== keepY[i]) e.scrollTop = keepY[i]; });
+    body.querySelectorAll('.shs-bins, .shs-rooms').forEach(e => { if (keepX[e.className] != null) e.scrollLeft = keepX[e.className]; });
     if (typeof sgSearchApply === 'function') { sgSearchApply(); if (hadFocus) { const el = body.querySelector('.sg-item-search'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } } // v0.1.153: tárgykereső
     shSheetShown = shelterTab === 'home' && shSheet ? shSheet : null; // v0.1.119: a már nyitott lap frissítéskor nem ugrik be újra
 }
 let shSheetShown = null;
 
 // ---------- Műveletek (a szerver dönt) ----------
-function shelterDeposit(index) { socket.emit('shelter_deposit', { index }); }
-function shelterTileClick(src, index) {
+function shelterDeposit(index) { socket.emit('shelter_deposit', { index, bin: shelterBin === 'all' ? 'auto' : shelterBin }); }
+const shGridMax = {}; // v0.1.163: amíg az ablak nyitva, a rácsok sorainak száma nem csökken
+function shGridKeep(k, n, cap) { const v = Math.min(cap, Math.max(n, shGridMax[k] || 0)); shGridMax[k] = v; return v; }
+var shelterActBin = 'stash'; // v0.1.163: melyik tárolóra vonatkozik a kivétel/betétel (az ÖSSZES nézetben a tárgy saját tárolója)
+function shelterTileClick(src, index, bin) {
+    shelterActBin = src === 'stash' ? (bin || shelterBin) : (shelterBin === 'all' ? 'auto' : shelterBin);
     if (window.SurvivalDrag && SurvivalDrag.justDropped()) return; // a húzás végét ne vegye koppintásnak
     // v0.1.136: halomnál megkérdezi, mennyit (1 / fele / mind / tetszőleges); egy darab azonnal mozog
     const msh = myShelter(); // v0.1.142: a közös raktár is
-    const slot = src === 'stash' ? (msh && msh.stash || [])[index] : (player.inventory || [])[index];
+    const ab = shelterActBin, binArr = msh ? (ab === 'stash' || ab === 'auto' ? msh.stash : ((msh.bins && msh.bins[ab]) || [])) : [];
+    const slot = src === 'stash' ? (binArr || [])[index] : (player.inventory || [])[index];
     if (slot && slot.count > 1 && !slot.kg && typeof tsPick === 'function') { tsPick(src === 'stash' ? 'sh_take' : 'sh_put', index, slot.key, slot.count); return; }
-    if (src === 'stash') shelterWithdraw(index); else shelterDeposit(index);
+    if (src === 'stash') shelterWithdraw(index, shelterActBin); else shelterDeposit(index);
 }
 
 // ---------- Húzás (egérrel és ujjal) a raktár és a hátizsák között ----------
@@ -547,10 +611,10 @@ if (window.SurvivalDrag) SurvivalDrag.bind({
         const src = tile.dataset.src, index = Number(tile.dataset.index);
         if (!zone.dataset.drop || zone.dataset.drop === src) return;
         const msh = myShelter(); if (msh && !shCan(msh, src === 'stash' ? 'take' : 'put')) return; // v0.1.142
-        if (src === 'stash') shelterWithdraw(index); else shelterDeposit(index);
+        if (src === 'stash') shelterWithdraw(index, tile.dataset.bin); else { shelterActBin = shelterBin === 'all' ? 'auto' : shelterBin; shelterDeposit(index); }
     }
 });
-function shelterWithdraw(index) { socket.emit('shelter_withdraw', { index }); }
+function shelterWithdraw(index, bin) { bin = bin || shelterBin; const msh = myShelter(), l = msh ? (bin === 'stash' ? msh.stash : ((msh.bins && msh.bins[bin]) || [])) : []; socket.emit('shelter_withdraw', { index, bin, key: l[index] && l[index].key }); }
 function buildShelter(key) { socket.emit('shelter_build', { key }); }
 
 socket.on('sort_result', () => { // v0.1.118: rendezés után a menedék ablaka is frissül

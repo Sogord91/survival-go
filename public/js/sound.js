@@ -249,8 +249,9 @@
     }
     function start() {
         if (!build()) return;
-        if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+        if (ctx.state === 'suspended' && !quiet()) ctx.resume().catch(() => { });
         if (started) return;
+        sleepIfQuiet(3000);
         started = true;
         loadList();
         nextBar = ctx.currentTime + 0.5; evNext = ctx.currentTime + R(10, 20);
@@ -259,9 +260,13 @@
     ['pointerdown', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => start(), { passive: true }));
     document.addEventListener('visibilitychange', () => {
         if (!ctx) return;
-        if (document.hidden) ctx.suspend().catch(() => { }); else if (started) ctx.resume().catch(() => { });
+        if (document.hidden) ctx.suspend().catch(() => { }); else if (started && !quiet()) ctx.resume().catch(() => { });
     });
-    function apply() { if (!master) return; ['music', 'amb', 'sfx'].forEach(k => bus[k].gain.setTargetAtTime(k === 'amb' && ambDucked ? 0 : cfg[k], ctx.currentTime, 0.1)); applyWeather(); }
+    // v0.1.162: ha a zene és a háttérhang is ki van kapcsolva, a hangmotor alszik (akkukímélés); effektnél felébred pár másodpercre
+    const quiet = () => cfg.music <= 0 && cfg.amb <= 0;
+    let sleepT = null;
+    function sleepIfQuiet(ms) { clearTimeout(sleepT); if (!ctx || !quiet()) return; sleepT = setTimeout(() => { if (ctx && quiet() && ctx.state === 'running') ctx.suspend().catch(() => { }); }, ms); }
+    function apply() { if (!master) return; if (ctx) { if (quiet()) sleepIfQuiet(1500); else if (started && !document.hidden && ctx.state === 'suspended') ctx.resume().catch(() => { }); } ['music', 'amb', 'sfx'].forEach(k => bus[k].gain.setTargetAtTime(k === 'amb' && ambDucked ? 0 : cfg[k], ctx.currentTime, 0.1)); applyWeather(); }
 
     // ---------- BEÁLLÍTÁS ----------
     window.openSoundSettings = function () {
@@ -288,6 +293,8 @@
     window.sgSfx = function (type) {
         if (!build()) return false;
         if (cfg.sfx <= 0) return true;
+        if (ctx.state === 'suspended' && !document.hidden) { ctx.resume().catch(() => { }); }
+        sleepIfQuiet(4000);
         if (play(type, ctx.currentTime + 0.01, 0.7, 0, 0, { dest: bus.sfx, wet: 0, rate: 1 })) return true;
         const t = ctx.currentTime;
         if (type === 'loot') { [0, 0.07, 0.14].forEach((d, i) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.12, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.18); g.connect(bus.sfx); osc('triangle', [660, 880, 1175][i], t + d, 0.2, g); }); return true; }

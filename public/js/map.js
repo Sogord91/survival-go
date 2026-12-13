@@ -460,7 +460,11 @@ function buildingMarkerIcon(bData, state) {
     if (state === 'cache') iconHtml = mk('#fbbf24', '📦', 'sg-poi-glow');        // otthagyott holmi: bárki elviheti 30 percig
     else if (state === 'danger') iconHtml = mk('#fb923c', '⚠️', 'sg-poi-dash');   // elmenekültél onnan
     else if (state === 'locked') iconHtml = mk('#ef4444', '🔒', 'sg-poi-dim');    // kifosztva
+    else if (SurvivalBuildings.atmBroken && SurvivalBuildings.atmBroken(bData)) { // v0.1.161: a sérült automata saját képet kap
+        iconHtml = `<div class="sg-poi" style="--ring:${poiRing('#c0603a')}" data-noicon>${typeof sgIcon === 'function' ? sgIcon('atm-broken', 'sg-poi-img') : '🏧'}</div>`;
+    }
     else { const c = SurvivalBuildings.typeInfo(bData.type); iconHtml = mk(SurvivalBuildings.familyOf ? SurvivalBuildings.familyOf(bData.type).color : c.color, c.icon); } // v0.1.95: színcsalád
+    if (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(bData.type)) return L.divIcon({ className: 'custom-icon sg-atm', html: iconHtml, iconSize: [26, 26], iconAnchor: [13, 13] }); // v0.1.161: kisebb jelölő
     return L.divIcon({ className: 'custom-icon', html: iconHtml, iconSize: [33, 33], iconAnchor: [16, 16] });
 }
 
@@ -541,7 +545,7 @@ function refreshMapMarkers() {
 // A kör szeletei a bent lévő helyek színcsaládjai. Koppintásra lista nyílik, onnan választod ki az épületet.
 let clusterLayer = null, clusterTimer = null;
 // v0.1.102: a szolgáltató helyek (kereskedő, bank, kórház) soha nem bújnak el egy csoportban: mindig külön látszanak
-function isServiceSpot(o) { return SurvivalBuildings.isBank(o.type) || SurvivalBuildings.traderAt(o) || SurvivalBuildings.isHospital(o.type); }
+function isServiceSpot(o) { return SurvivalBuildings.isBank(o.type) || (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(o.type)) || SurvivalBuildings.traderAt(o) || SurvivalBuildings.isHospital(o.type); }
 function clusterable(o) { return o.visible !== false && o.type !== 'Partnerhely' && (o.state === 'free' || o.state === 'locked') && !isServiceSpot(o); }
 function showBuildingMarker(o, on) {
     if (o.visible === false) return;
@@ -637,7 +641,7 @@ function lootReachMeters(b) {
     try { if (typeof SurvivalSkills !== 'undefined' && typeof player !== 'undefined') fx = SurvivalSkills.fxOf(player) || {}; } catch (e) { fx = {}; }
     const newbie = (typeof player !== 'undefined' && player && (player.level || 1) <= 3) ? 50 : 0; // v0.1.133: kezdő hatótáv a 3. szintig
     // v0.1.141: bekerített ipari helynél a Csapszegvágóval a kerítésen át (a szerver azt is nézi, hogy gyalog jöttél-e)
-    const fence = b && SurvivalBuildings.isFenced && SurvivalBuildings.isFenced(b.type) && typeof player !== 'undefined' && player && (player.inventory || []).some(s => s.key === 'bolt_cutters') ? SurvivalBuildings.FENCE_BONUS_M : 0;
+    const fence = b && SurvivalBuildings.isFenced && SurvivalBuildings.isFenced(b.type) && typeof player !== 'undefined' && player && (player.inventory || []).some(s => s && (window.ItemKeys ? ItemKeys.base(s.key) : s.key) === 'bolt_cutters') ? SurvivalBuildings.FENCE_BONUS_M : 0;
     return 30 + (fx.lootRange || 0) + ((b && SurvivalBuildings.typeInfo(b.type).lootRangeBonus) || 0) + newbie + fence;
 }
 
@@ -683,7 +687,7 @@ function interactWithBuilding(b) {
 
     // v0.1.47: műhely / olvasztó / edzőterem: körmenü (átkutatás, műhely, olvasztó, edzés)
     const tInfo = SurvivalBuildings.typeInfo(b.type);
-    const svc = SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type) || (typeof npcActionsFor === 'function' && npcActionsFor(b).length > 0) || (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type)); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60), városháza (v0.1.147)
+    const svc = (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(b.type)) || SurvivalBuildings.isBank(b.type) || SurvivalBuildings.traderAt(b) || SurvivalBuildings.isHospital(b.type) || SV_PUB.includes(b.type) || SV_MOTEL.includes(b.type) || (typeof npcActionsFor === 'function' && npcActionsFor(b).length > 0) || (window.SurvivalLevelAid && SurvivalLevelAid.isTownhall(b.type)); // bank / kereskedő / orvos / kocsma / szállás (v0.1.53–60), városháza (v0.1.147)
     if (!b.__direct && (SurvivalBuildings.stationsAt(b).length || tInfo.gym || svc) && typeof radialMenu === 'function') { buildingActions(b, tInfo); return; }
     b.__direct = false;
 
@@ -751,6 +755,13 @@ function buildingActions(b, info) {
     const el = b.marker && b.marker.getElement && b.marker.getElement(), rc = el ? el.getBoundingClientRect() : null;
     const x = rc ? rc.left + rc.width / 2 : innerWidth / 2, y = rc ? rc.top + rc.height / 2 : innerHeight / 2;
     const locked = b.lockedUntil && Date.now() < b.lockedUntil;
+    if (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(b.type)) { // v0.1.161: pénzautomata: működik (bankolás) vagy sérült (feltörés)
+        const broken = SurvivalBuildings.atmBroken(b);
+        const it = broken ? [{ ic: '🔨', t: locked ? 'Kifosztva' : 'Feltörés', js: 'atmCrack(window.__actB)' }] : [{ ic: '🏧', t: 'ATM', js: 'openBank(window.__actB)' }];
+        it.push({ ic: '❌', t: 'Mégse', js: '' });
+        radialMenu({ img: '/images/icons/' + (broken ? 'atm-broken' : 'atm') + '.webp', title: broken ? 'Sérült pénzautomata' : 'Pénzautomata', sub: broken ? 'feltörhető' : 'be- és kifizetés, utalás' }, it, x, y);
+        return;
+    }
     const items = [{ ic: '🔍', t: locked ? 'Kifosztva' : 'Átkutatás', js: 'window.__actB.__direct=true;interactWithBuilding(window.__actB)' }];
     SurvivalBuildings.stationsAt(b).forEach(s => items.push({ ic: ({ smelter: '🔥', lab: '🧪', distiller: '🥃' })[s] || '🔨', t: SurvivalBuildings.STATION_LABELS[s], js: `openStation(window.__actB,'${s}')` }));
     if (info.gym) items.push({ ic: '💪', t: 'Edzés', js: 'trainStart(window.__actB)' });
@@ -1075,24 +1086,47 @@ function myMarkerHtml(avatarFile) {
 }
 // ===== IRÁNYMUTATÓ (v0.1.151): kis nyíl a saját jelölőn, hogy merre nézel. Iránytűből (álló helyzetben is), vagy a GPS-ből mozgás közben.
 // iPhone-on az iránytűhöz engedély kell: a saját jelölőre koppintva kérjük.
-let sgHeading = null, sgHeadingSrc = null, sgHeadingDrawAt = 0, sgCompassAsked = false;
+let sgHeading = null, sgHeadingSrc = null, sgHeadingDrawAt = 0, sgCompassAsked = false, sgHeadingShown = null, sgHeadingLate = null;
+// v0.1.162: a nyíl mindig a rövidebb úton fordul (359° → 1° nem egy teljes kört pörög vissza), és az iránytű remegését kisimítjuk
 function drawHeading() {
     const el = playerMarker && playerMarker.getElement && playerMarker.getElement();
     const h = el && el.querySelector('.sg-heading');
     if (!h) return;
     if (sgHeading === null) { h.style.display = 'none'; return; }
     h.style.display = 'block';
-    h.style.transform = `rotate(${Math.round(sgHeading)}deg)`;
+    if (sgHeadingShown === null) sgHeadingShown = sgHeading;
+    else {
+        const diff = ((sgHeading - sgHeadingShown) % 360 + 540) % 360 - 180; // -180..180
+        if (Math.abs(diff) < 2) return; // apró remegésre nem mozdul
+        sgHeadingShown += sgHeadingSrc === 'compass' && Math.abs(diff) < 60 ? diff * 0.6 : diff;
+    }
+    h.style.transform = `rotate(${Math.round(sgHeadingShown)}deg)`;
 }
 function setHeading(deg, src) {
     if (typeof deg !== 'number' || !isFinite(deg)) return;
     if (src === 'gps' && sgHeadingSrc === 'compass') return; // ha van iránytű, az pontosabb
     sgHeading = ((deg % 360) + 360) % 360; sgHeadingSrc = src;
-    const now = Date.now(); if (now - sgHeadingDrawAt < 120) return; sgHeadingDrawAt = now;
+    const now = Date.now();
+    clearTimeout(sgHeadingLate); sgHeadingLate = setTimeout(drawHeading, 200); // az utolsó irány se maradjon le
+    if (now - sgHeadingDrawAt < 150) return; sgHeadingDrawAt = now;
     drawHeading();
 }
 function screenAngle() { try { return (screen.orientation && screen.orientation.angle) || window.orientation || 0; } catch (e) { return 0; } }
+// ===== ENERGIATAKARÉKOS MÓD (v0.1.162): nincs hóesés, áll minden végtelen animáció a térképen, nincs iránytű (kevesebb akkuhasználat) =====
+function sgEco() { try { return localStorage.getItem('sg-eco') === 'on'; } catch (e) { return false; } }
+function sgEcoApply() {
+    const on = sgEco();
+    document.body && document.body.classList.toggle('sg-eco', on);
+    const cb = document.getElementById('eco-toggle'); if (cb) cb.checked = on;
+    try { if (typeof snowRefresh === 'function') snowRefresh(); } catch (e) { /* a téli rész még nem töltődött be */ }
+    if (on) { window.removeEventListener('deviceorientationabsolute', onCompass, true); window.removeEventListener('deviceorientation', onCompass, true); if (sgHeadingSrc === 'compass') { sgHeading = null; sgHeadingSrc = null; drawHeading(); } }
+    else if (!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') || sgCompassOn) startCompass();
+}
+function toggleEco(on) { try { localStorage.setItem('sg-eco', on ? 'on' : 'off'); } catch (e) { } sgEcoApply(); if (on) logMessage('Energiatakarékos mód bekapcsolva: nincs hóesés, animáció és iránytű.'); }
+document.addEventListener('DOMContentLoaded', sgEcoApply); if (document.readyState !== 'loading') setTimeout(sgEcoApply, 0);
+let sgCompassOn = false;
 function onCompass(e) {
+    if (sgEco()) return;
     let h = null;
     if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;           // iPhone
     else if (e.absolute && typeof e.alpha === 'number') h = 360 - e.alpha;               // Android
@@ -1100,6 +1134,8 @@ function onCompass(e) {
     setHeading(h + screenAngle(), 'compass');
 }
 function startCompass() {
+    if (sgEco()) return; sgCompassOn = true;
+    window.removeEventListener('deviceorientationabsolute', onCompass, true); window.removeEventListener('deviceorientation', onCompass, true);
     if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', onCompass, true);
     else window.addEventListener('deviceorientation', onCompass, true);
 }
@@ -1117,6 +1153,7 @@ function refreshMyMarker() {
     if (typeof playerMarker === 'undefined' || !playerMarker) return;
     const avatarFile = player.avatar || 'avatar1.png';
     playerMarker.setIcon(L.divIcon({ className: 'custom-player-icon', html: myMarkerHtml(avatarFile), iconSize: [40, 40], iconAnchor: [20, 20] }));
+    sgHeadingShown = null; drawHeading();
     drawHeading();
 }
 

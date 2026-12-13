@@ -225,7 +225,7 @@
             if (!b) return;
             if (b.dataset.d) set(n + Number(b.dataset.d));
             else if (b.dataset.s) set(b.dataset.s);
-            else if (b.classList.contains('ok')) { socket.emit(ev, od ? { key, count: n } : sh ? { index: idx, count: n } : { idx, key, count: n }); d.remove(); }
+            else if (b.classList.contains('ok')) { socket.emit(ev, od ? { key, count: n } : sh ? { index: idx, count: n, bin: typeof shelterActBin !== 'undefined' ? shelterActBin : (typeof shelterBin !== 'undefined' ? shelterBin : 'stash'), key } : { idx, key, count: n }); d.remove(); }
         });
         d.addEventListener('change', (e) => { if (e.target.tagName === 'INPUT') { set(e.target.value); e.target.value = n; } });
         d.addEventListener('input', (e) => { if (e.target.tagName === 'INPUT' && e.target.value !== '') set(e.target.value); });
@@ -305,8 +305,10 @@
 
     // ---------- CSAPATBÁZISOK A TÉRKÉPEN (v0.1.71): mindenki látja; a sajátodé arany keretes, körülötte a 40 m-es bázisterület ----------
     const baseMarkers = {};
-    socket.on('team_bases', (d) => {
-        if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+    // v0.1.162: ha a térkép még nincs kész (lassan áll be a GPS), ne vesszen el a lista: kivárja, és kirajzolja, amint van térkép
+    const whenMap = (retry) => { if (typeof map !== 'undefined' && map && typeof L !== 'undefined') return true; setTimeout(retry, 1500); return false; };
+    socket.on('team_bases', function onBases(d) {
+        if (!whenMap(() => onBases(d))) return;
         const keep = new Set();
         ((d && d.list) || []).forEach(b => {
             keep.add(b.id);
@@ -327,8 +329,8 @@
 
     // ---------- REJTEKHELYEK A TÉRKÉPEN ----------
     const hideMarkers = {};
-    socket.on('hideouts', (d) => {
-        if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+    socket.on('hideouts', function onHide(d) {
+        if (!whenMap(() => onHide(d))) return; // korábban, ha 3 mp alatt nem állt be a GPS, a rejtekhelyek nem jelentek meg
         const keep = new Set();
         ((d && d.list) || []).forEach(h => {
             keep.add(h.id);

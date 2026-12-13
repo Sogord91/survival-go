@@ -225,7 +225,8 @@
         if (q.rerolled) return { error: 'Ma már cseréltél küldetést. Holnap újra lehet.' };
         const rand = rng(hash(username + '|r|' + q.day + '|' + index));
         const taken = q.daily.map(x => x.kind);
-        const pool = kindsFor('daily', DEFS[cur.kind].move, opts).filter(k => !taken.includes(k) || (k === 'landmark' && cur.kind === 'landmark'));
+        const skip = (opts && opts.skip) || []; // v0.1.162: ami ma már nem teljesíthető (pl. a mai adventi ablak már nyitva), azt ne adja
+        const pool = kindsFor('daily', DEFS[cur.kind].move, opts).filter(k => (!taken.includes(k) || (k === 'landmark' && cur.kind === 'landmark')) && !skip.includes(k));
         if (!pool.length) return { error: 'Most nincs másik küldetés.' };
         let next = makeQuest(pool[Math.floor(rand() * pool.length)], level, rand);
         if (next.kind === 'landmark' && cur.kind === 'landmark' && next.group === cur.group) {

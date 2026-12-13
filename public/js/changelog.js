@@ -2,6 +2,37 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.163', date: '2026-12-14', title: 'A menedék helyiségei és új tárolók', items: [
+            'A menedék helyiségekre bomlott: Konyha, Nappali, Háló, Garázs, Pince, Kert és Ház körül, mindegyik saját képpel. Felül választod ki, hová mész, így sokkal áttekinthetőbb.',
+            'Új tárolók, mindegyik 3 szinten bővíthető: Hűtő, Ruhásszekrény, Gyógyszeres szekrény, Fegyverszekrény, Szerszámosláda, Fatároló, Fészer és Szállítókonténer (akár 400 hely). Együtt majdnem 1 200 új hely.',
+            'A Hűtőben háromszor lassabban romlik az étel, ha van Generátorod.',
+            'Bútorok: Kanapé, Könyvespolc, Kredenc, Kamrapolc, Komód, Éjjeliszekrény, Szerszámfal, Fémpolc, Befőttespolc, Tárolóhordók, Ponyvás Tároló. Mindegyik külön tároló (15–35 hely). Barkácsolhatók (Fafeldolgozás), és ritkán megtalálhatók.',
+            'Kézikocsi és Talicska: a nagy, nehéz holmit (Öreg Hűtő, Öltözőszekrény, Fegyverszekrény, Kanapé) csak akkor viheted el, ha nálad van egy. Barkácsolható (Fafeldolgozás, Kerék kell hozzá), a talicska meg is található. Ha nincs nálad, a zsákmány az épületben marad.',
+            'A Raktár fülön új ÖSSZES nézet: minden tárolód tartalma egyben, kereshetően. Kis kép mutatja, melyik tárolóban van a tárgy.',
+            'Megtalálható tárolók: Öreg Hűtő, Öltözőszekrény, Fegyverszekrény, Gyógyszeres Szekrényke, Fém Szerszámosláda, Konténer-papírok. Ezekkel az első szint anyag nélkül, gyorsan felállítható.',
+            'A Raktár fülön felül választod ki a tárolót. A hátizsáknál a BEPAKOL egy gombnyomással a helyére tesz mindent: oda, ahol már van belőle, vagy a hozzá illő tárolóba (étel a hűtőbe, ruha a szekrénybe, fa a fatárolóba). Ami nem illik sehova, nálad marad.',
+            'Új: KIPAKOL gomb. A kiválasztott tároló teljes tartalmát a hátizsákodba teszi, amennyi elfér.',
+            'Szétszedésnél otthon a menedék tárolóiban lévő szerszám is számít, nem kell előbb kivenni.',
+            'A barkácsolás, az építés és a fejlesztés minden tárolóból veszi az anyagot, ha otthon vagy. A kályha a fatárolóból is fogyasztja a tűzifát.',
+            'Javítva: a csapat csevegése megnyitáskor alul marad, a legújabb üzeneteknél.'
+        ] },
+        { v: '0.1.162', date: '2026-12-13', title: 'Javítás', items: [
+            'Az elásott rejtekládák és a csapatbázisok néha nem jelentek meg a térképen, ha lassan állt be a GPS. Most megvárják a térképet, és mindig kirajzolódnak.',
+            'Küldetéscserénél már nem kaphatod meg az adventi ablakos küldetést, ha a mai ablakot már kinyitottad. Ha valakinek ma így járt, annak az a küldetés most teljesítettnek számít.',
+            'Az iránynyíl nem ugrál és nem pörög körbe forduláskor, nyugodtabban követi az irányt.',
+            'Javítva: a fejlesztett (+1, +2…) Csapszegvágóval is át lehet kutatni a kerítést.',
+            'Ha egy harcot több mint 60 percig magára hagysz, automatikusan elmenekülsz belőle (nem marad napokig nyitva).',
+            '„Vakharc” javítva: a harcjelenet néha sötét, elmosott maradt, miközben a gombok működtek (háttérbe tétel után vagy magától is). Most a kép minden kör után és visszatéréskor helyreáll.',
+            'A ritkaságpolcon nem látszik többé az Ezüst Babacsörgő helye: ez egy személyre szóló, egyedi ajándék, nem lehet megtalálni. A polc így 8 darabból teljes.',
+            'Fejlesztés: a menedékedben a raktárban lévő alapanyagok is számítanak, nem kell előbb kipakolni őket. Az ablak teteje a bezáró gombbal mindig látszik.',
+            'A horgászhely nem kerül többé a házak közé: kerti tó, medence és díszmedence nem számít víznek, csak a valódi tavak, folyók és patakok.',
+            'Új beállítás a Menüben: Energiatakarékos mód. Kíméli az akkumulátort: nincs hóesés, megállnak a térkép animációi, és kikapcsol az iránynyíl. Ha a zenét és a háttérhangot is kikapcsolod, a hangmotor is pihen.'
+        ] },
+        { v: '0.1.161', date: '2026-12-13', title: 'Pénzautomaták', items: [
+            'A valódi pénzautomaták (ATM) megjelentek a térképen. Koppints rá: befizethetsz, pénzt vehetsz fel és utalhatsz, mint a bankban. A pénzfelvétel díja itt 2% (a bankban 1%).',
+            'Néhány automata sérült (figyelmeztető jel van rajta). Feszítővassal vagy bontókalapáccsal feltörheted, a forrasztólámpa segít. Ha sikerül, pénzt találsz benne; ha nem, megszólal a riasztó, és megsérülsz. Naponta legfeljebb 3-at törhetsz fel.',
+            'A térkép környékenként fokozatosan frissül, ezért az automaták nem mindenhol jelennek meg rögtön.'
+        ] },
         { v: '0.1.159', date: '2026-12-13', title: 'Felpakolás és rendezés', items: [
             'Új FELPAKOL gomb a menedék raktáránál és a rejtekhelyen: minden, ami ott már megvan (pl. hüvely, szövet), egy koppintással a hátizsákodból a többi mellé kerül.',
             'A RENDEZ gomb most megkérdezi, mi szerint rendezzen: típus, név, érték, súly, darabszám vagy ritkaság. A választást megjegyzi. A hátizsákban, a raktárban, a rejtekhelyen és a kereskedő eladás-rácsában is működik.'

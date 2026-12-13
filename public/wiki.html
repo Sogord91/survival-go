@@ -250,6 +250,9 @@ const GUIDES = [
     <h2>🏦 Bank</h2>
     <p>A térképen a valódi bankfiókok a bankok. Koppints rájuk, válaszd a <b>Bank</b> gombot (45 m-en belül kell lenned), és fizess be vagy vegyél fel pénzt, 100 Ft-os lépésekben. A befizetés ingyenes, a <b>pénzfelvétel díja 1%</b> (legalább 100 Ft), amit a számládról von le a bank. <b>Átutalás:</b> a bankban bárkinek küldhetsz pénzt a számládról az ő számlájára, akkor is, ha messze van; a díja 2% (legalább 100 Ft). A címzett értesítést kap.</p>
     <div class="box">A <b>bankban tartott pénz halál után is megmarad</b>. A zsebedben lévő készpénz viszont halálkor a <b>hullazsákodba</b> kerül a többi holmiddal (lásd: <a href="#/oldal/halal">Halál és újrakezdés</a>).</div>
+    <h2>🏧 Pénzautomata (ATM)</h2>
+    <p>A valódi pénzautomaták is ott vannak a térképen (kis ikon). Koppints rá → <b>ATM</b>: befizethetsz, pénzt vehetsz fel és utalhatsz, ugyanúgy, mint a bankban. A <b>pénzfelvétel díja itt 2%</b> (legalább 100 Ft), a bankban csak 1%. Széf, biztosítás és lottó csak a bankban van.</p>
+    <p>Néhány automata <b>sérült</b> (figyelmeztető jel van rajta). Ezzel nem lehet bankolni, de <b>feltörheted</b>: kell hozzá <b>feszítővas</b> vagy <b>bontókalapács</b> (nálad vagy a kezedben), a <b>forrasztólámpa</b> növeli az esélyt. Ha sikerül, pénzt találsz benne (ritkán nagyon sokat), és az automata egy napig üres. Ha nem, megszólal a riasztó, megsérülsz, elfáradsz, és az automatát órákig őrzik. Naponta legfeljebb 3 automatát törhetsz fel.</p>
     <h2>💰 Kereskedő</h2>
     <p>Kereskedőt minden piacon és vásárcsarnokban találsz, a városházák nagy részén, és néhány pályaudvaron, plázában, áruházban, motelben, benzinkúton, barkácsáruházban és boltban is (kis érme jelzi a térképen). A kereskedőnek eladhatod a fölösleget. Az ár a tárgy fajtájától, ritkaságától és kopottságától függ; a halat kilóra veszi, a hervadó ételt olcsóbban. Ünnepi tárgyat és romlott ételt nem vesz. Egy kereskedő 6 óránként legfeljebb 40 000 Ft értékben vásárol tőled, naponta összesen pedig legfeljebb 120 000 Ft-ot adhatsz el, bárhány kereskedőnél. Ha egynél elfogyott a keret, menj tovább egy másikhoz, vagy gyere vissza később. A <b>kincs</b> (értéktárgy, trófea, relikvia) és a gyűjthető hógömb ebbe nem számít bele: azt korlátlanul megveszi, és jól fizet érte (egy aranygyűrű 8 000 Ft, egy luxus karóra 25 000 Ft, egy relikvia 40 000 Ft). A vadtetemet a belőle nyerhető hús, bőr és csont szerint, a megmunkált anyagot az alapanyagai szerint árazza.</p>
     <h2>🛒 Vásárlás a kereskedőnél</h2>
@@ -283,6 +286,24 @@ const GUIDES = [
     </ul>
     <h2>📦 Tárolók és rejtekhely</h2>
     <p>A menedékbe <b>tárolókat</b> építhetsz be (a tárgy lapján: Beépítem a menedékbe): <b>Tárolóláda</b> +10 hely (kézzel barkácsolható), <b>Fémszekrény</b> +20 hely és <b>Páncélszekrény</b> +30 hely (műhelyben); fajtánként legfeljebb 2.</p>
+    <h3>Helyiségek és külön tárolók</h3>
+    <p>A menedék ablakában a berendezések helyiségenként vannak: <b>Konyha, Nappali, Háló, Garázs, Pince, Kert, Ház körül</b>. Felül választod ki a helyiséget, és ott koppintasz a berendezésre.</p>
+    <p>A <b>Raktár</b> mellé külön tárolókat építhetsz, mindegyik 3 szinten bővíthető:</p>
+    <ul>
+      <li><b>Hűtő</b> (Konyha) – 30 / 50 / 80 hely. Ha van <b>Generátor</b>, benne háromszor lassabban romlik az étel.</li>
+      <li><b>Ruhásszekrény</b> (Háló) – 40 / 70 / 100 hely, ruháknak és táskáknak.</li>
+      <li><b>Szerszámosláda</b> (Garázs) – 40 / 70 / 100 hely, szerszámoknak és alapanyagoknak.</li>
+      <li><b>Fegyverszekrény</b> (Pince) – 30 / 50 / 80 hely, fegyvereknek, lőszernek, kiegészítőknek.</li>
+      <li><b>Gyógyszeres szekrény</b> (Háló) – 30 / 50 / 70 hely, kötszernek, gyógyszernek, szereknek.</li>
+      <li><b>Fatároló</b> (Ház körül) – 60 / 100 / 150 hely, tűzifának és faanyagnak. A kályha innen is fogyaszt.</li>
+      <li><b>Fészer</b> (Ház körül) – 100 / 150 / 200 hely, bármihez.</li>
+      <li><b>Szállítókonténer</b> (Ház körül, Fészer kell hozzá) – 150 / 250 / 400 hely, bármihez.</li>
+    </ul>
+    <p><b>Megtalálható tárolók:</b> néha rátalálhatsz egy <b>Öreg Hűtőre</b>, <b>Öltözőszekrényre</b>, <b>Lemezes Fegyverszekrényre</b>, <b>Gyógyszeres Szekrénykére</b>, <b>Fém Szerszámosládára</b> vagy <b>Konténer-papírokra</b>. Ezzel a hozzá tartozó tároló első szintjét anyag nélkül, gyorsan felállíthatod. A további szintek anyagból épülnek.</p>
+    <p><b>Kézikocsi és Talicska:</b> a nagy, nehéz holmit (Öreg Hűtő, Öltözőszekrény, Lemezes Fegyverszekrény, Ágyneműtartós Kanapé) csak akkor veheted fel, ha nálad van egy Kézikocsi vagy Talicska. A Kézikocsi barkácsolható (deszka, gerenda, 2 Kerék, csavar), a Talicska is (vaslemez, cső, 1 Kerék, csavar), és tanyákon, barkácsboltban meg is található. Kereket autóbontóban, roncstelepen, tanyán találsz.</p>
+    <p><b>Összes nézet:</b> a Raktár fülön az ÖSSZES kártyán minden tárolód tartalma egyben látszik, rá is kereshetsz. A kis kép a tárgyon mutatja, melyik tárolóban van.</p>
+    <p><b>Bútorok:</b> mindegyik külön tároló. Nappali: Kanapé (30), Könyvespolc (25). Konyha: Kredenc (30), Kamrapolc (35). Háló: Komód (30), Éjjeliszekrény (15). Garázs: Szerszámfal (20), Fémpolc (35). Pince: Befőttespolc (35), Tárolóhordók (30). Ház körül: Ponyvás Tároló (25). A Barkácsban (Fafeldolgozás) készítheted el őket, vagy ritkán megtalálod; a helyiség alatti BÚTOROK sorban építed be.</p>
+    <p>Bármit bármelyik tárolóba tehetsz. A <b>FELPAKOL</b> gomb oda teszi a tárgyat, ahol már van belőle; ha sehol sincs, a hozzá illő tárolóba (étel a hűtőbe, ruha a szekrénybe, fa a fatárolóba, alapanyag a szerszámosládába). A fegyvert, a gyógyszert és a szerszámot magától nem veszi el tőled, mert útközben kellhet: ezeket kézzel teszed a helyükre, és utána a BEPAKOL a többi mellé rakja őket. A barkácsolás, az építés és a fejlesztés minden tárolóból veheti az anyagot, ha a menedékednél vagy. A kinti tárolókhoz (Fészer, Konténer, Fatároló) a betörők majd könnyebben hozzáférnek.</p>
     <p>A <b>Rejtekhely Ládát</b> (deszka, szög, ragasztószalag, ásó kell hozzá) bárhol elásod: 12 helyes titkos raktár, amit <b>csak te látsz a térképen és csak te nyithatsz ki</b> (25 m-ről). Legfeljebb 3 lehet, halál után is megmarad. Ha üres, ki is áshatod, és máshol újra elásod.</p>
     <h2>🪤 Csapdák</h2>
     <p>A <b>Nyúlcsapdát</b> (drót + bot) bárhol, a <b>Varsát</b> (botok + zsinór) víz mellett helyezheted ki (a tárgy lapján: Kihelyezem). A nyúlcsapdát 2, a varsát 3 óra múlva érdemes megnézni: jó eséllyel nyúl vagy fácán, illetve kárász vagy kisebb ponty lesz benne. Egy csapda 5 fogásig bírja, egyszerre legfeljebb 4 lehet kint, és csak te látod őket a térképen.</p>

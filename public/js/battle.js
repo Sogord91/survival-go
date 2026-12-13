@@ -549,7 +549,7 @@
             root, el,
             open(o) {
                 S.timers.forEach(clearTimeout); S.timers = []; S.busyUntil = 0; S.awaiting = false; S.target = null; S.feedL = [];
-                S.foe = o.foe || {}; S.me = o.me || {}; S.mode = o.mode || 'pve'; S.open = true;
+                S.foe = o.foe || {}; S.me = o.me || {}; S.mode = o.mode || 'pve'; S.open = true; S.ended = false;
                 root.classList.remove('hidden', 'busy', 'lowhp'); root.classList.toggle('hunt', S.mode === 'hunt');
                 el.kick.textContent = o.kicker || '';
                 el.name.innerHTML = `${E(S.foe.name || 'Ellenfél')}${S.foe.lvl ? `<i>${E(S.foe.lvl)}. szint</i>` : ''}${S.foe.bandit ? '<i class="band">BANDITA</i>' : ''}`;
@@ -591,7 +591,7 @@
             busyMs() { return Math.max(0, S.busyUntil - Date.now()); },
             setBusy(on) { root.classList.toggle('busy', !!on); },
             press(slotSel) { press(root.querySelector(slotSel)); },
-            setControls(html) { el.ctrl.innerHTML = html; },
+            setControls(html) { el.ctrl.innerHTML = html; healScene(); },
             setTurn(state, text, clock) { el.turn.className = 'bt-turn' + (state === 'foe' ? ' foe' : ''); el.turn.innerHTML = `${E(text || '')}${clock ? '<span class="clk"><i></i></span>' : ''}`; },
             clockEl() { return el.turn.querySelector('.clk i'); },
             feed(text, cls) {
@@ -604,7 +604,7 @@
             setBurning,
             // események lejátszása; outcome: 'won'|'lost'|'fled'|null; opts: { winTitle, winSub, loseTitle, loseSub, fledTitle }
             play(events, outcome, opts) {
-                opts = opts || {}; S.awaiting = false;
+                opts = opts || {}; S.awaiting = false; if (outcome) S.ended = true;
                 let t = Math.max(0, S.busyUntil - Date.now()) + 60;
                 // az égés addig látszik, amíg a körökben jön égési sebzés vagy új molotov
                 if (S.burning && (events || []).length && !(events || []).some(e => e.k === 'burn' || (e.k === 'throw' && e.burn && e.who === 'me'))) T(() => setBurning(false), t);
@@ -630,7 +630,7 @@
                     t += 1500;
                 }
                 S.busyUntil = Date.now() + t;
-                T(() => { api.flush(); if (outcome && opts.keep) root.classList.remove('busy'); }, t); // a vége után a gombok (pl. ZSÁK MEGNYITÁSA) újra élnek
+                T(() => { api.flush(); if (outcome && opts.keep) root.classList.remove('busy'); if (!outcome) setTimeout(healScene, 80); }, t); // a vége után a gombok (pl. ZSÁK MEGNYITÁSA) újra élnek
                 return t;
             },
             showEnd(title, sub, cls) { banner(title, sub, cls); },
@@ -651,6 +651,32 @@
             }
         }
         root.classList.add('hidden');
+        // v0.1.162: „vakharc” javítása – ha a játékot a háttérbe tették harc közben, visszatéréskor a mozgó klip (videó) gyakran fekete marad,
+        // és a félbeszakadt effektek sötétre/elmosódottra hagyhatják a képet. Visszatéréskor helyreállítjuk a jelenetet.
+        // v0.1.162: ha a harc folytatódik, de egy már lefutott, „rajta maradó” effekt (menekülés-elmosás, vereség-sötétítés, közelítés)
+        // a jeleneten ragadt, azt levesszük – különben „vakharc” lesz: sötét, elmosott kép, működő gombok
+        function healScene() {
+            if (!S.open || S.ended || Date.now() < S.busyUntil) return;
+            [el.stage, el.ctrl.parentNode, el.cam, el.img, el.in].forEach(n => { try { n.getAnimations().forEach(a => { if (a.playState === 'finished') a.cancel(); }); } catch (e) { /* */ } });
+        }
+        function recoverScene() {
+            if (!S.open || root.classList.contains('hidden')) return;
+            if (S.vidOn) {
+                try {
+                    el.vid.style.opacity = 0; // amíg nem biztos, hogy megy, az állókép látszik
+                    const pr = el.vid.play();
+                    const ok = () => { if (S.open && S.vidOn && !el.vid.paused && el.vid.readyState >= 2) el.vid.style.opacity = 1; };
+                    if (pr && pr.then) pr.then(() => setTimeout(ok, 120)).catch(() => { S.vidOn = false; }); else setTimeout(ok, 200);
+                } catch (e) { S.vidOn = false; el.vid.style.opacity = 0; }
+            }
+            if (S.ended || Date.now() < S.busyUntil) return; // épp egy kör vagy a harc vége játszódik: azt nem bántjuk
+            [el.stage, el.ctrl.parentNode, el.cam, el.img, el.in].forEach(n => { try { n.getAnimations().forEach(a => a.cancel()); } catch (e) { /* */ } });
+            el.img.style.filter = ''; el.img.style.transform = ''; el.img.style.opacity = ''; el.cross.style.opacity = '';
+            try { el.fx.innerHTML = ''; } catch (e) { /* */ }
+        }
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(recoverScene, 250); });
+        window.addEventListener('pageshow', () => setTimeout(recoverScene, 250));
+        api.recover = recoverScene;
         return api;
     }
 

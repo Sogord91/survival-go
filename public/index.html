@@ -245,6 +245,10 @@
             box-shadow: 0 0 0 1.5px #050604, 0 2px 6px rgba(0,0,0,.85), 0 0 6px color-mix(in srgb, var(--ring, #c9a66b) 25%, transparent); }
         .sg-poi .sg-poi-img { width: 25px; height: 25px; filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 1.5px rgba(255,240,200,.55)); }
         .sg-poi svg.sg-poi-img { color: #f1e6c4; }
+        /* v0.1.162: energiatakarékos mód – a térképen semmi sem animál folyamatosan, a jelölők egyszerűbbek */
+        body.sg-eco #map *, body.sg-eco #map *::before, body.sg-eco #map *::after { animation: none !important; transition: none !important; }
+        body.sg-eco .sg-poi .sg-poi-img { filter: none; } body.sg-eco .sg-poi { box-shadow: 0 0 0 1.5px #050604; }
+        body.sg-eco #snow-setting { opacity: .45; pointer-events: none; }
         /* v0.1.95: egymásra lógó jelölők csoportja és listája */
         .sg-cluster { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 1.5px #050604, 0 2px 6px rgba(0,0,0,.7); }
         .sg-cluster b { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, #2a2d22 0%, #12140d 85%); color: #f1e6c4; font: 800 14px var(--sg-font); display: flex; align-items: center; justify-content: center; }
@@ -870,6 +874,34 @@
         .shs-spot.ghost .shs-medal img { opacity: .5; filter: grayscale(1); }
         .shs-spot.ghost .tbs-name { color: #b7b09a; }
         .shs-spot.busy .shs-medal { border-color: #6ee7b7; animation: tbsPulse 1.6s ease-in-out infinite; }
+        /* v0.1.163: helyiségek (fülek) és külön tárolók */
+        .shs-rooms { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; margin: 2px 0 6px; padding-bottom: 2px; }
+        .shs-rooms::-webkit-scrollbar { display: none; }
+        .shs-room { flex: 0 0 auto; padding: 7px 10px; border-radius: 9px; font: 800 12px var(--sg-font); letter-spacing: .08em; color: #c9c3ad; background: #1a1d14; border: 1px solid #4a503a; display: flex; align-items: center; gap: 5px; }
+        .shs-room.on { color: #ffe9a8; background: #4d5a2a; border-color: #e8c35a; }
+        .shs-room i { font-style: normal; font-size: 10px; min-width: 16px; height: 16px; line-height: 16px; border-radius: 8px; background: rgba(232,195,90,.25); color: #ffe9a8; text-align: center; }
+        .shs-spot.big { transform: translate(-50%, -40%); width: 26%; }
+        .shs-spot.big .shs-medal { width: 56px; height: 56px; border-width: 2.5px; }
+        .shs-spot.big .tbs-name { font-size: 13px; }
+        .shs-bins { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 4px 0 8px; padding-bottom: 2px; }
+        .shs-bins::-webkit-scrollbar { display: none; }
+        .shs-bin { flex: 0 0 auto; width: 78px; padding: 6px 4px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 1px; background: #1a1d14; border: 1px solid #4a503a; color: #e9e3cf; }
+        .shs-bin img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 2px #000); }
+        .shs-bin b { font: 800 12px var(--sg-font); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        .shs-bin small { font: 600 11px ui-monospace, monospace; color: #c9c3ad; }
+        .shs-bin em { font: 600 10px sans-serif; font-style: normal; color: #9fd08a; }
+        .shs-bin.on { background: #3e4824; border-color: #e8c35a; } .shs-bin.on b { color: #ffe9a8; }
+        .shs-bin.full small { color: #ef7a62; }
+        .shs-bin.all { border-style: dashed; } .shs-bin.all.on { border-style: solid; }
+        .shs-tilewrap { position: relative; } .shs-tilewrap .inv-tile { width: 100%; }
+        .shs-src { position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; object-fit: contain; z-index: 2; pointer-events: none; filter: drop-shadow(0 1px 1px #000); background: rgba(10,12,8,.7); border-radius: 4px; }
+        .shs-furns { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 4px 0 8px; }
+        .shs-furn { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 10px; background: #1a1d14; border: 1px dashed #4a503a; color: #b7b09a; }
+        .shs-furn img { width: 40px; height: 40px; object-fit: contain; opacity: .5; filter: grayscale(1); }
+        .shs-furn b { font: 800 12px var(--sg-font); letter-spacing: .03em; text-align: center; line-height: 1.1; }
+        .shs-furn small { font: 600 11px ui-monospace, monospace; color: #9fd08a; }
+        .shs-furn.on { border: 1px solid #e8c35a; background: #2a3020; color: #ffe9a8; } .shs-furn.on img { opacity: 1; filter: drop-shadow(0 2px 2px #000); } .shs-furn.on small { color: #c9c3ad; }
+        .shs-furn.busy { border-color: #6ee7b7; }
         .tbs-banner { height: 120px; margin: -1px -1px 0; border-radius: 18px 18px 0 0; background: center / cover no-repeat; box-shadow: inset 0 -40px 40px -10px #2c3322; }
         /* képességfa */
         .tbt-tree { position: relative; width: 100%; aspect-ratio: 1 / .82; margin: 2px 0 8px; background: radial-gradient(ellipse 60% 50% at 50% 95%, rgba(110,150,70,.22), transparent 70%); }
@@ -2535,6 +2567,7 @@
                     </label>
                     <label class="sg-mchk"><input type="checkbox" id="safe-zone-toggle" checked onchange="toggleSafeZone(this.checked)"> Biztonságos zónák mutatása (bankok, kereskedők)</label>
                     <label id="snow-setting" class="hidden sg-mchk"><input type="checkbox" id="snow-toggle" onchange="toggleSnow(this.checked)"> Hóesés a térképen (Fagyos Csend)</label>
+                    <label class="sg-mchk"><input type="checkbox" id="eco-toggle" onchange="toggleEco(this.checked)"> Energiatakarékos mód <span class="sg-tip">Kíméli az akkumulátort: nincs hóesés, megállnak a térkép animációi, és kikapcsol az iránynyíl (iránytű). A GPS ugyanúgy működik. Hosszabb sétákhoz ajánlott.</span></label>
                 </div>
 
                 <div class="sg-mg" style="margin-top:12px">

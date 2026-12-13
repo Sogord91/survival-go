@@ -21,8 +21,8 @@
     .sg-atts i { width: 11px; height: 11px; border-radius: 3px; background: #0e100b; border: 1px solid #c9a24a; display: grid; place-items: center; }
     .sg-atts i img { width: 9px; height: 9px; object-fit: contain; }
     .sg-gw { position: fixed; inset: 0; z-index: 6000; background: rgba(0,0,0,.72); display: flex; align-items: flex-end; justify-content: center; }
-    .sg-gw > div { width: 100%; max-width: 32rem; max-height: 92vh; overflow-y: auto; background: linear-gradient(#262b1d, #1a1d14); border-top: 2px solid #8a7a3a; border-radius: 16px 16px 0 0; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); color: #e9e3cf; font-family: var(--sg-font, sans-serif); }
-    .sg-gw-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } .sg-gw-h b { flex: 1; font: 800 17px var(--sg-font, sans-serif); letter-spacing: .12em; color: #f0e6c8; }
+    .sg-gw > div { width: 100%; max-width: 32rem; max-height: 85vh; max-height: calc(100dvh - 28px); overflow-y: auto; overscroll-behavior: contain; background: linear-gradient(#262b1d, #1a1d14); border-top: 2px solid #8a7a3a; border-radius: 16px 16px 0 0; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); color: #e9e3cf; font-family: var(--sg-font, sans-serif); }
+    .sg-gw-h { display: flex; align-items: center; gap: 8px; margin: -12px -12px 10px; padding: 12px 12px 8px; position: sticky; top: -12px; z-index: 2; background: #262b1d; border-radius: 16px 16px 0 0; } /* v0.1.162: a fejléc (bezáró gomb) mindig látszik */ .sg-gw-h b { flex: 1; font: 800 17px var(--sg-font, sans-serif); letter-spacing: .12em; color: #f0e6c8; }
     .sg-gw-x { width: 34px; height: 34px; border-radius: 8px; border: 2px solid #6d6a5c; background: #1a1d14; color: #d9d2b8; font-weight: 800; }
     .sg-gw-card { background: #151810; border: 1px solid #3d4430; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
     .sg-gw-t { font: 800 11px var(--sg-font, sans-serif); letter-spacing: .14em; color: #a9a38c; text-transform: uppercase; margin-bottom: 6px; }
@@ -187,7 +187,10 @@
         (player.inventory || []).forEach((s, i) => { const it = DB(s.key); if (it && REINF_TYPES.includes(it.type) && R().nextKey(itemDatabase, s.key)) out.push({ t: { src: 'inv', index: i }, k: s.key }); });
         return out;
     }
-    const cnt = (k) => (typeof invCountClient === 'function' ? invCountClient(k) : (player.inventory || []).filter(s => s.key === k).reduce((t, s) => t + (s.count || 1), 0));
+    // v0.1.162: a menedékedben a raktárban lévő alapanyag is számít (mint a barkácsnál)
+    const homeStash = () => (player.shelter && Array.isArray(player.shelter.stash) && typeof shelterNear === 'function' && shelterNear(player.shelter)) ? SurvivalShelter.allLists(player.shelter).flat() : [];
+    const cnt = (k) => (typeof invCountClient === 'function' ? invCountClient(k) : (player.inventory || []).filter(s => s.key === k).reduce((t, s) => t + (s.count || 1), 0))
+        + homeStash().filter(s => s && s.key === k).reduce((t, s) => t + (s.count || 1), 0);
     function renderReinf() {
         const list = candidates();
         if (rfT) { const k = targetKey(rfT); if (k !== rfKey) { const f = list.find(c => c.k === rfKey); rfT = f ? f.t : null; } }

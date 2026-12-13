@@ -55,7 +55,8 @@
         } else if (tab === 'wall') {
             const wall = v.wall || [];
             const shelves = Object.entries(Rr.WALL_CAT).map(([c, d]) => {
-                const all = Object.keys(Rr.WALL_ITEMS).filter(k => Rr.WALL_ITEMS[k] === c);
+                // v0.1.162: az egyedi (személyre szóló) tárgy, pl. az Ezüst Babacsörgő, csak annál látszik, akinek megvan – a többieknél ne legyen elérhetetlen üres hely
+                const all = Object.keys(Rr.WALL_ITEMS).filter(k => Rr.WALL_ITEMS[k] === c && (!(item(k) || {}).unique || wall.includes(k) || have(k) > 0));
                 const on = all.filter(k => wall.includes(k));
                 const locked = d.need && !((v.built || {})[d.need] >= 1);
                 const slots = all.map(k => {

@@ -179,6 +179,91 @@
                 { name: 'Üveges vitrin', desc: 'Kiteheted az értéktárgyaidat (Trófeák → Kiállítás)', req: { planed_plank: 5, glass_shards: 8, hinge_latch: 1, resin_glue: 1 }, minutes: 60, img: 'new/wood_cabinet' }
             ]
         },
+        // v0.1.163: BÚTOROK – egyszintes, külön tárolók; a bútor tárgyból állítod fel (barkácsolható vagy megtalálható)
+        storage_sofa: { name: 'Ágyneműtartós Kanapé', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs ágyneműtartós kanapé' }, { name: 'Ágyneműtartós Kanapé (30 hely)', desc: 'Külön tároló a menedékben', req: { storage_sofa: 1 }, minutes: 10 }] },
+        bookshelf: { name: 'Könyvespolc', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs könyvespolc' }, { name: 'Könyvespolc (25 hely)', desc: 'Külön tároló a menedékben', req: { bookshelf: 1 }, minutes: 10 }] },
+        sideboard: { name: 'Kredenc', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs kredenc' }, { name: 'Kredenc (30 hely)', desc: 'Külön tároló a menedékben', req: { sideboard: 1 }, minutes: 10 }] },
+        pantry_shelf: { name: 'Kamrapolc', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs kamrapolc' }, { name: 'Kamrapolc (35 hely)', desc: 'Külön tároló a menedékben', req: { pantry_shelf: 1 }, minutes: 10 }] },
+        dresser: { name: 'Komód', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs komód' }, { name: 'Komód (30 hely)', desc: 'Külön tároló a menedékben', req: { dresser: 1 }, minutes: 10 }] },
+        nightstand: { name: 'Éjjeliszekrény', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs éjjeliszekrény' }, { name: 'Éjjeliszekrény (15 hely)', desc: 'Külön tároló a menedékben', req: { nightstand: 1 }, minutes: 10 }] },
+        pegboard: { name: 'Szerszámfal', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs szerszámfal' }, { name: 'Szerszámfal (20 hely)', desc: 'Külön tároló a menedékben', req: { pegboard: 1 }, minutes: 10 }] },
+        metal_rack: { name: 'Fémpolc', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs fémpolc' }, { name: 'Fémpolc (35 hely)', desc: 'Külön tároló a menedékben', req: { metal_rack: 1 }, minutes: 10 }] },
+        jar_shelf: { name: 'Befőttespolc', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs befőttespolc' }, { name: 'Befőttespolc (35 hely)', desc: 'Külön tároló a menedékben', req: { jar_shelf: 1 }, minutes: 10 }] },
+        storage_barrels: { name: 'Tárolóhordók', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs tárolóhordók' }, { name: 'Tárolóhordók (30 hely)', desc: 'Külön tároló a menedékben', req: { storage_barrels: 1 }, minutes: 10 }] },
+        tarp_shelter: { name: 'Ponyvás Tároló', tab: 'stash', furniture: true, icon: '🪑', levels: [{ name: 'Nincs ponyvás tároló' }, { name: 'Ponyvás Tároló (25 hely)', desc: 'Külön tároló a menedékben', req: { tarp_shelter: 1 }, minutes: 10 }] },
+        // v0.1.163: KÜLÖN TÁROLÓK – mindegyiknek saját helye van; bármit beletehetsz, a FELPAKOL a hozzá illőt teszi bele
+        fridge: {
+            name: 'Hűtő', tab: 'stash', icon: '🧊',
+            levels: [
+                { name: 'Nincs hűtő' },
+                { name: 'Öreg hűtő (30 hely)', desc: 'Ételnek és italnak. Ha van Generátor, benne háromszor lassabban romlik az étel', req: { iron_sheet: 2, copper_wire: 2, duct_tape: 2, rusty_bolts: 6 }, alt: { old_fridge: 1 }, minutes: 45 },
+                { name: 'Felújított hűtő (50 hely)', desc: '+20 hely', req: { iron_sheet: 3, copper_wire: 3, radio_parts: 1, rusty_bolts: 8 }, minutes: 90, requires: { fridge: 1 } },
+                { name: 'Kétajtós hűtő (80 hely)', desc: '+30 hely', req: { steel_plate: 2, copper_wire: 4, radio_parts: 2, duct_tape: 3 }, minutes: 180, requires: { fridge: 2 } }
+            ]
+        },
+        wardrobe: {
+            name: 'Ruhásszekrény', tab: 'stash', icon: '🚪',
+            levels: [
+                { name: 'Nincs ruhásszekrény' },
+                { name: 'Foltozott szekrény (40 hely)', desc: 'Ruháknak, cipőknek, táskáknak', req: { wall_planks: 4, nails: 10, hinge_latch: 1 }, alt: { locker_wardrobe: 1 }, minutes: 30 },
+                { name: 'Gyalult szekrény (70 hely)', desc: '+30 hely', req: { planed_plank: 5, nails: 12, hinge_latch: 1, resin_glue: 1 }, minutes: 60, requires: { wardrobe: 1 } },
+                { name: 'Kétajtós gardrób (100 hely)', desc: '+30 hely', req: { planed_plank: 8, timber_beam: 2, hinge_latch: 2, resin_glue: 2 }, minutes: 120, requires: { wardrobe: 2 } }
+            ]
+        },
+        toolchest: {
+            name: 'Szerszámosláda', tab: 'stash', icon: '🧰',
+            levels: [
+                { name: 'Nincs szerszámosláda' },
+                { name: 'Szerszámosláda (40 hely)', desc: 'Szerszámoknak és alapanyagoknak', req: { iron_sheet: 2, rusty_bolts: 6, hinge_latch: 1 }, alt: { steel_toolchest: 1 }, minutes: 30 },
+                { name: 'Fiókos szerszámkocsi (70 hely)', desc: '+30 hely', req: { iron_sheet: 3, steel_plate: 1, rusty_bolts: 8 }, minutes: 60, requires: { toolchest: 1 } },
+                { name: 'Műhelyszekrény (100 hely)', desc: '+30 hely', req: { steel_plate: 3, iron_sheet: 2, hinge_latch: 2, rusty_bolts: 10 }, minutes: 120, requires: { toolchest: 2 } }
+            ]
+        },
+        gunlocker: {
+            name: 'Fegyverszekrény', tab: 'stash', icon: '🔫',
+            levels: [
+                { name: 'Nincs fegyverszekrény' },
+                { name: 'Fegyverszekrény (30 hely)', desc: 'Fegyvereknek, lőszernek, kiegészítőknek, gránátoknak', req: { steel_plate: 2, iron_sheet: 2, hinge_latch: 1, rusty_bolts: 8 }, alt: { gun_cabinet: 1 }, minutes: 45 },
+                { name: 'Zárható fegyverszekrény (50 hely)', desc: '+20 hely', req: { steel_plate: 3, iron_sheet: 2, rusty_bolts: 10 }, minutes: 90, requires: { gunlocker: 1 } },
+                { name: 'Fegyverraktár (80 hely)', desc: '+30 hely', req: { steel_plate: 5, hinge_latch: 2, rusty_bolts: 12 }, minutes: 180, requires: { gunlocker: 2 } }
+            ]
+        },
+        medcab: {
+            name: 'Gyógyszeres szekrény', tab: 'stash', icon: '💊',
+            levels: [
+                { name: 'Nincs gyógyszeres szekrény' },
+                { name: 'Falra szerelt szekrényke (30 hely)', desc: 'Kötszernek, gyógyszernek, szereknek', req: { wall_planks: 2, glass_shards: 2, hinge_latch: 1, nails: 6 }, alt: { medicine_cabinet: 1 }, minutes: 30 },
+                { name: 'Üvegajtós szekrény (50 hely)', desc: '+20 hely', req: { planed_plank: 3, glass_shards: 4, hinge_latch: 1, resin_glue: 1 }, minutes: 60, requires: { medcab: 1 } },
+                { name: 'Orvosi szekrény (70 hely)', desc: '+20 hely', req: { iron_sheet: 2, glass_shards: 4, hinge_latch: 1, rusty_bolts: 6 }, minutes: 120, requires: { medcab: 2 } }
+            ]
+        },
+        woodshed: {
+            name: 'Fatároló', tab: 'stash', icon: '🪵',
+            levels: [
+                { name: 'Nincs fatároló' },
+                { name: 'Fatároló (60 hely)', desc: 'Tűzifának és faanyagnak. A kályha innen is fogyasztja a tűzifát', req: { wall_planks: 4, timber_beam: 2, nails: 10 }, minutes: 30 },
+                { name: 'Fedett fatároló (100 hely)', desc: '+40 hely', req: { timber_beam: 3, corrugated_sheet: 2, nails: 12 }, minutes: 60, requires: { woodshed: 1 } },
+                { name: 'Nagy fatároló (150 hely)', desc: '+50 hely', req: { timber_beam: 4, corrugated_sheet: 3, rusty_bolts: 8 }, minutes: 120, requires: { woodshed: 2 } }
+            ]
+        },
+        shed: {
+            name: 'Fészer', tab: 'stash', icon: '🛖',
+            levels: [
+                { name: 'Nincs fészer' },
+                { name: 'Fészer (100 hely)', desc: 'Nagy, kinti tároló bármihez. Kint van: betörésnél ehhez férnek hozzá először', req: { wall_planks: 8, timber_beam: 4, nails: 20, corrugated_sheet: 2 }, minutes: 60 },
+                { name: 'Bővített fészer (150 hely)', desc: '+50 hely', req: { wall_planks: 8, timber_beam: 4, corrugated_sheet: 4, hinge_latch: 2, nails: 20 }, minutes: 120, requires: { shed: 1 } },
+                { name: 'Nagy fészer (200 hely)', desc: '+50 hely', req: { planed_plank: 10, timber_beam: 6, corrugated_sheet: 6, rusty_bolts: 12, hinge_latch: 2 }, minutes: 240, requires: { shed: 2 } }
+            ]
+        },
+        container: {
+            name: 'Szállítókonténer', tab: 'stash', icon: '📦',
+            levels: [
+                { name: 'Nincs konténer' },
+                { name: 'Rozsdás konténer (150 hely)', desc: 'A legnagyobb kinti tároló. Kint van: betörésnél ehhez férnek hozzá először', req: { steel_plate: 6, iron_sheet: 8, rusty_bolts: 20, hinge_latch: 2 }, alt: { container_papers: 1 }, minutes: 120, requires: { shed: 1 } },
+                { name: 'Felújított konténer (250 hely)', desc: '+100 hely', req: { steel_plate: 8, iron_sheet: 8, rusty_bolts: 24 }, minutes: 240, requires: { container: 1 } },
+                { name: 'Dupla konténer (400 hely)', desc: '+150 hely', req: { steel_plate: 12, iron_sheet: 10, rusty_bolts: 30, hinge_latch: 2 }, minutes: 480, requires: { container: 2 } }
+            ]
+        },
         curio_shelf: {
             name: 'Ritkaságpolc', tab: 'stations', icon: '📻',
             levels: [
@@ -212,6 +297,36 @@
     const SPACE_STEP = 10, SPACE_PRICES = [300, 600, 1000, 1500, 2000]; // egységben (1 = 100 Ft): 30 000 – 200 000 Ft
     // v0.1.60: beépített tárolók (Tárolóláda +10, Fémszekrény +20, Páncélszekrény +30; fajtánként legfeljebb 2)
     const BOXES = { storage_crate: 10, metal_locker: 20, gun_safe: 30, tarp_crate: 40, army_chest: 60, wood_shelf: 20, wood_cabinet: 35 }, BOX_MAX = 3; // v0.1.152: +2 nagyobb fajta, fajtánként 3
+    // v0.1.163: külön tárolók – szintenkénti hely, és hogy a FELPAKOL mit tesz bele magától
+    const BINS = {
+        fridge: { caps: [0, 30, 50, 80], fits: (it) => it && ['food', 'drink', 'carcass'].includes(it.type) },
+        wardrobe: { caps: [0, 40, 70, 100], fits: (it) => it && ['helmet', 'torso', 'legs', 'shoes', 'armor', 'backpack', 'gloves'].includes(it.type) },
+        // a fegyvert, a gyógyszert és a szerszámot a BEPAKOL magától nem veszi el tőled (útközben kellhet) – csak oda teszi, ahol már van belőle
+        gunlocker: { caps: [0, 30, 50, 80], fits: () => false, kind: 'fegyver, lőszer, kiegészítő, gránát' },
+        medcab: { caps: [0, 30, 50, 70], fits: () => false, kind: 'kötszer, gyógyszer, szerek' },
+        woodshed: { caps: [0, 60, 100, 150], fits: (it, k) => ['firewood', 'wood_log', 'stick', 'wall_planks', 'planed_plank', 'timber_beam'].includes(k) },
+        toolchest: { caps: [0, 40, 70, 100], fits: (it) => it && ['material', 'mod'].includes(it.type) }, // a szerszámot kézzel teszed bele (a BEPAKOL nem veszi el a kezedből)
+        storage_sofa: { caps: [0, 30], furniture: true, fits: () => false },
+        bookshelf: { caps: [0, 25], furniture: true, fits: (it) => it && it.type === 'book' },
+        sideboard: { caps: [0, 30], furniture: true, fits: (it) => it && ['food', 'drink'].includes(it.type) },
+        pantry_shelf: { caps: [0, 35], furniture: true, fits: (it) => it && ['food', 'drink'].includes(it.type) },
+        dresser: { caps: [0, 30], furniture: true, fits: (it) => it && ['helmet', 'torso', 'legs', 'shoes', 'armor', 'backpack', 'gloves'].includes(it.type) },
+        nightstand: { caps: [0, 15], furniture: true, fits: () => false },
+        pegboard: { caps: [0, 20], furniture: true, fits: () => false },
+        metal_rack: { caps: [0, 35], furniture: true, fits: (it) => it && ['material', 'mod'].includes(it.type) },
+        jar_shelf: { caps: [0, 35], furniture: true, fits: (it) => it && ['food', 'drink'].includes(it.type) },
+        storage_barrels: { caps: [0, 30], furniture: true, fits: (it) => it && it.type === 'drink' },
+        tarp_shelter: { caps: [0, 25], furniture: true, fits: (it, k) => ['firewood', 'wood_log', 'stick', 'wall_planks', 'planed_plank', 'timber_beam'].includes(k) },
+        shed: { caps: [0, 100, 150, 200], fits: () => false },
+        container: { caps: [0, 150, 250, 400], fits: () => false }
+    };
+    const BIN_KEYS = Object.keys(BINS);
+    const FRIDGE_SLOW = 3; // ennyiszer lassabban romlik az étel a hűtőben (ha van Generátor)
+    function binSlots(shelter, k) { if (k === 'stash' || !k) return stashSlots(shelter); const b = BINS[k]; return b ? b.caps[Math.min(level(shelter, k), b.caps.length - 1)] : 0; }
+    function binList(shelter, k) { if (!shelter) return null; if (k === 'stash' || !k) return shelter.stash; if (!BINS[k]) return null; if (!shelter.bins) shelter.bins = {}; if (!Array.isArray(shelter.bins[k])) shelter.bins[k] = []; return shelter.bins[k]; }
+    function fridgeCold(shelter) { return level(shelter, 'fridge') >= 1 && level(shelter, 'generator') >= 1; }
+    // minden tároló listája (a raktárral együtt), a barkácshoz és az építéshez
+    function allLists(shelter) { if (!shelter) return []; return [shelter.stash || []].concat(BIN_KEYS.map(k => (shelter.bins && Array.isArray(shelter.bins[k])) ? shelter.bins[k] : [])); }
     function boxSlots(shelter) { const b = (shelter && shelter.boxes) || {}; return Object.keys(BOXES).reduce((a, k) => a + BOXES[k] * Math.max(0, Math.min(BOX_MAX, Math.floor(b[k] || 0))), 0); }
     function stashSlots(shelter) { return STASH_SLOTS[Math.min(level(shelter, 'stash'), STASH_SLOTS.length - 1)] + SPACE_STEP * Math.max(0, Math.floor((shelter && shelter.space) || 0)) + boxSlots(shelter); }
     function spacePrice(shelter) { return SPACE_PRICES[Math.max(0, Math.floor((shelter && shelter.space) || 0))] || 0; }
@@ -249,7 +364,7 @@
     const RESIDENT_MAX = 3;
     function residentSlots(shelter) { return Math.min(RESIDENT_MAX, level(shelter, 'guestbed')); }
 
-    const api = { STOVE_REST, STOVE_FUEL_HOURS, RESIDENT_MAX, residentSlots, BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
+    const api = { BINS, BIN_KEYS, FRIDGE_SLOW, binSlots, binList, fridgeCold, allLists, STOVE_REST, STOVE_FUEL_HOURS, RESIDENT_MAX, residentSlots, BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
         maxLevel, settle, level, stashSlots, structureHp, buildBlocker, isRaidTime };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api; // szerver (Node.js)

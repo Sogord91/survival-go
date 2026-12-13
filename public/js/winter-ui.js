@@ -259,7 +259,7 @@ socket.on('gift_result', (d) => {
 // Finom hóesés a térkép fölött (kikapcsolható a Menüben), és dér a képernyő szélén.
 const SNOW_FROM = '2026-12-01', SNOW_TO = '2027-01-06';
 function snowSeason() { if (typeof SurvivalWinter === 'undefined') return false; const k = SurvivalWinter.dayKey(Date.now()); return winterTestMode || (k >= SNOW_FROM && k <= SNOW_TO); }
-function snowWanted() { try { return localStorage.getItem('sg-snow') !== 'off'; } catch (e) { return true; } }
+function snowWanted() { if (typeof sgEco === 'function' && sgEco()) return false; try { return localStorage.getItem('sg-snow') !== 'off'; } catch (e) { return true; } }
 let snowRaf = null, snowFlakes = [];
 function snowStart() {
     const cv = document.getElementById('snow-canvas');
