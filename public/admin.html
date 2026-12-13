@@ -645,6 +645,13 @@ main { max-width: 1500px; }
         <label>Jutalom XP<br><input id="qr-xp" type="number" min="0" value="150" style="width:80px"></label>
         <button class="btn" onclick="qrCreate()">LEGYÁRTÁS</button>
       </div>
+      <div class="row" style="gap:14px;flex-wrap:wrap;margin-top:8px">
+        <label title="Minden kódot csak egy ember válthat be: aki elsőként beírja"><input type="checkbox" id="qr-single"> Egyszer használatos kódok</label>
+        <label title="Egy játékos ebből a sorozatból csak egy matricát válthat be (nem gyűjtheti be az összeset)"><input type="checkbox" id="qr-once"> Fejenként csak egy a sorozatból</label>
+        <label title="Csak akkor váltható be, ha a játékos a sorozat legyártása után regisztrált"><input type="checkbox" id="qr-new"> Csak új játékosoknak</label>
+        <label>Érvényes ettől (üres = azonnal)<br><input type="datetime-local" id="qr-from"></label>
+        <label>Érvényes eddig (üres = nem jár le)<br><input type="datetime-local" id="qr-until"></label>
+      </div>
       <p class="muted">Minden matrica egyedi kódot kap. A meglévő játékos matricánként egyszer kapja meg a jutalmat (naponta legfeljebb <span id="qr-daily">5</span> matricát válthat be), az új játékos a regisztrációval rögtön megkapja. A kód a QR alatt betűkkel is ott van, a játékban Menü → „QR-matrica kódjának beírása”.</p>
     </div>
     <div class="card" style="margin-top:10px"><h3>Sorozatok</h3><div id="qr-list" style="overflow-x:auto"></div></div>
@@ -2009,7 +2016,7 @@ async function loadQr() {
     k('Regisztráció', fmt(t.regs || 0), 'új játékos matricáról'), k('Beváltás', fmt(t.claims || 0), 'kiosztott jutalom'),
     k('Kiragasztva', fmt(d.batches.reduce((a, b) => a + (b.placed || 0), 0)), 'helyhez kötött matrica')].join('');
   $('qr-list').innerHTML = d.batches.length ? '<table><tr><th>Készült</th><th>Címke</th><th>Db (aktív)</th><th>Jutalom</th><th>Beolvasás</th><th>Regisztráció</th><th>Beváltás</th><th>Utolsó beolvasás</th><th></th></tr>' + d.batches.map(b => `<tr>
-    <td>${new Date(b.t).toLocaleDateString('hu-HU')}</td><td><b>${esc(b.label || '–')}</b></td><td>${b.count} (${b.active})</td><td>${ftx(b.money)} · ${b.xp} XP</td>
+    <td>${new Date(b.t).toLocaleDateString('hu-HU')}</td><td><b>${esc(b.label || '–')}</b>${b.single || b.oncePerBatch || b.newOnly ? `<br><span class="muted" style="font-size:11px">${[b.single ? 'egyszer használatos' : '', b.oncePerBatch ? 'fejenként egy' : '', b.newOnly ? 'csak új játékos' : ''].filter(Boolean).join(' · ')}</span>` : ''}${b.from || b.until ? `<br><span class="muted" style="font-size:11px">${b.from ? 'ettől: ' + new Date(b.from).toLocaleString('hu-HU') : ''}${b.from && b.until ? ' · ' : ''}${b.until ? `${b.until < Date.now() ? '<b style="color:#ef7a62">lejárt</b>: ' : 'eddig: '}${new Date(b.until).toLocaleString('hu-HU')}` : ''}</span>` : ''} <a href="#" style="font-size:11px" onclick="event.preventDefault();qrBatchUntil('${esc(b.batch)}')">⏱ lejárat</a></td><td>${b.count} (${b.active})</td><td>${ftx(b.money)} · ${b.xp} XP</td>
     <td>${fmt(b.scans)}</td><td>${fmt(b.regs)}</td><td>${fmt(b.claims)}</td><td>${b.lastScan ? new Date(b.lastScan).toLocaleString('hu-HU') : '–'}</td>
     <td style="white-space:nowrap"><button class="btn" style="padding:3px 8px" onclick="qrPrint('${esc(b.batch)}')">🖨 NYOMTATÁS</button>
       <button class="btn ghost" style="padding:3px 8px" onclick="qrToggleOpen('${esc(b.batch)}')">${QR_OPEN === b.batch ? '▲' : '▼'} KÓDOK</button>
@@ -2024,8 +2031,16 @@ async function loadQr() {
           <button class="btn ghost" style="padding:2px 7px" onclick="qrCodeActive('${c.code}', ${c.active ? 'false' : 'true'})" title="${c.active ? 'Kikapcsolás' : 'Bekapcsolás'}">${c.active ? '⏸' : '▶'}</button></td></tr>`).join('')}</table></div>
       <p class="muted">📍 ITT: a telefonod mostani helye. ✏️: koordináta kézzel (Google Térkép, jobb klikk). ⏸: a matrica kikapcsolása (pl. ha valaki kiposztolta a netre).</p></td></tr>` : ''}`).join('') + '</table>' : '<p class="muted">Még nincs matrica. Gyárts egy sorozatot fent!</p>';
 }
+async function qrBatchUntil(batch) { // v0.1.171: lejárat beállítása / törlése egy sorozatra
+  const v = prompt('Meddig legyen érvényes? (pl. 2026-12-31 23:59, üresen: nem jár le)', ''); if (v === null) return;
+  const t = v.trim() ? new Date(v.trim().replace(' ', 'T')).getTime() : 0;
+  if (v.trim() && !Number.isFinite(t)) return toast('Nem értem a dátumot. Így írd: 2026-12-31 23:59');
+  const d = await api('/api/admin/qr', { method: 'POST', body: { batch, until: t } }); toast(d.message); loadQr();
+}
 async function qrCreate() {
-  const body = { action: 'create', count: +$('qr-count').value, label: $('qr-label').value, money: U($('qr-money').value), xp: +$('qr-xp').value };
+  const body = { action: 'create', count: +$('qr-count').value, label: $('qr-label').value, money: U($('qr-money').value), xp: +$('qr-xp').value,
+    single: $('qr-single').checked, oncePerBatch: $('qr-once').checked, newOnly: $('qr-new').checked, // v0.1.171: zárt sorozat
+    from: $('qr-from').value ? new Date($('qr-from').value).getTime() : 0, until: $('qr-until').value ? new Date($('qr-until').value).getTime() : 0 };
   if (!confirm(`Legyártasz ${body.count} matricát (${ftx(body.money)} + ${body.xp} XP jutalommal)?`)) return;
   const d = await api('/api/admin/qr', { method: 'POST', body });
   toast(d.message); await loadQr(); if (d.batch) qrPrint(d.batch);

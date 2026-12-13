@@ -18,7 +18,8 @@ function makeModel() {
     const qr = new mongoose.Schema({
         _id: String, batch: String, label: String, money: Number, xp: Number, active: Boolean, t: Number,
         scans: Number, regs: Number, claims: Number, lastScan: Number, lastClaim: Number,
-        lat: Number, lng: Number, placedAt: Number, place: String // hova ragasztották ki (v0.1.26)
+        lat: Number, lng: Number, placedAt: Number, place: String, // hova ragasztották ki (v0.1.26)
+        single: Boolean, oncePerBatch: Boolean, newOnly: Boolean, from: Number, until: Number // v0.1.171 (+ érvényesség: from–until): zárt sorozat – egyszer használatos kód, sorozatonként fejenként egy, csak új játékosnak
     });
     return mongoose.models.SurvivalQr || mongoose.model('SurvivalQr', qr);
 }
@@ -92,6 +93,8 @@ function setup(ctx) {
             const q = await QrModel.findById(code).lean();
             if (!q) return { error: 'Ilyen matrica nincs. Ellenőrizd a kódot!' };
             if (!q.active) return { error: 'Ez a matrica már nem aktív.' };
+            if (q.from && Date.now() < q.from) return { error: `Ez a matrica még nem váltható be. Ekkortól lesz érvényes: ${new Date(q.from).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.` };
+            if (q.until && Date.now() > q.until) return { error: 'Ez a matrica lejárt.' };
             const u = await PlayerModel.findOne({ username }, { qrClaimed: 1, qrDay: 1, qrEv: 1, 'playerData.dead': 1 }).lean();
             if (!u) return { error: 'Nincs ilyen játékos.' };
             const claimed = Array.isArray(u.qrClaimed) ? u.qrClaimed : [];
@@ -100,9 +103,20 @@ function setup(ctx) {
             const again = claimed.includes(code);
             if (again && !(ev && ev.repeat)) return { error: 'Ezt a matricát már beváltottad. Keress másikat! 🔎', already: true };
             if (again && evCodes.includes(code)) return { error: 'Ezt a matricát ebben az eventben már újra beváltottad. Keress másikat! 🔎', already: true };
+            // v0.1.171: zárt sorozat (pl. egy csapatnak, frakciónak kiosztva)
+            if (q.single && (q.claims || 0) >= 1 && !again) return { error: 'Ezt a matricát már valaki beváltotta. Minden matrica csak egyszer használható.' };
+            if (q.oncePerBatch && !again && claimed.length && await QrModel.countDocuments({ _id: { $in: claimed }, batch: q.batch })) return { error: 'Ebből a sorozatból már beváltottál egy matricát. Fejenként egy jár.' };
+            if (q.newOnly && !again && how !== 'register') {
+                const reg = u._id && u._id.getTimestamp ? u._id.getTimestamp().getTime() : 0;
+                if (!reg || reg < (q.t || 0) - 60000) return { error: 'Ez a matrica csak új játékosoknak szól (akik a matrica kiadása után regisztráltak).' };
+            }
             const day = today(), qd = u.qrDay && u.qrDay.day === day ? u.qrDay : { day, n: 0 };
             if (qd.n >= hint.daily) return { error: `Ma már ${hint.daily} matricát beváltottál. Holnap folytathatod!` };
             if (u.playerData && u.playerData.dead) return { error: 'Előbb kezdj új túlélőt, utána váltsd be!' };
+            if (q.single && !again) { // atomi: ketten egyszerre se válthassák be
+                const got = await QrModel.findOneAndUpdate({ _id: code, claims: { $lt: 1 } }, { $inc: { claims: 1 }, $set: { lastClaim: Date.now() } }).lean().catch(() => null);
+                if (!got) return { error: 'Ezt a matricát már valaki beváltotta. Minden matrica csak egyszer használható.' };
+            }
             const upd = { qrClaimed: again ? claimed : claimed.concat([code]).slice(-2000), qrDay: { day, n: qd.n + 1 } };
             if (ev) upd.qrEv = { id: ev.id, codes: evCodes.concat([code]).slice(-2000) };
             await PlayerModel.updateOne({ username }, upd);
@@ -110,7 +124,7 @@ function setup(ctx) {
             const r = { money: Math.max(0, q.money || 0) * mult, xp: Math.max(0, q.xp || 0) * mult };
             const evTag = ev ? ` – ${ev.name || 'QR-event'}${mult > 1 ? ` ×${mult}` : ''}` : '';
             await reward(username, r, `📮 QR-matrica${q.label ? ` (${q.label})` : ''}${evTag}:`);
-            await QrModel.updateOne({ _id: code }, { $inc: { claims: 1 }, $set: { lastClaim: Date.now() } });
+            if (!(q.single && !again)) await QrModel.updateOne({ _id: code }, { $inc: { claims: 1 }, $set: { lastClaim: Date.now() } });
             emitTo && emitTo(username, 'qr_near', await near(username).catch(() => ({ hints: [] }))); // a megtalált matrica köre eltűnik
             Admin.logEvent('qr_claim', username, { code, batch: q.batch, how: how || 'scan', ev: ev ? ev.id : undefined, again: again || undefined });
             return { ok: true, code, money: r.money, xp: r.xp, label: q.label || '', count: claimed.length + (again ? 0 : 1), mult, again, evName: ev ? (ev.name || 'QR-event') : '' };
@@ -155,9 +169,12 @@ function setup(ctx) {
         const xp = Math.max(0, Math.min(100000, Math.floor(Number(a.xp) || 0)));
         const taken = new Set((await QrModel.find({}, { _id: 1 }).lean()).map(x => x._id));
         const batch = 'b' + Date.now().toString(36), t = Date.now(), codes = [];
+        const single = !!a.single, oncePerBatch = !!a.oncePerBatch, newOnly = !!a.newOnly; // v0.1.171: zárt sorozat
+        const from = Number(a.from) > 0 ? Number(a.from) : 0, until = Number(a.until) > 0 ? Number(a.until) : 0;
+        if (until && until <= (from || Date.now())) return { error: 'A lejárat legyen a kezdés (vagy a mostani idő) után.' };
         for (let i = 0; i < count; i++) {
             const _id = newCode(taken); codes.push(_id);
-            await QrModel.create({ _id, batch, label, money, xp, active: true, t, scans: 0, regs: 0, claims: 0, lastScan: null, lastClaim: null });
+            await QrModel.create({ _id, batch, label, money, xp, active: true, t, scans: 0, regs: 0, claims: 0, lastScan: null, lastClaim: null, single, oncePerBatch, newOnly, from, until });
         }
         return { message: `${count} matrica elkészült.`, batch, codes };
     }
@@ -165,7 +182,7 @@ function setup(ctx) {
         const all = await QrModel.find({}).lean();
         const batches = {};
         all.forEach(q => {
-            const b = batches[q.batch] = batches[q.batch] || { batch: q.batch, label: q.label, money: q.money, xp: q.xp, t: q.t, count: 0, active: 0, scans: 0, regs: 0, claims: 0, lastScan: null, codes: [] };
+            const b = batches[q.batch] = batches[q.batch] || { batch: q.batch, label: q.label, money: q.money, xp: q.xp, t: q.t, single: !!q.single, oncePerBatch: !!q.oncePerBatch, newOnly: !!q.newOnly, from: q.from || 0, until: q.until || 0, count: 0, active: 0, scans: 0, regs: 0, claims: 0, lastScan: null, codes: [] };
             b.count++; if (q.active) b.active++;
             b.scans += q.scans || 0; b.regs += q.regs || 0; b.claims += q.claims || 0;
             if ((q.lastScan || 0) > (b.lastScan || 0)) b.lastScan = q.lastScan;
@@ -184,6 +201,8 @@ function setup(ctx) {
         if (a.label !== undefined) set.label = String(a.label || '').trim().slice(0, 40);
         if (a.money !== undefined) set.money = Math.max(0, Math.min(100000, Math.floor(Number(a.money) || 0)));
         if (a.xp !== undefined) set.xp = Math.max(0, Math.min(100000, Math.floor(Number(a.xp) || 0)));
+        if (a.until !== undefined) set.until = Number(a.until) > 0 ? Number(a.until) : 0; // v0.1.171: lejárat módosítása (0 = nincs)
+        if (a.from !== undefined) set.from = Number(a.from) > 0 ? Number(a.from) : 0;
         // hely: hova ragasztották ki a matricát (csak egy kódra)
         if (a.code && a.lat !== undefined) {
             if (a.lat === null) { set.lat = null; set.lng = null; set.placedAt = null; set.place = ''; }
