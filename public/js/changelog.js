@@ -2,6 +2,23 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.178', date: '2026-12-15', title: 'Vörös zónák és főellenségek', items: [
+            'Új: Vörös zónák. Naponta néhány vörös kör nyílik a játékosok környékén, nagyjából 8 órára. A körön belül gyakoribb a támadás az épületekben és az utcán, erősebbek a szörnyek, de jobb a zsákmány. Ha a közeledben nyílik, a telefonod is szól (Menü → „Miről kérsz értesítést?”).',
+            'Minden zóna közepén egy főellenség vár: A Hangoló, A Kórus, A Lápanya, A Kordon-parancsnok vagy A Kolosszus. Koppints rá a térképen!',
+            'Közös harc: a főellenség ellen körökben harcoltok. Mindenki lép egyet (20 másodperc), utána ő támad, minden harmadik körben a különleges képességével. A partytársaid a közelből beállhatnak az első két körben.',
+            'Aki elesik, azt 2 körön belül egy társ kötszerrel vagy elsősegéllyel felsegítheti. Ha senki nem segít, a szokásos halál jön.',
+            'Győzelemkor mindenki megkapja a jutalmat, aki legalább kétszer lépett, a zsákmány pedig egy közös zsákba kerül a főellenség helyén. Ritkán egyedi trófea is jár, ami a trófeafalra is kitehető.'
+        ] },
+        { v: '0.1.177', date: '2026-12-14', title: 'Party: együtt a Zónában', items: [
+            'Új: Party. Egy közeli túlélőre koppintva (150 m-en belül) partyba hívhatod, legfeljebb 4-en lehettek. A térképen a társaidat élet-csíkkal látod, és szól a játék, ha valamelyikük harcba kerül.',
+            'Közös kutatás: ha a partytársad ott áll melletted az épületnél, és átkutatjátok, több holmi kerül elő, és kevésbé fáradtok el. Csak külön telefonról játszva működik.',
+            'Közös jelölők: hosszan nyomd a térképet partyban (Gyülekező, Veszély, Zsákmány, Nézd meg). 150 m-en belül minden társad megkapja, messzebbre csak az, akinél és nálad is van adó-vevő.',
+            'Új tárgy: Nyomkövető. Ha a partyban neked és a társadnak is van (kiegészítőként), a térképen bárhonnan látjátok egymást. Rendőrségen, autós helyeken, néha boltban találsz, vagy a műhelyben elkészítheted.',
+            'Új menedék-építmény: Egyszerű munkapad (Garázs, tervrajz nélkül: 2 rönk, 10 szög, 1 kenderkötél). A nagyobb munkák mostantól ezen készülnek: bútorok, fafeldolgozás (deszka, gerenda, gyalulás, faszén), menedék-alkatrészek (ajtó, viharzsalu, falpanel, karó, ládák), szerszámfelújítás, Rejtekház-csomag, táskák, sapkák és kesztyűk. A Barkácsasztalnál és a városi műhelyekben is elkészülnek.',
+            'Pénztárca: a kapott pénz mostantól magától a tárcába kerül, így nem foglal helyet a hátizsákban. A tárca ablakában kikapcsolhatod.',
+            'Lottó: vásárláskor kapsz egy szelvényt, amin látod a számaidat, és a húzás után mindenki értesítést kap az eredményről.',
+            'Trófeafal: a kitett darabok erősebb bónuszt adnak, és ha egy sor teljes (minden darab kint van), még egy nagy bónusz jár mellé.'
+        ] },
         { v: '0.1.176', date: '2026-12-14', title: 'Több lőpor, és mire jó a hüvely', items: [
             'Új: Lövészárok-öngyújtó (műhely): 2 üres hüvely + rongy + lámpaolaj + fémhulladék. Tüzet gyújt és meggyújtja a gyertyát, fáklyát, lámpát, így a gyufa megmarad. 60 gyújtás, utána lámpaolajjal újratöltheted.',
             'Új: Hüvelyvillantó (terepen is): 3 üres hüvely + drót, fogóval. Horgászcsali, ami nem fogy el, mint a giliszta, csak kopik (20 dobás). A csuka jobban szereti.',

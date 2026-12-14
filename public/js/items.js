@@ -464,6 +464,10 @@ const ITEM_DB_RAW = {
     'bonecrusher_jaw': { name: 'Csontrágó Állkapocs', type: 'trophy', icon: '💀', img: 'new/bonecrusher_jaw', desc: 'Óriási, csontokkal teli állkapocs. Nehéz és ijesztő', weight: 2, stackable: false },
     'alpha_pelt': { name: 'Falkavezér Bunda', type: 'trophy', icon: '🐺', img: 'new/alpha_pelt', desc: 'A falkavezér ezüstös bundája. Csak a legerősebbek szerzik meg', weight: 2, stackable: false },
     'nest_eye': { name: 'Fészekanya Szeme', type: 'trophy', icon: '👁️', img: 'new/nest_eye', desc: 'Befőttesüvegben ázó, ökölnyi szem. Kereskedők borzongva fizetnek érte', weight: 1.5, stackable: false },
+    'colossus_skull': { name: 'A Kolosszus Koponyája', type: 'trophy', icon: '💀', desc: 'Rozsdás vaslemezekkel összenőtt, hatalmas koponya. Kevesen mondhatják el, hogy látták', weight: 3, stackable: false }, // v0.1.178
+    'choir_tongue': { name: 'A Kórus Nyelve', type: 'trophy', icon: '👅', desc: 'Kiszáradt, összefonódott nyelvek egy zsinóron. Néha mintha dúdolna', weight: 0.3, stackable: false },
+    'bog_heart': { name: 'A Lápanya Szíve', type: 'trophy', icon: '💚', desc: 'Mohával benőtt, halványan lüktető szív egy befőttesüvegben', weight: 1, stackable: false },
+    'commander_insignia': { name: 'A Parancsnok Rangjelzése', type: 'trophy', icon: '🎖️', desc: 'Vérfoltos vállap és vörös karszalag a régi kordon parancsnokától', weight: 0.2, stackable: false },
     'tuner_crown': { name: 'A Hangoló Koronája', type: 'trophy', icon: '👑', img: 'new/tuner_crown', desc: 'Drótokból és antennákból font korona a vörös zónából. Halkan zúg', weight: 1, stackable: false },
     'fishing_rod': { name: 'Csuka Horgászbot', type: 'tool', icon: '🪝', img: 'new/fishing_rod', desc: 'Víz közelében horgászhatsz vele (csali kell). Kopik. Barkácsolható: bot, damil, horog', durability: 40, weight: 0.8, stackable: false, loot: { sport: 1.5, household: 0.4, farm: 0.4 } },
     'worms': { name: 'Giliszta', type: 'material', icon: '🐍', img: 'new/worms', desc: 'A legjobb csali', weight: 0.05, stackable: true, lootCount: [2, 6], loot: { farm: 2, household: 0.6, sport: 0.6 } },
@@ -825,12 +829,16 @@ Object.assign(itemDatabase, {
     // v0.1.152: nagyobb tárolók
     add('tarp_crate', { name: 'Ponyvás Raktárláda', type: 'tool', storage: 40, icon: '📦', img: 'SURV-2201_wooden_supply_crate', desc: 'Építsd be a menedékedbe: +40 raktárhely (legfeljebb 3 darab).', weight: 16, stackable: false, loot: { warehouse: 0.08, military: 0.05, farm: 0.04 } });
     add('army_chest', { name: 'Vasalt Konténerláda', type: 'tool', storage: 60, icon: '🧰', img: 'new/army_chest', desc: 'Építsd be a menedékedbe: +60 raktárhely (legfeljebb 3 darab).', weight: 25, stackable: false, loot: { military: 0.03, warehouse: 0.02 } });
+    add('lotto_ticket', { name: 'Lottószelvény', type: 'tool', icon: '🎟', weight: 0, stackable: true, noSell: true, // v0.1.174
+        desc: 'A Zóna Lottó szelvényed. Koppints rá, és megnézheted a számaidat, húzás után pedig azt is, hány találatod lett. Ha már nem kell, kidobhatod.' });
     add('safehouse_kit', { name: 'Rejtekház-csomag', type: 'tool', icon: '🏚', img: 'new/safehouse_kit', weight: 6, stackable: false,
         desc: 'Egy második, kisebb hely a menedékedtől távol (legalább 1 km): ágy pihenéshez és gyógyuláshoz, és egy 50 helyes raktár. Főzni, barkácsolni és építeni csak a menedékben lehet. Csak egy rejtekházad lehet, 3 naponta áthelyezheted.' });
     add('trench_lighter', { name: 'Lövészárok-öngyújtó', type: 'tool', durability: 60, icon: '🔥', img: 'new/trench_lighter', weight: 0.05, stackable: false, // v0.1.176
         desc: 'Hüvelyből készült öngyújtó: tüzet gyújt és meggyújtja a gyertyát, fáklyát, lámpát. Gyufa helyett ez megy először. 60 gyújtás, utána lámpaolajjal újratöltheted.' });
     add('casing_lure', { name: 'Hüvelyvillantó', type: 'tool', durability: 20, icon: '🎣', img: 'new/casing_lure', weight: 0.03, stackable: false,
         desc: 'Csillogó műcsali hüvelyből. Horgászatnál nem fogy el, mint a giliszta, csak kopik (20 dobás). A ragadozók, főleg a csuka, jobban szeretik.' });
+    add('gps_tracker', { name: 'Nyomkövető', type: 'tool', passive: true, icon: '📍', img: 'new/gps_tracker', weight: 0.15, stackable: false, loot: { police: 0.5, auto: 0.4, smallgoods: 0.25, office: 0.15, military: 0.3 }, // v0.1.177
+        desc: 'Kis GPS jeladó. Ha a partyban neked és a társadnak is van, a térképen bárhonnan látjátok egymást, az életerejével együtt. Másokat nem mutat. (Kiegészítőként a karakterre kell tenni.)' });
     add('fertilizer', { name: 'Műtrágya (salétrom)', type: 'material', icon: '🌱', weight: 1, stackable: true, loot: { farm: 3, hardware: 1.2, warehouse: 0.4 }, // v0.1.176
         desc: 'Salétromos műtrágya egy szakadt zsákban. Faszénnel és gyufával lőport lehet keverni belőle a műhelyben.' });
     add('hideout_box', { name: 'Rejtekhely Láda', type: 'tool', icon: '🕳', img: 'new/hideout_box', desc: 'Áss el bárhol: 12 helyes titkos rejtekhely, amit csak te látsz a térképen és csak te nyithatsz ki. Legfeljebb 3 lehet.', weight: 3, stackable: true, loot: { warehouse: 0.1, farm: 0.1 } });

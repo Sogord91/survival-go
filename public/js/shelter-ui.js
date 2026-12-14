@@ -14,7 +14,7 @@ const SH_ROOMS = [
     { k: 'kitchen', n: 'KONYHA', spots: { hearth: [27, 50], fridge: [80, 49], distiller: [52, 30], dryer: [52, 66] } },
     { k: 'living', n: 'NAPPALI', spots: { stove: [25, 55], trophy_shelf: [40, 27], vitrine: [63, 38], curio_shelf: [83, 52] } },
     { k: 'bedroom', n: 'HÁLÓ', spots: { bed: [32, 55], wardrobe: [57, 35], medcab: [79, 46] } },
-    { k: 'garage', n: 'GARÁZS', spots: { workbench: [30, 46], lab: [58, 31], smelter: [83, 44], generator: [62, 68], toolchest: [17, 62] } },
+    { k: 'garage', n: 'GARÁZS', spots: { bench: [38, 86], workbench: [30, 46], lab: [58, 31], smelter: [83, 44], generator: [62, 68], toolchest: [17, 62] } },
     { k: 'cellar', n: 'PINCE', spots: { stash: [36, 50], gunlocker: [72, 40] } },
     { k: 'garden', n: 'KERT', spots: { rain: [16, 44], garden: [42, 52], greenhouse: [74, 36], compost: [22, 69] } },
     { k: 'outside', n: 'HÁZ KÖRÜL', spots: { wall: [30, 38], barricade: [32, 70], trap: [76, 72], shed: [70, 31], container: [84, 49], woodshed: [53, 56] } }
@@ -345,7 +345,7 @@ function shelterStructureCard(key, sh, near) {
         action = `<span class="sg-sh-btn done">KÉSZ</span>`;
     }
     // v0.1.48: a saját műhely / olvasztó megnyitása (a Barkács fülön csak a kézi receptek vannak)
-    const homeSt = { workbench: 'workshop', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }[key];
+    const homeSt = { workbench: 'workshop', bench: 'bench', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }[key];
     const canUse = near && shCan(sh, 'craft'); // v0.1.142
     if (homeSt && lvl >= 1 && !building) action = `<button class="sg-sh-btn${canUse ? '' : ' dim'}" ${canUse ? '' : 'disabled'} onclick="openHomeStation('${homeSt}')">HASZNÁL</button>`;
     const title = lvl > 0 ? cur.name : def.name;
@@ -362,9 +362,9 @@ function shelterStructureCard(key, sh, near) {
 
 // ===== A MENEDÉK HÁZA (v0.1.79): a ház belseje felülről, a berendezésre koppintva felcsúszik a lapja =====
 const SH_SPOTS = { garden: [86, 30], greenhouse: [9, 34], compost: [89, 80], dryer: [36, 66], distiller: [21, 19], lab: [35, 34], stash: [24, 46], workbench: [47, 22], bed: [67, 32], hearth: [73, 47], rain: [12, 64], barricade: [51.5, 78],
-    wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88],
+    wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88], bench: [60, 16],
     stove: [45, 44], trophy_shelf: [64, 68], vitrine: [38, 86], curio_shelf: [94, 47] }; // v0.1.153
-const SH_SHORT = { storage_sofa: 'Kanapé', bookshelf: 'Könyvespolc', sideboard: 'Kredenc', pantry_shelf: 'Kamrapolc', dresser: 'Komód', nightstand: 'Éjjeliszekr.', pegboard: 'Szerszámfal', metal_rack: 'Fémpolc', jar_shelf: 'Befőttespolc', storage_barrels: 'Hordók', tarp_shelter: 'Ponyva', gunlocker: 'Fegyverek', medcab: 'Gyógyszerek', fridge: 'Hűtő', wardrobe: 'Ruhás', toolchest: 'Szerszámos', woodshed: 'Fatároló', shed: 'Fészer', container: 'Konténer', stove: 'Kályha', trophy_shelf: 'Trófeafal', vitrine: 'Vitrin', curio_shelf: 'Ritkaságok', distiller: 'Lepárló', lab: 'Labor', garden: 'Veteményes', greenhouse: 'Üvegház', compost: 'Komposzt', dryer: 'Szárító', stash: 'Raktár', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
+const SH_SHORT = { storage_sofa: 'Kanapé', bookshelf: 'Könyvespolc', sideboard: 'Kredenc', pantry_shelf: 'Kamrapolc', dresser: 'Komód', nightstand: 'Éjjeliszekr.', pegboard: 'Szerszámfal', metal_rack: 'Fémpolc', jar_shelf: 'Befőttespolc', storage_barrels: 'Hordók', tarp_shelter: 'Ponyva', gunlocker: 'Fegyverek', medcab: 'Gyógyszerek', fridge: 'Hűtő', wardrobe: 'Ruhás', toolchest: 'Szerszámos', woodshed: 'Fatároló', shed: 'Fészer', container: 'Konténer', stove: 'Kályha', trophy_shelf: 'Trófeafal', vitrine: 'Vitrin', curio_shelf: 'Ritkaságok', distiller: 'Lepárló', lab: 'Labor', garden: 'Veteményes', greenhouse: 'Üvegház', compost: 'Komposzt', dryer: 'Szárító', stash: 'Raktár', bench: 'Munkapad', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
 function shOpen(k) { shSheet = k; gardenPick = null; renderShelterModal(); }
 // ---------- KERT (v0.1.94): ágyások a veteményes / üvegház lapján ----------
 let gardenPick = null; // melyik üres ágyásba ültetnénk (magválasztó)
@@ -562,7 +562,7 @@ function renderShelterModal() {
         html += shelterPeopleHtml(sh, near);
     } else if (shelterTab === 'stations') {
         html += `<div class="sg-sh-sect"><span>ÁLLOMÁSOK</span><span></span></div>
-            ${shelterStructureCard('workbench', sh, near)}${shelterStructureCard('smelter', sh, near)}${shelterStructureCard('bed', sh, near)}${shelterStructureCard('hearth', sh, near)}${shelterStructureCard('rain', sh, near)}${shelterStructureCard('generator', sh, near)}
+            ${shelterStructureCard('bench', sh, near)}${shelterStructureCard('workbench', sh, near)}${shelterStructureCard('smelter', sh, near)}${shelterStructureCard('bed', sh, near)}${shelterStructureCard('hearth', sh, near)}${shelterStructureCard('rain', sh, near)}${shelterStructureCard('generator', sh, near)}
             <div class="sg-tip sg-sh-hint">Az alapanyag a hátizsákodból fogy, ha ott nincs elég, a raktárból. Egyszerre egy építkezés futhat, valódi időben.</div>`;
     } else {
         html += `<div class="sg-sh-sect"><span>VÉDELEM</span><span class="mono">${SurvivalShelter.structureHp(sh)} PONT</span></div>

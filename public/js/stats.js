@@ -158,7 +158,7 @@
     // KIEGÉSZÍTŐK (v0.1.105): a karakterre csatolt, nálad lévő hasznos tárgyak. Csak innen hatnak, és nem foglalnak helyet a hátizsákban.
     const BELT_SIZE = 6;
     const BELT_KEYS = ['field_radio', 'walkie_talkie', 'binoculars', 'pocket_compass', 'topo_map', 'rescue_whistle', 'sleeping_bag', 'thermos',
-        'ladle_spoon', 'cutlery_set', 'tin_mug', 'lockpick', 'chimney_sweep', 'rabbit_foot', 'zx_patko'];
+        'ladle_spoon', 'cutlery_set', 'tin_mug', 'lockpick', 'chimney_sweep', 'rabbit_foot', 'zx_patko', 'gps_tracker']; // v0.1.177: nyomkövető
     function isBeltItem(key, item) { return BELT_KEYS.includes(key) || !!(item && item.wallet); }
     function beltList(player) { return Array.isArray(player && player.belt) ? player.belt.filter(s => s && typeof s.key === 'string') : []; }
     function beltHas(player, key) { return beltList(player).some(s => s.key === key); }

@@ -64,6 +64,11 @@ const ENEMIES = {
                       habitat: ['warehouse', 'utility', 'scrap', 'industrial'] },
     tuner:          { name: 'A Hangoló',              avatar: '🧠', lvl: 8, hp: 700, dmg: 60, drops: ['antirad_pills', 'medkit'], trophy: ['tuner_crown', 0.08], redZoneOnly: true,
                       habitat: [] },
+    // v0.1.178: a vörös zónák főellenségei (a harcuk a redzone.js-ben; itt csak a nevük, képük és a statisztikához)
+    colossus:         { name: 'A Kolosszus',          avatar: '🗿', lvl: 14, hp: 3200, dmg: 62, drops: [], redZoneOnly: true, boss: true, habitat: [] },
+    choir:            { name: 'A Kórus',              avatar: '👥', lvl: 10, hp: 1400, dmg: 42, drops: [], redZoneOnly: true, boss: true, habitat: [] },
+    bog_mother:       { name: 'A Lápanya',            avatar: '🌿', lvl: 10, hp: 1300, dmg: 40, drops: [], redZoneOnly: true, boss: true, habitat: [] },
+    cordon_commander: { name: 'A Kordon-parancsnok',  avatar: '🎖', lvl: 10, hp: 1200, dmg: 48, drops: [], redZoneOnly: true, boss: true, habitat: [] },
     // VADÁSZAT (v0.1.42): az állatok csak a térképen, becserkészve jönnek (épületben soha: üres a habitat)
     rabbit:         { name: 'Mezei Nyúl',             avatar: '🏹', lvl: 1, hp: 25,  dmg: 1,  drops: [], animal: true, habitat: [] },
     pheasant:       { name: 'Fácán',                  avatar: '🦅', lvl: 1, hp: 18,  dmg: 1,  drops: [], animal: true, habitat: [] },

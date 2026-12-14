@@ -209,4 +209,13 @@ function setup({ route, audit, io, SettingModel, noTimers }) {
     }, 'server');
 }
 
-module.exports = { setup, readZip, badPath, gitSha, parseChangelog, vnum, afterCutoff };
+// v0.1.178: egyszerű Discord-poszt (pl. vörös zóna)
+async function discordPost(title, text) {
+    const url = process.env.DISCORD_WEBHOOK_URL;
+    if (!url || !/^https:\/\/(canary\.|ptb\.)?(discord|discordapp)\.com\/api\/webhooks\//.test(url)) return false;
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'Survival GO', allowed_mentions: { parse: [] }, embeds: [{ title: String(title).slice(0, 200), description: String(text).slice(0, 3800), color: 0xb3261e, url: 'https://survivalgo.hu/' }] }) });
+    if (!r.ok) throw new Error('Discord hiba: ' + r.status);
+    return true;
+}
+module.exports = { discordPost, setup, readZip, badPath, gitSha, parseChangelog, vnum, afterCutoff };

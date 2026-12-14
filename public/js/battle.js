@@ -659,8 +659,13 @@
             if (!S.open || S.ended || Date.now() < S.busyUntil) return;
             [el.stage, el.ctrl.parentNode, el.cam, el.img, el.in].forEach(n => { try { n.getAnimations().forEach(a => { if (a.playState === 'finished') a.cancel(); }); } catch (e) { /* */ } });
         }
-        function recoverScene() {
+        let hiddenAt = 0, recoverTimer = null;
+        function recoverScene(force) {
             if (!S.open || root.classList.contains('hidden')) return;
+            // v0.1.178: ha a háttérben járt le egy kör animációja (az időzítők ott állnak), visszatéréskor nem várunk rá:
+            // azonnal a végállapotot mutatjuk; ha épp most fut egy kör, a végén újra rendet rakunk
+            if (!force && !S.ended && Date.now() < S.busyUntil) { clearTimeout(recoverTimer); recoverTimer = setTimeout(() => recoverScene(false), S.busyUntil - Date.now() + 150); }
+            if (force && !S.ended) { S.busyUntil = Date.now(); try { api.flush(); } catch (e) { /* */ } }
             if (S.vidOn) {
                 try {
                     el.vid.style.opacity = 0; // amíg nem biztos, hogy megy, az állókép látszik
@@ -670,13 +675,21 @@
                 } catch (e) { S.vidOn = false; el.vid.style.opacity = 0; }
             }
             if (S.ended || Date.now() < S.busyUntil) return; // épp egy kör vagy a harc vége játszódik: azt nem bántjuk
-            [el.stage, el.ctrl.parentNode, el.cam, el.img, el.in].forEach(n => { try { n.getAnimations().forEach(a => a.cancel()); } catch (e) { /* */ } });
+            [el.stage, el.ctrl.parentNode, el.cam, el.img, el.in].forEach(n => { try { n.getAnimations({ subtree: true }).forEach(a => a.cancel()); } catch (e) { try { n.getAnimations().forEach(a => a.cancel()); } catch (e2) { /* */ } } });
             el.img.style.filter = ''; el.img.style.transform = ''; el.img.style.opacity = ''; el.cross.style.opacity = '';
+            [el.stage, el.cam, el.in].forEach(n => { try { n.style.filter = ''; n.style.transform = ''; n.style.opacity = ''; } catch (e) { /* */ } });
             try { el.fx.innerHTML = ''; } catch (e) { /* */ }
+            try { if (!S.ended) el.ban.classList.remove('on'); } catch (e) { /* */ }
         }
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(recoverScene, 250); });
-        window.addEventListener('pageshow', () => setTimeout(recoverScene, 250));
-        api.recover = recoverScene;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) { hiddenAt = Date.now(); return; }
+            const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+            setTimeout(() => recoverScene(away > 1500), 250);
+        });
+        window.addEventListener('pageshow', () => setTimeout(() => recoverScene(true), 250));
+        // őrszem: ha nyitva a harc, és nem fut kör, a beragadt (lefutott, de rajta maradt) effekteket rendszeresen levesszük
+        setInterval(() => { if (S.open && !S.ended && !document.hidden && Date.now() > S.busyUntil + 800) healScene(); }, 2500);
+        api.recover = () => recoverScene(true);
         return api;
     }
 

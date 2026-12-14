@@ -14,9 +14,9 @@
     };
     // Trófeafal: kategória → bónusz darabonként
     const WALL_CAT = {
-        trophy:      { name: 'Trófea', place: 'TRÓFEAFAL', need: 'trophy_shelf', needName: 'Trófeafal', needAcc: 'Trófeafalat', mine: 'trófeáidat', fx: { dmgMelee: 0.01, dmgRanged: 0.01 }, label: '+1% sebzés' },
-        valuable:    { name: 'Értéktárgy', place: 'VITRIN', need: 'vitrine', needName: 'Vitrin', needAcc: 'Vitrint', mine: 'értéktárgyaidat', fx: { exploreXp: 0.01, combatXp: 0.01 }, label: '+1% XP' },
-        collectible: { name: 'Ritkaság', place: 'RITKASÁGPOLC', need: 'curio_shelf', needName: 'Ritkaságpolc', needAcc: 'Ritkaságpolcot', mine: 'ritkaságaidat', fx: { maxHp: 2 }, label: '+2 max HP' }
+        trophy:      { name: 'Trófea', place: 'TRÓFEAFAL', need: 'trophy_shelf', needName: 'Trófeafal', needAcc: 'Trófeafalat', mine: 'trófeáidat', fx: { dmgMelee: 0.02, dmgRanged: 0.02 }, label: '+2% sebzés', set: { dmgMelee: 0.06, dmgRanged: 0.06 }, setLabel: '+6% sebzés' },
+        valuable:    { name: 'Értéktárgy', place: 'VITRIN', need: 'vitrine', needName: 'Vitrin', needAcc: 'Vitrint', mine: 'értéktárgyaidat', fx: { exploreXp: 0.02, combatXp: 0.02 }, label: '+2% XP', set: { exploreXp: 0.10, combatXp: 0.10 }, setLabel: '+10% XP' },
+        collectible: { name: 'Ritkaság', place: 'RITKASÁGPOLC', need: 'curio_shelf', needName: 'Ritkaságpolc', needAcc: 'Ritkaságpolcot', mine: 'ritkaságaidat', fx: { maxHp: 5 }, label: '+5 max HP', set: { maxHp: 25 }, setLabel: '+25 max HP' }
     };
     const WALL_ITEMS = {
         gold_ring: 'valuable', silver_necklace: 'valuable', rolex_watch: 'valuable', diamond_gem: 'valuable', gold_tooth: 'valuable',
@@ -24,11 +24,12 @@
         church_cross: 'valuable', ancient_coin: 'valuable', porcelain_vase: 'valuable', stethoscope: 'valuable', fox_fur: 'valuable', silver_coin: 'valuable',
         fox_trophy: 'trophy', deer_trophy: 'trophy', boar_trophy: 'trophy', hound_trophy: 'trophy',
         pheasant_plume: 'trophy', ghoul_skull: 'trophy', beast_fang: 'trophy', shade_mask: 'trophy', bonecrusher_jaw: 'trophy', alpha_pelt: 'trophy', nest_eye: 'trophy', tuner_crown: 'trophy', // v0.1.152
+        colossus_skull: 'trophy', choir_tongue: 'trophy', bog_heart: 'trophy', commander_insignia: 'trophy', // v0.1.178: főellenségek
         prewar_photo: 'collectible', soviet_badge: 'collectible', vinyl_record: 'collectible', antique_compass: 'collectible', old_passport: 'collectible',
         rubber_ducky: 'collectible', music_box: 'collectible', brass_orrery: 'collectible', baby_rattle: 'collectible'
     };
     const WALL_MAX = Object.keys(WALL_ITEMS).length; // v0.1.152: nincs külön korlát, minden fajtából egy
-    const MONSTER_TROPHY = ['baby_rattle', 'ghoul_skull', 'beast_fang', 'shade_mask', 'bonecrusher_jaw', 'alpha_pelt', 'nest_eye', 'tuner_crown', 'pheasant_plume'];
+    const MONSTER_TROPHY = ['baby_rattle', 'ghoul_skull', 'beast_fang', 'shade_mask', 'bonecrusher_jaw', 'alpha_pelt', 'nest_eye', 'tuner_crown', 'pheasant_plume', 'colossus_skull', 'choir_tongue', 'bog_heart', 'commander_insignia'];
     // Erősítés
     const REINF_MAX = 5;
     // v0.1.152: a TÁRGY kap szintet (+1..+5). Fegyver: +8% sebzés/szint, ruha: +1 védelem/szint, táska: +1 hely és +2 kg/szint.
@@ -112,9 +113,15 @@
         const r = player.relic && RELICS[player.relic]; if (r) add(out, r.fx);
         const wall = player.shelter && Array.isArray(player.shelter.wall) ? player.shelter.wall : [];
         wall.slice(0, WALL_MAX).forEach(k => { const c = WALL_CAT[WALL_ITEMS[k]]; if (c) add(out, c.fx); });
+        // v0.1.174: teljes sor – ha egy kategória minden (nem egyedi) darabja kint van, külön nagy bónusz
+        Object.keys(WALL_CAT).forEach(c => { if (setComplete(wall, c)) add(out, WALL_CAT[c].set); });
         return out;
     }
-    const api = { RELICS, WALL_MAX, WALL_CAT, WALL_ITEMS, REINF_MAX, REINF_SLOTS, REINF_CHANCE, REINF_CAP, REINF_BOOSTS, groupOf, reinfCost, reinfCostFor, reinfChance, nextKey, COLLECT_BONUS, COLLECT_REWARD, weekKey, collectorWeek, fx };
+    // a kategória gyűjthető darabjai (az egyedi, személyre szóló tárgy, pl. a babacsörgő nem kell hozzá)
+    const WALL_UNIQUE = ['baby_rattle', 'colossus_skull', 'choir_tongue', 'bog_heart', 'commander_insignia']; // v0.1.178: a főellenség-trófeák pluszban // egyedi, személyre szóló darab: a teljes sorhoz nem kell
+    function setItems(c) { return Object.keys(WALL_ITEMS).filter(k => WALL_ITEMS[k] === c && !WALL_UNIQUE.includes(k)); }
+    function setComplete(wall, c) { const need = setItems(c); return need.length > 0 && need.every(k => wall.includes(k)); }
+    const api = { setItems, setComplete, RELICS, WALL_MAX, WALL_CAT, WALL_ITEMS, REINF_MAX, REINF_SLOTS, REINF_CHANCE, REINF_CAP, REINF_BOOSTS, groupOf, reinfCost, reinfCostFor, reinfChance, nextKey, COLLECT_BONUS, COLLECT_REWARD, weekKey, collectorWeek, fx };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalRelics = api;
 })(this);

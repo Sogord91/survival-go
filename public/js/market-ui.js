@@ -59,9 +59,10 @@
             ${cashGrid(wParts, 'out', 5)}` : `<div class="sg-pv-note">Nincs nálad pénztárca, ezért minden bankjegy és érme <b>külön helyet foglal</b> a hátizsákban. Találhatsz vagy varrhatsz egyet (Barkács, Ruha és táska).</div>`}
             <div class="mk-sub">A HÁTIZSÁKBAN <b>${ft(loose)}</b> <small>${lParts.length} helyet foglal${w ? ' · koppints, és a tárcába kerül' : ''}</small></div>
             ${cashGrid(lParts, 'in', w ? 5 : 0)}
+            ${w ? `<label class="sg-mchk mt-2"><input type="checkbox" ${p.walletAuto !== false ? 'checked' : ''} onchange="socket.emit('wallet_auto',{on:this.checked})"> A kapott pénz magától a tárcába kerüljön</label>` : ''}
             ${w ? `<div class="grid grid-cols-2 gap-2 mt-3 mk-acts"><button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" ${loose ? '' : 'disabled'} onclick="socket.emit('wallet_move',{dir:'in',all:true})">Mind a tárcába</button><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" ${inW ? '' : 'disabled'} onclick="socket.emit('wallet_move',{dir:'out',all:true})">Mind ki</button></div>` : ''}
             <div class="mk-sum bank"><span>BANKSZÁMLA</span><b>${ft(p.bank || 0)}</b></div>
-            <div class="sg-tip sg-pv-note">A kapott pénz a hátizsákba kerül; fizetésnél előbb onnan fogy. Halálkor a nálad lévő készpénz (tárcával együtt) <b>zsákban</b> marad ott, ahol elestél. A <b>bankban</b> tartott pénz megmarad. Bankot a térképen a ${typeof sgEmojiIcon === 'function' ? sgEmojiIcon('🏦', 'mk-inline') : ''} jel mutat.</div>
+            <div class="sg-tip sg-pv-note">A kapott pénz a tárcába kerül, ha be van kapcsolva fent, különben a hátizsákba; fizetésnél előbb a hátizsákból fogy. Halálkor a nálad lévő készpénz (tárcával együtt) <b>zsákban</b> marad ott, ahol elestél. A <b>bankban</b> tartott pénz megmarad. Bankot a térképen a ${typeof sgEmojiIcon === 'function' ? sgEmojiIcon('🏦', 'mk-inline') : ''} jel mutat.</div>
             <div class="flex gap-2 mt-3 mk-acts"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkClose()">Bezár</button></div>`);
     };
     socket.on('wallet_result', (d) => { if (d) toast(d.error || d.message); });

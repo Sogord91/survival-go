@@ -151,7 +151,7 @@ function setup(ctx) {
                 pot: (await lottoJackpot()) + Math.floor(total * S.LOTTO_TICKET * S.LOTTO_JP_SHARE) });
         } else st.pot = Math.floor(total * S.LOTTO_TICKET * S.LOTTO_SHARE);
         if (prev) st.last = prev.nums ? { nums: prev.nums, h2: prev.h2 || 0, h3: prev.h3 || 0, h4: prev.h4 || 0, jackpot: prev.pot || 0, winners: prev.winners || [], carry: !!prev.carry,
-            mine: (prev.res && prev.res[username]) || null } : { winner: prev.winner || null, pot: prev.pot || 0 };
+            mine: (prev.res && prev.res[username]) || null, played: (prev.played && prev.played[username]) || null } : { winner: prev.winner || null, pot: prev.pot || 0 };
         return st;
     }
     const lottoPay = async (user, amt) => withPlayer(user, (p) => { p.bank = Math.floor(p.bank || 0) + amt; return {}; }).then(r => { if (r && activePlayers[user]) sendPlayerState(user, r.p); }).catch(() => { });
@@ -201,11 +201,13 @@ function setup(ctx) {
     async function lottoDraw2(doc, tickets, total) {
         const nums = lottoQuick();
         const jackpot = (await lottoJackpot()) + Math.floor(total * S.LOTTO_TICKET * S.LOTTO_JP_SHARE);
-        const res = {}; let h2 = 0, h3 = 0, h4 = 0;
+        const res = {}, played = {}; let h2 = 0, h3 = 0, h4 = 0;
         for (const [u, list] of Object.entries(tickets)) {
             if (!Array.isArray(list)) continue;
             const r = { h2: 0, h3: 0, h4: 0, won: 0 };
-            for (const t of list) { const k = (t || []).filter(x => nums.includes(x)).length; if (k === 2) r.h2++; else if (k === 3) r.h3++; else if (k >= 4) r.h4++; }
+            let best = 0; // v0.1.174: a legjobb szelvény találatai (a nem nyerőknek is megmutatjuk)
+            for (const t of list) { const k = (t || []).filter(x => nums.includes(x)).length; best = Math.max(best, k); if (k === 2) r.h2++; else if (k === 3) r.h3++; else if (k >= 4) r.h4++; }
+            played[u] = { n: list.length, best };
             h2 += r.h2; h3 += r.h3; h4 += r.h4;
             r.won = r.h2 * S.LOTTO_P2 + r.h3 * S.LOTTO_P3;
             if (r.h2 || r.h3 || r.h4) res[u] = r;
@@ -213,7 +215,7 @@ function setup(ctx) {
         const per = h4 ? Math.floor(jackpot / h4) : 0;
         const winners = [];
         for (const [u, r] of Object.entries(res)) if (r.h4) { r.won += r.h4 * per; winners.push(u); }
-        await LottoModel.updateOne({ _id: doc._id }, { $set: { drawn: true, nums, pot: jackpot, h2, h3, h4, winners, carry: !h4, res, t: now() } });
+        await LottoModel.updateOne({ _id: doc._id }, { $set: { drawn: true, nums, pot: jackpot, h2, h3, h4, winners, carry: !h4, res, played, t: now() } });
         await LottoModel.updateOne({ _id: 'jackpot' }, { $set: { pot: h4 ? 0 : jackpot, drawn: true, t: 0 } }, { upsert: true });
         if (ctx.log) ctx.log('lotto_draw', null, { week: doc._id, nums: nums.join(', '), tickets: total, players: Object.keys(tickets).length, h2, h3, h4, jackpot, winners: winners.length ? winners.join(', ') : 'nincs', carry: !h4 });
         for (const [u, r] of Object.entries(res)) {
@@ -221,6 +223,13 @@ function setup(ctx) {
             await lottoPay(u, r.won);
             if (ctx.notify) ctx.notify(u, r.h4 ? 'TELITALÁLAT a lottón!' : 'Nyertél a lottón!', `${r.h4 ? 'Főnyeremény! ' : ''}${ftx(r.won)} került a bankszámládra. Nyerőszámok: ${nums.join(', ')}.`);
             if (ctx.log) ctx.log('lotto_win', u, { pot: r.won, h2: r.h2, h3: r.h3, h4: r.h4 });
+        }
+        // v0.1.174: minden szelvényes játékos megtudja a játékban is, nyert-e (a következő belépéskor vagy azonnal)
+        if (ctx.queueNotice) for (const [u, pl] of Object.entries(played)) {
+            const r = res[u];
+            ctx.queueNotice(u, r && r.won
+                ? `Zóna Lottó: nyertél! ${ftx(r.won)} került a bankszámládra (${[r.h4 ? `${r.h4}× telitalálat` : '', r.h3 ? `${r.h3}× 3 találat` : '', r.h2 ? `${r.h2}× 2 találat` : ''].filter(Boolean).join(', ')}). Nyerőszámok: ${nums.join(', ')}.`
+                : `Zóna Lottó: ezen a héten nem nyertél. Nyerőszámok: ${nums.join(', ')}. ${pl.n} szelvényed volt, a legjobb ${pl.best} találatos. Jövő héten újra próbálhatod!`);
         }
         if (ctx.advert && total > 0) ctx.advert('Zóna Lottó', `A heti nyerőszámok: ${nums.join(', ')}. ${h4 ? `TELITALÁLAT: ${winners.join(', ')} – ${ftx(jackpot)}!` : `Telitalálat nem volt, a főnyeremény (${ftx(jackpot)}) átmegy a jövő hétre!`} 3 találat: ${h3} db, 2 találat: ${h2} db.`, { toast: true }).catch(() => { });
     }
@@ -398,6 +407,16 @@ function setup(ctx) {
 
         // LOTTÓ a bankban
         socket.on('lotto_state', guard(async () => socket.emit('lotto_state', await lottoState(username))));
+        // v0.1.174: a hátizsákban lévő szelvény megnézése: a számaid, húzás után a találatok
+        socket.on('lotto_ticket_view', guard(async () => {
+            const r = await withPlayer(username, (p) => ({ save: false, wk: p.lottoWk || null }));
+            const wk = (r && r.result.wk) || lottoWeek(now());
+            const doc = await LottoModel.findById(wk).lean().catch(() => null);
+            const tickets = doc && doc.tickets && Array.isArray(doc.tickets[username]) ? doc.tickets[username] : [];
+            const out = { week: wk, drawAt: lottoDrawAt(wk), tickets, drawn: !!(doc && doc.drawn), nums: (doc && doc.nums) || null, p2: S.LOTTO_P2, p3: S.LOTTO_P3,
+                won: doc && doc.res && doc.res[username] ? doc.res[username].won : 0, jackpot: doc ? doc.pot || 0 : 0 };
+            socket.emit('lotto_ticket', out);
+        }));
         socket.on('lotto_buy', guard(async (d) => {
             const at = await atBuilding(username, d.buildingId, isBank, 'bank'); if (at.error) return res(at);
             const wk = lottoWeek(now());
@@ -412,6 +431,9 @@ function setup(ctx) {
                 if (!list.length) return res({ error: 'Nincs megjelölt szelvény.' });
                 const n = list.length; let paid = false;
                 await act((p) => { const e = pay(p, n * S.LOTTO_TICKET, 'lotto'); if (e) return { save: false, error: e }; paid = true;
+                    // v0.1.174: a szelvény a hátizsákba kerül (a régi heti szelvény helyére), ha elfér
+                    if (p.lottoWk !== wk) { p.inventory = p.inventory.filter(s => s.key !== 'lotto_ticket'); p.lottoWk = wk; }
+                    if (canAddItem(p, 'lotto_ticket', n).ok) pushItem(p, 'lotto_ticket', n);
                     return { message: `${n} lottószelvény feladva (${ftx(n * S.LOTTO_TICKET)})${n === 1 ? `: ${list[0].join(', ')}` : ''}. Húzás vasárnap 20:00-kor, a nyeremény a bankszámládra megy.` }; });
                 if (paid) await LottoModel.updateOne({ _id: wk }, { $push: { ['tickets.' + username]: { $each: list } } }, { upsert: true });
                 if (paid && ctx.log) ctx.log('lotto_buy', username, { n, quick: !Array.isArray(d.picks), picks: list.slice(0, 5).map(t => t.join('-')), amount: n * S.LOTTO_TICKET, week: wk });

@@ -112,6 +112,7 @@ const PUSH_CATS = [
     { key: 'bank', name: 'Bank és kereskedés', desc: 'futár, Zsibárus (elkelt, csere, keresés), átutalás' },
     { key: 'pvp', name: 'Támadás', desc: 'ha egy másik túlélő megtámad, vagy a hullazsákodhoz nyúlnak' },
     { key: 'lotto', name: 'Lottó', desc: 'nyeremény, húzás' },
+    { key: 'zone', name: 'Vörös zóna', desc: 'ha vörös zóna nyílik a közeledben' }, // v0.1.178
     { key: 'support', name: 'A stáb üzenetei', desc: 'válasz a hibajelentésedre, fontos ügyek (nem kapcsolható ki)', always: true }
 ];
 function setup(ctx) {

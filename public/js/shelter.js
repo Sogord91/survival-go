@@ -88,6 +88,14 @@
                 { name: 'Benzines generátor', desc: 'Áram a menedékben: a fekhely mellett még gyorsabban pihensz', req: { generator_part: 1, copper_wire: 3, gasoline_can: 1 }, minutes: 90, img: 'new/generator', requires: { bed: 1 }, bp: 'shelter:generator' }
             ]
         },
+        // v0.1.178: EGYSZERŰ MUNKAPAD – tervrajz nélkül; a nagyobb famunkák, bútorok, táskák, sapkák, kesztyűk ezen készülnek (a Barkácsasztal is jó hozzájuk)
+        bench: {
+            name: 'Egyszerű munkapad', tab: 'stations', icon: '🪚',
+            levels: [
+                { name: 'Nincs munkapad' },
+                { name: 'Egyszerű munkapad', desc: 'Két bakra fektetett gerenda: a nagyobb famunkák, bútorok, táskák, sapkák és kesztyűk ezen készülnek. Tervrajz nem kell hozzá', req: { wood_log: 2, nails: 10, hemp_rope: 1 }, minutes: 20, img: 'new/simple_bench' }
+            ]
+        },
         // v0.1.35: barkácsasztal és olvasztókemence – a "station" receptek csak mellettük készülnek
         workbench: {
             name: 'Barkácsasztal', tab: 'stations', icon: '🔨',
@@ -273,8 +281,10 @@
         }
     };
     const STRUCTURE_KEYS = Object.keys(STRUCTURES);
-    const STATIONS = { workshop: 'workbench', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }; // recept "station" -> építmény
-    const STATION_NAMES = { workshop: 'Barkácsasztal', smelter: 'Olvasztókemence', dryer: 'Szárító', compost: 'Komposztáló', distiller: 'Lepárló', lab: 'Laborasztal' };
+    const STATIONS = { workshop: 'workbench', bench: 'bench', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }; // recept "station" -> építmény
+    const STATION_NAMES = { workshop: 'Barkácsasztal', bench: 'Egyszerű munkapad', smelter: 'Olvasztókemence', dryer: 'Szárító', compost: 'Komposztáló', distiller: 'Lepárló', lab: 'Laborasztal' };
+    // v0.1.178: a munkapados recept a Barkácsasztalnál is készül
+    function hasStation(sh, station) { return level(sh, STATIONS[station]) >= 1 || (station === 'bench' && level(sh, 'workbench') >= 1); }
 
     function maxLevel(key) { return STRUCTURES[key] ? STRUCTURES[key].levels.length - 1 : 0; }
 
@@ -364,7 +374,7 @@
     const RESIDENT_MAX = 3;
     function residentSlots(shelter) { return Math.min(RESIDENT_MAX, level(shelter, 'guestbed')); }
 
-    const api = { BINS, BIN_KEYS, FRIDGE_SLOW, binSlots, binList, fridgeCold, allLists, STOVE_REST, STOVE_FUEL_HOURS, RESIDENT_MAX, residentSlots, BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES,
+    const api = { BINS, BIN_KEYS, FRIDGE_SLOW, binSlots, binList, fridgeCold, allLists, STOVE_REST, STOVE_FUEL_HOURS, RESIDENT_MAX, residentSlots, BOXES, BOX_MAX, boxSlots, SPACE_STEP, SPACE_PRICES, spacePrice, rushPrice, RANGE_METERS, MOVE_COOLDOWN_DAYS, CLAIM_ITEM, STASH_SLOTS, BED_REST_MULTIPLIER, BED_REST, BED_HEAL, bedRest, bedHeal, bedHealAt, GENERATOR_REST_MULTIPLIER, RAIN_EVERY_MS, RAIN_MAX, TRAP_DMG, RAID_WINDOW, STRUCTURES, STRUCTURE_KEYS, STATIONS, STATION_NAMES, hasStation,
         maxLevel, settle, level, stashSlots, structureHp, buildBlocker, isRaidTime };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api; // szerver (Node.js)

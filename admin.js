@@ -198,6 +198,22 @@ function snapshotBefore(p) {
 
 // ---------------- szerverhibák gyűjtése ----------------
 const errorLog = []; let errorCount = 0; const startedAt = Date.now();
+// v0.1.178: A GÉP ÁLLAPOTA (memória, processzor, lemez) + percenkénti minta az utolsó 24 órából
+const os = require('os');
+function machineNow() {
+    let avail = os.freemem();
+    try { const m = /MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8')); if (m) avail = Number(m[1]) * 1024; } catch (e) { /* nem Linux */ }
+    let disk = null;
+    try { const s = fs.statfsSync('/'); disk = { total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch (e) { /* régi Node */ }
+    const mem = process.memoryUsage();
+    return { total: os.totalmem(), avail, load: os.loadavg().map(x => Math.round(x * 100) / 100), cpus: (os.cpus() || []).length || 1, disk, rss: mem.rss, heap: mem.heapUsed };
+}
+const MEM_HIST = []; // { t, rss (MB), used (MB, a gép), load }
+const MEM_WARN = { availPct: 15, rssMb: 2500 }; // riasztás: ha a gépen 15% alá megy a szabad memória, vagy a játék 2,5 GB fölé nő
+function memSample() {
+    try { const m = machineNow(); MEM_HIST.push({ t: Date.now(), rss: Math.round(m.rss / 1048576), used: Math.round((m.total - m.avail) / 1048576), load: m.load[0] }); if (MEM_HIST.length > 1440) MEM_HIST.shift(); } catch (e) { /* */ }
+}
+if (!process.env.SG_NO_TIMERS) { memSample(); const t = setInterval(memSample, 60000); if (t.unref) t.unref(); }
 const origError = console.error.bind(console);
 console.error = (...args) => {
     // a könyvtárak elavulási figyelmeztetései (pl. Mongoose "Warning: ... deprecated") nem valódi hibák
@@ -330,6 +346,9 @@ function setup(c) {
             lastReports = rep;
             const errs = data.server && Array.isArray(data.server.recentErrors) ? data.server.recentErrors.filter(e => e && e.t && Date.now() - e.t < 30 * 60000).length : 0;
             if (errs >= 5) await send('srv', { title: '🔥 Szerverhibák', body: `Az elmúlt fél órában ${errs} szerverhiba történt. Nézd meg a Szerver fület.` });
+            // v0.1.178: memória-riasztás (a gép szabad memóriája vagy a játék mérete)
+            const m = machineNow(), availPct = Math.round(100 * m.avail / m.total), rssMb = Math.round(m.rss / 1048576);
+            if (availPct < MEM_WARN.availPct || rssMb > MEM_WARN.rssMb) await send('mem', { title: '⚠ Survival GO: fogy a memória', body: `A gépen ${availPct}% szabad memória maradt, a játék ${rssMb} MB-ot használ. Nézd meg a Szerver fület; egy újraindítás felszabadítja.` });
         } catch (e) { /* a riasztás nem állíthatja meg a szervert */ }
     }
     { const t1 = setTimeout(alertCheck, 3 * 60000), t2 = setInterval(alertCheck, 30 * 60000); if (t1.unref) t1.unref(); if (t2.unref) t2.unref(); }
@@ -608,7 +627,11 @@ function setup(c) {
             server: {
                 uptimeSec: Math.round((now - startedAt) / 1000), node: process.version, rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576),
                 errors: errorCount, recentErrors: errorLog.slice(0, 20), lastBackup, counts, dbState: mongoose.connection ? mongoose.connection.readyState : null,
-                perf: c.perfStats ? c.perfStats() : null // v0.1.119: válaszidők (ms)
+                perf: c.perfStats ? c.perfStats() : null, // v0.1.119: válaszidők (ms)
+                machine: (() => { const m = machineNow(); return { totalMb: Math.round(m.total / 1048576), availMb: Math.round(m.avail / 1048576), load: m.load, cpus: m.cpus,
+                    disk: m.disk ? { totalGb: Math.round(m.disk.total / 1073741824 * 10) / 10, freeGb: Math.round(m.disk.free / 1073741824 * 10) / 10 } : null,
+                    peakRssMb: MEM_HIST.reduce((a, x) => Math.max(a, x.rss), 0), warn: MEM_WARN,
+                    hist: MEM_HIST.filter((x, i) => i % 5 === 0 || i === MEM_HIST.length - 1).map(x => [x.t, x.rss, x.used, x.load]) }; })() // v0.1.178
             },
             settings: activeSettings(), savedSettings: settings
         };
@@ -1117,6 +1140,26 @@ function setup(c) {
 
     // ---- PvP (v0.1.26): ki-/bekapcsolás, biztonságos zónák, harcnapló ----
     const pvpApi = () => (ctx.pvp ? ctx.pvp() : null);
+    // v0.1.178: VÖRÖS ZÓNÁK
+    const rzApi = () => (ctx.redzone ? ctx.redzone() : null);
+    route('get', '/api/admin/redzone', async (req, res) => {
+        const R = rzApi(); if (!R) return res.json({ success: true, settings: { on: false, perDay: 0 }, active: [], recent: [], bosses: {} });
+        res.json({ success: true, ...(await R.adminState()) });
+    });
+    route('post', '/api/admin/redzone', async (req, res) => {
+        const R = rzApi(); if (!R) return res.status(400).json({ success: false, message: 'Nem elérhető.' });
+        const b = req.body || {};
+        if (b.action === 'open') {
+            const lat = Number(b.lat), lng = Number(b.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return res.status(400).json({ success: false, message: 'Hibás hely.' });
+            const z = await R.open(lat, lng, { boss: b.boss, manual: true, by: req.admin || '', hours: Math.max(1, Math.min(24, Number(b.hours) || 8)) });
+            audit(req, 'redzone_open', null, { boss: z.boss, lat, lng });
+            return res.json({ success: true, message: `Vörös zóna nyílt (${R.BOSSES[z.boss].name}).` });
+        }
+        if (b.action === 'close') { const ok = await R.adminClose(String(b.id || '')); audit(req, 'redzone_close', null, { id: b.id }); return res.json({ success: ok, message: ok ? 'Bezárva.' : 'Nincs ilyen zóna.' }); }
+        const s = await R.adminSet(b); audit(req, 'redzone_settings', null, s);
+        res.json({ success: true, settings: s });
+    }, 'events');
     route('get', '/api/admin/pvp', async (req, res) => {
         const P = pvpApi(); if (!P) return res.json({ success: true, settings: { enabled: false, safeZones: [], squares: { on: true, r: 100 } }, logs: [], fights: [], bandits: [] });
         res.json({ success: true, ...(await P.adminState()) });
@@ -1452,7 +1495,7 @@ function setup(c) {
 
 module.exports = {
     isStaffName, refreshStaff, inAdminPanel,
-    setup, logEvent, noteAccess, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
+    setup, logEvent, noteAccess, linkBetween, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
     models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel, MissingModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }
 };

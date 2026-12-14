@@ -232,6 +232,7 @@ function radialOpen(pData, x, y) {
         { ic: '👤', t: 'Profil', js: `openProfile('${n}')` },
         friend ? { ic: '✓', t: 'Barátod', off: true } : { ic: '➕', t: 'Barátnak', js: `socket.emit('friend_request',{name:'${n}'})` },
         st.team && !mate ? { ic: '🏕️', t: 'Csapatba', js: `socket.emit('team_invite',{name:'${n}'})` } : { ic: '🏕️', t: mate ? 'Csapattárs' : 'Csapat', off: true },
+        (window.partyState && window.partyState.members.some(x => x.name === pData.username)) ? { ic: '◉', t: 'Partytárs', js: `openParty()` } : { ic: '◉', t: 'Party', js: `partyInvite('${n}')` }, // v0.1.177
         { ic: '🤝', t: 'Csere', js: `tradeRequest('${n}')` }, // v0.1.53: csere 50 m-en belül; v0.1.167: barátnak, csapattársnak futárral bárhonnan
         (player && (player.level || 1) >= 5 && (pData.level || 1) >= 5 && !mate && !pData.staff) ? { ic: '⚔️', t: 'Támadás', js: `pvpAttack('${n}',${Number(pData.level) || 1})`, danger: true } : { ic: '⚔️', t: (pData.level || 1) < 5 ? 'Újonc' : 'Támadás', off: true }
     ];

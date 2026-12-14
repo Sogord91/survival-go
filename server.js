@@ -90,6 +90,9 @@ let socialHooks = null;          // barátok, csapatok, meghívás (social.js, v
 let qrHooks = null;              // QR-matricák (qrstickers.js, v0.1.24)
 let partnerHooks = null;         // partnerhelyek (partners.js, v0.1.51)
 let pvpHooks = null;
+let partyHooks = null; // v0.1.177: party
+let redzoneHooks = null; // v0.1.178: vörös zónák
+const PARTY_EXTRA_CHANCE = 0.5, PARTY_MAX_STACKS = 4; // közös kutatás: a második sorsolás tárgyai fele eséllyel, legfeljebb 4 féle
 let marketHooks = null;
 let npcHooks = null;           // NPC-k és megbízásaik (npcs-server.js, v0.1.110)
 let servicesHooks = null;        // pénzes szolgáltatások, rejtekhelyek (services.js, v0.1.60)          // BANK, KERESKEDŐ, CSERE (market.js, v0.1.53)             // TÁMADÁS / PvP (pvp.js, v0.1.26)
@@ -230,6 +233,7 @@ const userSchema = new mongoose.Schema({
         walletGift: { type: Number, default: 0 },                         // az egyszeri ajándék pénztárca megvolt (v0.1.53)
         collections: { type: mongoose.Schema.Types.Mixed, default: null }, // gyűjtőlapok: { globes: [kulcsok], postcards: [...], got: { globes: [4, 8] } } (v0.1.75)
         walletMoney: { type: Number, default: 0 },
+        walletAuto: { type: Boolean, default: true },                     // v0.1.177: a kapott pénz magától a tárcába megy
         safe: { type: mongoose.Schema.Types.Mixed, default: null },
         bankOpened: { type: Boolean, default: false },                    // v0.1.144: bankszámlát nyitott (a Zsibárusnál eladni csak így lehet)
         ownHouse: { type: String, default: null },
@@ -256,6 +260,7 @@ const userSchema = new mongoose.Schema({
         lifeStartedAt: { type: Number, default: null },                   // a mostani túlélő mikor indult (a leghosszabb élethez)
         quickbar: { type: Array, default: [] },                           // gyorssáv: 3 kitűzött fogyasztható tárgy kulcsa (vagy null)
         tutorial: { type: mongoose.Schema.Types.Mixed, default: null },
+        lottoWk: { type: String, default: null },                          // v0.1.174: a hátizsákban lévő lottószelvény hete
         lootHist: { type: mongoose.Schema.Types.Mixed, default: {} },      // v0.1.166: kifosztottság – { épületId: [időpontok] } az utóbbi 3 napból
         lightOff: { type: Boolean, default: false },                        // v0.1.164: kézzel lekapcsolt fényforrás   // Első lépések: { introSeen, done: { lépés: időpont }, finalClaimed }
         npc: { type: mongoose.Schema.Types.Mixed, default: null },        // NPC-megbízások (v0.1.110): { a, story, rep, rc }
@@ -370,6 +375,9 @@ app.get('/api/wiki', (req, res) => {
             night: !!e.night, nightWeight: e.nightWeight || 1, animal: !!e.animal,
             xp: 15 + 10 * e.lvl, money: [5 * e.lvl, 5 * e.lvl + 10]
         })),
+        // v0.1.178: a vörös zónák főellenségei (alapértékek: a létszámmal és a legerősebb résztvevő szintjével nőnek)
+        bosses: redzoneHooks ? Object.entries(redzoneHooks.BOSSES).map(([key, b]) => ({ key, name: b.name, hp: b.hp, dmg: b.dmg, xp: b.xp, ability: b.ability,
+            minions: b.minions.map(k => (Combat.ENEMIES[k] || {}).name || k), trophy: b.trophy && itemDatabase[b.trophy] ? itemDatabase[b.trophy].name : null })) : [],
         combat: { ...Combat.RULES },
         // partnerhelyek, amelyek a partnerrel egyeztetve megjelennek a wikiben (v0.1.51), és a tárgyaik
         partners: partnerHooks ? partnerHooks.wikiList() : [],
@@ -586,10 +594,12 @@ function nearbyPlayers(viewerName) {
         if (p.lat === null) continue;
         const dist = SurvivalBuildings.haversine(viewer.lat, viewer.lng, p.lat, p.lng);
         const mate = viewer.teamId && viewer.teamId === p.teamId;
-        if (dist > radius && !(mate && viewer.hasWalkie && p.hasWalkie && dist <= config.WALKIE_METERS)) continue;
-        if (!mate && p.camo && dist > p.camo) continue; // álcaruha: csak közelről látszik (v0.1.34)
+        const party = !!(partyHooks && partyHooks.sameParty(viewerName, name)); // v0.1.177
+        if (dist > radius && !(mate && viewer.hasWalkie && p.hasWalkie && dist <= config.WALKIE_METERS) && !(party && viewer.hasTracker && p.hasTracker)) continue;
+        if (!mate && !party && p.camo && dist > p.camo) continue; // álcaruha: csak közelről látszik (v0.1.34)
         result[name] = { username: p.username, avatar: p.avatar, level: p.level || 1, early: !!p.earlySurvivor, role: p.role || '', cosmetic: p.cosmetic || null, lat: p.lat, lng: p.lng,
             bandit: (p.banditUntil || 0) > Date.now() }; // PvP: a kezdeményező egy ideig bandita (v0.1.26)
+        if (party) Object.assign(result[name], { party: true, hp: Math.round(p.hp || 0), maxHp: Math.round(p.maxHp || 100), fight: !!p.inCombat });
     }
     return result;
 }
@@ -608,6 +618,7 @@ function notifyAround(points, exceptName) {
         const p = activePlayers[name];
         if (p.lat === null) continue;
         if (mover && mover.hasWalkie && p.hasWalkie && mover.teamId && mover.teamId === p.teamId) { sendNearby(name); continue; } // adó-vevős csapattárs
+        if (mover && partyHooks && partyHooks.sameParty(exceptName, name)) { sendNearby(name); continue; } // v0.1.177: partytárs (a kilépésről is tudjon)
         if (points.some(pt => pt && SurvivalBuildings.haversine(pt.lat, pt.lng, p.lat, p.lng) <= maxRadius)) sendNearby(name);
     }
 }
@@ -736,6 +747,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         quickbar: normalizeQuickbar(p.quickbar),
         tutorial: normalizeTutorial(p.tutorial),
         lightOff: !!p.lightOff, // v0.1.164
+        lottoWk: typeof p.lottoWk === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.lottoWk) ? p.lottoWk : null, // v0.1.174
         lootHist: normalizeLootHist(p.lootHist), // v0.1.166
         shelterQuest: normalizeShelterQuest(p.shelterQuest),
         rescue: normalizeRescue(p.rescue),
@@ -777,6 +789,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         walletGift: num(p.walletGift, 0),
         collections: normalizeCollections(p.collections),
         walletMoney: Math.max(0, Math.floor(num(p.walletMoney, 0))),
+        walletAuto: p.walletAuto !== false,
         gymPass: num(p.gymPass, 0), pubUntil: num(p.pubUntil, 0), motelAt: num(p.motelAt, 0), insuredUntil: num(p.insuredUntil, 0),
         refine: p.refine && typeof p.refine === 'object' ? p.refine : null,
         gunmods: SurvivalGunsmith.normalize(p.gunmods),
@@ -881,6 +894,7 @@ function finalizePlayer(p) {
     p.fatigue = clamp(p.fatigue, 0, 100);
     p.hunger = clamp(p.hunger, 0, 100);
     p.thirst = clamp(p.thirst, 0, 100);
+    if (p.walletAuto !== false && SurvivalStats.walletOf(p, itemDatabase)) p.walletMoney = Math.floor(num(p.money, 0)); // v0.1.177: automatikusan a tárcába
     p.walletMoney = SurvivalStats.walletMoney(p, itemDatabase); // a tárcában nem lehet több, mint amennyi pénzed van (v0.1.53)
     if (p.hp <= 0) { // bármi viszi 0-ra a HP-t (éhezés, harc), a karakter meghal
         if (!p.dead && p.stats) {
@@ -1664,6 +1678,8 @@ function sendPlayerState(username, p, extra) {
     entry.camo = torso && torso.camo && !SurvivalStats.isBroken(p, 'torso') ? torso.camo : 0;
     entry.hasRadio = hasItem(p, 'field_radio');
     entry.hasWalkie = hasItem(p, 'walkie_talkie');
+    entry.hasTracker = hasItem(p, 'gps_tracker'); // v0.1.177: party-nyomkövető
+    entry.hp = num(p.hp, 0); entry.maxHp = num(playerStats(p).maxHp, 100); entry.inCombat = !!p.combat; // a party-társak látják
     entry.moreAnimals = !!skillFx(p).moreAnimals; // Vadőr (v0.1.43)
     if (socialHooks && (!entry.teamAt || Date.now() - entry.teamAt > 60000)) {
         entry.teamAt = Date.now();
@@ -2556,6 +2572,8 @@ function createRoamCombat(p, r, night) {
     const threat = Combat.threatOf(p, itemDatabase);
     const groups = night ? SurvivalRoamers.R.GROUPS_NIGHT : SurvivalRoamers.R.GROUPS_DAY;
     const sc = Combat.scaleEnemy(base, threat, base.night ? base.lvl : Combat.habitatTop({ groups }));
+    const rzFx = r.zone && redzoneHooks ? redzoneHooks.pointEffect(r.lat, r.lng) : null; // v0.1.178: a vörös zóna szörnye
+    if (rzFx) return { buildingId: 'roam:' + r.id, buildingName: 'a vörös zónában', buildingType: 'Utca', roam: true, roamId: r.id, zone: rzFx.zone, enemy: { ...redzoneHooks.zoneEnemy(p, { ...rzFx, minions: [r.key] }) }, round: 1, startedAt: Date.now() };
     return { buildingId: 'roam:' + r.id, buildingName: 'az utcán', buildingType: 'Utca', roam: true, roamId: r.id,
         enemy: { key: r.key, name: sc.name, avatar: base.avatar, lvl: sc.lvl, hp: sc.hp, maxHp: sc.hp, dmg: sc.dmg, rank: sc.rank || undefined },
         round: 1, startedAt: Date.now() };
@@ -2706,7 +2724,7 @@ function landuseZones(elements) {
     elements.forEach(el => {
         const lu = el && el.tags && el.tags.landuse; if (!lu) return;
         if (el.type === 'way' && Array.isArray(el.geometry)) add(lu, el.geometry);
-        else if (el.type === 'relation' && Array.isArray(el.members)) el.members.forEach(m => { if (m.role !== 'inner' && Array.isArray(m.geometry)) add(lu, m.geometry); });
+        else if (el.type === 'relation' && Array.isArray(el.members)) stitchRings(el.members.filter(m => m.role !== 'inner' && Array.isArray(m.geometry)).map(m => m.geometry)).forEach(g => add(lu, g)); // v0.1.178: összefűzve
     });
     return zones;
 }
@@ -2727,9 +2745,29 @@ function fenceSites(elements) {
         const fence = FENCE_LANDUSE.includes(t.landuse) || t.military || t.aeroway === 'aerodrome' || t.amenity === 'prison' || ['substation', 'plant'].includes(t.power) || ['wastewater_plant', 'water_works'].includes(t.man_made);
         if (!fence) return;
         if (el.type === 'way' && Array.isArray(el.geometry)) add(el.geometry);
-        else if (el.type === 'relation' && Array.isArray(el.members)) el.members.forEach(m => { if (m.role !== 'inner' && Array.isArray(m.geometry)) add(m.geometry); });
+        else if (el.type === 'relation' && Array.isArray(el.members)) stitchRings(el.members.filter(m => m.role !== 'inner' && Array.isArray(m.geometry)).map(m => m.geometry)).forEach(add); // v0.1.178: a darabokból zárt gyűrű
     });
-    return out;
+    // ugyanaz a telep kétszer is jöhet (bbox + is_in): az egyezőket kiszűrjük
+    const seen = new Set();
+    return out.filter(z => { const k = z.poly[0].join(',') + ':' + z.poly.length; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+// v0.1.178: többrészes (multipolygon) kapcsolat külső vonalainak összefűzése zárt gyűrűkké
+function stitchRings(parts) {
+    const segs = parts.filter(g => g.length >= 2).map(g => g.slice()), rings = [];
+    const same = (a, b) => Math.abs(a.lat - b.lat) < 1e-7 && Math.abs(a.lon - b.lon) < 1e-7;
+    while (segs.length) {
+        let ring = segs.shift();
+        let guard = 0;
+        while (!same(ring[0], ring[ring.length - 1]) && guard++ < 500) {
+            const end = ring[ring.length - 1];
+            const i = segs.findIndex(s => same(s[0], end) || same(s[s.length - 1], end));
+            if (i < 0) break;
+            const s = segs.splice(i, 1)[0];
+            ring = ring.concat(same(s[0], end) ? s.slice(1) : s.slice().reverse().slice(1));
+        }
+        if (ring.length >= 4) rings.push(ring);
+    }
+    return rings;
 }
 // a bekerített típusú épülethez a legkisebb telep, amelyen áll (ha a telep érdemben nagyobb az épületnél)
 function siteOf(b, sites) {
@@ -2799,7 +2837,7 @@ const CELL_CACHE_LIMIT = 3000;
 const CELL_FETCH_CHUNK = 9;    // egy Overpass lekérdezésben legfeljebb ennyi cella (kb. 600 x 600 m)
 
 // Ha az épületek besorolása változik (pl. új bolttípusok), ezt emeljük: a régebbi cellákat újra lekérdezzük.
-const CELL_CLASSIFY_VERSION = 6; // 6: bekerített telepek körvonala (v0.1.164); // 5: pénzautomaták (v0.1.161); 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
+const CELL_CLASSIFY_VERSION = 7; // 7: a cellát tartalmazó nagy telepek (is_in) és a többrészes körvonalak (v0.1.178); // 6: bekerített telepek körvonala (v0.1.164); // 5: pénzautomaták (v0.1.161); 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
 // v0.1.123: az ÜRES cella csak 12 óráig friss. Ha a térképszerver épp hiányos választ adott, egy lakott utca
 // ne maradjon napokig épület nélkül (Veresegyház-eset); a valóban üres mező/erdő 12 óránként egy olcsó újrakérdezés.
 const EMPTY_CELL_TTL_MS = 12 * 60 * 60 * 1000;
@@ -2859,12 +2897,19 @@ async function fetchCellsFromOsm(cellIds) {
     const s = Math.min(...parsed.map(c => c.south)), w = Math.min(...parsed.map(c => c.west));
     const n = Math.max(...parsed.map(c => c.north)), e = Math.max(...parsed.map(c => c.east));
     const bbox = [s, w, n, e].map(v => v.toFixed(6)).join(',');
-    const query = `[out:json][timeout:25][bbox:${bbox}];` +
-        '(node[shop];node[amenity];node[tourism];node[leisure];node[building];)->.n;' +
-        '(way[building];way[shop];way[amenity];)->.w;' +
-        '(way[military];way[aeroway=aerodrome];way[amenity=prison];way[power~"^(substation|plant)$"];way[man_made~"^(wastewater_plant|water_works)$"];way[landuse~"^(landfill|quarry)$"];)->.f;' + // v0.1.164: bekerített telepek
-        `(way[landuse~"^(${SurvivalBuildings.ZONE_LANDUSE.join('|')})$"];relation[landuse~"^(${SurvivalBuildings.ZONE_LANDUSE.join('|')})$"];)->.l;` +
-        '.n out body;.w out tags bb;.l out geom;.f out geom;';
+    // v0.1.178: a bbox minden lekérdezésben külön (nem globálisan), hogy a cellákat TARTALMAZÓ nagy telepek is meglegyenek
+    // (egy laktanya körvonalának sarkai gyakran messze esnek a cellától, így a bbox-szűrő kihagyta) – is_in: mely területeken áll a cella
+    const B = `(${bbox})`;
+    const centers = cellIds.map(id => SurvivalBuildings.cellCenter ? SurvivalBuildings.cellCenter(id) : null).filter(Boolean).slice(0, 12);
+    const fenceRe = FENCE_LANDUSE.join('|');
+    const query = `[out:json][timeout:25];` +
+        `(node[shop]${B};node[amenity]${B};node[tourism]${B};node[leisure]${B};node[building]${B};)->.n;` +
+        `(way[building]${B};way[shop]${B};way[amenity]${B};)->.w;` +
+        `(way[military]${B};way[aeroway=aerodrome]${B};way[amenity=prison]${B};way[power~"^(substation|plant)$"]${B};way[man_made~"^(wastewater_plant|water_works)$"]${B};way[landuse~"^(landfill|quarry)$"]${B};)->.f;` + // v0.1.164: bekerített telepek
+        (centers.length ? `(${centers.map(c => `is_in(${c.lat.toFixed(6)},${c.lng.toFixed(6)});`).join('')})->.ia;` +
+            `(way(pivot.ia)[landuse~"^(${fenceRe})$"];way(pivot.ia)[military];way(pivot.ia)[aeroway=aerodrome];way(pivot.ia)[amenity=prison];rel(pivot.ia)[landuse~"^(${fenceRe})$"];rel(pivot.ia)[military];)->.fa;` : '') +
+        `(way[landuse~"^(${SurvivalBuildings.ZONE_LANDUSE.join('|')})$"]${B};relation[landuse~"^(${SurvivalBuildings.ZONE_LANDUSE.join('|')})$"]${B};)->.l;` +
+        '.n out body;.w out tags bb;.l out geom;.f out geom;' + (centers.length ? '.fa out geom;' : '');
     const json = await overpassQuery(query, config.AREA_OVERPASS_TIMEOUT_MS);
     const sites = fenceSites(json.elements);        // v0.1.164: bekerített telepek körvonala
 
@@ -2908,6 +2953,7 @@ async function fetchCellsFromOsm(cellIds) {
 // A kért cellák épületei: memóriából, adatbázisból, vagy (ha nincs, vagy elavult) az OSM-ből.
 // Visszaad: { cells: Map(cellId -> épületek), failed: [cellId] }. Ha az OSM nem elérhető, de van
 // régebbi tárolt változat, azt adjuk vissza (jobb, mint a semmi).
+if (process.env.SG_TEST) global.__fetchCells = (ids) => fetchCellsFromOsm(ids);
 async function getCells(cellIds) {
     const now = Date.now();
     const cells = new Map();
@@ -3234,6 +3280,8 @@ io.on('connection', (socket) => {
     if (qrHooks) qrHooks.attach(socket); // QR-matricák beváltása (v0.1.24)
     if (partnerHooks) partnerHooks.attach(socket); // partnerhelyek és kuponok (v0.1.51)
     if (pvpHooks) pvpHooks.attach(socket); // támadás, zsákok (v0.1.26)
+    if (partyHooks) partyHooks.attach(socket); // v0.1.177: party
+    if (redzoneHooks) redzoneHooks.attach(socket); // v0.1.178: vörös zónák
     if (marketHooks) marketHooks.attach(socket, username); // bank, kereskedő, csere (v0.1.53)
     if (servicesHooks) servicesHooks.attach(socket, username);
     if (npcHooks) npcHooks.attach(socket, username); // NPC-k (v0.1.110)
@@ -3256,7 +3304,8 @@ io.on('connection', (socket) => {
         anchor: null,          // az utolsó "valódi" mozgás helye (GPS-szórás szűréséhez)
         lastMovedAt: now,      // pihenéshez: mikor mozdult utoljára
         lastTickAt: now,
-        xpMeters: 0            // a még XP-re nem váltott megtett méterek
+        xpMeters: 0,           // a még XP-re nem váltott megtett méterek
+        dev: String((socket.handshake.auth && socket.handshake.auth.dev) || '').slice(0, 64) // v0.1.177: party-bónuszhoz (külön eszköz)
     };
     if (previous && previous.socketId !== socket.id) {
         const oldSocket = io.sockets.sockets.get(previous.socketId);
@@ -4033,7 +4082,7 @@ io.on('connection', (socket) => {
         // v0.1.47: a térképen lévő műhelyben / olvasztóban (autószerviz, géptelep, gyár, autóbontó),
         // vagy – kiváltságként – a menedék saját barkácsasztalánál / olvasztókemencéjénél
         const st = SurvivalShelter.STATIONS[station], label = SurvivalBuildings.STATION_LABELS[station] || 'Műhely';
-        let homeOk = (p.shelter && SurvivalShelter.level(p.shelter, st) >= 1 && atShelter(activePlayers[username], p.shelter).ok) || (!p.shelter && residentStation(username, st)); // v0.1.142: lakótársként is
+        let homeOk = (p.shelter && SurvivalShelter.hasStation(p.shelter, station) && atShelter(activePlayers[username], p.shelter).ok) || (!p.shelter && (residentStation(username, st) || (station === 'bench' && residentStation(username, 'workbench')))); // v0.1.142: lakótársként is; v0.1.178: munkapad (vagy barkácsasztal)
         // v0.1.71: a csapatbázis műhelye / kohója is jó
         if (!homeOk && socialHooks && socialHooks.teams && socialHooks.teams.baseStation) { try { homeOk = await socialHooks.teams.baseStation(username, station); } catch (err) { homeOk = false; } }
         if (!homeOk && !SurvivalBuildings.stationTypes(station).length) return `Ehhez ${label.toLowerCase()} kell: a menedékedben építheted meg, és mellette állva készítheted (Menedék → ${label}).`; // v0.1.93: csak otthon (szárító)
@@ -4042,6 +4091,7 @@ io.on('connection', (socket) => {
             let b = null;
             if (typeof buildingId === 'string' && SurvivalBuildings.parseBuildingId(buildingId)) { try { b = await getBuilding(buildingId); } catch (err) { b = null; } }
             const where = SurvivalBuildings.stationTypes(station).map(t => t.split(' / ')[0].toLowerCase()).join(', ');
+            if ((!b || !SurvivalBuildings.stationsAt(b).includes(station)) && station === 'bench') return `Ehhez munkapad kell: építs egy Egyszerű munkapadot a menedékedben (Garázs, tervrajz nem kell hozzá), és mellette állva elkészítheted. Városi műhelyben is megy (néhány ${where} épületben, kis kalapács jelzi).`; // v0.1.178
             if (!b || !SurvivalBuildings.stationsAt(b).includes(station)) return `Ehhez ${label.toLowerCase()} kell. Keress egyet a térképen: néhány ${where} épületben van (kis ${({ smelter: 'láng', lab: 'kémcső', distiller: 'üveg' })[station] || 'kalapács'} jelzi), és koppints rá.`;
             if (!e || e.lat === null || SurvivalBuildings.distanceToBuilding(e, b) > config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS) return `Túl messze vagy a(z) ${label.toLowerCase()} épületétől. Menj közelebb!`;
         }
@@ -4218,6 +4268,7 @@ io.on('connection', (socket) => {
 
     // Közös ellenőrzés a kutatás kezdetéhez és befejezéséhez. Hibánál { error }, különben { entry, building, now }.
     async function lootPrecheck(p, buildingId) {
+        if (redzoneHooks && redzoneHooks.inBossFight(username)) return { error: 'Most a főellenséggel harcolsz!' }; // v0.1.178
         if (p.fatigue >= 100) return { error: 'Teljesen kimerültél! Pihenned kell.' };
         const entry = activePlayers[username];
         const now = Date.now();
@@ -4407,11 +4458,15 @@ io.on('connection', (socket) => {
             // v0.1.172: AZ ELSŐ KUTATÁSOK – az első kutatáson nincs ellenség, és az első 3 sosem üres (hogy az első percben megérje)
             const firstFinds = num(p.stats && p.stats.buildingsLooted, 0) < 3;
             const firstEver = num(p.stats && p.stats.buildingsLooted, 0) < 1;
-            if (!safeZone && !firstEver && Math.random() < Math.min(0.6, info.encounter * ENCOUNTER_MULT) * (1 - Math.min(0.6, skillFx(p).encounterSave || 0)) * (1 - Math.min(0.6, SurvivalStats.buffSum(p, 'calm')))) { // Csendes léptek, Csendfű-füstölő (v0.1.93)
+            const rzFx = (!safeZone && redzoneHooks) ? redzoneHooks.buildingEffect(building) : null; // v0.1.178: vörös zóna
+            const encBase = rzFx ? Math.min(rzFx.enc.ENC_CAP, info.encounter * ENCOUNTER_MULT * rzFx.enc.ENC_MULT + rzFx.enc.ENC_ADD) : Math.min(0.6, info.encounter * ENCOUNTER_MULT);
+            if (!safeZone && !firstEver && Math.random() < encBase * (1 - Math.min(0.6, skillFx(p).encounterSave || 0)) * (1 - Math.min(0.6, SurvivalStats.buffSum(p, 'calm')))) { // Csendes léptek, Csendfű-füstölő (v0.1.93)
                 // Körös harc indul: a lootot csak győzelem után kapja meg (menekülésnél semmit)
                 const night = SurvivalSun.isNight(building.lat, building.lng, new Date(Date.now())); // éjjel Árnyék is jöhet
                 p.combat = Combat.createCombat(p, { id: buildingId, name: building.name, type: building.type }, info, undefined, { night, itemDatabase });
+                if (rzFx) { p.combat.enemy = redzoneHooks.zoneEnemy(p, rzFx); p.combat.zone = rzFx.zone; } // v0.1.178: a zóna szörnye
                 p.combat.lockedUntil = lockedUntil;
+                if (partyHooks) partyHooks.fightAlert(username, `${p.combat.enemy.name} (${building.name})`); // v0.1.177
                 Admin.logEvent('search', username, { bt: building.type, enc: true }); // elemzés (v0.1.98)
                 return {
                     lockedUntil,
@@ -4421,8 +4476,22 @@ io.on('connection', (socket) => {
             }
 
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
+            const lootOpts = { ...skillFx(p), lucky: !!rzFx || check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) };
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
-                : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), { ...skillFx(p), lucky: check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) });
+                : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), lootOpts);
+            // v0.1.177: KÖZÖS KUTATÁS – ha egy jogosult partytárs is ott áll, több a zsákmány (egy második sorsolás fele) és fele a fáradtság
+            const helpers = (!partner && partyHooks) ? await partyHooks.helpersAt(username, building, SurvivalBuildings.distanceToBuilding).catch(() => []) : [];
+            if (rzFx && !partner && Math.random() < 0.5) { // v0.1.178: a vörös zónában több holmi
+                rollBuildingLoot(building, pick.factor, lootOpts).forEach(it => { const prev = found.find(f => f.key === it.key); if (prev) prev.count += it.count; else if (found.length < PARTY_MAX_STACKS) found.push(it); });
+            }
+            if (helpers.length) {
+                const extra = rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), lootOpts);
+                extra.forEach(it => {
+                    if (Math.random() >= PARTY_EXTRA_CHANCE) return;
+                    const prev = found.find(f => f.key === it.key);
+                    if (prev) prev.count += it.count; else if (found.length < PARTY_MAX_STACKS) found.push(it);
+                });
+            }
             if (firstFinds && !partner && !found.length) { // v0.1.172: kezdőként biztosan találsz valami hasznosat
                 const starter = [['canned_food', 1], ['water_bottle', 1], ['bandage', 1], ['crackers', 2], ['rag', 2]].filter(([k]) => itemDatabase[k]);
                 const [k, n] = starter[Math.floor(Math.random() * starter.length)]; found.push({ key: k, count: n });
@@ -4439,14 +4508,19 @@ io.on('connection', (socket) => {
                     socket.emit('coupon_found', coupon);
                 }
             }
-            addFatigue(p, config.FATIGUE_LOOT);
+            addFatigue(p, config.FATIGUE_LOOT * (helpers.length ? 0.5 : 1));
+            if (helpers.length) helpers.forEach(h => { // a segítő is elfárad egy kicsit (a fele)
+                withPlayer(h, (p2) => { if (p2.dead) return { save: false }; addFatigue(p2, config.FATIGUE_LOOT * 0.5); return {}; })
+                    .then(r => { if (r && r.p) sendPlayerState(h, r.p); }).catch(logError('Party segítő hiba:'));
+                const he = activePlayers[h]; if (he) io.to(he.socketId).emit('party_msg', `Közös kutatás: ${building.name} (${username} kutatta át, te segítettél). Amit a Zsákmány ablakban otthagy, azt az épületnél te is elveheted.`);
+            });
             bumpStat(p, 'buildingsLooted');
             const repN = partner ? 0 : lootRepeat(p, building.id); // v0.1.166: kifosztottság
             if (!partner) noteLootHist(p, building.id);
             Admin.logEvent('search', username, { bt: building.type, n: found.length, it: found.slice(0, 6).map(f => [f.key, f.count]) }); // elemzés (v0.1.98); v0.1.165: mit talált (zsákmány-statisztika)
             markTutorial(p, 'loot');
             questEvent(p, username, 'loot', { lat: building.lat, lng: building.lng, type: building.type }, qFlags());
-            const pickNote = fenceNote + (pick.broke ? ` Eltört: ${itemDatabase.lockpick.name}.` : '') + couponNote
+            const pickNote = fenceNote + (helpers.length ? ` Közös kutatás (${helpers.join(', ')}): több holmi, kevesebb fáradtság.` : '') + (pick.broke ? ` Eltört: ${itemDatabase.lockpick.name}.` : '') + couponNote
                 + (repN ? ` Ezt a helyet nemrég már átkutattad (${repN}×), egyre kevesebb jó holmi maradt benne. Pár nap alatt újra feltöltődik.` : '');
 
             if (found.length === 0) {
@@ -4801,7 +4875,7 @@ io.on('connection', (socket) => {
                 reward.xp = Math.round(reward.xp * (1 + SurvivalRoamers.R.XP_BONUS + (cfx.combatXp || 0)));
                 const levels = grantXp(p, reward.xp);
                 const base = Combat.ENEMIES[enemyKey] || {};
-                const drop = (base.drops || []).length && Math.random() < SurvivalRoamers.R.DROP_CHANCE ? base.drops[Math.floor(Math.random() * base.drops.length)] : null;
+                const drop = (base.drops || []).length && Math.random() < (combat.zone ? 0.8 : SurvivalRoamers.R.DROP_CHANCE) ? base.drops[Math.floor(Math.random() * base.drops.length)] : null;
                 const messages = [`Legyőzted: ${combat.enemy.name}! +${reward.xp} XP, +${ftx(reward.money)}.`];
                 const found = drop && itemDatabase[drop] ? [{ key: drop, count: 1 }] : [];
                 if (found.length) {
@@ -4846,7 +4920,8 @@ io.on('connection', (socket) => {
                 // Győzelem után átkutatod az épületet (kisebb eséllyel üres); az ellenfélnél lévő tárgy is a zsákmányba kerül.
                 // Minden a Zsákmány ablakba megy, amit nem teszel el, az LOOT_CACHE_MINUTES percig az épületben marad.
                 const pick = useLockpick(p);
-                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) });
+                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: !!combat.zone || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) });
+                if (combat.zone && Math.random() < 0.6) rollBuildingLoot(building, pick.factor, { ...skillFx(p), lucky: true }).forEach(it => { const prev = found.find(f => f.key === it.key); if (prev) prev.count += it.count; else if (found.length < 4) found.push(it); }); // v0.1.178: vörös zóna
                 noteLootHist(p, building.id); // v0.1.166: kifosztottság
                 if (pick.broke) messages.push(`Eltört: ${itemDatabase.lockpick.name}.`);
                 // v0.1.107: a kocsmai tipp ládája harc után is megvan (eddig elveszett, ha ellenség támadt az épületben)
@@ -5644,10 +5719,11 @@ io.on('connection', (socket) => {
         st.list = st.list.filter(r => r.expiresAt > now && distanceMeters(here, r) <= RR.NEAR_METERS + 200);
         const night = SurvivalSun.isNight(e.lat, e.lng, new Date(now));
         let info = null;
-        try { const r0 = await withPlayer(username, (p) => ({ save: false, threat: Combat.threatOf(p, itemDatabase), level: p.level || 1, busy: !!p.combat || !!p.dead })); info = r0 && r0.result; } catch (err) { return; }
+        try { const r0 = await withPlayer(username, (p) => ({ save: false, threat: Combat.threatOf(p, itemDatabase), level: p.level || 1, busy: !!p.combat || !!p.dead || !!(redzoneHooks && redzoneHooks.inBossFight(username)) })); info = r0 && r0.result; } catch (err) { return; }
         if (!info) return;
-        const want = night ? RR.PER_PLAYER_NIGHT : RR.PER_PLAYER_DAY;
-        if (st.list.length < want && now >= st.next) {
+        const rzHere = redzoneHooks ? redzoneHooks.pointEffect(e.lat, e.lng) : null; // v0.1.178: vörös zónában több és vérszomjasabb kóborló
+        const want = Math.round((night ? RR.PER_PLAYER_NIGHT : RR.PER_PLAYER_DAY) * (rzHere ? rzHere.roamMult : 1));
+        if (st.list.length < want && now >= (rzHere ? Math.min(st.next, now) : st.next)) {
             try {
                 let streets = [];
                 try { streets = (await streetPointsAround(e.lat, e.lng)).filter(pt => { const d = distanceMeters(here, { lat: pt[0], lng: pt[1] }); return d >= RR.MIN_SPAWN_METERS && d <= RR.NEAR_METERS - 40; }); } catch (err) { /* nincs utcaadat */ }
@@ -5658,6 +5734,8 @@ io.on('connection', (socket) => {
                     else [lat, lng] = offsetPoint(e.lat, e.lng, RR.MIN_SPAWN_METERS + Math.random() * (RR.NEAR_METERS - RR.MIN_SPAWN_METERS - 60), Math.random() * Math.PI * 2);
                     const total = pool.reduce((a, x) => a + x[1], 0); let rr = Math.random() * total, key = pool[0][0];
                     for (const [k, w] of pool) { rr -= w; if (rr <= 0) { key = k; break; } }
+                    const rzAt = redzoneHooks ? redzoneHooks.pointEffect(lat, lng) : null;
+                    if (rzAt) { key = rzAt.minions[Math.floor(Math.random() * rzAt.minions.length)]; st.list.push({ id: 'r' + (++roamerSeq) + '_' + Math.floor(Math.random() * 1e6).toString(36), key, lat, lng, zone: rzAt.zone, aggro: Math.random() < rzAt.roamAggro, expiresAt: now + RR.LIFETIME_MIN * 60000 }); continue; }
                     st.list.push({ id: 'r' + (++roamerSeq) + '_' + Math.floor(Math.random() * 1e6).toString(36), key, lat, lng,
                         aggro: Math.random() < Math.min(0.95, (night ? RR.AGGRO_NIGHT : RR.AGGRO_DAY) + ((Combat.ENEMIES[key] && Combat.ENEMIES[key].lvl < Math.round(info.threat)) ? 0.15 : 0)), expiresAt: now + RR.LIFETIME_MIN * 60000 * (0.7 + Math.random() * 0.6) });
                 }
@@ -7323,6 +7401,7 @@ io.on('connection', (socket) => {
         const leaving = activePlayers[username];
         if (leaving && leaving.socketId === socket.id) {
             delete activePlayers[username];
+            if (partyHooks) partyHooks.onDisconnect(username); // v0.1.177
             // a közelben lévőknél eltűnik a jelölője
             if (leaving.lat !== null) notifyAround([{ lat: leaving.lat, lng: leaving.lng }], username);
             // az offline pihenés ettől az időponttól számít
@@ -7359,6 +7438,7 @@ adminHooks = Admin.setup({
     },
     teams: () => (socialHooks ? socialHooks.teams : null), // csapatok admin nézete (v0.1.22)
     pvp: () => pvpHooks, // PvP beállítások és napló (v0.1.26)
+    redzone: () => redzoneHooks, // v0.1.178
     qr: () => qrHooks, // QR-matricák (v0.1.24)
     partners: () => partnerHooks, // partnerhelyek (v0.1.51)
     usernameValid: (n) => USERNAME_RE.test(n),
@@ -7426,6 +7506,7 @@ pvpHooks = require('./pvp').setup({
     notify: (n, title, body) => { if (pushHooks && !activePlayers[n]) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'pvp' }).catch(() => { }); },
     myTeamId: (n) => socialHooks.teams.myTeamId(n),
     squareAt: pvpSquareAt,
+    onFight: (a, d) => { if (partyHooks) { partyHooks.fightAlert(d, `tűzharc ${a} ellen`); partyHooks.fightAlert(a, `tűzharc ${d} ellen`); } }, // v0.1.177
     partnerZoneAt: (pos) => (partnerHooks ? partnerHooks.zoneAt(pos) : null), // partnerhelyek zónája (v0.1.51)
     beforeDrop: (p) => (servicesHooks ? servicesHooks.insuranceOnDeath(p) : null), // biztosítás (v0.1.60)
     serviceZoneAt: async (pos) => { // bank és kereskedő körül (v0.1.53); ha a környék még nincs betöltve, előbb betöltjük (v0.1.55)
@@ -7441,6 +7522,32 @@ pvpHooks = require('./pvp').setup({
     random: process.env.SG_TEST ? () => (global.__pvpRandom ? global.__pvpRandom() : Math.random()) : Math.random
 });
 if (process.env.SG_TEST) global.__pvpHooks = pvpHooks;
+// v0.1.177: PARTY (ideiglenes 2–4 fős csoport)
+partyHooks = require('./party').setup({
+    io, activePlayers, haversine: SurvivalBuildings.haversine, sendNearby, walkieMeters: config.WALKIE_METERS,
+    linkBetween: Admin.linkBetween,
+    notify: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'team' }).catch(() => { }); }
+});
+if (process.env.SG_TEST) global.__partyHooks = partyHooks;
+// v0.1.178: VÖRÖS ZÓNÁK
+redzoneHooks = require('./redzone').setup({
+    io, activePlayers, withPlayer, sendPlayerState, haversine: SurvivalBuildings.haversine, itemDatabase, Combat, SurvivalStats, grantXp, addFatigue, bumpStat,
+    addItem, wearEquipment, wearGearOnHit, shelterIndex, SettingModel: Admin.models && Admin.models.SettingModel,
+    isStaff: (n) => (Admin.isStaffName ? Admin.isStaffName(n) : false),
+    logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } },
+    notifyPush: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'zone' }).catch(() => { }); },
+    discordPost: (title, text) => require('./deploy').discordPost(title, text),
+    placeName: async (lat, lng) => { // a legközelebbi település neve (Discordhoz, értesítéshez)
+        try {
+            const j = await overpassQuery(`[out:json][timeout:10];node(around:6000,${lat.toFixed(5)},${lng.toFixed(5)})[place~"^(city|town|village)$"];out tags center 20;`, 12000);
+            const pl = (j.elements || []).filter(e => e.tags && e.tags.name).map(e => ({ n: e.tags.name, d: SurvivalBuildings.haversine(lat, lng, e.lat, e.lon) })).sort((a, b) => a.d - b.d)[0];
+            return pl ? pl.n : '';
+        } catch (e) { return ''; }
+    },
+    partyMates: (n) => (partyHooks ? partyHooks.mates(n) : []),
+    dropBag: (owner, pos, items) => { if (pvpHooks && pvpHooks.dropBag) pvpHooks.dropBag(owner, 0, pos, items, 'boss').catch(err => console.error('Zsák hiba:', err.message)); }
+});
+if (process.env.SG_TEST) global.__redzoneHooks = redzoneHooks;
 marketHooks = require('./market').setup({
     io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, giveItem,
     maxHp: (p) => playerStats(p).maxHp,
@@ -7468,6 +7575,7 @@ marketHooks = require('./market').setup({
 });
 if (process.env.SG_TEST) global.__marketHooks = marketHooks;
 servicesHooks = require('./services').setup({
+    queueNotice, // v0.1.174: lottóeredmény a játékban is
     io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, removeItem,
     sortInventory: (inv, mode) => sortInventory(inv, mode), isStackable: (k) => isStackable(k), sortModes: SORT_MODES, // v0.1.159
     cellBuildings: (id) => { const c = cellCache.get(id); return c ? c.buildings : null; },

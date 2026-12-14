@@ -236,6 +236,7 @@ function setup(ctx) {
         if (trapHit) log(f, `💥 ${a} beleakadt ${d} menedékénél egy medvecsapdába: -${trapHit} élet!`, 'hit', { to: a, k: 'trap', n: trapHit });
         Admin.logEvent('pvp_attack', a, { target: d, hit, dmg: hit ? shot.amount : 0 });
         notify(d, '🔫 RÁD LŐTTEK!', `${a} megtámadott. Lőj vissza, menekülj vagy add meg magad!`);
+        if (ctx.onFight) try { ctx.onFight(a, d); } catch (e) { /* */ } // v0.1.177: party-riasztás
         armTimer(f);
         push(f);
         return { ok: true, id: f.id };

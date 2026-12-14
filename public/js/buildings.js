@@ -332,10 +332,10 @@
         return BUILDING_TYPES[type] || BUILDING_TYPES[DEFAULT_TYPE];
     }
     // v0.1.47: a városi műhelyek és olvasztók (a jobb holmik itt készülnek), és az edzőtermek
-    const STATION_LABELS = { workshop: 'Műhely', smelter: 'Olvasztó', dryer: 'Szárító', compost: 'Komposztáló', distiller: 'Lepárló', lab: 'Labor' };
+    const STATION_LABELS = { workshop: 'Műhely', bench: 'Munkapad', smelter: 'Olvasztó', dryer: 'Szárító', compost: 'Komposztáló', distiller: 'Lepárló', lab: 'Labor' };
     function stationsOf(type) { return (BUILDING_TYPES[type] && BUILDING_TYPES[type].stations) || []; }
     function isGym(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].gym); }
-    function stationTypes(station) { return Object.keys(BUILDING_TYPES).filter(t => stationsOf(t).includes(station)); }
+    function stationTypes(station) { if (station === 'bench') station = 'workshop'; return Object.keys(BUILDING_TYPES).filter(t => stationsOf(t).includes(station)); } // v0.1.178: a munkapados recept a városi műhelyben is
     // Nem minden szerviz / gyár műhely: csak minden ~5. műhely és minden ~8. olvasztó (az épület azonosítójából, így mindig ugyanaz)
     const STATION_CHANCE = { workshop: 20, smelter: 12, distiller: 25, lab: 35 }; // százalék
     function idHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -358,7 +358,9 @@
     const SERVICE_ZONE_METERS = 120; // a bank és a kereskedő körül biztonságos zóna (nincs PvP)
     function stationsAt(b) {
         if (!b || !b.id) return [];
-        return stationsOf(b.type).filter(s => idHash(b.id + ':' + s) % 100 < (STATION_CHANCE[s] || 0));
+        const list = stationsOf(b.type).filter(s => idHash(b.id + ':' + s) % 100 < (STATION_CHANCE[s] || 0));
+        if (list.includes('workshop')) list.push('bench'); // v0.1.178
+        return list;
     }
 
     // Súlyozott sorsolás: [[érték, súly], ...]

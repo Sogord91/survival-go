@@ -150,6 +150,7 @@
         const L = lotto.last;
         const lastH = L && L.nums ? `<div class="lt-last"><small>MÚLT HETI NYERŐSZÁMOK</small><div class="lt-balls">${balls(L.nums)}</div>
                 <small>${L.h4 ? `Telitalálat: ${E(L.winners.join(', '))} (${ft(L.jackpot)})` : 'Telitalálat nem volt, a főnyeremény továbbment.'} · 3 találat: ${L.h3} · 2 találat: ${L.h2}</small>
+                ${!L.mine && L.played ? `<b class="lt-won" style="color:#c8bfa6">Te nem nyertél: ${L.played.n} szelvényed volt, a legjobb ${L.played.best} találatos.</b>` : ''}
                 ${L.mine ? `<b class="lt-won">Te nyertél: ${ft(L.mine.won)} (${[L.mine.h4 ? `${L.mine.h4}× telitalálat` : '', L.mine.h3 ? `${L.mine.h3}× 3 találat` : '', L.mine.h2 ? `${L.mine.h2}× 2 találat` : ''].filter(Boolean).join(', ')})</b>` : ''}</div>` : '';
         const grid = Array.from({ length: lotto.nums }, (_, i) => i + 1).map(n => `<button class="lt-n${lottoSel.includes(n) ? ' on' : ''}" onclick="lotPick(${n})">${n}</button>`).join('');
         const mine = (lotto.tickets || []);

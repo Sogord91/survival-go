@@ -645,6 +645,14 @@ if (typeof socket !== 'undefined' && socket) {
 // ===== FELSZERELÉS JAVÍTÁSA (ugyanazok a szabályok, mint a szerveren: server.js, repair_item) =====
 // Visszaadja, mi kell a javításhoz, és megvan-e: { text, ok, percent }
 function repairRequirement(item) {
+    // v0.1.178: ha a szokásos szerszám vagy anyag hiányzik, a szerelőkészlet is jó (a szerver is így javít)
+    const r = repairRequirementBase(item);
+    if (r.ok) return r;
+    const home = !!(player.shelter && Array.isArray(player.shelter.stash) && typeof shelterNear === 'function' && shelterNear(player.shelter));
+    const kit = (player.inventory || []).some(s => s.key === 'repair_kit' && s.count > 0) || (home && SurvivalShelter.allLists(player.shelter).flat().some(s => s && s.key === 'repair_kit' && s.count > 0));
+    return kit ? { text: `${(itemDatabase.repair_kit || {}).name || 'Szerelőkészlet'} (+75%)`, ok: true, percent: 75 } : r;
+}
+function repairRequirementBase(item) {
     // v0.1.134: a saját menedékedben a raktár holmija is számít
     const home = !!(player.shelter && Array.isArray(player.shelter.stash) && typeof shelterNear === 'function' && shelterNear(player.shelter));
     const have = (key) => player.inventory.filter(s => s.key === key).reduce((sum, s) => sum + s.count, 0) + (home ? SurvivalShelter.allLists(player.shelter).flat().filter(s => s && s.key === key).reduce((sum, s) => sum + s.count, 0) : 0);
@@ -872,6 +880,7 @@ function renderItemSheet() {
         if (item.storage) actions += btn('🏠 Beépítem a menedékbe', 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();placeStorage('${ref.key}')`); // v0.1.60
         if (item.trap) actions += btn('🪤 Kihelyezem', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();socket.emit('trap_place',{key:'${ref.key}'})`); // v0.1.61
         if (ref.key === 'hideout_box') actions += btn('🕳 Elásom itt', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();buryHideout()`);
+        if (ref.key === 'lotto_ticket') actions += btn('🎟 Megnézem a számaimat', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();socket.emit('lotto_ticket_view')`); // v0.1.174
         if (ref.key === 'spoiled_food') actions += btn('🗑 Az összes romlottat kidobom', 'bg-red-900 hover:bg-red-800', `closeItemSheet();discardSpoiled()`); // v0.1.173
         if (ref.key === 'safehouse_kit') actions += btn('🏚 Itt rendezem be a rejtekházat', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();placeSafehouse()`); // v0.1.169
         if (item.collect && window.SurvivalCollect) { // téli gyűjtemény (v0.1.75)
@@ -1390,7 +1399,7 @@ const teamStationNear = () => {
 };
 // a menedék saját barkácsasztala / olvasztókemencéje (v0.1.48)
 function openHomeStation(station) {
-    craftStation = { home: true, list: ['workshop', 'smelter', 'dryer', 'compost', 'distiller', 'lab'].filter(s => SurvivalShelter.level(typeof myShelter === 'function' ? myShelter() : player.shelter, SurvivalShelter.STATIONS[s]) >= 1) }; // v0.1.142: a közös menedékben is
+    craftStation = { home: true, list: ['workshop', 'bench', 'smelter', 'dryer', 'compost', 'distiller', 'lab'].filter(s => SurvivalShelter.hasStation(typeof myShelter === 'function' ? myShelter() : player.shelter, s)) }; // v0.1.142: a közös menedékben is; v0.1.178: munkapad
     const modal = document.getElementById('crafting-modal');
     if (modal) modal.classList.remove('hidden');
     renderCraftList();
@@ -1478,7 +1487,7 @@ function renderCraftList() {
         if (at && SurvivalBuildings.stationsAt(at).includes(r.station)) return true; // városi műhely / olvasztó
         if (craftStation && craftStation.team && craftStation.list.includes(r.station) && teamStationNear()) return true; // csapatbázis (v0.1.133)
         const sh = typeof myShelter === 'function' ? myShelter() : player.shelter; // v0.1.142: a közös menedék műhelye is
-        if (!sh || (sh.shared && !(sh.perms && sh.perms.craft)) || SurvivalShelter.level(sh, SurvivalShelter.STATIONS[r.station]) < 1) return false;
+        if (!sh || (sh.shared && !(sh.perms && sh.perms.craft)) || !SurvivalShelter.hasStation(sh, r.station)) return false;
         const d = typeof shelterDistanceToMe === 'function' ? shelterDistanceToMe(sh) : null;
         return d !== null && d !== undefined && d <= SurvivalShelter.RANGE_METERS;
     };
@@ -1486,7 +1495,7 @@ function renderCraftList() {
     const stationList = craftStation ? craftStation.list : null;
     const eventOn = (r) => !r.event || (r.event === 'newyear' ? (typeof newYearActive !== 'undefined' && newYearActive) : (typeof winterActive !== 'undefined' && winterActive));
     const recipes = craftingRecipes.filter(recipe => recipe.cat !== SCRAP_CAT && eventOn(recipe)
-        && (stationList ? (recipe.station && stationList.includes(recipe.station)) : !recipe.station) // v0.1.48: a Barkács fülön csak a kézi receptek
+        && (stationList ? (recipe.station && stationList.includes(recipe.station)) : (!recipe.station || recipe.station === 'bench')) // v0.1.48: a Barkács fülön csak a kézi receptek; v0.1.178: + a munkapadosak, jelölve
         && (!recipe.bp || (player.blueprints || []).includes(recipe.bp))); // tervrajzos recept csak elolvasás után (v0.1.34) // a szétszedés a tárgy lapján van
     const categories = (window.CRAFT_CATEGORIES || []).slice();
     recipes.forEach(r => { if (!r.cat && r.station) r.cat = SurvivalBuildings.STATION_LABELS[r.station] || stationName(r); const c = r.cat || 'Egyéb'; if (!categories.includes(c)) categories.push(c); });
@@ -1518,7 +1527,7 @@ function renderCraftList() {
                 <div class="cr-desc">${escapeAttr(recipe.desc || '')}${recipe.extra ? ` · Mellé: ${Object.entries(recipe.extra).map(([k, n]) => `${n} ${escapeAttr(name(k))}`).join(', ')}` : ''}</div>
                 <div class="cr-ing">${mats}${extras ? `<span class="cr-sep"></span>${extras}` : ''}</div>
                 ${toolNames ? `<div class="cr-desc" style="margin-top:6px">Szerszám (kopik): ${escapeAttr(toolNames)}</div>` : ''}
-                ${recipe.station ? `<div class="cr-where${atStation(recipe) ? ' ok' : ''}">${atStation(recipe) ? 'Itt elkészítheted' : `${SurvivalBuildings.STATION_LABELS[recipe.station]} kell (${stationWhere(recipe.station)}) vagy saját ${stationName(recipe).toLowerCase()} a menedékben`}</div>` : ''}
+                ${recipe.station ? `<div class="cr-where${atStation(recipe) ? ' ok' : ''}">${atStation(recipe) ? 'Itt elkészítheted' : recipe.station === 'bench' ? 'Munkapad kell: építs Egyszerű munkapadot a menedékben (Garázs), vagy városi műhelyben' : `${SurvivalBuildings.STATION_LABELS[recipe.station]} kell (${stationWhere(recipe.station)}) vagy saját ${stationName(recipe).toLowerCase()} a menedékben`}</div>` : ''}
             </div>
             <button class="cr-go" ${ok ? '' : 'disabled'} onclick="craftItem({ key: '${recipe.key}' })">Barkács</button>
         </div>`;
@@ -1680,3 +1689,20 @@ function spoiledBtnUpdate() {
 }
 socket.on('player_state', () => setTimeout(spoiledBtnUpdate, 0));
 socket.on('discard_result', (d) => { if (d && d.message && typeof showToast === 'function') showToast(d.message); });
+
+// v0.1.174: LOTTÓSZELVÉNY – a saját számaid, húzás után a találatokkal
+socket.on('lotto_ticket', (d) => {
+    if (!d) return;
+    const ft = (u) => (window.SurvivalMoney ? SurvivalMoney.ftx(u) : u * 100 + ' Ft');
+    const when = new Date(d.drawAt).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    const win = new Set(d.nums || []);
+    const rows = (d.tickets || []).map((t, i) => { const hits = d.drawn ? t.filter(x => win.has(x)).length : 0;
+        return `<div class="sg-lt-row${d.drawn && hits >= 2 ? ' win' : ''}"><span class="n">${i + 1}.</span>${t.map(x => `<b class="${d.drawn && win.has(x) ? 'hit' : ''}">${x}</b>`).join('')}${d.drawn ? `<em>${hits} találat${hits === 2 ? ` · ${ft(d.p2)}` : hits === 3 ? ` · ${ft(d.p3)}` : hits >= 4 ? ' · FŐNYEREMÉNY' : ''}</em>` : ''}</div>`; }).join('');
+    let m = document.getElementById('sg-lotto-ticket');
+    if (!m) { m = document.createElement('div'); m.id = 'sg-lotto-ticket'; m.className = 'sg-gps-modal'; m.onclick = (e) => { if (e.target === m) m.remove(); }; document.body.appendChild(m); }
+    m.innerHTML = `<div class="sg-gps-card sg-lt"><h3>🎟 Lottószelvény</h3>
+        <p class="sg-gps-small" style="text-align:center">${d.drawn ? `Kihúzva. Nyerőszámok: <b style="color:#f0d68a">${(d.nums || []).join(', ')}</b>` : `Húzás: ${when}`}</p>
+        ${rows || '<p>Ezen a szelvényen nincs szám.</p>'}
+        ${d.drawn ? `<p style="text-align:center;margin-top:8px">${d.won ? `<b style="color:#9fd36a">Nyertél: ${ft(d.won)}</b> (a bankszámládon van)` : 'Ezúttal nem nyertél.'}</p>` : '<p class="sg-gps-small" style="text-align:center">A nyeremény magától a bankszámládra kerül.</p>'}
+        <button class="sg-gps-go" onclick="document.getElementById('sg-lotto-ticket').remove()">BEZÁR</button></div>`;
+});

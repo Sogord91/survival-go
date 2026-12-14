@@ -444,6 +444,7 @@ const craftingRecipes = [
     { key: 'trench_lighter', cat: 'Eszközök és fény', name: 'Lövészárok-öngyújtó', desc: 'Két hüvelyből, kanóccal: a régi katonák öngyújtója', req: { empty_casing: 2, rag: 1, lamp_oil: 1, metal_scrap: 1 }, tools: [['pliers', 'multitool']], station: 'workshop' }, // v0.1.176
     { key: 'trench_lighter_refill', cat: 'Eszközök és fény', result: 'trench_lighter', name: 'Öngyújtó Feltöltése', desc: 'Új kanóc és lámpaolaj: újra teljes', req: { trench_lighter: 1, lamp_oil: 1, rag: 1 } },
     { key: 'casing_lure', cat: 'Vadászat', name: 'Hüvelyvillantó', desc: 'Kalapált hüvelyekből csillogó műcsali', req: { empty_casing: 3, wire: 1 }, tools: [['pliers', 'multitool']] },
+    { key: 'gps_tracker', cat: 'Eszközök és fény', name: 'Nyomkövető', desc: 'Rádióalkatrészből és elemből összerakott jeladó', req: { radio_parts: 2, battery: 1, copper_wire: 1, duct_tape: 1 }, tools: [['screwdriver', 'multitool']], station: 'workshop' }, // v0.1.177
     { key: 'black_powder', cat: 'Lőszer', result: 'gunpowder', count: 3, name: 'Fekete Lőpor', desc: 'A régi, házi módszer: faszén, salétromos műtrágya és gyufafej-kén összetörve (3 adag)', req: { charcoal: 2, fertilizer: 1, matchbox: 1 }, station: 'workshop' }, // v0.1.176
     { key: 'tan_leather', result: 'tanned_leather', name: 'Bőrcserzés', desc: 'Nyers bőr kikészítése', req: { leather: 2, alcohol: 1 }, station: 'workshop' },
     { key: 'moonshine', name: 'Pálinkafőzés', desc: 'Krumpliból főzött szesz', req: { potato: 4, dirty_water: 1, empty_jar: 1 }, station: 'workshop' }
@@ -644,6 +645,13 @@ const COOK_BOOK = craftingRecipes.filter(r => r.bp && r.bp.startsWith('cook:')).
         else if (!r.cat && r.station === 'smelter') r.cat = 'Olvasztás';
         if (NAME[r.key]) { r.name = NAME[r.key][0]; r.desc = NAME[r.key][1]; }
     });
+    // v0.1.178: a nagyobb munkák a menedék műhelyébe kerültek (bútor, fafeldolgozás, menedék-alkatrész, táska, kesztyű, sapka);
+    // Egyszerű munkapadon (vagy Barkácsasztalnál, városi műhelyben) készülnek; a Barkács fülön is látszanak, jelölve
+    const TO_WORKSHOP = ('log_split log_beam oak_planks plane_planks charcoal renew_axe renew_forged_axe renew_sledgehammer '
+        + 'wood_shelf wood_cabinet hand_cart wheelbarrow storage_sofa bookshelf sideboard pantry_shelf dresser nightstand pegboard metal_rack jar_shelf storage_barrels tarp_shelter '
+        + 'safehouse_kit saw_planks saw_beam palisade_stake storm_shutter plank_door corrugated_wall_panel supply_crate storage_crate '
+        + 'fanny_pack field_satchel market_tote work_gloves fingerless_gloves knit_mittens knit_wool_hat fur_hunter_hat hunter_shooting_mitts winter_gloves beanie').split(' ');
+    craftingRecipes.forEach(r => { if (TO_WORKSHOP.includes(r.key) && !r.station) { r.station = 'bench'; } });
     CRAFT_CATEGORIES.splice(0, CRAFT_CATEGORIES.length, 'Elsősegély', 'Ivóvíz', 'Konyha', 'Füvek és szerek', 'Vadászat', 'Fegyverek', 'Fegyverkészítés', 'Lőszer', 'Harci eszközök',
         'Eszközök és fény', 'Ruha és táska', 'Menedék', 'Alapanyag', 'Fémmegmunkálás', 'Olvasztás', 'Karácsony', 'Szilveszter', 'Szétszerelés');
 })();

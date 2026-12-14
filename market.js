@@ -736,6 +736,10 @@ function setup(ctx) {
 
         // --- PÉNZTÁRCA: bankjegy / érme a hátizsák és a tárca között (v0.1.53) ---
         // d: { dir: 'in' (a tárcába) | 'out' (a hátizsákba), v: címlet Ft-ban, all: true = mind }
+        socket.on('wallet_auto', guard(async (d) => { // v0.1.177: a kapott pénz magától a tárcába
+            const r = await withPlayer(username, (p) => { p.walletAuto = !!d.on; return { save: true }; });
+            if (r && r.p) { sendPlayerState(username, r.p); socket.emit('wallet_result', { message: d.on ? 'A kapott pénz mostantól magától a tárcába kerül.' : 'A kapott pénz mostantól a hátizsákba kerül.' }); }
+        }));
         socket.on('wallet_move', guard(async (d) => {
             const r = await withPlayer(username, (p) => {
                 if (p.dead) return { save: false, error: 'Halott karakterrel ezt nem teheted.' };
@@ -752,6 +756,7 @@ function setup(ctx) {
                 }
                 if (!(amt > 0)) return { save: false, error: d.dir === 'out' ? 'Üres a pénztárca.' : 'Nincs pénz a hátizsákban.' };
                 if (d.dir === 'out') {
+                    p.walletAuto = false; // v0.1.177: aki kivesz, annak ne tegye vissza magától
                     p.walletMoney = inW - amt;
                     // a hátizsákba kerülő címleteknek hely kell
                     const st = SurvivalStats.computeStats(p, itemDatabase);
