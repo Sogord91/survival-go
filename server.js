@@ -4112,11 +4112,13 @@ io.on('connection', (socket) => {
             const stove = recipe.fire && !atHearth && mostWorn(p, 'camping_stove', s => !usedTools.includes(s));
             if (stove) usedTools.push(stove);
             if (recipe.fire && !atHearth && !stove) {
-                const [match, rod] = RecipeTools.FIRE_STARTERS;
-                if (haveN(match) >= 1 + (recipe.req[match] || 0)) fireMatch = true;
+                const [match, rod, lighter] = RecipeTools.FIRE_STARTERS;
+                const lighterSlot = lighter && mostWorn(p, lighter, s => !usedTools.includes(s) && !(s.dur <= 0)); // v0.1.176: hüvelyöngyújtó előbb (az üres nem jó)
+                if (lighterSlot) usedTools.push(lighterSlot);
+                else if (haveN(match) >= 1 + (recipe.req[match] || 0)) fireMatch = true;
                 else {
                     const rodSlot = mostWorn(p, rod, s => !usedTools.includes(s));
-                    if (!rodSlot) return { save: false, error: `Tüzet kell gyújtani: ${itemName(match)} vagy ${itemName(rod)} kell hozzá.` };
+                    if (!rodSlot) return { save: false, error: `Tüzet kell gyújtani: ${itemName(match)}, ${itemName(rod)} vagy ${itemName(lighter)} kell hozzá.` };
                     usedTools.push(rodSlot);
                 }
             }
@@ -4173,6 +4175,7 @@ io.on('connection', (socket) => {
                 if (slot.dur === undefined) return;
                 if (chance(cfx.toolSave)) return; // Szerszámkímélés
                 slot.dur -= chance(TOOL_EXTRA_WEAR) ? 2 : 1; // v0.1.170: 25%-kal gyorsabban kopnak
+                if (slot.dur <= 0 && slot.key === 'trench_lighter') { slot.dur = 0; eqWear.push('🔥 Kiürült a Lövészárok-öngyújtó: töltsd újra lámpaolajjal (Barkács → Eszközök és fény).'); return; } // v0.1.176: nem vész el
                 if (slot.dur <= 0) {
                     p.inventory = p.inventory.filter(s => s !== slot);
                     p.belt = SurvivalStats.beltList(p).filter(s => s !== slot);
@@ -5306,13 +5309,17 @@ io.on('connection', (socket) => {
             if (!light) { p.lightOff = false; return { message: 'Nincs működő fényforrásod. Ha lesz, magától világít.' }; }
             const flame = FLAME_LIGHTS.includes(baseKeyOf(light.slot.key));
             let boxGone = false;
-            if (flame) { // egy doboz gyufa 5 gyújtásra elég
-                if (countItem(p, 'matchbox') < 1) return { save: false, error: `A(z) ${light.item.name} meggyújtásához gyufa kell.` };
+            const lighterSlot = flame && mostWorn(p, 'trench_lighter', s => !(s.dur <= 0)); // v0.1.176: öngyújtóval is (kopik 1-et)
+            if (lighterSlot) {
+                lighterSlot.dur = Math.max(0, (lighterSlot.dur === undefined ? itemDatabase.trench_lighter.durability : lighterSlot.dur) - 1);
+                if (lighterSlot.dur <= 0) boxGone = 'lighter';
+            } else if (flame) { // egy doboz gyufa 5 gyújtásra elég
+                if (countItem(p, 'matchbox') < 1) return { save: false, error: `A(z) ${light.item.name} meggyújtásához gyufa vagy öngyújtó kell.` };
                 const n = (matchUses.get(username) || 0) + 1;
                 if (n >= 5) { removeItem(p, 'matchbox', 1); matchUses.set(username, 0); boxGone = true; } else matchUses.set(username, n);
             }
             p.lightOff = false;
-            return { message: flame ? `Meggyújtottad: ${light.item.name}.${boxGone ? ' Kifogyott egy doboz gyufa.' : ''}` : `Felkapcsoltad: ${light.item.name}.` };
+            return { message: flame ? `Meggyújtottad: ${light.item.name}.${boxGone === 'lighter' ? ' Kifogyott az öngyújtó, töltsd újra lámpaolajjal!' : boxGone ? ' Kifogyott egy doboz gyufa.' : ''}` : `Felkapcsoltad: ${light.item.name}.` };
         })).then(reply('light_result')).catch(logError('Hiba a fény kapcsolásakor:'));
     });
     // v0.1.164: FELFEDEZETT TERÜLETEK a térképre – a sajátod és a csapattársaidé (a környéken), meg a mai számláló
@@ -6027,14 +6034,18 @@ io.on('connection', (socket) => {
             if (p.combat) return { save: false, error: 'Épp harcolsz.' };
             if (p.fishing && p.fishing.until > Date.now() - SurvivalHunting.LATE_S * 1000) return { save: false, error: 'Már kivetettél!' };
             if (!hasItem(p, 'fishing_rod')) return { save: false, error: 'Horgászbot kell hozzá.' };
-            const bait = SurvivalHunting.BAITS.find(k => countItem(p, k) > 0);
-            if (!bait) return { save: false, error: 'Csali kell: giliszta, kenyér, tortilla vagy nyers vadhús.' };
+            const lure = mostWorn(p, 'casing_lure'); // v0.1.176: a villantó nem fogy el, csak kopik
+            const bait = lure ? 'casing_lure' : SurvivalHunting.BAITS.find(k => countItem(p, k) > 0);
+            if (!bait) return { save: false, error: 'Csali kell: giliszta, kenyér, tortilla, nyers vadhús vagy villantó.' };
             const ffx = skillFx(p);
-            const kept = chance(ffx.baitSave); // Csalimester
-            if (!kept) removeItem(p, bait, 1);
+            let kept = true;
+            if (lure) {
+                lure.dur = (lure.dur === undefined ? itemDatabase.casing_lure.durability : lure.dur) - 1;
+                if (lure.dur <= 0) { p.inventory = p.inventory.filter(s => s !== lure); kept = false; }
+            } else { kept = chance(ffx.baitSave); if (!kept) removeItem(p, bait, 1); } // Csalimester
             const wait = (SurvivalHunting.WAIT_MIN_S + Math.random() * (SurvivalHunting.WAIT_MAX_S - SurvivalHunting.WAIT_MIN_S)) * (1 - Math.min(0.6, ffx.fishFast || 0)); // Türelmes horgász
             p.fishing = { until: Date.now() + wait * 1000, lat: e.lat, lng: e.lng, bait };
-            return { message: `Kivetettél (csali: ${itemName(bait)}${kept ? ', és meg is maradt' : ''}). Várd a kapást!`, payload: { until: p.fishing.until, lateS: SurvivalHunting.LATE_S } };
+            return { message: `Kivetettél (csali: ${itemName(bait)}${lure ? (kept ? '' : ', és most elkopott') : kept ? ', és meg is maradt' : ''}). Várd a kapást!`, payload: { until: p.fishing.until, lateS: SurvivalHunting.LATE_S } };
         })).then(reply('fish_result')).catch(logError('Hiba a horgászatnál:'));
     });
     // Kihúzás a kapáskor: elkezdődik a fárasztás (v0.1.45). Minden körben a jó pillanatban kell húzni.
@@ -6086,6 +6097,7 @@ io.on('connection', (socket) => {
             const ffx = skillFx(p);
             let key = H.pickCatch(Math.random);
             if (key.startsWith('fish_') && !['fish_pike', 'fish_catfish'].includes(key) && chance(ffx.bigFish)) key = Math.random() < 0.3 ? 'fish_catfish' : 'fish_pike'; // Nagy fogás
+            if (f.bait === 'casing_lure' && (key === 'fish_crucian' || key === 'fish_carp') && chance(0.25)) key = 'fish_pike'; // v0.1.176: a villantóra csuka jön
             const junk = !H.FISH[key];
             const kg = junk ? null : H.rollKg(key, Math.random, !!ffx.bigFish);
             const rounds = junk ? 1 : H.fightRounds(key, kg);

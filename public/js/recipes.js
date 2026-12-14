@@ -13,7 +13,7 @@
 //            (a gyufát használjuk előbb, a rudat csak ha nincs gyufa)
 // A szerszámosláda (toolbox) bármelyik alapszerszámot pótolja (TOOLBOX_REPLACES), és ilyenkor ő kopik.
 const TOOLBOX_REPLACES = ['claw_hammer', 'pliers', 'screwdriver', 'socket_wrench', 'multitool'];
-const FIRE_STARTERS = ['matchbox', 'ferro_rod']; // [fogyó, kopó]
+const FIRE_STARTERS = ['matchbox', 'ferro_rod', 'trench_lighter']; // [fogyó, kopó...]; v0.1.176: az öngyújtó (ha van) megy először
 // water: N -> N adag bármilyen víz kell; a sorrend a felhasználás sorrendje (a legolcsóbb előbb)
 const WATER_SOURCES = ['dirty_water', 'water_bottle', 'mineral_water', 'distilled_water'];
 
@@ -440,7 +440,11 @@ const craftingRecipes = [
     { key: 'steel_plate', name: 'Vastag Acéllemez', desc: 'Fémtömbökből kovácsolt lemez', req: { pure_metal_bar: 2 }, tools: ['claw_hammer'], station: 'workshop' },
     { key: 'pipe_pistol', name: 'Házi Készítésű Csőfegyver', desc: 'Egyszerű egylövetű pisztoly', req: { pipe: 1, coil_spring: 1, duct_tape: 2, rusty_bolts: 2 }, tools: [['pliers', 'multitool'], 'claw_hammer'], station: 'workshop' },
     { key: 'kevlar_vest', name: 'Kevlár Mellény', desc: 'Kerámialapokkal megerősített mellény', req: { ceramic_plates: 4, canvas_roll: 2, duct_tape: 2 }, tools: ['sewing_kit'], station: 'workshop' },
-    { key: 'gunpowder', name: 'Lőpor', desc: 'Vegyszerekből kevert lőpor', req: { chemical_solvent: 1, old_newspaper: 2 }, station: 'workshop' },
+    { key: 'gunpowder', count: 2, name: 'Lőpor', desc: 'Vegyszerekből kevert lőpor (2 adag)', req: { chemical_solvent: 1, old_newspaper: 2 }, station: 'workshop' },
+    { key: 'trench_lighter', cat: 'Eszközök és fény', name: 'Lövészárok-öngyújtó', desc: 'Két hüvelyből, kanóccal: a régi katonák öngyújtója', req: { empty_casing: 2, rag: 1, lamp_oil: 1, metal_scrap: 1 }, tools: [['pliers', 'multitool']], station: 'workshop' }, // v0.1.176
+    { key: 'trench_lighter_refill', cat: 'Eszközök és fény', result: 'trench_lighter', name: 'Öngyújtó Feltöltése', desc: 'Új kanóc és lámpaolaj: újra teljes', req: { trench_lighter: 1, lamp_oil: 1, rag: 1 } },
+    { key: 'casing_lure', cat: 'Vadászat', name: 'Hüvelyvillantó', desc: 'Kalapált hüvelyekből csillogó műcsali', req: { empty_casing: 3, wire: 1 }, tools: [['pliers', 'multitool']] },
+    { key: 'black_powder', cat: 'Lőszer', result: 'gunpowder', count: 3, name: 'Fekete Lőpor', desc: 'A régi, házi módszer: faszén, salétromos műtrágya és gyufafej-kén összetörve (3 adag)', req: { charcoal: 2, fertilizer: 1, matchbox: 1 }, station: 'workshop' }, // v0.1.176
     { key: 'tan_leather', result: 'tanned_leather', name: 'Bőrcserzés', desc: 'Nyers bőr kikészítése', req: { leather: 2, alcohol: 1 }, station: 'workshop' },
     { key: 'moonshine', name: 'Pálinkafőzés', desc: 'Krumpliból főzött szesz', req: { potato: 4, dirty_water: 1, empty_jar: 1 }, station: 'workshop' }
 ];

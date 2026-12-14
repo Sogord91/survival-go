@@ -2,6 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.176', date: '2026-12-14', title: 'Több lőpor, és mire jó a hüvely', items: [
+            'Új: Lövészárok-öngyújtó (műhely): 2 üres hüvely + rongy + lámpaolaj + fémhulladék. Tüzet gyújt és meggyújtja a gyertyát, fáklyát, lámpát, így a gyufa megmarad. 60 gyújtás, utána lámpaolajjal újratöltheted.',
+            'Új: Hüvelyvillantó (terepen is): 3 üres hüvely + drót, fogóval. Horgászcsali, ami nem fogy el, mint a giliszta, csak kopik (20 dobás). A csuka jobban szereti.',
+            'Új recept a műhelyben: Fekete Lőpor. 2 faszén + 1 műtrágya + 1 gyufásdoboz = 3 lőpor. A műtrágya új tárgy, leginkább falun, tanyákon és barkácsboltokban akad.',
+            'A régi lőpor-recept (vegyi oldószer + 2 újság) mostantól 2 lőport ad.',
+            'A kereskedő ládáiban (Fegyver-, Szerszám-, Túlélő- és Felszerelésláda) mostantól újabb tárgyak is lehetnek: például AMD-65, PA-63, Vihar, Gepárd, távcső, adó-vevő, talicska, petróleumlámpa, katonai málhazsák. A láda „Mi lehet benne?” gombjával megnézheted a teljes listát.',
+            'Tipp: a felesleges üres hüvelyekből sárgarezet önthetsz az olvasztóban (6 hüvely + 1 réztömb), abból pedig Sárgaréz Boxert kalapálhatsz a műhelyben.'
+        ] },
         { v: '0.1.173', date: '2026-12-14', title: 'Könnyebb kezdés', items: [
             'Új túlélőknek: amíg nem kutattál át egy épületet, a térképen villogó gyűrű mutatja a legközelebbit, alul pedig egy sáv, hogy merre van és mit kell tenni. A sávra koppintva a térkép odaugrik.',
             'Ha nem engedélyezted a helymeghatározást, a játék lépésről lépésre megmutatja, hogyan kapcsolhatod vissza a te telefonodon (Android, Samsung, iPhone, kezdőképernyős app).',

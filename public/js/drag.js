@@ -19,9 +19,13 @@
         return null;
     }
 
+    // v0.1.175: beragadt húzott képek eltakarítása (gyors egymás utáni húzásnál a régi kép a képernyőn maradhatott)
+    function sweep() { document.querySelectorAll('.sg-drag-ghost').forEach(g => { if (g !== st.ghost) g.remove(); }); document.querySelectorAll('.sg-dragging').forEach(t => { if (!st.active || t !== st.active.tile) t.classList.remove('sg-dragging'); }); if (!st.active) document.documentElement.classList.remove('sg-drag-on'); }
     function start() {
         const p = st.pending;
         if (!p) return;
+        if (st.active) end(0, 0, true); // egy előző, félbemaradt húzás lezárása
+        sweep();
         clearTimeout(p.timer);
         st.pending = null;
         st.active = p;
@@ -90,6 +94,8 @@
     }
 
     function begin(target, x, y, mouse) {
+        if (st.active) end(0, 0, true); // v0.1.175: új érintés: a régi húzás biztosan véget ér
+        if (st.pending) { clearTimeout(st.pending.timer); st.pending = null; }
         const found = findTile(target);
         if (!found) return false;
         const p = { tile: found.tile, cfg: found.cfg, x, y, sx: x, sy: y, mouse };
@@ -151,6 +157,10 @@
         if (st.pending) { clearTimeout(st.pending.timer); st.pending = null; }
         if (st.active) end(0, 0, true);
     });
+    // v0.1.175: ha az app háttérbe megy vagy elveszti a fókuszt, a húzás megszakad; és biztonsági takarítás
+    document.addEventListener('visibilitychange', () => { if (document.hidden && st.active) end(0, 0, true); sweep(); });
+    window.addEventListener('blur', () => { if (st.active) end(0, 0, true); sweep(); });
+    setInterval(() => { if (!st.active) sweep(); }, 1500);
     // nyomva tartásra a telefon ne nyisson helyi menüt / kijelölést
     document.addEventListener('contextmenu', (e) => { if (st.active || st.pending || findTile(e.target)) e.preventDefault(); });
     // a húzás utáni kattintás elnyelése

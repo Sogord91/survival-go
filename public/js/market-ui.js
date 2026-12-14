@@ -590,10 +590,11 @@
         return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 8px;padding:8px;border-radius:10px;background:rgba(0,0,0,.4);border:1px solid rgba(245,184,61,.5)">
             <span class="tr-chip-ic" style="width:34px;height:34px">${tile(s.key)}</span>
             <b style="flex:1;min-width:90px;font:800 12px var(--sg-font);color:#fde68a">${E(name)}<small style="display:block;color:#a7a28f;font-weight:600">nálad ${s.count} db · hányat adsz?</small></b>
-            <input id="mk-tqty" class="tr-num" type="number" min="0" max="${s.count}" value="${n || s.count}" inputmode="numeric" enterkeyhint="done" onfocus="this.select()" onkeydown="if(event.key==='Enter'){event.preventDefault();mkQtyOk()}" style="width:64px">
+            <input id="mk-tqty" class="tr-num" type="number" min="0" max="${s.count}" value="${n || s.count}" inputmode="numeric" enterkeyhint="done" autocomplete="off" onfocus="this.select()" onkeydown="if(event.key==='Enter'){event.preventDefault();mkQtyOk()}" style="width:78px;color:#ffe39a;-webkit-text-fill-color:#ffe39a;caret-color:#ffe39a">
             <button ${b} onclick="document.getElementById('mk-tqty').value=${s.count};mkQtyOk()">MIND</button>
             <button ${b.replace('#3f4a2a', '#b45309').replace('#59652f', '#f5b83d')} onclick="mkQtyOk()">OK</button>
-            ${n ? `<button ${b} onclick="document.getElementById('mk-tqty').value=0;mkQtyOk()">KIVESZ</button>` : ''}</div>`;
+            ${n ? `<button ${b} onclick="document.getElementById('mk-tqty').value=0;mkQtyOk()">KIVESZ</button>` : ''}
+            <button ${b} onclick="mkQtyClose()" title="Bezár">✕</button></div>`;
     }
     window.mkQtyOk = function () {
         const inv = (player && player.inventory) || [], s = qtyIdx !== null && inv[qtyIdx]; if (!s) return;
@@ -601,7 +602,9 @@
         if (v) pick[qtyIdx] = v; else delete pick[qtyIdx];
         qtyIdx = null; if (el) el.blur();
         mkTradeSend();
+        renderTrade(); // v0.1.176: a darabszám-sáv azonnal bezárul (ne ragadjon ott, amíg a szerver válaszol)
     };
+    window.mkQtyClose = function () { qtyIdx = null; const el = document.getElementById('mk-tqty'); if (el) el.blur(); renderTrade(); };
     // v0.1.66: a beírt összeg nem vész el, ha közben frissül az ablak, és rövid szünet után magától elmegy
     let typedMoney = null, moneyTimer = null;
     window.mkMoneyInput = function (v) {

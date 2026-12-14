@@ -827,6 +827,12 @@ Object.assign(itemDatabase, {
     add('army_chest', { name: 'Vasalt Konténerláda', type: 'tool', storage: 60, icon: '🧰', img: 'new/army_chest', desc: 'Építsd be a menedékedbe: +60 raktárhely (legfeljebb 3 darab).', weight: 25, stackable: false, loot: { military: 0.03, warehouse: 0.02 } });
     add('safehouse_kit', { name: 'Rejtekház-csomag', type: 'tool', icon: '🏚', img: 'new/safehouse_kit', weight: 6, stackable: false,
         desc: 'Egy második, kisebb hely a menedékedtől távol (legalább 1 km): ágy pihenéshez és gyógyuláshoz, és egy 50 helyes raktár. Főzni, barkácsolni és építeni csak a menedékben lehet. Csak egy rejtekházad lehet, 3 naponta áthelyezheted.' });
+    add('trench_lighter', { name: 'Lövészárok-öngyújtó', type: 'tool', durability: 60, icon: '🔥', img: 'new/trench_lighter', weight: 0.05, stackable: false, // v0.1.176
+        desc: 'Hüvelyből készült öngyújtó: tüzet gyújt és meggyújtja a gyertyát, fáklyát, lámpát. Gyufa helyett ez megy először. 60 gyújtás, utána lámpaolajjal újratöltheted.' });
+    add('casing_lure', { name: 'Hüvelyvillantó', type: 'tool', durability: 20, icon: '🎣', img: 'new/casing_lure', weight: 0.03, stackable: false,
+        desc: 'Csillogó műcsali hüvelyből. Horgászatnál nem fogy el, mint a giliszta, csak kopik (20 dobás). A ragadozók, főleg a csuka, jobban szeretik.' });
+    add('fertilizer', { name: 'Műtrágya (salétrom)', type: 'material', icon: '🌱', weight: 1, stackable: true, loot: { farm: 3, hardware: 1.2, warehouse: 0.4 }, // v0.1.176
+        desc: 'Salétromos műtrágya egy szakadt zsákban. Faszénnel és gyufával lőport lehet keverni belőle a műhelyben.' });
     add('hideout_box', { name: 'Rejtekhely Láda', type: 'tool', icon: '🕳', img: 'new/hideout_box', desc: 'Áss el bárhol: 12 helyes titkos rejtekhely, amit csak te látsz a térképen és csak te nyithatsz ki. Legfeljebb 3 lehet.', weight: 3, stackable: true, loot: { warehouse: 0.1, farm: 0.1 } });
 })();
 

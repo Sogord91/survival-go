@@ -77,6 +77,19 @@
     CRATES.crate_weapon.tiers[1].items.push(...one('book_firearms', 'book_selfdef', 'book_scout'));
     CRATES.crate_survival.tiers[0].items.push(...one('mag_hiking', 'mag_quiet'));
     CRATES.crate_tools.tiers[0].items.push(...one('mag_diy'));
+    // v0.1.176: az újabb tárgyak is a ládákba (pluszban, a régiek mellé)
+    const addTo = (crate, tier, ...keys) => CRATES[crate].tiers[tier].items.push(...keys.map(k => Array.isArray(k) ? k : [k, 1, 1]));
+    addTo('crate_weapon', 0, 'nail_club', 'pipe_club', 'sling', 'improvised_bow', 'pa63', 'fecske_22');
+    addTo('crate_weapon', 1, 'sledgehammer', 'pickaxe', 'szocske_smg', 'amd65', 'szurkefarkas_rig');
+    addTo('crate_weapon', 2, 'vihar_rifle', 'puszta_sniper', '6b43_armor');
+    addTo('crate_weapon', 3, 'gepard_rifle');
+    addTo('crate_tools', 0, 'trench_lighter', 'casing_lure', ['fertilizer', 1, 2], 'hand_plane', 'wood_chisel', 'mortar_pestle');
+    addTo('crate_tools', 1, 'kerosene_lantern', 'binoculars', 'pocket_compass', 'walkie_talkie', 'tarp_crate', 'wheelbarrow');
+    addTo('crate_tools', 2, 'army_chest', 'hand_cart');
+    addTo('crate_survival', 0, ['flare', 1, 2], 'strong_painkiller');
+    addTo('crate_survival', 1, 'saline_bag', 'cooler_bag', 'csuka_vest');
+    addTo('crate_gear', 1, 'kodar_courier', 'alu_plate_vest');
+    addTo('crate_gear', 2, 'military_rucksack');
     // a szezonális ládát csak az időszakában árulják (magyar dátum szerint)
     const dayKey = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms || Date.now()));
     function onSale(key, now) { const c = CRATES[key]; if (!c || c.noShop) return false; if (!c.season) return true; const k = dayKey(now); return k >= c.season[0] && k <= c.season[1]; }
