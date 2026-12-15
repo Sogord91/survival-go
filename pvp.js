@@ -573,7 +573,7 @@ function setup(ctx) {
             if (!left.length && !leftMoney) await BagModel.deleteOne({ _id: id });
             else await BagModel.updateOne({ _id: id }, { $set: { items: left, money: leftMoney } });
             sendPlayerState(name, r.p);
-            if (got.length || money) Admin.logEvent('pvp_loot', name, { bag: id, owner: b.owner, items: got.length, money });
+            if (got.length || money) Admin.logEvent('pvp_loot', name, { bag: id, owner: b.owner, kind: b.kind || 'pvp', items: got.length, what: got.map(s => `${(itemDatabase[s.key] || {}).name || s.key}${s.count > 1 ? ' ×' + s.count : ''}`).join(', ').slice(0, 300), money }); // v0.1.180: mit vett fel, és kinek a zsákjából
             return { ok: true, got: got.map(s => `${(itemDatabase[s.key] || {}).name || s.key}${s.count > 1 ? ` ×${s.count}` : ''}`), money, full, empty: !left.length && !leftMoney };
         });
         bagLocks.set(id, run.finally(() => { if (bagLocks.get(id) === run) bagLocks.delete(id); }).catch(() => { })); // a hiba a hívóhoz megy, itt ne döntse le a szervert

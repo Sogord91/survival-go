@@ -105,7 +105,7 @@ async function linkBetween(a, b) {
     return dev || ip ? { dev, ip } : null;
 }
 const FLOW_PARTNER = { transfer: (d) => d && d.to, trade: (d) => d && d.with, zsib_sold: (d) => d && d.buyer, zsib_swap: (d) => d && d.by, zsib_want: (d) => d && d.by, pvp_loot: (d) => d && d.owner };
-const FLOW_NAMES = { transfer: 'átutalás', trade: 'csere', zsib_sold: 'Zsibárus-adásvétel', zsib_swap: 'Zsibárus-csere', zsib_want: 'Zsibárus-keresés teljesítése', pvp_loot: 'a másik hullazsákjának kifosztása' };
+const FLOW_NAMES = { transfer: 'átutalás', trade: 'csere', zsib_sold: 'Zsibárus-adásvétel', zsib_swap: 'Zsibárus-csere', zsib_want: 'Zsibárus-keresés teljesítése', pvp_loot: 'a másik zsákjából vett fel (pl. eldobott tárgyat)' };
 function checkFlow(type, user, data) {
     const pick = FLOW_PARTNER[type]; if (!pick) return;
     const other = pick(data); if (!other || other === user) return;

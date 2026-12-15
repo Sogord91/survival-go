@@ -67,7 +67,12 @@ function setup(ctx) {
         let gpsSent = false;
         socket.on('gps_problem', (d) => {
             if (gpsSent || !d || typeof d !== 'object') return; gpsSent = true;
-            logEvent('gps_error', username, { code: Math.round(num(d.code)), os: client && client.os, browser: client && client.browser, pwa: client && client.pwa });
+            // v0.1.180: a kliens a böngésző adatait is küldi (a client_info gyakran később érkezik), és hogy látta-e a magyarázó ablakot
+            const ua = String(d.ua || '').slice(0, 300);
+            const inApp = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|MicroMessenger|TikTok|musical_ly|Bytedance|Snapchat|Discord/i.test(ua) ? 'app' : /Android/i.test(ua) && /; wv\)/.test(ua) ? 'webview' : '';
+            const os = client ? client.os : /iPhone|iPad|iPod/i.test(ua) ? 'iPhone' : /Android/i.test(ua) ? 'Android' : /Windows/i.test(ua) ? 'Windows' : /Macintosh|Mac OS/i.test(ua) ? 'Mac' : ua ? 'egyéb' : null;
+            const browser = client ? client.browser : /SamsungBrowser/i.test(ua) ? 'Samsung' : /Edg\//i.test(ua) ? 'Edge' : /Firefox|FxiOS/i.test(ua) ? 'Firefox' : /CriOS|Chrome/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'Safari' : ua ? 'egyéb' : null;
+            logEvent('gps_error', username, { code: Math.round(num(d.code)), os, browser, pwa: client ? client.pwa : !!d.pwa, inApp, explained: d.explained === true ? true : d.explained === false ? false : null });
         });
         socket.on('feedback', (d) => {
             if (!d || typeof d !== 'object') return;

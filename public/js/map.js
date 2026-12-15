@@ -261,7 +261,7 @@ function startTracking() {
         }, error => {
             showGpsProblem(error);
             // v0.1.133: GPS-hiba naplózása (alkalmanként egyszer), hogy lássuk, hány embernél ez a gond
-            try { if (!window._gpsErrSent && typeof socket !== 'undefined') { window._gpsErrSent = true; socket.emit('gps_problem', { code: error && error.code, apple: typeof isAppleDevice === 'function' && isAppleDevice() }); } } catch (e) { /* */ }
+            try { if (!window._gpsErrSent && typeof socket !== 'undefined') { window._gpsErrSent = true; socket.emit('gps_problem', { code: error && error.code, apple: typeof isAppleDevice === 'function' && isAppleDevice(), ua: navigator.userAgent, pwa: typeof isRunningAsApp === 'function' && isRunningAsApp(), explained: (() => { try { return localStorage.getItem('sgGpsExplained') === '1'; } catch (e) { return null; } })() }); } } catch (e) { /* */ }
         }, { 
             enableHighAccuracy: true,
             timeout: 20000,
@@ -923,7 +923,8 @@ const GPS_FIRST_FIX_OPTIONS = { enableHighAccuracy: true, timeout: 20000, maximu
 // Ha a telefon még nem kérdezett rá a helyre, előbb elmagyarázzuk, miért kell (utána jön a telefon saját kérdése).
 function inAppBrowser() {
     const ua = navigator.userAgent || '';
-    if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|Bytedance|Snapchat/i.test(ua)) return true;
+    if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|Bytedance|Snapchat|Discord/i.test(ua)) return true;
+    if (/Android/i.test(ua) && /; wv\)/.test(ua)) return true; // v0.1.180: más alkalmazás beépített böngészője (Android WebView)
     return false;
 }
 function gpsGate(title, html, buttons) {

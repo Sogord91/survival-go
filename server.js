@@ -1979,6 +1979,8 @@ function dropAtPlayer(username, items, kind, opts) {
 }
 // v0.1.180: az eldobott tárgy 10 percig a földön marad egy zsákban (véletlen eldobás ellen; bárki felveheti a közelben)
 const DROP_KEEP_MS = 10 * 60000;
+// v0.1.180: eldobás naplózása (mit, és a földre került-e)
+const logDrop = (who, items, onGround) => { try { Admin.logEvent('item_drop', who, { what: items.map(s => `${(itemDatabase[s.key] || {}).name || s.key}${s.count > 1 ? ' ×' + s.count : ''}`).join(', ').slice(0, 300), n: items.length, ground: !!onGround }); } catch (e) { /* */ } };
 const groundCopy = (s, count) => ({ key: s.key, count, ...(s.dur !== undefined ? { dur: s.dur } : {}), ...(s.exp ? { exp: s.exp } : {}), ...(s.kg ? { kg: s.kg } : {}) });
 // Súlyos tárgyból (hal) egy darab kivétele: index szerint, különben a legkönnyebb / legnehezebb; visszaadja a súlyát
 function takeKgSlot(p, key, index, heaviest) {
@@ -3926,7 +3928,7 @@ io.on('connection', (socket) => {
             const item = itemDatabase[data.itemKey];
             return { message: `Eldobtál ${count} db-ot: ${item ? item.name : data.itemKey}` };
         })).then((r) => {
-            if (r && r.result && !r.result.error && ground && dropAtPlayer(username, ground, 'drop', { ms: DROP_KEEP_MS })) r.result.message += '. 10 percig ott marad a földön egy zsákban, ha mégis kellene.';
+            if (r && r.result && !r.result.error && ground) { const onGround = dropAtPlayer(username, ground, 'drop', { ms: DROP_KEEP_MS }); if (onGround) r.result.message += '. 10 percig ott marad a földön egy zsákban, ha mégis kellene.'; logDrop(username, ground, onGround); }
             return r;
         }).then(reply('drop_result')).catch(logError("Hiba eldobás során:"));
     });
@@ -3952,7 +3954,7 @@ io.on('connection', (socket) => {
             ground = dropped.map(s => groundCopy(s, s.count));
             return { message: `Kidobtál ${dropped.length} helyet (${pieces} db tárgy).`, payload: { dropped: dropped.length } };
         })).then((r) => {
-            if (r && r.result && !r.result.error && ground && ground.length && dropAtPlayer(username, ground, 'drop', { ms: DROP_KEEP_MS })) r.result.message += ' 10 percig ott maradnak a földön egy zsákban, ha mégis kellene valami.';
+            if (r && r.result && !r.result.error && ground && ground.length) { const onGround = dropAtPlayer(username, ground, 'drop', { ms: DROP_KEEP_MS }); if (onGround) r.result.message += ' 10 percig ott maradnak a földön egy zsákban, ha mégis kellene valami.'; logDrop(username, ground, onGround); }
             return r;
         }).then(reply('drop_result')).catch(logError("Hiba a több tárgy eldobása során:"));
     });
