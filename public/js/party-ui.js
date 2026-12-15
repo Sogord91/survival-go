@@ -32,7 +32,7 @@
     };
     const helpHtml = () => `<div class="sg-tip sg-party-help">A party ideiglenes csoport közös sétához (2–4 fő). Partyba a térképen egy közeli túlélőre koppintva hívhatsz (150 m-en belül).
         <br>• A társaidat a térképen élet-csíkkal látod. Messzebbről csak akkor, ha <b>mindkettőtöknél van Nyomkövető</b> (kiegészítőként), akkor viszont bárhonnan.
-        <br>• Ha egy társad harcba kerül, szól a játék.
+        <br>• Ha egy társad harcba kerül, szól a játék. <b>Közös harc:</b> ha 50 m-en belül vagy, a SEGÍTEK gombbal beszállhatsz. Körönként egyszer támadhatsz a saját fegyvereddel; XP a támadásaid arányában jár, a zsákmány a társadé. Az ellenség téged is megüthet, és bele is halhatsz.
         <br>• <b>Közös kutatás:</b> ha ott álltok egymás mellett az épületnél, és az egyikőtök átkutatja, több holmi kerül elő, és kevésbé fáradtok el. Csak külön telefonról játszva működik.
         <br>• <b>Közös jelölő:</b> hosszan nyomd a térképet. 150 m-en belül minden társad megkapja, messzebbre csak az, akinél és nálad is van adó-vevő.
         <br>A party feloszlik, ha kiléptek, vagy fél óránál tovább offline vagytok.</div>`;
@@ -56,6 +56,7 @@
                 <div class="sg-party-mid"><b>${E(x.name)}</b>${st.leader === x.name ? ' <small class="lead">VEZETŐ</small>' : ''}${x.fight ? ' <small class="fgt">HARCBAN</small>' : ''}
                     <small>${x.level ? x.level + '. szint · ' : ''}${E(where)}${x.tracker ? ' · nyomkövető' : ''}${x.walkie ? ' · adó-vevő' : ''}</small>
                     ${pct != null ? `<span class="sg-party-hp"><i style="width:${pct}%"></i></span>` : ''}</div>
+                ${x.fight && x.name !== me && x.online && x.dist != null && x.dist <= 50 ? (coop && coop.fighter === x.name ? `<button class="sg-party-kick sg-party-help-btn" onclick="partyClose();coopShow()">HARC</button>` : `<button class="sg-party-kick sg-party-help-btn" onclick="coopJoin('${J(x.name)}')">SEGÍTEK</button>`) : ''}
                 ${lead && x.name !== me ? `<button class="sg-party-kick" onclick="socket.emit('party_kick',{name:'${J(x.name)}'})">Elküld</button>` : ''}
             </div>`;
         }).join('');
@@ -138,10 +139,68 @@
         invFrom = d.from; open = true; render();
     });
     socket.on('party_msg', (t) => toast(t));
+
+    // ---------- KÖZÖS HARC (v0.1.179): a segítő ablaka ----------
+    let coop = null, coopAsk = null;
+    function coopModal() {
+        let m = document.getElementById('coop-modal');
+        if (!m) {
+            m = document.createElement('div'); m.id = 'coop-modal';
+            m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3345]';
+            m.innerHTML = '<div class="hud-panel w-full max-w-sm rounded-2xl p-4 flex flex-col max-h-[88vh] shadow-2xl clipped-panel border-red-600/70"><div id="coop-body" class="flex flex-col min-h-0 overflow-y-auto"></div></div>';
+            document.body.appendChild(m);
+        }
+        return m;
+    }
+    window.coopJoin = function (name) { coopAsk = null; socket.emit('coop_join', { name }); };
+    window.coopClose = function () { const m = document.getElementById('coop-modal'); if (m) m.classList.add('hidden'); coopAsk = null; };
+    function healItems() {
+        const inv = (player && player.inventory) || [], seen = new Set(), out = [];
+        inv.forEach(s => { const it = window.itemDatabase && itemDatabase[s.key]; if (it && it.effects && it.effects.hp > 0 && !seen.has(s.key)) { seen.add(s.key); out.push({ key: s.key, it, n: inv.filter(x => x.key === s.key).reduce((a, x) => a + (x.count || 1), 0) }); } });
+        return out.sort((a, b) => b.it.effects.hp - a.it.effects.hp).slice(0, 6);
+    }
+    function coopRender() {
+        const m = coopModal(), b = document.getElementById('coop-body');
+        if (coopAsk) {
+            m.classList.remove('hidden');
+            b.innerHTML = `${head('A TÁRSAD HARCOL')}<div class="sg-pv-note"><b>${E(coopAsk.name)}</b> harcba került: ${E(coopAsk.what || '')}. Ott vagy mellette, beszállhatsz.</div>
+                <div class="sg-tip">Körönként egyszer támadhatsz a saját fegyvereddel. XP a támadásaid arányában jár, a zsákmány a társadé. Az ellenség téged is megüthet, és bele is halhatsz.</div>
+                <div class="grid grid-cols-2 gap-2 mt-3"><button class="bg-red-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="coopJoin('${J(coopAsk.name)}')">SEGÍTEK</button><button class="bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="coopClose()">Most nem</button></div>`;
+            if (typeof window.sgTipify === 'function') window.sgTipify(b);
+            return;
+        }
+        if (!coop) { m.classList.add('hidden'); return; }
+        m.classList.remove('hidden');
+        const c = coop, en = c.enemy || {}, pct = Math.max(0, Math.min(100, Math.round(en.hp / Math.max(1, en.maxHp) * 100)));
+        const myPct = c.hp != null ? Math.max(0, Math.min(100, Math.round(c.hp / Math.max(1, c.maxHp || 100) * 100))) : null;
+        const heals = healItems();
+        b.innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-red-500/40 pb-2"><h2 class="text-sm font-bold text-red-300 tracking-wider">KÖZÖS HARC</h2><button onclick="coopClose()" class="text-red-400 text-lg font-bold" title="Elrejt (bent maradsz)">▾</button></div>
+            <div class="text-xs text-gray-300 mb-1">Besegítesz: <b>${E(c.fighter)}</b>${c.helpers.length > 1 ? ' · veled: ' + c.helpers.filter(x => x !== (player && player.username)).map(E).join(', ') : ''}</div>
+            <div class="text-sm font-bold text-red-200">${E(en.name)}${en.lvl ? ` <small class="text-gray-400">${en.lvl}. szint</small>` : ''}</div>
+            <span class="sg-party-hp" style="height:9px"><i style="width:${pct}%;background:#d9483b"></i></span><div class="text-[11px] text-gray-400 mb-2">${en.hp} / ${en.maxHp} élet · ${c.round}. kör</div>
+            ${myPct != null ? `<div class="text-[11px] text-gray-300">Az életed: ${c.hp} / ${c.maxHp}</div><span class="sg-party-hp"><i style="width:${myPct}%"></i></span>` : ''}
+            <div class="text-[11px] mt-2" style="min-height:60px;color:#d6cdb4">${(c.log || []).map(t => `<div>${E(t)}</div>`).join('')}</div>
+            <button class="bg-red-700 text-white py-2.5 rounded-lg text-xs font-bold mt-2 ${c.acted ? 'opacity-50' : ''}" onclick="socket.emit('coop_attack',{slot:'weapon'})">${c.acted ? 'MÁR TÁMADTÁL – VÁRD A TÁRSAD LÉPÉSÉT' : 'TÁMADÁS'}</button>
+            ${heals.length ? `<div class="text-[11px] text-gray-400 mt-2">Gyógyítás:</div><div class="flex flex-wrap gap-1">${heals.map(h => `<button class="bg-gray-800 text-white px-2 py-1.5 rounded text-[11px]" onclick="socket.emit('use_item',{itemKey:'${J(h.key)}'})">${E(h.it.name)} ×${h.n}</button>`).join('')}</div>` : ''}
+            <div class="text-[11px] text-gray-400 mt-2">Eddig ${c.acts} támadás. XP csak a támadásaid arányában jár.</div>
+            <button class="bg-gray-800 text-white py-2 rounded-lg text-xs font-bold mt-2" onclick="socket.emit('coop_leave')">KISZÁLLOK</button>`;
+    }
+    socket.on('coop_state', (d) => { coop = d; coopAsk = null; coopRender(); if (typeof partyClose === 'function') { const pm = document.getElementById('party-modal'); if (pm && !pm.classList.contains('hidden')) partyClose(); } });
+    socket.on('coop_end', (d) => { coop = null; coopRender(); if (d && d.text) toast(d.text); });
+    socket.on('coop_msg', (d) => { if (d && d.text) toast(d.text); });
+    socket.on('coop_note', (d) => {
+        if (!d || !d.text) return;
+        if (player && player.combat && typeof combatLogAppend === 'function') combatLogAppend(d.text, 'text-sky-300'); // a harcolónak: a harcnaplóba
+        else toast(d.text);
+    });
+    window.coopShow = function () { if (coop) coopRender(); else socket.emit('coop_view'); };
     socket.on('party_alert', (d) => {
         if (!d) return;
         toast(d.text);
         if (navigator.vibrate) try { navigator.vibrate([200, 80, 200, 80, 200]); } catch (e) { /* */ }
+        // v0.1.179: ha a közelében vagy, beszállhatsz
+        setTimeout(() => { const st = window.partyState, x = st && st.members.find(y => y.name === d.name);
+            if (x && x.dist != null && x.dist <= 50 && !(player && player.combat) && !coop) { coopAsk = { name: d.name, what: String(d.text || '').replace(/^.*harcba került:\s*/, '').replace(/!$/, '') }; coopRender(); } }, 600);
         if (typeof playSound === 'function') try { playSound('hit'); } catch (e) { /* */ }
     });
     socket.on('connect', () => { setTimeout(() => socket.emit('party_get'), 1500); });

@@ -2,6 +2,15 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.179', date: '2026-12-16', title: 'Közös harc, koordináták, GPS', items: [
+            'Közös harc: ha egy partytársad harcba kerül, és 50 m-en belül vagy, a SEGÍTEK gombbal beszállhatsz. Körönként egyszer támadhatsz a saját fegyvereddel, a végső csapás a társadé.',
+            'XP a támadásaid arányában jár, a zsákmány a harcolóé. Aki bent van, de nem támad, nem kap semmit. Vigyázz: az ellenség téged is megüthet, és bele is halhatsz.',
+            'Zónariasztás a rádióban: ha vörös zóna nyílik, az országos csatornán a koordinátája is elhangzik.',
+            'A vörös zóna köre 5 km-en belül látszik a térképen. Távolabbról koordinátával jelölheted be, és akkor a köre a térképeden is megjelenik.',
+            'Koordináta-jelölők: ha kiegészítőként nálad van a Topográfiai Térkép vagy az új GPS Készülék, a térkép gombjával (a rádió fölött) koordinátát írhatsz be, és a pont megjelenik a térképeden. Legfeljebb 6 jelölőd lehet.',
+            'Új tárgy: GPS Készülék. Ritka zsákmány, de barkácsolható is: sufni tuningként a munkapadon zsebiránytűből, rádióroncsból és lemerült akksikból, vagy rendesen a műhelyben, nyomkövetőből.',
+            'Nyomkövető-kód: minden Nyomkövetőnek van egy saját kódja. Akinek megadod, és GPS Készüléke van, bárhonnan lát téged a térképen (te nem őt). Ha leveszed a nyomkövetőt, senki nem lát, a követőidet pedig egyenként kitilthatod.'
+        ] },
         { v: '0.1.178', date: '2026-12-15', title: 'Vörös zónák és főellenségek', items: [
             'Új: Vörös zónák. Naponta néhány vörös kör nyílik a játékosok környékén, nagyjából 8 órára. A körön belül gyakoribb a támadás az épületekben és az utcán, erősebbek a szörnyek, de jobb a zsákmány. Ha a közeledben nyílik, a telefonod is szól (Menü → „Miről kérsz értesítést?”).',
             'Minden zóna közepén egy főellenség vár: A Hangoló, A Kórus, A Lápanya, A Kordon-parancsnok vagy A Kolosszus. Koppints rá a térképen!',

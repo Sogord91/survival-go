@@ -74,7 +74,19 @@ function setup(ctx) {
             hp: h ? h.hp : null, max: h ? h.max : null, fight: f ? { round: f.round, n: Object.keys(f.p).length, open: f.round <= RZ.JOIN_ROUNDS } : null };
     }
     function list() { return zones.filter(z => z.until > now()).map(pub); }
-    function broadcast() { io.emit('redzones', list()); }
+    // v0.1.179: a zóna csak annak látszik, aki 5 km-en belül van (vagy a menedéke), aki a harcban van, vagy aki koordinátával bejelölte (térkép/GPS)
+    function seen(n, z) {
+        const e = activePlayers[n]; if (!e) return false;
+        if (fightOf.get(n) === z._id) return true;
+        if (typeof e.lat === 'number' && haversine(e.lat, e.lng, z.lat, z.lng) <= RZ.NOTIFY_M) return true;
+        const s = shelterIndex && shelterIndex.get && shelterIndex.get(n); if (s && typeof s.lat === 'number' && haversine(s.lat, s.lng, z.lat, z.lng) <= RZ.NOTIFY_M) return true;
+        return !!(ctx.zoneSeen && ctx.zoneSeen(n, z));
+    }
+    function listFor(n) { return zones.filter(z => z.until > now() && seen(n, z)).map(pub); }
+    const sentSig = new Map();
+    function sendTo(n, force) { const l = listFor(n), sig = l.map(z => z.id + ':' + z.hp + ':' + (z.fight ? z.fight.round + '/' + z.fight.n : '') + (z.defeated ? 'd' : '')).join(','); if (!force && sentSig.get(n) === sig) return; sentSig.set(n, sig); emitTo(n, 'redzones', l); }
+    function broadcast() { Object.keys(activePlayers).forEach(n => sendTo(n)); }
+    if (!noTimers) { const t2 = setInterval(() => { try { broadcast(); } catch (e) { /* */ } if (sentSig.size > 5000) sentSig.clear(); }, 30000); if (t2.unref) t2.unref(); } // a mozgás miatt
     function zoneAt(lat, lng) {
         if (typeof lat !== 'number' || typeof lng !== 'number') return null;
         return zones.find(z => z.until > now() && !z.defeatedAt && haversine(lat, lng, z.lat, z.lng) <= z.r) || null;
@@ -108,7 +120,9 @@ function setup(ctx) {
             if (shelterIndex) for (const [owner, s] of shelterIndex) if (s && typeof s.lat === 'number' && haversine(s.lat, s.lng, z.lat, z.lng) <= RZ.NOTIFY_M) near.add(owner);
             near.forEach(n => notifyPush(n, 'Vörös zóna nyílt', text));
         }
-        if (discordPost) discordPost('Vörös zóna nyílt', `**${z.place || 'Ismeretlen helyen'}**\nA zóna közepén **${b.name}** vár. A körön belül gyakoribbak a támadások, de jobb a zsákmány.\nNagyjából 8 óráig marad, vagy amíg le nem győzik.`).catch(() => { });
+        const coords = `${z.lat.toFixed(4)}, ${z.lng.toFixed(4)}`; // v0.1.179: koordinátával (Topográfiai Térképpel vagy GPS-szel bejelölhető)
+        if (ctx.radioPost) Promise.resolve(ctx.radioPost('Zónariasztás', `Vörös zóna nyílt${z.place ? ' ' + z.place + ' közelében' : ''}! Koordináta: ${coords}. A közepén ${b.name} vár.`)).catch(() => { });
+        if (discordPost) discordPost('Vörös zóna nyílt', `**${z.place || 'Ismeretlen helyen'}**\nKoordináta: **${coords}**\nA zóna közepén **${b.name}** vár. A körön belül gyakoribbak a támadások, de jobb a zsákmány.\nNagyjából 8 óráig marad, vagy amíg le nem győzik.\n_Topográfiai Térképpel vagy GPS készülékkel beírhatod a koordinátát, és a zóna megjelenik a térképeden._`).catch(() => { });
     }
     async function tick() {
         const t = now();
@@ -468,15 +482,15 @@ function setup(ctx) {
 
     function attach(socket) {
         const me = socket.data.username;
-        socket.emit('redzones', list());
+        sentSig.delete(me); setTimeout(() => sendTo(me, true), 50); setTimeout(() => sendTo(me, true), 4000); // a helyzet pár mp múlva érkezik
         const res = (r) => { if (r && r.error) socket.emit('redzone_msg', { text: r.error, error: true }); else if (r && r.message) socket.emit('redzone_msg', { text: r.message }); };
         const guard = (fn) => async (d) => { try { res(await fn(d || {})); } catch (e) { console.error('Vörös zóna hiba:', e.message); res({ error: 'Hiba történt.' }); } };
-        socket.on('redzones_get', () => socket.emit('redzones', list()));
+        socket.on('redzones_get', () => sendTo(me, true));
         socket.on('boss_attack', guard((d) => start(me, String(d.id || ''))));
         socket.on('boss_act', guard((d) => act(me, d)));
         socket.on('boss_view', () => { const id = fightOf.get(me), f = id && fights.get(id); if (f) socket.emit('boss_state', view(f, me)); });
         setTimeout(() => { const id = fightOf.get(me), f = id && fights.get(id); if (f) socket.emit('boss_state', view(f, me)); }, 1500);
     }
-    return { attach, list, zoneAt, buildingEffect, pointEffect, zoneEnemy, inBossFight: (n) => fightOf.has(n), open, tick, adminSet, adminClose, adminState, RZ, BOSSES, _fights: fights, _zones: () => zones, _bossPhase: bossPhase };
+    return { attach, list, sendTo, listFor, zoneAt, buildingEffect, pointEffect, zoneEnemy, inBossFight: (n) => fightOf.has(n), open, tick, adminSet, adminClose, adminState, RZ, BOSSES, _fights: fights, _zones: () => zones, _bossPhase: bossPhase };
 }
 module.exports = { setup, RZ, BOSSES };

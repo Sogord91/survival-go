@@ -92,6 +92,8 @@ let partnerHooks = null;         // partnerhelyek (partners.js, v0.1.51)
 let pvpHooks = null;
 let partyHooks = null; // v0.1.177: party
 let redzoneHooks = null; // v0.1.178: vörös zónák
+let naviHooks = null; // v0.1.179: koordináták, nyomkövető-kódok
+let coopHooks = null; // v0.1.179: közös harc (partytárs besegít)
 const PARTY_EXTRA_CHANCE = 0.5, PARTY_MAX_STACKS = 4; // közös kutatás: a második sorsolás tárgyai fele eséllyel, legfeljebb 4 féle
 let marketHooks = null;
 let npcHooks = null;           // NPC-k és megbízásaik (npcs-server.js, v0.1.110)
@@ -101,6 +103,10 @@ const SurvivalShelter = require('./public/js/shelter'); // menedék: építmény
 const SurvivalTeamBase = require('./public/js/teambase'); // csapatbázis, csapat-képességfa (v0.1.71)
 
 const app = express();
+// v0.1.179: PÉNZNAPLÓ – minden kérésnél és socket-eseménynél megjegyezzük, melyik művelet fut (a pénzváltozás forrásához)
+const { AsyncLocalStorage } = require('async_hooks');
+const actionCtx = new AsyncLocalStorage();
+app.use((req, res, next) => actionCtx.run({ act: 'web:' + String(req.path || '').replace(/\/[0-9a-f]{12,}|\/\d+/gi, '/:id').slice(0, 60) }, next));
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -595,11 +601,13 @@ function nearbyPlayers(viewerName) {
         const dist = SurvivalBuildings.haversine(viewer.lat, viewer.lng, p.lat, p.lng);
         const mate = viewer.teamId && viewer.teamId === p.teamId;
         const party = !!(partyHooks && partyHooks.sameParty(viewerName, name)); // v0.1.177
-        if (dist > radius && !(mate && viewer.hasWalkie && p.hasWalkie && dist <= config.WALKIE_METERS) && !(party && viewer.hasTracker && p.hasTracker)) continue;
-        if (!mate && !party && p.camo && dist > p.camo) continue; // álcaruha: csak közelről látszik (v0.1.34)
+        const traced = !!(naviHooks && naviHooks.canSee(viewerName, name)); // v0.1.179: a nyomkövető kódját beírta, és GPS-e van
+        if (dist > radius && !(mate && viewer.hasWalkie && p.hasWalkie && dist <= config.WALKIE_METERS) && !(party && viewer.hasTracker && p.hasTracker) && !traced) continue;
+        if (!mate && !party && !traced && p.camo && dist > p.camo) continue; // álcaruha: csak közelről látszik (v0.1.34)
         result[name] = { username: p.username, avatar: p.avatar, level: p.level || 1, early: !!p.earlySurvivor, role: p.role || '', cosmetic: p.cosmetic || null, lat: p.lat, lng: p.lng,
             bandit: (p.banditUntil || 0) > Date.now() }; // PvP: a kezdeményező egy ideig bandita (v0.1.26)
         if (party) Object.assign(result[name], { party: true, hp: Math.round(p.hp || 0), maxHp: Math.round(p.maxHp || 100), fight: !!p.inCombat });
+        if (traced && !party) result[name].traced = true; // v0.1.179
     }
     return result;
 }
@@ -981,6 +989,7 @@ function withPlayer(username, fn) {
         const p = normalizePlayer(raw);
         Object.defineProperty(p, '__user', { value: username, enumerable: false, configurable: true }); // csapatbónuszokhoz (v0.1.69), nem mentődik
         const before = Admin.snapshotBefore(p);
+        const cash0 = num(p.money, 0) + num(p.bank, 0); // v0.1.179: pénznapló
         const spoiled = spoilCheck(p); // v0.1.52: a lejárt friss étel megromlik
         const courierDone = deliverCourier(p, username); // v0.1.142: megérkezett a csapatfutár
         if (spoiled.length) queueNotice(username, `🥩 Megromlott: ${spoiled.join(', ')}. Halcsalinak még jó!`);
@@ -999,6 +1008,7 @@ function withPlayer(username, fn) {
             await PlayerModel.updateOne({ username }, update); // v0.1.123: updateOne, nem findOneAndUpdate (az a teljes régi dokumentumot is visszaküldte a hálózaton)
             perfNote('save', Date.now() - t2);
             Admin.onPlayerSaved(username, before, p);
+            try { const dm = num(p.money, 0) + num(p.bank, 0) - cash0; if (dm) { const c = actionCtx.getStore(); Admin.noteMoney(username, (c && c.act) || 'háttér', dm); } } catch (err) { /* csak napló */ }
             if (p.shelter && p.shelter.residents && p.shelter.residents.length) pushHomeToResidents(username, p.shelter); // v0.1.142
             if (premiumHooks) premiumHooks.onPlayerSaved(username, before, p);
         }
@@ -1679,6 +1689,8 @@ function sendPlayerState(username, p, extra) {
     entry.hasRadio = hasItem(p, 'field_radio');
     entry.hasWalkie = hasItem(p, 'walkie_talkie');
     entry.hasTracker = hasItem(p, 'gps_tracker'); // v0.1.177: party-nyomkövető
+    entry.hasGps = hasItem(p, 'gps_device'); entry.hasMap = hasItem(p, 'topo_map'); // v0.1.179: koordináták, nyomkövető-kód
+    if (naviHooks) naviHooks.onEquip(username);
     entry.hp = num(p.hp, 0); entry.maxHp = num(playerStats(p).maxHp, 100); entry.inCombat = !!p.combat; // a party-társak látják
     entry.moreAnimals = !!skillFx(p).moreAnimals; // Vadőr (v0.1.43)
     if (socialHooks && (!entry.teamAt || Date.now() - entry.teamAt > 60000)) {
@@ -3262,7 +3274,8 @@ io.use(async (socket, next) => {
         socket.data.role = Admin.roleOf(user);
         try { // v0.1.145: kapcsolódó fiókok (titkosított hálózat- és böngészőlenyomat, csak az admin jelzéshez)
             const xff = String(socket.handshake.headers['x-forwarded-for'] || '').split(',')[0].trim();
-            Admin.noteAccess(user.username, xff || socket.handshake.address, socket.handshake.auth && socket.handshake.auth.dev);
+            const au = socket.handshake.auth || {};
+            Admin.noteAccess(user.username, xff || socket.handshake.address, au.dev, typeof au.hw === 'string' ? au.hw : '');
         } catch (e) { /* jelzés nélkül is megy */ }
         next();
     } catch (err) {
@@ -3272,6 +3285,7 @@ io.use(async (socket, next) => {
 });
 
 io.on('connection', (socket) => {
+    { const on0 = socket.on.bind(socket); socket.on = (ev, h) => on0(ev, typeof h === 'function' ? (...a) => actionCtx.run({ act: String(ev) }, () => h(...a)) : h); } // v0.1.179: pénznapló
     const username = socket.data.username;
     socket.emit('server_version', { v: BOOT_VERSION, a: ASSET_VERSION }); // a kliens ebből látja, ha éjjel frissült a játék (v0.1.36)
     console.log(`🔌 Új kliens csatlakozott: ${socket.id} (${username})`);
@@ -3282,6 +3296,8 @@ io.on('connection', (socket) => {
     if (pvpHooks) pvpHooks.attach(socket); // támadás, zsákok (v0.1.26)
     if (partyHooks) partyHooks.attach(socket); // v0.1.177: party
     if (redzoneHooks) redzoneHooks.attach(socket); // v0.1.178: vörös zónák
+    if (naviHooks) naviHooks.attach(socket); // v0.1.179: navigáció
+    if (coopHooks) coopHooks.attach(socket); // v0.1.179: közös harc
     if (marketHooks) marketHooks.attach(socket, username); // bank, kereskedő, csere (v0.1.53)
     if (servicesHooks) servicesHooks.attach(socket, username);
     if (npcHooks) npcHooks.attach(socket, username); // NPC-k (v0.1.110)
@@ -4738,6 +4754,7 @@ io.on('connection', (socket) => {
         let release = null;
         let cacheNotice = null; // győzelem után: a térképen 📦 jelzi az otthagyható zsákmányt
         let guardSet = null;    // v0.1.129: a hullazsák őrének új élete (null: legyőzve)
+        let coopSnap = null;    // v0.1.179: közös harc – a segítőknek
 
         withPlayer(username, aliveOnly(async (p) => {
             const combat = p.combat;
@@ -4799,6 +4816,8 @@ io.on('connection', (socket) => {
             wearNotices.filter(Boolean).forEach(text => step.events.push({ actor: 'system', type: 'notice', text }));
 
             const payload = { events: step.events, outcome: step.outcome || null, enemy: combat.enemy, buildingId: combat.buildingId };
+            if (coopHooks && coopHooks.fights.has(username)) coopSnap = { key: `${combat.buildingId || ''}:${combat.startedAt || ''}`, enemy: { ...combat.enemy }, round: combat.round || 1,
+                enemyActed: step.events.some(ev => ev.actor === 'enemy' && (ev.type === 'hit' || ev.type === 'dodge')) };
             // elemzés (v0.1.98): a harc végén ellenfél, kimenet, elvesztett élet, körök
             combat.dmgTaken = num(combat.dmgTaken, 0) + step.events.filter(ev => ev.actor === 'enemy' && ev.amount > 0).reduce((a, ev) => a + ev.amount, 0);
             if (step.outcome) Admin.logEvent('fight', username, { e: combat.enemy && combat.enemy.key, o: step.outcome, dmg: Math.round(combat.dmgTaken), r: combat.round || 0, lvl: p.level, hunt: !!combat.hunt, bt: combat.buildingType || null });
@@ -4968,6 +4987,7 @@ io.on('connection', (socket) => {
             return { payload };
         })).then(async (r) => {
             reply('combat_result')(r);
+            if (coopSnap) { const pl = r && r.result && r.result.payload; coopHooks.afterRound(username, { ...coopSnap, outcome: pl && pl.outcome, xp: pl && pl.xp }).catch(e => console.error('Közös harc hiba:', e.message)); }
             if (guardSet && pvpHooks && pvpHooks.bagGuard) await pvpHooks.bagGuard(guardSet.id, guardSet.hp).catch(() => { });
             if (cacheNotice) io.emit('building_looted_update', { id: cacheNotice.id, looted: true, lockedUntil: cacheNotice.lockedUntil, cacheUntil: cacheNotice.cacheUntil });
             if (release && await releaseBuildingLock(release.id, username, release.lockedUntil)) {
@@ -7394,6 +7414,7 @@ io.on('connection', (socket) => {
 
     socket.on('disconnect', () => {
         console.log(`🔌 Kliens levált: ${socket.id}`);
+        try { const au = socket.handshake.auth || {}; const xff = String(socket.handshake.headers['x-forwarded-for'] || '').split(',')[0].trim(); Admin.noteLeave(username, xff || socket.handshake.address, au.dev, typeof au.hw === 'string' ? au.hw : ''); } catch (e) { /* csak jelzés */ }
         const ff = fishFights.get(username); // a félbehagyott fárasztás elvész (v0.1.45)
         if (ff && ff.sock === socket.id) { clearTimeout(ff.timer); fishFights.delete(username); }
         // Csak akkor töröljük, ha a bejegyzés még ehhez a kapcsolathoz tartozik
@@ -7529,6 +7550,14 @@ partyHooks = require('./party').setup({
     notify: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'team' }).catch(() => { }); }
 });
 if (process.env.SG_TEST) global.__partyHooks = partyHooks;
+// v0.1.179: NAVIGÁCIÓ (koordináta-jelölők, nyomkövető-kódok)
+naviHooks = require('./navi').setup({ io, activePlayers, haversine: SurvivalBuildings.haversine, sendNearby,
+    onPins: (n) => { if (redzoneHooks && redzoneHooks.sendTo) redzoneHooks.sendTo(n); } });
+if (process.env.SG_TEST) global.__naviHooks = naviHooks;
+// v0.1.179: KÖZÖS HARC – a partytárs besegíthet egy sima harcba
+coopHooks = require('./coop').setup({ io, activePlayers, withPlayer, sendPlayerState, itemDatabase, Combat, wearEquipment, wearGearOnHit, addItem, grantXp, partyHooks,
+    logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } } });
+if (process.env.SG_TEST) global.__coopHooks = coopHooks;
 // v0.1.178: VÖRÖS ZÓNÁK
 redzoneHooks = require('./redzone').setup({
     io, activePlayers, withPlayer, sendPlayerState, haversine: SurvivalBuildings.haversine, itemDatabase, Combat, SurvivalStats, grantXp, addFatigue, bumpStat,
@@ -7537,9 +7566,16 @@ redzoneHooks = require('./redzone').setup({
     logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } },
     notifyPush: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'zone' }).catch(() => { }); },
     discordPost: (title, text) => require('./deploy').discordPost(title, text),
+    radioPost: (from, text) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert(from, text, { toast: false }) : null), // v0.1.179
+    zoneSeen: (n, z) => !!(naviHooks && naviHooks.pinSees(n, z)), // v0.1.179: koordinátával bejelölte
     placeName: async (lat, lng) => { // a legközelebbi település neve (Discordhoz, értesítéshez)
+        try { // v0.1.179: előbb a már betöltött településlista (a fák adatbázisa), csak utána az Overpass
+            const near = (await treesNear(lat, lng, true)).filter(t => t && t.name && /^(city|town|village)$/.test(String(t.place || '')))
+                .map(t => ({ n: t.name, d: SurvivalBuildings.haversine(lat, lng, t.lat, t.lng) })).filter(x => Number.isFinite(x.d)).sort((a, b) => a.d - b.d)[0];
+            if (near) return near.n;
+        } catch (e) { /* jöhet az Overpass */ }
         try {
-            const j = await overpassQuery(`[out:json][timeout:10];node(around:6000,${lat.toFixed(5)},${lng.toFixed(5)})[place~"^(city|town|village)$"];out tags center 20;`, 12000);
+            const j = await overpassQuery(`[out:json][timeout:10];node(around:6000,${lat.toFixed(5)},${lng.toFixed(5)})[place~"^(city|town|village)$"];out 20;`, 12000);
             const pl = (j.elements || []).filter(e => e.tags && e.tags.name).map(e => ({ n: e.tags.name, d: SurvivalBuildings.haversine(lat, lng, e.lat, e.lon) })).sort((a, b) => a.d - b.d)[0];
             return pl ? pl.n : '';
         } catch (e) { return ''; }
@@ -7629,9 +7665,10 @@ premiumHooks = Premium.setup({
 // v0.1.150: EGYÜTT MOZGÓ fiókok mintavétele (3 percenként): 25 m-en belül egymáshoz, és mindketten legalább 60 m-t mozogtak
 const coPrev = new Map();
 function coMoveSample() {
-    const now = Date.now(), list = [];
+    const now = Date.now(), list = [], spots = [];
     Object.values(activePlayers).forEach(e => {
         if (!e || e.lat === null || !e.positionAt || now - e.positionAt > 5 * 60000) return;
+        spots.push({ u: e.username, lat: e.lat, lng: e.lng }); // v0.1.179: helyszínek a több fiók szűréséhez
         const prev = coPrev.get(e.username); coPrev.set(e.username, { lat: e.lat, lng: e.lng, t: now });
         const moved = prev && now - prev.t < 10 * 60000 ? distanceMeters(prev, e) : 0;
         if (moved >= 60) list.push({ u: e.username, lat: e.lat, lng: e.lng, moved });
@@ -7641,6 +7678,7 @@ function coMoveSample() {
         if (distanceMeters(list[i], list[j]) <= 25) pairs.push({ a: list[i].u, b: list[j].u, km: Math.min(list[i].moved, list[j].moved) / 1000 });
     }
     if (pairs.length) Admin.noteCoMove(pairs);
+    if (spots.length) Admin.noteSpots(spots);
     if (coPrev.size > 5000) coPrev.clear();
 }
 if (!process.env.SG_NO_TIMERS) {

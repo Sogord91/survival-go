@@ -719,6 +719,7 @@ main { max-width: 1500px; }
       <div class="card"><h3>Vérdíjak</h3><div id="eco-bounty"></div></div>
       <div class="card"><h3>Csapatkasszák és fejlesztések</h3><div id="eco-teams"></div></div>
       <div class="card"><h3>Leggazdagabbak</h3><div id="eco-rich"></div></div>
+      <div class="card"><h3>Ki miből keresett? (7 nap)</h3><div id="eco-earn" class="muted">Betöltés…</div></div>
       <div class="card"><h3>Ellenfelek: hányszor győzték le / hány játékost öltek meg</h3><div id="eco-en"></div></div>
       <div class="card" style="grid-column:1/-1"><h3>A leggyakoribb tárgyak a játékosoknál (hátizsák + felszerelés)</h3><div id="eco-items"></div></div>
     </div>
@@ -1246,9 +1247,11 @@ async function openPlayer(name) {
     </div>
     <div class="card" style="margin-top:12px"><h3>Ölések ellenfelenként</h3>${esc(kills)}</div>
     ${d.reports.length ? `<div class="card" style="margin-top:12px"><h3>Hibajelentései</h3>${d.reports.map(x => `<div class="ev">${dt(x.t)} · ${esc(x.text)}</div>`).join('')}</div>` : ''}
+    <div class="card" style="margin-top:12px"><h3>Honnan van a pénze? (30 nap)</h3><div id="p-ledger" class="muted">Betöltés…</div></div>
     <div class="card" style="margin-top:12px"><h3>Utolsó események</h3>${d.events.map(evLine).join('') || '<span class="muted">Még nincs.</span>'}</div>`;
   $('drawer').classList.remove('hidden');
   premPlayerBox(r.name).then(h => { const el = $('p-prem'); if (el) el.innerHTML = h; });
+  api('/api/admin/ledger/' + encodeURIComponent(r.name), { quiet: true }).then(L => { const el = $('p-ledger'); if (el && L && L.success) el.outerHTML = ledgerHtml(L); });
 }
 function closeDrawer() { $('drawer').classList.add('hidden'); }
 async function pAct(action, body) {
@@ -1358,12 +1361,16 @@ function renderAlt() {
   const open = r.flags.filter(f => !f.acked), acked = r.flags.filter(f => f.acked);
   document.getElementById('alt-flags').innerHTML = open.length ? open.map(flagHtml).join('')
     : '<p class="muted">Nincs új jelzés: kapcsolódó fiókok nem mozgattak pénzt vagy tárgyat egymás között (a nyugtázottakat lent, külön látod).</p>';
+  // v0.1.179: gyanúszint és a jelek pontokkal
+  const LVL = (l) => { const m = { strong: ['#ef7a62', 'ERŐS GYANÚ'], medium: ['#e8b03c', 'KÖZEPES'], weak: ['#a8a390', 'GYENGE'], two: ['#9fd36a', 'KÉT EMBER'] }[l] || ['#a8a390', '?'];
+    return `<b style="font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid ${m[0]};color:${m[0]}">${m[1]}</b>`; };
+  const pairHtml = (p) => `<div style="margin:6px 0 2px;font-size:12px;line-height:1.5"><b>${esc(p.a)} – ${esc(p.b)}</b> ${LVL(p.level)} <span class="muted">${p.score} pont</span>
+      ${(p.reasons || []).map(x => `<br><span style="color:${x.n > 0 ? '#f0c08a' : '#9fd36a'}">${x.n > 0 ? '+' : ''}${x.n}</span> ${esc(x.t)}`).join('') || '<br><span class="muted">még kevés adat</span>'}</div>`;
   const grp = (g) => {
     const mine = r.flags.filter(f => g.users.includes(f.user) && g.users.includes(f.with));
     return `<div class="card" style="padding:8px 10px;margin-bottom:6px${g.flagged ? ';border-left:3px solid #e07a5f' : g.acked ? ';border-left:3px solid #6b7a4a' : ''}">
-      ${g.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">${why(g)} · utoljára ${when(g.last)}</small>
-      ${(g.pairs || []).length ? `<div style="margin:4px 0 2px;font-size:12px;line-height:1.5">${g.pairs.sort((x, y) => (y.dev - x.dev)).map(p => { const V = { one: ['#ef7a62', 'egy készülék: valószínűleg egy ember (vagy közös telefon)'], two: ['#9fd36a', `két külön készülék, egyszerre is játszanak (${Math.round(p.together / 60 * 10) / 10} óra együtt): valószínűleg két ember, pl. pár, család`], alt: ['#e8b03c', 'két készülék, de sosem játszanak egyszerre: felváltva, gyanús'], unknown: ['#a8a390', 'még kevés adat'] }[p.verdict || 'unknown'];
-          return `<span style="${p.dev ? 'color:#f0c08a' : 'opacity:.75'}">${esc(p.a)} – ${esc(p.b)}: <b>${p.dev ? (p.ip ? 'böngésző + hálózat' : 'ugyanaz a böngésző') : 'csak hálózat'}</b></span> · <b style="color:${V[0]}">${V[1]}</b>`; }).join('<br>')}</div>` : ''}<small class="muted">${g.flagged ? ' · <b style="color:#e07a5f">mozgattak egymás között</b>' : ''}</small>
+      ${LVL(g.level)} ${g.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">utoljára ${when(g.last)}</small>
+      ${(g.pairs || []).map(pairHtml).join('')}<small class="muted">${g.flagged ? ' · <b style="color:#e07a5f">mozgattak egymás között</b>' : ''}</small>
       ${g.coMove ? `<br><small style="color:#e0b05f"><b>Együtt mozognak:</b> ${g.coMove.n}× láttuk őket egymás mellett (25 m-en belül), séta közben · együtt kb. ${g.coMove.km} km · utoljára ${when(g.coMove.last)}</small>` : ''}
       ${g.warned ? `<br><small class="muted">Figyelmeztetve: ${when(g.warned.t)}${g.warned.by ? ' (' + esc(g.warned.by) + ')' : ''}</small>` : ''}
       ${g.acked ? `<br><small class="muted">Nyugtázta: ${esc(g.ackBy || '?')}, ${when(g.ackT)}${g.ackNote ? ' · ' + esc(g.ackNote) : ''}</small>
@@ -1372,11 +1379,14 @@ function renderAlt() {
       : `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost" onclick='altAck(${JSON.stringify(g.users).replace(/'/g, '&#39;')})'>NYUGTÁZ (ismerem, rendben)</button><button class="btn ghost" onclick='altWarn(${JSON.stringify(g.users).replace(/'/g, '&#39;')})'>FIGYELMEZTETÉS</button></div><small class="muted">Tiltás: kattints a névre, és az adatlapon a FELFÜGGESZT gombbal.</small>`}</div>`;
   };
   const gOpen = r.groups.filter(g => !g.acked), gAck = r.groups.filter(g => g.acked);
+  const legend = `<p class="muted" style="margin:0 0 8px;font-size:12px">Szabály: egy ember – egy fiók. Minden jel pontot ér; <b>7+ pont: erős gyanú</b>, 4–6: közepes. A legerősebb jelek: ugyanaz a telefon, fiókváltás (kilép az egyikből, belép a másikba), ritka közös helyszínek, és hogy sosem játszanak egyszerre. Ha egyszerre, külön telefonon játszanak, az pontlevonás: az két ember. Család vagy közös telefon esetén nyomd meg a NYUGTÁZ gombot.</p>`;
   // v0.1.171: sok fiókos hálózatok (mobilnet, nyilvános wifi): nem bizonyíték, csak tájékoztatásul
+  // v0.1.179: csak közös hálózat (nincs közös böngésző): ezek nem kerülnek csoportba – két ember (pl. pár, család, mobilnet), vagy még kevés az adat
+  const weakHtml = (r.weak || []).length ? `<details style="margin-top:18px"><summary style="cursor:pointer"><b>Gyenge jelek, két ember (${r.weak.length} pár)</b> <span class="muted">– egy-egy jel egyezik (pl. közös hálózat vagy hely), de ez kevés, vagy épp az látszik, hogy egyszerre, külön telefonon játszanak. Nem kötjük csoportba.</span></summary>${r.weak.map(pairHtml).join('')}</details>` : '';
   const sharedHtml = (r.shared || []).length ? `<details style="margin-top:18px"><summary style="cursor:pointer"><b>Közös nyilvános hálózatok (${r.shared.length})</b> <span class="muted">– mobilnet vagy nyilvános wifi, legalább ${r.sharedMin} fiók ugyanazon a címen. Ez önmagában nem bizonyíték, ezért nem kötöttük össze őket.</span></summary>${r.shared.map(s => `<div class="card" style="padding:6px 10px;margin:6px 0;opacity:.75;font-size:13px">${s.users.map(u => `<a href="#" onclick="event.preventDefault();openPlayer('${esc(u)}')">${esc(u)}</a>`).join(', ')}<br><small class="muted">utoljára ${when(s.last)}</small></div>`).join('')}</details>` : '';
-  document.getElementById('alt-groups').innerHTML = (gOpen.length ? gOpen.map(grp).join('') : '<p class="muted">Nincs nyugtázatlan kapcsolódó fiók.</p>')
-    + (gAck.length ? `<h3 style="margin:18px 0 6px">Nyugtázott fiókcsoportok</h3><p class="muted" style="margin:0 0 8px">Ezeket ismered (pl. család, lakótársak). A közös pénz- és tárgymozgásukat itt, külön gyűjtjük, és nem számolnak a jelzések közé.</p>${gAck.map(grp).join('')}` : '') + sharedHtml;
-  const b = document.getElementById('alt-badge'); if (b) { const n = open.filter(f => Date.now() - f.t < 7 * 86400000).length; b.textContent = n; b.classList.toggle('hidden', !n); }
+  document.getElementById('alt-groups').innerHTML = legend + (gOpen.length ? gOpen.map(grp).join('') : '<p class="muted">Nincs nyugtázatlan kapcsolódó fiók.</p>')
+    + (gAck.length ? `<h3 style="margin:18px 0 6px">Nyugtázott fiókcsoportok</h3><p class="muted" style="margin:0 0 8px">Ezeket ismered (pl. család, lakótársak). A közös pénz- és tárgymozgásukat itt, külön gyűjtjük, és nem számolnak a jelzések közé.</p>${gAck.map(grp).join('')}` : '') + weakHtml + sharedHtml;
+  const b = document.getElementById('alt-badge'); if (b) { const n = open.filter(f => Date.now() - f.t < 7 * 86400000).length + gOpen.filter(g => g.level === 'strong').length; b.textContent = n; b.classList.toggle('hidden', !n); }
 }
 async function altWarn(users) {
   if (!confirm('Figyelmeztetést küldesz nekik (' + users.join(', ') + '): egy ember – egy fiók; ha külön emberek, írjanak a csevegésben. Mehet?')) return;
@@ -1453,6 +1463,8 @@ async function stopEvent() { const d = await api('/api/admin/settings', { method
 function renderEco() {
   if (!OV) return;
   const E = OV.economy, S = E.systems || {};
+  api('/api/admin/ledger-top?days=7', { quiet: true }).then(L => { const el = $('eco-earn'); if (!el || !L || !L.success) return;
+    el.innerHTML = L.list.length ? '<table><tr><th>Név</th><th class="n">Egyenleg</th><th>Fő forrás</th></tr>' + L.list.map(x => `<tr class="click" onclick="openPlayer('${esc(x.u)}')"><td>${esc(x.u)}</td><td class="n">${moneyTag(x.net)}</td><td style="font-size:12px">${x.top.map(([a, v]) => `${esc(actName(a))} <span style="color:#9fd36a">+${ftx(v)}</span>`).join('<br>') || '–'}</td></tr>`).join('') + '</table>' : '<p class="muted">Még nincs adat (a pénznapló a v0.1.179-től gyűlik).</p>'; });
   $('eco-rich').innerHTML = '<table><tr><th></th><th>Név</th><th class="n">Készpénz</th><th class="n">Bank</th></tr>' + E.richest.map((r, i) => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td class="n">${i + 1}.</td><td>${esc(r.name)}</td><td class="n">${ftx(r.money)}</td><td class="n">${ftx(r.bank || 0)}</td></tr>`).join('') + '</table>';
   // v0.1.63: gazdaság monitor
   const players = Math.max(1, OV.totals.users);
@@ -1499,6 +1511,25 @@ function renderEco() {
   $('eco-items').innerHTML = '<table><tr><th>Tárgy</th><th>Kulcs</th><th class="n">Darab</th></tr>' + OV.economy.topItems.map(i => `<tr><td>${esc(i.name)}</td><td class="muted mono">${esc(i.key)}</td><td class="n">${fmt(i.count)}</td></tr>`).join('') + '</table>';
 }
 
+// v0.1.179: PÉNZNAPLÓ – a műveletek magyar nevei (ismeretlennél a belső név marad)
+var ACT_NAMES = { combat_action: 'Harc (zsákmány, jutalom)', loot_building: 'Épület átkutatása', search_start: 'Épület átkutatása', search_cancel: 'Átkutatás', quest_claim: 'Küldetés jutalma', daily_claim: 'Napi jutalom',
+  trader_sell: 'Eladás a kereskedőnek', trader_sell_many: 'Eladás a kereskedőnek', trader_buy: 'Vásárlás a kereskedőtől (láda is)', trade_accept: 'Csere játékossal', trade_ready: 'Csere játékossal', trade_offer: 'Csere játékossal',
+  bank_transfer: 'Utalás', zsib_buy: 'Zsibárus: vásárlás', zsib_fill: 'Zsibárus: keresés teljesítése', zsib_back: 'Zsibárus: visszavétel', zsib_box_take: 'Zsibárus: bevétel átvétele', zsib_want_back: 'Zsibárus',
+  pvp_act: 'PvP harc', pvp_attack: 'PvP harc', pvp_pick: 'Hullazsák kifosztása', bag_take: 'Hullazsák kifosztása', rescue_take: 'Mentés', fish_pull: 'Horgászat', fish_reel: 'Horgászat', hunt_start: 'Vadászat',
+  npc_turnin: 'NPC-küldetés', npc_donate: 'NPC adomány', pass_claim: 'Túlélőbérlet jutalma', pass_buy: 'Túlélőbérlet', wheel_spin: 'Szerencsekerék', lotto_buy: 'Lottószelvény', social_claim: 'Közösségi jutalom',
+  tutorial_claim: 'Bevezető jutalma', chain_claim: 'Küldetéslánc jutalma', advent_open: 'Adventi naptár', collector_give: 'Gyűjtő', team_deposit: 'Csapatkassza befizetés', team_shop_buy: 'Csapatbolt', team_shop_order: 'Csapatbolt',
+  shelter_cash: 'Menedék kasszája', shelter_rush: 'Menedék: gyorsítás', shelter_buy_space: 'Menedék: bővítés', shelter_build: 'Menedék építése', doctor_heal: 'Orvos', doctor_detox: 'Orvos', pub_drink: 'Kocsma', pub_intel: 'Kocsmai tipp',
+  motel_rest: 'Motel', gym_pass: 'Edzőterem', safe_buy: 'Bankszéf', insurance_buy: 'Biztosítás', weapon_refine: 'Fegyverfinomítás', item_renovate: 'Felújítás', repair_item: 'Javítás', radio_ad: 'Rádióhirdetés', bounty_place: 'Vérdíj kitűzése',
+  boss_act: 'Főellenség-harc', boss_attack: 'Főellenség-harc', atm_crack: 'Bankautomata feltörése', use_item: 'Tárgy használata', crate_open: 'Láda nyitása', gift_open: 'Ajándék', newyear_gift: 'Újévi ajándék', qr_claim: 'QR-kód',
+  coupon_found: 'Kupon', drive_claim: 'Gyűjtőakció', aid_claim: 'Segélycsomag', cache_take: 'Rejtekhely', box_take_home: 'Doboz', garden_harvest: 'Kert', update_position: 'Séta közben (pl. talált pénz)', respawn: 'Újraéledés',
+  craft_item: 'Barkácsolás', skill_learn: 'Képesség tanulás', skill_respec: 'Képességek újraosztása', premium_buy: 'Prémium', 'háttér': 'Háttér (pl. lottósorsolás, vérdíj, admin)' };
+const actName = (a) => ACT_NAMES[a] || (String(a).startsWith('web:') ? 'Weboldal: ' + String(a).slice(4) : a);
+const moneyTag = (v) => `<b style="color:${v >= 0 ? '#9fd36a' : '#ef7a62'}">${v > 0 ? '+' : ''}${ftx(v)}</b>`;
+function ledgerHtml(L) {
+  if (!L.list.length) return '<p class="muted">Még nincs adat (a pénznapló a v0.1.179-től gyűlik).</p>';
+  return `<div class="muted" style="margin-bottom:6px">Bejött: <b style="color:#9fd36a">${ftx(L.totalIn)}</b> · Kiment: <b style="color:#ef7a62">${ftx(L.totalOut)}</b> · Egyenleg: ${moneyTag(L.totalIn - L.totalOut)}</div>
+    <table><tr><th>Miből</th><th class="n">Be</th><th class="n">Ki</th><th class="n">Db</th></tr>${L.list.map(x => `<tr><td title="${esc(x.act)}">${esc(actName(x.act))}</td><td class="n" style="color:#9fd36a">${x.in ? ftx(x.in) : ''}</td><td class="n" style="color:#ef7a62">${x.out ? ftx(x.out) : ''}</td><td class="n">${x.n}</td></tr>`).join('')}</table>`;
+}
 // ---------- napló ----------
 function evLine(e) {
   let extra = '';
@@ -1508,7 +1539,9 @@ function evLine(e) {
   else if (e.type === 'combat_won') extra = d.enemy ? `(${d.enemy})` : '';
   else if (e.type === 'admin') extra = `${d.action || ''} ${d.target || ''}`;
   else if (e.type === 'register' && d.early) extra = '★ korai túlélő';
-  else if (e.type === 'transfer') extra = `${ftx(d.amount || 0)} → ${d.to || '?'} (díj ${ftx(d.fee || 0)})`;
+  else if (e.type === 'money') return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || '')}</b> ${esc((typeof MONEY_KIND !== 'undefined' && MONEY_KIND[d.kind]) || d.kind || 'pénzmozgás')} ${moneyTag(Number(d.amount) || 0)}</div>`; // v0.1.179: piros/zöld
+  else if (e.type === 'transfer') return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || '')}</b> utalt → <b>${esc(d.to || '?')}</b> ${moneyTag(-(Number(d.amount) || 0))} <span class="muted">(díj ${ftx(d.fee || 0)})</span></div>`;
+  else if (e.type === 'transfer_in') return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || '')}</b> utalást kapott ← <b>${esc(d.from || '?')}</b> ${moneyTag(Number(d.amount) || 0)}</div>`;
   else if (e.type === 'transfer_in') extra = `${ftx(d.amount || 0)} ← ${d.from || '?'}`;
   else if (e.type === 'crate') extra = `${(typeof itemDatabase !== 'undefined' && itemDatabase[d.crate] ? itemDatabase[d.crate].name : d.crate) || ''} → ${(typeof itemDatabase !== 'undefined' && itemDatabase[d.item] ? itemDatabase[d.item].name : d.item) || '?'}`;
   else if (e.type === 'trade') return `<div class="ev"><span class="muted">${dt(e.t)}</span> · 🤝 <b>${esc(e.user || '')}</b> ⇄ <b>${esc(d.with || '?')}</b><br><span class="muted" style="margin-left:14px">${esc(e.user || '')} adta: </span>${esc(d.gave || 'semmit')}<br><span class="muted" style="margin-left:14px">${esc(d.with || '?')} adta: </span>${esc(d.got || 'semmit')}</div>`;

@@ -84,7 +84,7 @@
     addTo('crate_weapon', 2, 'vihar_rifle', 'puszta_sniper', '6b43_armor');
     addTo('crate_weapon', 3, 'gepard_rifle');
     addTo('crate_tools', 0, 'trench_lighter', 'casing_lure', ['fertilizer', 1, 2], 'hand_plane', 'wood_chisel', 'mortar_pestle');
-    addTo('crate_tools', 1, 'gps_tracker', 'kerosene_lantern', 'binoculars', 'pocket_compass', 'walkie_talkie', 'tarp_crate', 'wheelbarrow');
+    addTo('crate_tools', 1, 'gps_tracker', 'gps_device', 'kerosene_lantern', 'binoculars', 'pocket_compass', 'walkie_talkie', 'tarp_crate', 'wheelbarrow');
     addTo('crate_tools', 2, 'army_chest', 'hand_cart');
     addTo('crate_survival', 0, ['flare', 1, 2], 'strong_painkiller');
     addTo('crate_survival', 1, 'saline_bag', 'cooler_bag', 'csuka_vest');

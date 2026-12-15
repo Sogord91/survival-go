@@ -165,6 +165,15 @@ function setup(ctx) {
         }
         return out;
     }
+    // v0.1.179: KÖZÖS HARC – besegíthet-e a társ (partytárs, mindketten itt vannak 50 m-en belül, külön telefon, nem kapcsolódó fiók)
+    async function canHelp(helper, fighter) {
+        if (!sameParty(helper, fighter)) return 'Csak a partytársadnak segíthetsz.';
+        const a = pos(helper), b = pos(fighter), ea = activePlayers[helper], eb = activePlayers[fighter];
+        if (!a || !b || !ea || !eb) return 'Nem látom, hol vagytok. Várj egy kicsit.';
+        if (haversine(a.lat, a.lng, b.lat, b.lng) > HELP_M) return `Ehhez legfeljebb ${HELP_M} m-re kell lenned tőle.`;
+        if (!ea.dev || !eb.dev || ea.dev === eb.dev || await linked(helper, fighter)) return 'Ugyanarról a készülékről nem segíthetsz magadnak.';
+        return null;
+    }
     function onDisconnect(name) { const pt = P(name); if (pt) { pt.off[name] = Date.now(); push(pt); } }
     function onConnect(name) { const pt = P(name); if (pt) { delete pt.off[name]; setTimeout(() => { if (parties.has(pt.id)) { push(pt); refreshMaps(pt); } }, 1500); } }
     function tick() {
@@ -192,7 +201,7 @@ function setup(ctx) {
         on('party_get', () => { const pt = P(me); socket.emit('party_state', pt ? stateFor(pt, me) : null); return null; });
         onConnect(me);
     }
-    return { attach, sameParty, tracked, partyOf: (n) => partyOf.get(n) || null, mates, fightAlert, helpersAt, onDisconnect, tick, stop: () => timer && clearInterval(timer),
+    return { attach, canHelp, sameParty, tracked, partyOf: (n) => partyOf.get(n) || null, mates, fightAlert, helpersAt, onDisconnect, tick, stop: () => timer && clearInterval(timer),
         _parties: parties, INVITE_M, HELP_M, PIN_KINDS };
 }
 module.exports = { setup };

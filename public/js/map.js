@@ -1192,7 +1192,7 @@ function otherPlayerIcon(pData) {
         className: 'other-player-icon',
         // Hímzett folt rozsdabarna peremmel; a sarkában a játékos rangja (v0.1.11)
         html: `
-            <div class="sg-marker sg-marker-other${st.cls}${window.sgFriendSet && window.sgFriendSet.has(pData.username) ? ' sg-marker-friend' : window.sgTeamSet && window.sgTeamSet.has(pData.username) ? ' sg-marker-team' : ''}${pData.bandit ? ' sg-marker-bandit' : ''}${pData.party ? ' sg-marker-party' : ''}${pData.fight ? ' sg-marker-fight' : ''}"${st.style}><img src="/images/avatars/${avatarFile}" alt="" onerror="this.src='/images/avatars/avatar1.png'">
+            <div class="sg-marker sg-marker-other${st.cls}${window.sgFriendSet && window.sgFriendSet.has(pData.username) ? ' sg-marker-friend' : window.sgTeamSet && window.sgTeamSet.has(pData.username) ? ' sg-marker-team' : ''}${pData.bandit ? ' sg-marker-bandit' : ''}${pData.party ? ' sg-marker-party' : ''}${pData.traced ? ' sg-marker-traced' : ''}${pData.fight ? ' sg-marker-fight' : ''}"${st.style}><img src="/images/avatars/${avatarFile}" alt="" onerror="this.src='/images/avatars/avatar1.png'">
                 ${typeof rankPatchSvg === 'function' ? `<span class="sg-marker-rank">${rankPatchSvg(rankIndexForLevel(Number(pData.level) || 1))}</span>` : ''}
                 ${st.tag}
                 ${pData.bandit ? '<span class="sg-marker-bandit-tag" title="Bandita: nemrég megtámadott valakit">BANDITA</span>' : ''}
@@ -1221,7 +1221,7 @@ function initOtherPlayersListener() {
             const existing = otherPlayerMarkers[name];
             if (existing) {
                 existing.marker.setLatLng([pData.lat, pData.lng]);
-                if ((existing.data.role || '') !== (pData.role || '') || existing.data.level !== pData.level || !!existing.data.bandit !== !!pData.bandit || !!existing.data.party !== !!pData.party || existing.data.hp !== pData.hp || !!existing.data.fight !== !!pData.fight || JSON.stringify(existing.data.cosmetic || null) !== JSON.stringify(pData.cosmetic || null)) existing.marker.setIcon(otherPlayerIcon(pData));
+                if ((existing.data.role || '') !== (pData.role || '') || existing.data.level !== pData.level || !!existing.data.bandit !== !!pData.bandit || !!existing.data.party !== !!pData.party || !!existing.data.traced !== !!pData.traced || existing.data.hp !== pData.hp || !!existing.data.fight !== !!pData.fight || JSON.stringify(existing.data.cosmetic || null) !== JSON.stringify(pData.cosmetic || null)) existing.marker.setIcon(otherPlayerIcon(pData));
                 existing.data = pData;
             } else {
                 const marker = L.marker([pData.lat, pData.lng], { icon: otherPlayerIcon(pData) }).addTo(map);

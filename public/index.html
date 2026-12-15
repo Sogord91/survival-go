@@ -2422,7 +2422,23 @@
         .sg-bf-log { margin-top: 8px; max-height: 120px; overflow-y: auto; font-size: 10.5px; line-height: 1.45; color: #cfc8ad; border-top: 1px solid #3f4433; padding-top: 6px; }
         .sg-bf-log .ability, .sg-bf-log .down, .sg-bf-log .death { color: #ffb4a8; font-weight: 700; }
         .sg-bf-log .crit, .sg-bf-log .win, .sg-bf-log .revive { color: #b8f08a; font-weight: 700; }
+        /* NAVIGÁCIÓ (v0.1.179, js/navi-ui.js) */
+        .sg-marker-traced { box-shadow: 0 0 0 3px #7fd0e8, 0 0 12px #7fd0e8 !important; }
+        .sg-navi-fab { position: absolute; z-index: 1000; right: 14px; bottom: calc(var(--sg-safe-b) + 366px); width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--sg-dark);
+            display: flex; align-items: center; justify-content: center; font-size: 24px; box-shadow: 0 3px 8px rgba(0,0,0,.45); }
+        .sg-navi-fab img { width: 30px; height: 30px; object-fit: contain; }
+        .sg-navi-pin { display: flex; flex-direction: column; align-items: center; pointer-events: auto; }
+        .sg-navi-pin i { width: 14px; height: 14px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #e8b03c; border: 2px solid #1b1a14; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+        .sg-navi-pin b { margin-top: 3px; font-size: 10px; font-weight: 700; color: #fff4d6; background: rgba(20,18,12,.82); padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+        .sg-navi-pin.zone i { background: #e0402e; }
+        #navi-modal .sg-navi-row { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.07); font-size: 12px; }
+        #navi-modal input { background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 6px 8px; color: #f3ead2; font-size: 13px; min-width: 0; }
+        #navi-modal .sg-navi-btn { padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(232,176,60,.6); color: #f0d68a; font-size: 11px; font-weight: 700; letter-spacing: .04em; background: rgba(232,176,60,.08); }
+        #navi-modal .sg-navi-btn.red { border-color: rgba(224,64,46,.6); color: #ef9a8a; background: rgba(224,64,46,.08); }
+        #navi-modal h3 { font-size: 11px; letter-spacing: .12em; color: #e8b03c; margin: 14px 0 4px; font-weight: 700; }
+        #navi-modal .sg-navi-code { font-family: monospace; font-size: 22px; letter-spacing: .18em; color: #7fd0e8; text-align: center; padding: 6px; border: 1px dashed rgba(127,208,232,.5); border-radius: 8px; }
         /* PARTY (v0.1.177, js/party-ui.js) */
+        .sg-party-help-btn { background: #8f2a1f !important; color: #fff !important; border-color: #e0402e !important; font-weight: 800; } /* v0.1.179: közös harc */
         .sg-marker-party { box-shadow: 0 0 0 3px #f0d68a, 0 0 12px #f0d68a !important; }
         .sg-marker-fight { animation: sgPartyFight 1s ease-in-out infinite; }
         @keyframes sgPartyFight { 50% { box-shadow: 0 0 0 4px #ef6b5a, 0 0 18px #ef6b5a !important; } }
@@ -3322,6 +3338,7 @@
     <script src="js/pvp-ui.js"></script>
     <script src="js/party-ui.js"></script>
     <script src="js/redzone-ui.js"></script>
+    <script src="js/navi-ui.js"></script>
     <script src="js/crates.js"></script>
     <script src="js/iteminfo.js"></script>
     <script src="js/collect.js"></script>

@@ -27,16 +27,59 @@ const EventModel = mongoose.models.SurvivalEvent || mongoose.model('SurvivalEven
 // Csak jelzés az adminnak: ha két fiók ugyanarról a hálózatról vagy böngészőből jár, és egymás között mozgat pénzt vagy tárgyat.
 const LINK_KEEP_DAYS = 30;
 const accessSchema = new mongoose.Schema({ _id: String, u: { type: String, index: true }, ip: { type: String, index: true }, dev: { type: String, index: true },
+    hw: { type: String, index: true }, // v0.1.179: a készülék típusának lenyomata (képernyő, videókártya, mag, időzóna) – böngészőcserét is túlél
     first: Number, last: Number, n: Number, at: { type: Date, expires: LINK_KEEP_DAYS * 86400 } }, { versionKey: false });
 const AccessModel = mongoose.models.SurvivalAccess || mongoose.model('SurvivalAccess', accessSchema);
 const crypto = require('crypto');
 const linkSalt = () => String(process.env.JWT_SECRET || 'sg') + ':links';
 const fp = (v) => v ? crypto.createHash('sha256').update(linkSalt() + ':' + v).digest('hex').slice(0, 16) : '';
-function noteAccess(user, ip, dev) {
+// v0.1.179: FIÓKVÁLTÁS – ugyanazon a készüléken az egyik fiók kilép, és 20 percen belül egy másik lép be
+const switchSchema = new mongoose.Schema({ _id: String, a: String, b: String, nDev: Number, nHw: Number, gap: Number, last: Number, at: { type: Date, expires: LINK_KEEP_DAYS * 86400 } }, { versionKey: false });
+const SwitchModel = mongoose.models.SurvivalSwitch || mongoose.model('SurvivalSwitch', switchSchema);
+const SWITCH_MS = 20 * 60000;
+const lastOnKey = new Map(); // készülék-kulcs → { u, t } (belépés és kilépés is frissíti)
+const hashes = (ip, dev, hw) => ({ ih: fp(String(ip || '').trim()), dh: fp(String(dev || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 64)), hh: fp(String(hw || '').slice(0, 400)) });
+function noteSwitch(user, key, kind, t) {
+    if (!key) return;
+    const prev = lastOnKey.get(key);
+    if (prev && prev.u !== user && t - prev.t < SWITCH_MS) {
+        const [a, b] = [prev.u, user].sort();
+        SwitchModel.updateOne({ _id: a + '|' + b }, { $inc: { [kind === 'dev' ? 'nDev' : 'nHw']: 1 }, $min: { gap: Math.round((t - prev.t) / 60000) }, $set: { a, b, last: t, at: new Date(t) } }, { upsert: true }).catch(() => { });
+    }
+    lastOnKey.set(key, { u: user, t });
+    if (lastOnKey.size > 20000) lastOnKey.clear();
+}
+function noteAccess(user, ip, dev, hw) {
     if (!user) return;
-    const ih = fp(String(ip || '').trim()), dh = fp(String(dev || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 64));
+    const { ih, dh, hh } = hashes(ip, dev, hw);
     const t = Date.now();
-    AccessModel.updateOne({ _id: `${user}|${ih}|${dh}` }, { $set: { u: user, ip: ih, dev: dh, last: t, at: new Date(t) }, $setOnInsert: { first: t }, $inc: { n: 1 } }, { upsert: true }).catch(() => { });
+    AccessModel.updateOne({ _id: `${user}|${ih}|${dh}` }, { $set: { u: user, ip: ih, dev: dh, ...(hh ? { hw: hh } : {}), last: t, at: new Date(t) }, $setOnInsert: { first: t }, $inc: { n: 1 } }, { upsert: true }).catch(() => { });
+    if (dh) noteSwitch(user, 'd:' + dh, 'dev', t);
+    if (hh && ih) noteSwitch(user, 'h:' + hh + ':' + ih, 'hw', t);
+}
+function noteLeave(user, ip, dev, hw) { // kilépéskor frissítjük, hogy a hosszú játék utáni váltást is lássuk
+    if (!user) return;
+    const { ih, dh, hh } = hashes(ip, dev, hw), t = Date.now();
+    if (dh) lastOnKey.set('d:' + dh, { u: user, t });
+    if (hh && ih) lastOnKey.set('h:' + hh + ':' + ih, { u: user, t });
+}
+// v0.1.179: PÉNZNAPLÓ – játékosonként, naponként és műveletenként összesítve, mennyi pénz jött be és ment ki (60 napig)
+const ledgerSchema = new mongoose.Schema({ _id: String, u: { type: String, index: true }, day: String, act: String, in: Number, out: Number, n: Number, last: Number, at: { type: Date, expires: 60 * 86400 } }, { versionKey: false });
+const LedgerModel = mongoose.models.SurvivalLedger || mongoose.model('SurvivalLedger', ledgerSchema);
+function noteMoney(user, act, delta) {
+    if (!user || !delta || !Number.isFinite(delta)) return;
+    const t = Date.now(), day = new Date(t + 3600000).toISOString().slice(0, 10), a = String(act || '?').slice(0, 60);
+    LedgerModel.updateOne({ _id: `${user}|${day}|${a}` }, { $inc: { in: delta > 0 ? delta : 0, out: delta < 0 ? -delta : 0, n: 1 }, $set: { u: user, day, act: a, last: t, at: new Date(t) } }, { upsert: true }).catch(() => { });
+}
+// v0.1.179: HELYSZÍNEK – 3 percenként feljegyezzük, ki melyik kb. 200 m-es cellában van (30 napig).
+// A ritka (legfeljebb 3 fiók által járt) közös helyek, pl. az otthon, erős jelek; a forgalmas helyek (főtér, bolt) nem számítanak.
+const spotSchema = new mongoose.Schema({ _id: String, u: { type: String, index: true }, c: { type: String, index: true }, n: Number, last: Number, at: { type: Date, expires: LINK_KEEP_DAYS * 86400 } }, { versionKey: false });
+const SpotModel = mongoose.models.SurvivalSpot || mongoose.model('SurvivalSpot', spotSchema);
+const spotCell = (lat, lng) => fp('spot:' + Math.round(lat * 500) + ':' + Math.round(lng * 350)); // csak lenyomat: a helyet nem tároljuk visszaolvasható formában
+function noteSpots(list) { // [{ u, lat, lng }]
+    const t = Date.now();
+    list.slice(0, 500).forEach(x => { if (!Number.isFinite(x.lat) || !Number.isFinite(x.lng)) return; const c = spotCell(x.lat, x.lng);
+        SpotModel.updateOne({ _id: x.u + '|' + c }, { $inc: { n: 1 }, $set: { u: x.u, c, last: t, at: new Date(t) } }, { upsert: true }).catch(() => { }); });
 }
 // közös hálózat vagy böngésző két fiók között (az utolsó 30 napban)
 // v0.1.171: a hálózat csak akkor számít, ha kevesen használják (otthoni net); a sok fiókos cím mobilnet vagy nyilvános wifi, az nem bizonyíték
@@ -859,39 +902,76 @@ function setup(c) {
     // v0.1.145: KAPCSOLÓDÓ FIÓKOK – közös hálózatú vagy böngészőjű fiókcsoportok, és a köztük történt pénz-/tárgymozgás jelzései
     route('get', '/api/admin/links', async (req, res) => {
         const since = Date.now() - LINK_KEEP_DAYS * 86400000;
-        const rows = await AccessModel.find({ last: { $gt: since } }, { u: 1, ip: 1, dev: 1, last: 1 }).lean();
-        // összekötjük a fiókokat, amelyek közös böngészőn vagy hálózaton osztoznak (union-find)
-        const par = {}; const f = (x) => (par[x] === undefined ? (par[x] = x) : par[x] === x ? x : (par[x] = f(par[x])));
-        const join = (a, b) => { par[f(a)] = f(b); };
-        const why = {}, pairWhy = new Map(), shared = [];
+        const rows = await AccessModel.find({ last: { $gt: since } }, { u: 1, ip: 1, dev: 1, hw: 1, last: 1 }).lean();
+        // v0.1.179: TÖBB FIÓK SZŰRÉSE PONTOZÁSSAL. Szabály: egy ember – egy fiók.
+        // Minden gyanús párhoz összegyűjtjük a jeleket (böngésző, fiókváltás, készüléktípus, hálózat, ritka közös helyek,
+        // felváltva játszanak, egyirányú ellátás), és a pontokból szintet adunk. Ha egyszerre, külön telefonon játszanak, az levon (két ember).
         const pk = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
-        ['dev', 'ip'].forEach(k => { const by = {}, lastBy = {}; rows.forEach(r => { if (r[k]) { (by[r[k]] = by[r[k]] || new Set()).add(r.u); lastBy[r[k]] = Math.max(lastBy[r[k]] || 0, r.last || 0); } });
-            Object.entries(by).forEach(([h, set]) => { const arr = [...set]; if (arr.length < 2) return;
-                // v0.1.171: sok fiókos hálózat (mobilnet, nyilvános wifi) – nem kötjük össze, külön listában
-                if (k === 'ip' && arr.length >= SHARED_IP_MIN) { shared.push({ users: arr.sort(), last: lastBy[h] }); return; }
-                arr.slice(1).forEach(u => { join(arr[0], u); }); arr.forEach(u => { (why[u] = why[u] || new Set()).add(k); });
-                arr.forEach((u, i) => arr.slice(i + 1).forEach(w => { const key = pk(u, w); const o = pairWhy.get(key) || { a: u < w ? u : w, b: u < w ? w : u, dev: false, ip: false }; o[k] = true; pairWhy.set(key, o); })); }); });
-        const groups = {}; rows.forEach(r => { if (why[r.u]) (groups[f(r.u)] = groups[f(r.u)] || new Set()).add(r.u); });
-        const flags = await EventModel.find({ type: 'alt_flag', t: { $gt: since } }).sort({ t: -1 }).limit(200).lean();
-        const flagged = new Set(); flags.forEach(x => { flagged.add(x.user); if (x.data && x.data.with) flagged.add(x.data.with); });
-        const list = Object.values(groups).map(set => [...set].sort()).filter(g => g.length > 1).map(g => ({ users: g, dev: g.some(u => why[u].has('dev')), ip: g.some(u => why[u].has('ip')),
-            pairs: [...pairWhy.values()].filter(p => g.includes(p.a) && g.includes(p.b)), // v0.1.171: ki kivel és miben egyezik
-            last: Math.max(...rows.filter(r => g.includes(r.u)).map(r => r.last)), flagged: g.some(u => flagged.has(u)) }))
-            .sort((a, b) => (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
-        // v0.1.172: egyszerre játszanak-e? (a munkamenetek átfedése) – két külön telefonon egyszerre = valószínűleg két ember
-        try {
-            const inG = [...new Set(list.flatMap(g => g.users))];
-            const ses = inG.length ? await EventModel.find({ type: 'session', user: { $in: inG }, t: { $gt: since } }, { user: 1, t: 1, data: 1 }).lean() : [];
-            const iv = {}; ses.forEach(e => { const ms = Number(e.data && e.data.ms) || 0; if (ms > 0) (iv[e.user] = iv[e.user] || []).push([e.t - ms, e.t]); });
-            const overlap = (a, b) => { let m = 0; (iv[a] || []).forEach(([s1, e1]) => (iv[b] || []).forEach(([s2, e2]) => { const o = Math.min(e1, e2) - Math.max(s1, s2); if (o > 0) m += o; })); return Math.round(m / 60000); };
-            const total = (u) => Math.round((iv[u] || []).reduce((s, [a, b]) => s + (b - a), 0) / 60000);
-            list.forEach(g => (g.pairs || []).forEach(p => {
-                p.together = overlap(p.a, p.b); p.minA = total(p.a); p.minB = total(p.b);
-                const both = p.minA >= 30 && p.minB >= 30;
-                p.verdict = p.dev ? 'one' : !both ? 'unknown' : p.together >= Math.min(60, Math.min(p.minA, p.minB) * 0.2) ? 'two' : p.together < 5 ? 'alt' : 'unknown';
-            }));
-        } catch (e) { /* elemzés nélkül is megy */ }
+        const P = new Map(); const pair = (u, w) => { const key = pk(u, w); let o = P.get(key); if (!o) { o = { a: u < w ? u : w, b: u < w ? w : u, dev: false, ip: false, hw: false, spots: 0 }; P.set(key, o); } return o; };
+        const shared = [];
+        const groupBy = (k) => { const by = {}, lastBy = {}; rows.forEach(r => { if (r[k]) { (by[r[k]] = by[r[k]] || new Set()).add(r.u); lastBy[r[k]] = Math.max(lastBy[r[k]] || 0, r.last || 0); } }); return { by, lastBy }; };
+        const each = (arr, fn) => arr.forEach((u, i) => arr.slice(i + 1).forEach(w => fn(u, w)));
+        { const { by } = groupBy('dev'); Object.values(by).forEach(set => each([...set], (u, w) => { pair(u, w).dev = true; })); }
+        { const { by, lastBy } = groupBy('ip'); Object.entries(by).forEach(([h, set]) => { const arr = [...set]; if (arr.length < 2) return;
+            if (arr.length >= SHARED_IP_MIN) { shared.push({ users: arr.sort(), last: lastBy[h] }); return; } // mobilnet, nyilvános wifi: nem bizonyíték
+            each(arr, (u, w) => { pair(u, w).ip = true; }); }); }
+        const hwOf = {}; rows.forEach(r => { if (r.hw) (hwOf[r.u] = hwOf[r.u] || new Set()).add(r.hw); });
+        const sameHw = (u, w) => !!(hwOf[u] && hwOf[w] && [...hwOf[u]].some(h => hwOf[w].has(h)));
+        // fiókváltások
+        const sw = new Map((await SwitchModel.find({}).lean().catch(() => [])).map(x => [x._id, x]));
+        sw.forEach(x => { pair(x.a, x.b); });
+        // ritka közös helyek (legfeljebb 3 fiók járja, és mindketten legalább kétszer voltak ott)
+        const spots = await SpotModel.find({ last: { $gt: since }, n: { $gte: 2 } }, { u: 1, c: 1 }).lean().catch(() => []);
+        const cellUsers = {}; spots.forEach(x => { (cellUsers[x.c] = cellUsers[x.c] || new Set()).add(x.u); });
+        Object.values(cellUsers).forEach(set => { if (set.size < 2 || set.size > 3) return; each([...set], (u, w) => { pair(u, w).spots++; }); });
+        // együtt mozgás
         const co = new Map((await CoMoveModel.find({}).lean()).map(x => [x._id, x]));
+        co.forEach(x => { if (x.a && x.b && (x.n || 0) >= 2) pair(x.a, x.b); });
+        // pénz- és tárgymozgás köztük
+        const flags = await EventModel.find({ type: 'alt_flag', t: { $gt: since } }).sort({ t: -1 }).limit(500).lean();
+        // egyszerre játszanak-e (a munkamenetek átfedése)
+        const allPairs = [...P.values()];
+        const inP = [...new Set(allPairs.flatMap(p => [p.a, p.b]))];
+        const iv = {};
+        try { const ses = inP.length ? await EventModel.find({ type: 'session', user: { $in: inP }, t: { $gt: since } }, { user: 1, t: 1, data: 1 }).lean() : [];
+            ses.forEach(e => { const ms = Number(e.data && e.data.ms) || 0; if (ms > 0) (iv[e.user] = iv[e.user] || []).push([e.t - ms, e.t]); }); } catch (e) { /* adat nélkül is megy */ }
+        const overlap = (a, b) => { let m = 0; (iv[a] || []).forEach(([s1, e1]) => (iv[b] || []).forEach(([s2, e2]) => { const o = Math.min(e1, e2) - Math.max(s1, s2); if (o > 0) m += o; })); return Math.round(m / 60000); };
+        const total = (u) => Math.round((iv[u] || []).reduce((s, [a, b]) => s + (b - a), 0) / 60000);
+        allPairs.forEach(p => {
+            const R = []; let sc = 0; const add = (n, t) => { sc += n; R.push({ n, t }); };
+            p.hw = sameHw(p.a, p.b);
+            const s = sw.get(pk(p.a, p.b)); p.switches = s ? (s.nDev || 0) + (s.nHw || 0) : 0;
+            const c = co.get(pk(p.a, p.b)); p.coMove = c && (c.n || 0) >= 2 ? { n: c.n, km: Math.round((c.km || 0) * 10) / 10 } : null;
+            p.together = overlap(p.a, p.b); p.minA = total(p.a); p.minB = total(p.b);
+            const both = p.minA >= 60 && p.minB >= 60;
+            if (p.dev) add(4, 'ugyanaz a böngésző (ugyanaz a telefon)');
+            if (s && s.nDev) add(s.nDev >= 3 ? 5 : 4, `${s.nDev}× fiókváltás ugyanazon a telefonon (az egyik kilép, ${Math.max(1, s.gap || 0)} percen belül belép a másik)`);
+            else if (s && s.nHw) add(2, `${s.nHw}× fiókváltás azonos típusú telefonon, ugyanazon a hálózaton`);
+            if (p.hw && !p.dev) add(1, 'azonos típusú készülék (képernyő, videókártya, processzor)');
+            if (p.ip) add(1, 'közös otthoni hálózat');
+            if (p.spots >= 3) add(3, `${p.spots} közös ritka helyszín (pl. otthon, munkahely), ahol más alig jár`);
+            else if (p.spots) add(2, `${p.spots} közös ritka helyszín (pl. otthon)`);
+            if (both && p.together < 5) add(2, 'sosem játszanak egyszerre: felváltva');
+            if (p.coMove) add(2, `együtt mozognak (${p.coMove.n}× láttuk őket 25 m-en belül, séta közben): két telefon egy kézben?`);
+            else if (both && p.together >= Math.max(30, Math.min(p.minA, p.minB) * 0.15) && !p.dev && !(s && s.nDev)) add(-4, `egyszerre is játszanak (${Math.round(p.together / 6) / 10} óra), külön telefonon, nem egymás mellett: két ember`);
+            const fl = flags.filter(f => f.data && ((f.user === p.a && f.data.with === p.b) || (f.user === p.b && f.data.with === p.a)));
+            if (fl.length) { const one = Math.max(fl.filter(f => f.user === p.a).length, fl.filter(f => f.user === p.b).length) / fl.length;
+                if (fl.length >= 3 && one >= 0.8) add(2, `egyirányú ellátás: ${fl.length}× mozgott pénz vagy tárgy, szinte mindig ugyanabba az irányba`); else add(1, `${fl.length}× mozgott köztük pénz vagy tárgy`); }
+            p.score = sc; p.reasons = R; p.level = sc >= 7 ? 'strong' : sc >= 4 ? 'medium' : sc >= 1 ? 'weak' : 'two';
+            p.verdict = p.level; // a régi felülethez
+        });
+        const strong = allPairs.filter(p => p.level === 'strong' || p.level === 'medium');
+        const weak = allPairs.filter(p => p.level === 'weak' || (p.level === 'two' && (p.ip || p.spots || p.hw)));
+        const par = {}; const f = (x) => (par[x] === undefined ? (par[x] = x) : par[x] === x ? x : (par[x] = f(par[x])));
+        strong.forEach(p => { par[f(p.a)] = f(p.b); });
+        const groups = {}; strong.forEach(p => [p.a, p.b].forEach(u => { (groups[f(u)] = groups[f(u)] || new Set()).add(u); }));
+        const flagged = new Set(); flags.forEach(x => { flagged.add(x.user); if (x.data && x.data.with) flagged.add(x.data.with); });
+        const lastOf = (u) => Math.max(0, ...rows.filter(r => r.u === u).map(r => r.last));
+        const list = Object.values(groups).map(set => [...set].sort()).filter(g => g.length > 1).map(g => {
+            const pairs = strong.filter(p => g.includes(p.a) && g.includes(p.b)).sort((x, y) => y.score - x.score);
+            return { users: g, dev: pairs.some(p => p.dev), ip: pairs.some(p => p.ip), pairs, score: Math.max(...pairs.map(p => p.score)), level: pairs.some(p => p.level === 'strong') ? 'strong' : 'medium',
+                last: Math.max(...g.map(lastOf)), flagged: g.some(u => flagged.has(u)) };
+        });
         const warns = await EventModel.find({ type: 'alt_warn', t: { $gt: Date.now() - 30 * 86400000 } }).sort({ t: -1 }).lean();
         list.forEach(g => { const w = warns.find(x => x.data && Array.isArray(x.data.users) && g.users.filter(u => x.data.users.includes(u)).length >= 2); if (w) g.warned = { t: w.t, by: w.data.by }; });
         list.forEach(g => { let n = 0, km = 0, last = 0; g.users.forEach((u, i) => g.users.slice(i + 1).forEach(w => { const c = co.get(pairKey(u, w)); if (c) { n += c.n || 0; km += c.km || 0; last = Math.max(last, c.last || 0); } }));
@@ -903,8 +983,26 @@ function setup(c) {
             const ak = pairs.map(([u, w]) => acked.get(pairKey(u, w))).filter(Boolean).sort((x, y) => y.t - x.t)[0];
             if (ak) { g.ackBy = ak.by; g.ackT = ak.t; g.ackNote = ak.note || ''; }
             g.flagged = flags.some(x => x.data && g.users.includes(x.user) && g.users.includes(x.data.with) && !isAck(x.user, x.data.with)); });
-        list.sort((a, b) => (a.acked - b.acked) || (b.flagged - a.flagged) || (b.users.length - a.users.length) || (b.last - a.last));
-        res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, shared: shared.sort((a, b) => b.last - a.last).slice(0, 30), sharedMin: SHARED_IP_MIN, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}), acked: !!(x.data && isAck(x.user, x.data.with)) })) });
+        list.sort((a, b) => (a.acked - b.acked) || (b.score - a.score) || (b.flagged - a.flagged) || (b.last - a.last));
+        res.json({ success: true, days: LINK_KEEP_DAYS, groups: list, weak: weak.sort((x, y) => y.score - x.score).slice(0, 60), shared: shared.sort((a, b) => b.last - a.last).slice(0, 30), sharedMin: SHARED_IP_MIN, flags: flags.map(x => ({ t: x.t, user: x.user, ...(x.data || {}), acked: !!(x.data && isAck(x.user, x.data.with)) })) });
+    }, 'view');
+    // v0.1.179: honnan van egy játékos pénze? (pénznapló, műveletenként)
+    route('get', '/api/admin/ledger/:name', async (req, res) => {
+        const days = Math.max(1, Math.min(60, Number(req.query.days) || 30));
+        const since = new Date(Date.now() - days * 86400000 + 3600000).toISOString().slice(0, 10);
+        const rows = await LedgerModel.find({ u: String(req.params.name), day: { $gte: since } }).lean();
+        const by = {}; rows.forEach(r => { const o = by[r.act] || (by[r.act] = { act: r.act, in: 0, out: 0, n: 0, last: 0 }); o.in += r.in || 0; o.out += r.out || 0; o.n += r.n || 0; o.last = Math.max(o.last, r.last || 0); });
+        const list = Object.values(by).sort((a, b) => (b.in - b.out) - (a.in - a.out));
+        res.json({ success: true, days, list, totalIn: list.reduce((s, x) => s + x.in, 0), totalOut: list.reduce((s, x) => s + x.out, 0) });
+    }, 'view');
+    // v0.1.179: a legnagyobb bevételek az utolsó N napban (ki miből keresett a legtöbbet)
+    route('get', '/api/admin/ledger-top', async (req, res) => {
+        const days = Math.max(1, Math.min(60, Number(req.query.days) || 7));
+        const since = new Date(Date.now() - days * 86400000 + 3600000).toISOString().slice(0, 10);
+        const rows = await LedgerModel.find({ day: { $gte: since } }).lean();
+        const by = {}; rows.forEach(r => { const o = by[r.u] || (by[r.u] = { u: r.u, in: 0, out: 0, acts: {} }); o.in += r.in || 0; o.out += r.out || 0; o.acts[r.act] = (o.acts[r.act] || 0) + (r.in || 0) - (r.out || 0); });
+        const list = Object.values(by).map(o => ({ u: o.u, in: o.in, out: o.out, net: o.in - o.out, top: Object.entries(o.acts).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(x => x[1] > 0) })).sort((a, b) => b.net - a.net).slice(0, 30);
+        res.json({ success: true, days, list });
     }, 'view');
     // v0.1.150: figyelmeztetés a kapcsolódó fiókoknak (egy ember – egy fiók)
     route('post', '/api/admin/links/warn', async (req, res) => {
@@ -1495,7 +1593,7 @@ function setup(c) {
 
 module.exports = {
     isStaffName, refreshStaff, inAdminPanel,
-    setup, logEvent, noteAccess, linkBetween, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
+    setup, logEvent, noteAccess, noteLeave, noteSpots, noteMoney, linkBetween, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
     models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel, MissingModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }
 };

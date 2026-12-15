@@ -59,6 +59,7 @@ function syncCombatUI() {
     const hpMe = { hp: player.hp ?? 100, max: player.maxHp || 100 }, hpFoe = { hp: Math.max(0, enemy.hp), max: enemy.maxHp || enemy.hp || 1 };
     if (shownCombatKey !== key) {
         shownCombatKey = key;
+        if (typeof closeItemSheet === 'function') try { closeItemSheet(); } catch (e) { /* */ } // v0.1.179: a harc előtt nyitva hagyott tárgylap ne zavarjon
         combatAwaiting = false; combatLastFoe = enemy.name || '';
         const known = /^[a-z_]{1,32}$/.test(enemy.key || '');
         B.open({

@@ -30,9 +30,24 @@ function sgDeviceId() {
         return d;
     } catch (e) { return ''; }
 }
+// v0.1.179: a készülék típusának jellemzői (képernyő, videókártya, processzormagok, időzóna) – a szerver csak titkosított lenyomatot tárol
+let sgHwCache = null;
+function sgHw() {
+    if (sgHwCache !== null) return sgHwCache;
+    try {
+        let gpu = '';
+        try { const c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+            if (gl) { const x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+                const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); } } catch (e) { /* nincs WebGL */ }
+        const w = screen.width || 0, h = screen.height || 0;
+        sgHwCache = [Math.max(w, h), Math.min(w, h), window.devicePixelRatio || 1, navigator.hardwareConcurrency || 0, navigator.deviceMemory || 0,
+            navigator.maxTouchPoints || 0, (Intl.DateTimeFormat().resolvedOptions().timeZone || ''), gpu].join('|').slice(0, 400);
+    } catch (e) { sgHwCache = ''; }
+    return sgHwCache;
+}
 const socket = io({
     autoConnect: false,
-    auth: (cb) => cb({ token: getAuthToken(), dev: sgDeviceId() })
+    auth: (cb) => cb({ token: getAuthToken(), dev: sgDeviceId(), hw: sgHw() })
 });
 
 function connectSocket() {
