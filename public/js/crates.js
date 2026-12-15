@@ -94,7 +94,7 @@
     const dayKey = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms || Date.now()));
     function onSale(key, now) { const c = CRATES[key]; if (!c || c.noShop) return false; if (!c.season) return true; const k = dayKey(now); return k >= c.season[0] && k <= c.season[1]; }
     const KEYS = Object.keys(CRATES);
-    const TIER_NAMES = { common: 'Alap', rare: 'Ritka', epic: 'Nagyon ritka', legend: 'Csak ládából' };
+    const TIER_NAMES = { common: 'Alap', rare: 'Ritka', epic: 'Nagyon ritka', legend: 'Legritkább' }; // v0.1.180: nem minden tárgy „csak ládából” ebben a fiókban (pl. a menedék-tervrajzok épületben is megtalálhatók)
     function pick(list, rnd) { return list[Math.floor(rnd() * list.length) % list.length]; }
     // egy nyitás: { key, count, tier }
     function roll(crateKey, rnd) {

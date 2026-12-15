@@ -98,6 +98,36 @@
             ${uses ? `<div class="ii-uses">${uses}</div>` : ''}`;
         modal().classList.remove('hidden');
     };
+    // v0.1.180: NYOMVA TARTÁS bármelyik tárgy képén (Zsibárus, raktárak, csapatbolt, kereskedő…) = adatlap; a koppintás ugyanúgy pakol, mint eddig
+    (function () {
+        const HOLD = 600, SLOP = 10;
+        let lp = null, swallowUntil = 0;
+        const keyAt = (t) => {
+            if (!t || !t.closest) return null;
+            const own = t.closest('[data-k]'); if (own) return own.getAttribute('data-k');
+            const box = t.closest('.inv-tile, .ts-shop-row, .tr-t, button'); const k = box && box.querySelector('[data-k]');
+            return k ? k.getAttribute('data-k') : null;
+        };
+        const stop = () => { if (lp) { clearTimeout(lp.timer); lp = null; } };
+        const startLp = (target, x, y) => {
+            stop(); const key = keyAt(target); if (!key || !DB()[key]) return;
+            lp = { x, y, key, timer: setTimeout(() => {
+                const k = lp && lp.key; lp = null; if (!k) return;
+                if (window.SurvivalDrag && SurvivalDrag.cancel) SurvivalDrag.cancel();
+                swallowUntil = Date.now() + 700;
+                if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* */ }
+                openItemInfo(k);
+            }, HOLD) };
+        };
+        const moveLp = (x, y) => { if (lp && Math.hypot(x - lp.x, y - lp.y) > SLOP) stop(); };
+        document.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) return stop(); const t = e.touches[0]; startLp(e.target, t.clientX, t.clientY); }, { passive: true });
+        document.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (t) moveLp(t.clientX, t.clientY); }, { passive: true });
+        document.addEventListener('touchend', stop, { passive: true });
+        document.addEventListener('touchcancel', stop, { passive: true });
+        // gépen: jobb klikk a tárgy képén
+        document.addEventListener('contextmenu', (e) => { const k = keyAt(e.target); if (k && DB()[k]) { e.preventDefault(); openItemInfo(k); } });
+        document.addEventListener('click', (e) => { if (Date.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); swallowUntil = 0; } }, true);
+    })();
     // koppintás bármelyik data-ik tárgyképre (a lenyíló csoportok és gombok kattintása előtt kapjuk el)
     document.addEventListener('click', (e) => {
         const el = e.target && e.target.closest ? e.target.closest('[data-ik]') : null;

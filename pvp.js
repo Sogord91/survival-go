@@ -670,7 +670,7 @@ function setup(ctx) {
         return { message: `PvP beállítások mentve (${settings.enabled ? 'bekapcsolva' : 'KIKAPCSOLVA'}, ${settings.safeZones.length} biztonságos zóna${settings.squares.on ? `, főterek ${settings.squares.r} m-es körben védettek` : ', főterek NEM védettek'}).` };
     }
 
-    return { attach, start, act, pickDone, dropBag: (owner, money, pos, items, kind) => makeBag(owner, null, items || [], money, pos, kind || 'drop'), corpseBag: (owner, items, money, pos, opts) => makeBag(owner, null, items, money, pos, 'corpse', opts), bagGuard, bagTake, bagOpen, bagsNear, inFight: (n) => fightOf.has(n), banditUntil, adminState, adminSave, R, _fights: fights, settings: () => settings };
+    return { attach, start, act, pickDone, dropBag: (owner, money, pos, items, kind, opts) => makeBag(owner, null, items || [], money, pos, kind || 'drop', opts), corpseBag: (owner, items, money, pos, opts) => makeBag(owner, null, items, money, pos, 'corpse', opts), bagGuard, bagTake, bagOpen, bagsNear, inFight: (n) => fightOf.has(n), banditUntil, adminState, adminSave, R, _fights: fights, settings: () => settings };
 }
 
 module.exports = { setup, R };

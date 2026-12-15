@@ -2,6 +2,11 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.180', date: '2026-12-16', title: 'Eldobott tárgyak, adatlap nyomva tartással', items: [
+            'Ha eldobsz valamit, 10 percig ott marad a földön egy zsákban, ahol álltál. Ha véletlenül dobtad el, visszaveheted. Vigyázz: a közelben más is felveheti.',
+            'Tárgy adatlapja bárhol: tartsd nyomva egy tárgy képét (Zsibárus, raktárak, csapatbolt, kereskedő), és megnyílik az adatlapja. Gépen jobb klikkel. A sima koppintás ugyanúgy pakol, mint eddig.',
+            'A menedék építésénél a hozzávalóknál a valódi mennyiség látszik (pl. 5/2), így tudod, mennyi marad.'
+        ] },
         { v: '0.1.179', date: '2026-12-16', title: 'Közös harc, koordináták, GPS', items: [
             'Közös harc: ha egy partytársad harcba kerül, és 50 m-en belül vagy, a SEGÍTEK gombbal beszállhatsz. Körönként egyszer támadhatsz a saját fegyvereddel, a végső csapás a társadé.',
             'XP a támadásaid arányában jár, a zsákmány a harcolóé. Aki bent van, de nem támad, nem kap semmit. Vigyázz: az ellenség téged is megüthet, és bele is halhatsz.',

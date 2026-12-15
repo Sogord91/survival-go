@@ -63,6 +63,16 @@ function noteLeave(user, ip, dev, hw) { // kilépéskor frissítjük, hogy a hos
     if (dh) lastOnKey.set('d:' + dh, { u: user, t });
     if (hh && ih) lastOnKey.set('h:' + hh + ':' + ih, { u: user, t });
 }
+// v0.1.180: HALÁLKORI MENTÉS – az új túlélő indításakor elmentjük a régi karaktert (7 napig), hogy jó okkal vissza lehessen állítani
+const lifeSchema = new mongoose.Schema({ _id: String, u: { type: String, index: true }, t: Number, data: String, bag: String, at: { type: Date, expires: 7 * 86400 } }, { versionKey: false });
+const LifeModel = mongoose.models.SurvivalLifeSnap || mongoose.model('SurvivalLifeSnap', lifeSchema);
+function saveLife(user, dataStr, bagId) {
+    if (!user || !dataStr) return;
+    const t = Date.now();
+    LifeModel.create({ _id: `${user}|${t}`, u: user, t, data: dataStr, bag: bagId || '', at: new Date(t) }).catch(e => console.error('Halálkori mentés hiba:', e.message));
+}
+// a halál után is megmaradó részek (a respawn is ezeket tartja meg) – visszaállításkor a mostani állapotuk marad
+const LIFE_KEEP = ['stats', 'tutorial', 'daily', 'quests', 'season', 'pass', 'advent', 'winter', 'premiumSlots', 'shelter', 'newyear', 'bank', 'traderDay', 'atmDay', 'safe', 'collections', 'gymPass', 'insuredUntil', 'lastSeen'];
 // v0.1.179: PÉNZNAPLÓ – játékosonként, naponként és műveletenként összesítve, mennyi pénz jött be és ment ki (60 napig)
 const ledgerSchema = new mongoose.Schema({ _id: String, u: { type: String, index: true }, day: String, act: String, in: Number, out: Number, n: Number, last: Number, at: { type: Date, expires: 60 * 86400 } }, { versionKey: false });
 const LedgerModel = mongoose.models.SurvivalLedger || mongoose.model('SurvivalLedger', ledgerSchema);
@@ -293,7 +303,7 @@ function roleOf(user) {
 let staffSet = new Set();
 async function refreshStaff() {
     try {
-        const users = await ctx.PlayerModel.find({}).lean();
+        const users = await ctx.PlayerModel.find({}, { username: 1, role: 1 }).lean(); // v0.1.180: csak a név és a rang kell (5 percenként fut, ne töltse be az egész adatbázist)
         staffSet = new Set(users.filter(u => roleOf(u)).map(u => String(u.username)));
     } catch (e) { /* marad a régi */ }
 }
@@ -711,7 +721,8 @@ function setup(c) {
             equipment: Object.fromEntries(Object.entries(p.equipment || {}).map(([k, v]) => [k, v ? itemName(v) : null])),
             stats: p.stats || {}, tutorial: p.tutorial || null, daily: p.daily || null,
             position: activePlayers[u.username] ? { lat: activePlayers[u.username].lat, lng: activePlayers[u.username].lng } : null,
-            seenNotices: u.seenNotices || [], bugHunter: u.bugHunter || 0, bugHunterMin: BUG_HUNTER_MIN
+            seenNotices: u.seenNotices || [], bugHunter: u.bugHunter || 0, bugHunterMin: BUG_HUNTER_MIN,
+            lastLife: await LifeModel.findOne({ u: u.username }, { t: 1, bag: 1 }).sort({ t: -1 }).lean().then(x => (x ? { t: x.t } : null)).catch(() => null) // v0.1.180
         });
     });
 
@@ -736,7 +747,7 @@ function setup(c) {
         const targetRole = roleOf(u);
         if (!Roles.canActOn(req.role, targetRole)) return deny(res, `${name} rangja (${Roles.info(targetRole).name}) nem alacsonyabb a tiédnél, nem módosíthatod.`);
         const need = { ban: (num(body.hours, 0) > 0 && num(body.hours, 0) <= Roles.BAN_TEMP_MAX_HOURS) ? 'ban_temp' : 'ban_perm', unban: 'ban_temp', kick: 'kick',
-            password: 'edit_player', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles' }[action];
+            password: 'edit_player', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player' }[action];
         if (need && !Roles.can(req.role, need)) return deny(res, need === 'ban_perm' ? `Legfeljebb ${Roles.BAN_TEMP_MAX_HOURS / 24} napra tilthatsz.` : 'Ehhez a művelethez nincs jogod.');
         if (action === 'hunt') { // v0.1.146: Hibavadász pont kézzel (pl. chatben vagy Discordon jelzett hibáért)
             const d = num(body.delta, 1) < 0 ? -1 : 1;
@@ -792,6 +803,37 @@ function setup(c) {
             audit(req, 'rename', name, { newName });
             return res.json({ success: true, message: `Átnevezve: ${name} → ${newName}`, newName });
         }
+        if (action === 'restore') { // v0.1.180: visszaállítás a halál előtti állapotra (új túlélő indítása után)
+            const reason = String(body.reason || '').trim().slice(0, 200);
+            if (!reason) return res.status(400).json({ success: false, message: 'Írd be az okát is.' });
+            const snap = await LifeModel.findOne({ u: name }).sort({ t: -1 }).lean();
+            if (!snap) return res.status(400).json({ success: false, message: 'Nincs halálkori mentés (7 napig őrizzük).' });
+            let old; try { old = JSON.parse(snap.data); } catch (e) { return res.status(500).json({ success: false, message: 'A mentés sérült.' }); }
+            let bagNote = '';
+            try {
+                const Bag = mongoose.models.SurvivalBag;
+                if (snap.bag && Bag) { const d = await Bag.deleteOne({ _id: snap.bag }); if (!d.deletedCount) bagNote = ' Figyelem: a hullazsák már nem volt meg (felvette, vagy lejárt).'; }
+                else if (!snap.bag) bagNote = '';
+            } catch (e) { /* */ }
+            const r = await ctx.withPlayer(name, (p) => {
+                if (p.dead) return { save: false, error: 'A karakter még a halálképernyőn áll: ehhez a GYÓGYÍT / FELTÁMASZT gomb kell.' };
+                const keep = {}; LIFE_KEEP.forEach(k => { if (p[k] !== undefined) keep[k] = p[k]; });
+                Object.keys(p).forEach(k => { if (k !== 'username') delete p[k]; });
+                Object.assign(p, old, keep);
+                if (old.insuredKeep && ctx.itemDatabase[old.insuredKeep.key]) ctx.pushItem(p, old.insuredKeep.key, 1, old.insuredKeep.dur);
+                p.insuredKeep = null; p.dead = false; p.combat = null; p.deathInfo = null;
+                const st = ctx.playerStats(p); p.hp = st.maxHp; p.hunger = Math.max(60, Number(p.hunger) || 0); p.thirst = Math.max(60, Number(p.thirst) || 0);
+                if (p.stats && p.stats.deaths > 0) p.stats.deaths -= 1;
+                return { message: 'Az adminisztrátor visszaállította a karakteredet a halálod előtti állapotra. Ha furcsán látod, töltsd újra a játékot.' };
+            });
+            if (!r) return res.status(404).json({ success: false, message: 'Nincs ilyen játékos.' });
+            if (r.result.error) return res.status(400).json({ success: false, message: r.result.error });
+            await LifeModel.deleteOne({ _id: snap._id }).catch(() => { });
+            ctx.sendPlayerState(name, r.p);
+            const a = activePlayers[name]; if (a) io.to(a.socketId).emit('server_notice', { text: r.result.message });
+            audit(req, 'restore', name, { reason, snapAt: snap.t });
+            return res.json({ success: true, message: `${name} visszaállítva a ${new Date(snap.t).toLocaleString('hu-HU')} előtti állapotra.${bagNote}` });
+        }
         if (action === 'gift' || action === 'heal' || action === 'set') {
             const r = await applyToPlayer(name, action, body);
             if (r.error) return res.status(400).json({ success: false, message: r.error });
@@ -820,6 +862,10 @@ function setup(c) {
             }
             if (action === 'heal') {
                 const st = ctx.playerStats(p);
+                if (p.dead) { // v0.1.180: feltámasztás a halálképernyőről: mintha meg sem halt volna
+                    if (p.insuredKeep && ctx.itemDatabase[p.insuredKeep.key]) ctx.pushItem(p, p.insuredKeep.key, 1, p.insuredKeep.dur);
+                    p.insuredKeep = null; p.deathInfo = null; if (p.stats && p.stats.deaths > 0) p.stats.deaths -= 1;
+                }
                 p.dead = false; p.combat = null; p.hp = st.maxHp; p.hunger = 100; p.thirst = 100; p.fatigue = 0;
                 return { message: '❤️ Az adminisztrátor meggyógyított.' };
             }
@@ -1593,7 +1639,7 @@ function setup(c) {
 
 module.exports = {
     isStaffName, refreshStaff, inAdminPanel,
-    setup, logEvent, noteAccess, noteLeave, noteSpots, noteMoney, linkBetween, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
+    setup, logEvent, noteAccess, noteLeave, noteSpots, noteMoney, saveLife, linkBetween, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
     models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel, MissingModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }
 };

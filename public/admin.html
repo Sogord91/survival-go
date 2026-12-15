@@ -1232,6 +1232,7 @@ async function openPlayer(name) {
       ${can('support') ? `<button class="btn" onclick="closeDrawer();openChat('${esc(r.name)}')">💬 ÜZENET</button>` : ''}
       ${b('edit_player', `<button class="btn gold" onclick="openGift('${esc(r.name)}')">🎁 AJÁNDÉK</button>`)}
       ${b('edit_player', `<button class="btn" onclick="pAct('heal')">❤️ GYÓGYÍT / FELTÁMASZT</button>`)}
+      ${d.lastLife ? b('edit_player', `<button class="btn" onclick="pRestore()" title="Új túlélő indítása után: a halál előtti karakter visszaállítása (7 napig)">↺ HALÁL ELŐTTI ÁLLAPOT (${dt(d.lastLife.t)})</button>`) : ''}
       ${b('edit_player', `<button class="btn ghost" onclick="openSet()">✏️ ÉRTÉKEK</button>`)}
       ${b('kick', `<button class="btn ghost" onclick="pAct('kick', { message: prompt('Üzenet a játékosnak:', 'Az adminisztrátor kiléptetett. Lépj be újra.') })">⏏ KILÉPTET</button>`)}
       ${b('edit_player', `<button class="btn ghost" onclick="renameP()">🏷 ÁTNEVEZ</button>`)}
@@ -1529,6 +1530,15 @@ function ledgerHtml(L) {
   if (!L.list.length) return '<p class="muted">Még nincs adat (a pénznapló a v0.1.179-től gyűlik).</p>';
   return `<div class="muted" style="margin-bottom:6px">Bejött: <b style="color:#9fd36a">${ftx(L.totalIn)}</b> · Kiment: <b style="color:#ef7a62">${ftx(L.totalOut)}</b> · Egyenleg: ${moneyTag(L.totalIn - L.totalOut)}</div>
     <table><tr><th>Miből</th><th class="n">Be</th><th class="n">Ki</th><th class="n">Db</th></tr>${L.list.map(x => `<tr><td title="${esc(x.act)}">${esc(actName(x.act))}</td><td class="n" style="color:#9fd36a">${x.in ? ftx(x.in) : ''}</td><td class="n" style="color:#ef7a62">${x.out ? ftx(x.out) : ''}</td><td class="n">${x.n}</td></tr>`).join('')}</table>`;
+}
+// v0.1.180: visszaállítás a halál előtti állapotra
+async function pRestore() {
+  const name = curPlayer && curPlayer.row && curPlayer.row.name; if (!name) return;
+  const reason = prompt(`Visszaállítod ${name} karakterét a halála előtti állapotra?\n\nA mostani (új) karaktere elvész, a hullazsákja törlődik. A menedéke, bankja, küldetései és statisztikái maradnak.\n\nMiért? (kötelező, a naplóba kerül)`);
+  if (!reason || !reason.trim()) return;
+  const r = await api('/api/admin/player/' + encodeURIComponent(name) + '/restore', { method: 'POST', body: { reason } });
+  if (r && r.message) toast(r.message);
+  if (r && r.success) openPlayer(name);
 }
 // ---------- napló ----------
 function evLine(e) {

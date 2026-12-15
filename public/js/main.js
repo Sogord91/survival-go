@@ -417,15 +417,24 @@ function itemSkinInfo(item) {
 }
 // A tárgy ikonja: ha van képe az ikoncsomagból (img), azt mutatjuk; ha a kép még nincs feltöltve
 // vagy nem töltődik be, az emoji jelenik meg helyette.
+// v0.1.180: a tárgy kulcsa a képen (data-k) – nyomva tartva bárhol megnyílik az adatlapja (iteminfo.js)
+let sgKeyOfItem = null;
+function itemKeyAttr(item) {
+    if (!item || typeof itemDatabase === 'undefined') return '';
+    if (!sgKeyOfItem || sgKeyOfItem.size < Object.keys(itemDatabase).length) { sgKeyOfItem = new Map(); Object.entries(itemDatabase).forEach(([k, v]) => sgKeyOfItem.set(v, k)); }
+    let k = sgKeyOfItem.get(item);
+    if (!k && item.name) { const hit = Object.entries(itemDatabase).find(([, v]) => v.name === item.name && v.img === item.img); if (hit) k = hit[0]; } // festett / másolt tárgy
+    return k ? ` data-k="${escapeAttr(k)}"` : '';
+}
 function itemIconHtml(item, sizeClass) {
     const emoji = (item && item.icon) || '📦';
     if (item && item.img) {
         const alt = String(item.name || '').replace(/"/g, '&quot;');
         const sk = itemSkinInfo(item);
-        return `<img src="${sk.src}" class="${sizeClass} object-contain${sk.cls}${tierCls(item)}" alt="${alt}" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">`;
+        return `<img src="${sk.src}"${itemKeyAttr(item)} class="${sizeClass} object-contain${sk.cls}${tierCls(item)}" alt="${alt}" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">`;
     }
-    if (emoji.includes('/') || emoji.includes('.png')) return `<img src="${emoji}" class="${sizeClass} object-contain" alt="">`;
-    return `<span class="text-xl">${emoji}</span>`;
+    if (emoji.includes('/') || emoji.includes('.png')) return `<img src="${emoji}"${itemKeyAttr(item)} class="${sizeClass} object-contain" alt="">`;
+    return `<span class="text-xl"${itemKeyAttr(item)}>${emoji}</span>`;
 }
 
 function escapeAttr(text) {
@@ -437,9 +446,9 @@ function tileIconHtml(item) {
     const emoji = (item && item.icon) || '📦';
     if (item && item.img) {
         const sk = itemSkinInfo(item);
-        return `<img src="${sk.src}" class="${(sk.cls + tierCls(item)).trim()}" alt="${escapeAttr(item.name)}" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">`;
+        return `<img src="${sk.src}"${itemKeyAttr(item)} class="${(sk.cls + tierCls(item)).trim()}" alt="${escapeAttr(item.name)}" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">`;
     }
-    return `<span class="tile-emoji">${emoji}</span>`;
+    return `<span class="tile-emoji"${itemKeyAttr(item)}>${emoji}</span>`;
 }
 
 // Kopáscsík a rács mezőjének alján (szerszám, lámpa)

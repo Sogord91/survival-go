@@ -9,6 +9,7 @@
     const st = { pending: null, active: null, ghost: null, justDropped: false, hot: null, lastY: undefined };
 
     function bind(cfg) { configs.push(cfg); }
+    function cancel() { if (st.pending) { clearTimeout(st.pending.timer); st.pending = null; } if (st.active) end(0, 0, true); } // v0.1.180: nyomva tartás = adatlap
 
     function findTile(target) {
         if (!target || !target.closest) return null;
@@ -168,6 +169,6 @@
         if (st.justDropped && findTile(e.target)) { e.stopPropagation(); e.preventDefault(); }
     }, true);
 
-    const api = { bind, isDragging: () => !!st.active, justDropped: () => st.justDropped };
+    const api = { bind, cancel, isDragging: () => !!st.active, justDropped: () => st.justDropped };
     root.SurvivalDrag = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1970,12 +1970,16 @@ function butcherCarcass(p, key) {
     return { out: merged, trophy, wearNote };
 }
 // ami nem fér el: zsákban a játékos lába elé (30 percig ő és más is felveheti)
-function dropAtPlayer(username, items, kind) {
+function dropAtPlayer(username, items, kind, opts) {
     const e = activePlayers[username];
-    if (!e || e.lat === null || e.lat === undefined || !pvpHooks || !pvpHooks.dropBag) return;
+    if (!e || e.lat === null || e.lat === undefined || !pvpHooks || !pvpHooks.dropBag) return false;
     items = items.map(it => (it.exp || !shelfMs(it.key) ? it : { ...it, exp: Date.now() + shelfMs(it.key) })); // a friss hús romlik a földön is
-    pvpHooks.dropBag(username, 0, { lat: e.lat, lng: e.lng }, items, kind || 'hunt').catch(err => console.error('Zsák hiba:', err.message));
+    pvpHooks.dropBag(username, 0, { lat: e.lat, lng: e.lng }, items, kind || 'hunt', opts).catch(err => console.error('Zsák hiba:', err.message));
+    return true;
 }
+// v0.1.180: az eldobott tárgy 10 percig a földön marad egy zsákban (véletlen eldobás ellen; bárki felveheti a közelben)
+const DROP_KEEP_MS = 10 * 60000;
+const groundCopy = (s, count) => ({ key: s.key, count, ...(s.dur !== undefined ? { dur: s.dur } : {}), ...(s.exp ? { exp: s.exp } : {}), ...(s.kg ? { kg: s.kg } : {}) });
 // Súlyos tárgyból (hal) egy darab kivétele: index szerint, különben a legkönnyebb / legnehezebb; visszaadja a súlyát
 function takeKgSlot(p, key, index, heaviest) {
     let i = Number.isInteger(index) && p.inventory[index] && p.inventory[index].key === key ? index : -1;
@@ -2206,7 +2210,7 @@ setInterval(() => {
         withPlayer(username, (p) => {
             if (p.dead) return { save: false, skip: true }; // halott karakterrel már nem történik semmi
 
-            const { critical } = Admin.inAdminPanel(username) ? { critical: false } : applySurvival(p, dt); // v0.1.154: admin panelben nem fogy az étel és a víz
+            const { critical } = Admin.inAdminPanel(username) || Admin.isStaffName(username) ? { critical: false } : applySurvival(p, dt); // v0.1.154: admin panelben nem fogy az étel és a víz; v0.1.180: a stáb fiókjainál soha
 
             // v0.1.139: otthon van-e (a fekhelyes menedéknél) – kilépéskor ez dönti el, gyógyul-e offline
             let hs = homeShelterOf(p, username); // v0.1.142: lakótársként a közös menedék fekhelye
@@ -3907,6 +3911,7 @@ io.on('connection', (socket) => {
         if (!Number.isFinite(count) || count < 1) return;
 
         if (itemDatabase[data.itemKey] && itemDatabase[data.itemKey].bound) return io.to(socket.id).emit('drop_result', { success: false, message: 'Ez egy emléktárgy, nem dobhatod el.' }); // v0.1.153
+        let ground = null;
         withPlayer(username, freeOnly((p) => {
             // Ha a kliens megmondja, melyik helyről (pl. a kopott zseblámpát, nem az újat), pontosan azt dobjuk el
             if (Number.isInteger(data.index)) {
@@ -3915,10 +3920,15 @@ io.on('connection', (socket) => {
                 if (slot.count < count) return { save: false, error: 'Nincs ennyi ebből a tárgyból!' };
                 slot.count -= count;
                 p.inventory = p.inventory.filter(s => s.count > 0);
+                ground = [groundCopy(slot, count)];
             } else if (!removeItem(p, data.itemKey, count)) return { save: false, error: 'Nincs ennyi ebből a tárgyból!' };
+            else ground = [{ key: data.itemKey, count }];
             const item = itemDatabase[data.itemKey];
             return { message: `Eldobtál ${count} db-ot: ${item ? item.name : data.itemKey}` };
-        })).then(reply('drop_result')).catch(logError("Hiba eldobás során:"));
+        })).then((r) => {
+            if (r && r.result && !r.result.error && ground && dropAtPlayer(username, ground, 'drop', { ms: DROP_KEEP_MS })) r.result.message += '. 10 percig ott marad a földön egy zsákban, ha mégis kellene.';
+            return r;
+        }).then(reply('drop_result')).catch(logError("Hiba eldobás során:"));
     });
 
     // --- TÖBB TÁRGY ELDOBÁSA EGYSZERRE (Kidobás mód) ---
@@ -3927,7 +3937,7 @@ io.on('connection', (socket) => {
     socket.on('drop_items', (data) => {
         if (!data || !Array.isArray(data.slots) || data.slots.length === 0 || data.slots.length > 200) return;
         if (!data.slots.every(x => x && Number.isInteger(x.index) && typeof x.key === 'string')) return;
-
+        let ground = null;
         withPlayer(username, freeOnly((p) => {
             const indices = [...new Set(data.slots.map(x => x.index))];
             if (indices.length !== data.slots.length) return { save: false, error: 'Hibás kijelölés.' };
@@ -3939,8 +3949,12 @@ io.on('connection', (socket) => {
             const dropped = data.slots.map(x => p.inventory[x.index]);
             p.inventory = p.inventory.filter(s => !dropped.includes(s));
             const pieces = dropped.reduce((sum, s) => sum + s.count, 0);
+            ground = dropped.map(s => groundCopy(s, s.count));
             return { message: `Kidobtál ${dropped.length} helyet (${pieces} db tárgy).`, payload: { dropped: dropped.length } };
-        })).then(reply('drop_result')).catch(logError("Hiba a több tárgy eldobása során:"));
+        })).then((r) => {
+            if (r && r.result && !r.result.error && ground && ground.length && dropAtPlayer(username, ground, 'drop', { ms: DROP_KEEP_MS })) r.result.message += ' 10 percig ott maradnak a földön egy zsákban, ha mégis kellene valami.';
+            return r;
+        }).then(reply('drop_result')).catch(logError("Hiba a több tárgy eldobása során:"));
     });
 
     // --- LELTÁR RENDEZÉSE (típus, majd név szerint) ---
@@ -7357,6 +7371,7 @@ io.on('connection', (socket) => {
     socket.on('respawn', () => {
         withPlayer(username, (p) => {
             if (!p.dead) return { save: false, error: 'A karaktered még él.' };
+            let lifeSnap = null; try { lifeSnap = JSON.stringify(p); } catch (e) { /* */ } // v0.1.180: halálkori mentés (admin visszaállításhoz)
             const keepStats = p.stats; // a statisztika életre szól, az újrakezdés nem törli
             const keepTutorial = p.tutorial; // az Első lépések a fiókhoz tartozik
             const keepDaily = p.daily;
@@ -7388,7 +7403,7 @@ io.on('connection', (socket) => {
             const entry = activePlayers[username];
             if (entry) { entry.warned = {}; entry.xpMeters = 0; entry.lastMovedAt = Date.now(); }
             const msg = keepBank > 0 ? `Új túlélő indult a Zónában. A bankszámládon ${ftx(keepBank)} vár. Sok szerencsét!` : 'Új túlélő indult a Zónában. Sok szerencsét!';
-            return { message: msg, _cash: cash };
+            return { message: msg, _cash: cash, _snap: lifeSnap };
         }).then(async (r) => {
             // a zsebben lévő készpénz zsákban marad ott, ahol elestél (v0.1.53)
             const res = r && r.result;
@@ -7407,7 +7422,8 @@ io.on('connection', (socket) => {
                     }
                 } catch (e) { console.error('Hullazsák hiba:', e.message); }
             }
-            if (res) delete res._cash;
+            if (res && res._snap) { Admin.saveLife(username, res._snap, res.payload && res.payload.corpse ? res.payload.corpse.id : ''); }
+            if (res) { delete res._cash; delete res._snap; }
             return r;
         }).then(reply('respawn_result')).catch(logError("Hiba az újrakezdés során:"));
     });
