@@ -1384,3 +1384,24 @@ function drawFenceSites() {
     fenceLayer.addTo(map);
 }
 setTimeout(function fenceHook() { if (typeof map !== 'undefined' && map && map.on) map.on('moveend zoomend', drawFenceSites); else setTimeout(fenceHook, 1500); }, 1500);
+
+// v0.1.179: ELFORGATÁS UTÁN SZÉTCSÚSZOTT KÉPERNYŐ – fektetésből visszaforgatva egyes telefonokon (főleg iPhone-on, telepített
+// alkalmazásként) az oldal „elgördül”, és az alsó menüsor feljebb kerül. Forgatás / méretváltás után visszaállítjuk a nézetet.
+(function () {
+    let t = [];
+    function fixView() {
+        const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // gépelés közben (billentyűzet) ne ugráljon
+        try { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); } catch (e) { /* */ }
+        try { if (document.scrollingElement) document.scrollingElement.scrollTop = 0; document.body.scrollTop = 0; } catch (e) { /* */ }
+        try { if (typeof map !== 'undefined' && map) map.invalidateSize({ pan: false }); } catch (e) { /* */ }
+    }
+    function schedule() { t.forEach(clearTimeout); t = [60, 350, 800, 1500].map(ms => setTimeout(fixView, ms)); }
+    let lastW = window.innerWidth;
+    window.addEventListener('orientationchange', schedule);
+    window.addEventListener('resize', () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; schedule(); } }); // csak forgatásnál (a billentyűzet a magasságot változtatja)
+    // játék közben az oldal maga ne gördülhessen (a belépő képernyőn igen, kis telefonon kellhet)
+    const st = document.createElement('style');
+    st.textContent = 'html.sg-ingame, html.sg-ingame body { overflow: hidden; }';
+    document.head.appendChild(st);
+    setInterval(() => { const h = document.getElementById('game-hud-container'); document.documentElement.classList.toggle('sg-ingame', !!(h && !h.classList.contains('hud-hidden'))); }, 2000);
+})();
