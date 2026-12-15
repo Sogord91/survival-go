@@ -558,8 +558,14 @@ function setup(c) {
             systems: { hideouts: await count('SurvivalHideout'), traps: await count('SurvivalTrap'), insured, gym, pub, refined, bounties: bounties.slice(0, 15), lotto, teams: teams.slice(0, 20) }
         };
     }
+    // v0.1.180: az admin panel 20 mp-enként frissít, és egy frissítésen belül több lista is kéri az összes játékost –
+    // 15 mp-ig ugyanazt az eredményt adjuk vissza (csak olvasásra), és a nagy, itt nem használt zsákmánytörténetet nem töltjük be
+    let usersCache = null, usersAt = 0;
     async function allUsers() {
-        return PlayerModel.find({}, { password: 0 }).lean();
+        if (usersCache && Date.now() - usersAt < 15000) return usersCache;
+        usersAt = Date.now();
+        usersCache = PlayerModel.find({}, { password: 0, 'playerData.lootHist': 0 }).lean().catch(e => { usersCache = null; throw e; });
+        return usersCache;
     }
     const regTime = (u) => (u._id && u._id.getTimestamp ? u._id.getTimestamp().getTime() : 0);
 
