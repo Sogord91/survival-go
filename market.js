@@ -536,8 +536,10 @@ function setup(ctx) {
                     if (out < 1) return { save: false, error: 'Ennyi a díjjal együtt már nincs a számládon.' };
                     p.bank = have - out - fee; p.money = Math.floor(p.money || 0) + out; flow(username, 'bank_fee', -fee);
                     if (SurvivalBuildings.isAtm(n.b.type) && ctx.log) ctx.log('atm', username, { dir: 'out', amount: out });
+                    if (ctx.log) ctx.log('bank_out', username, { amount: out, fee, atm: SurvivalBuildings.isAtm(n.b.type), balance: p.bank }); // v0.1.194
                     return { message: `Felvéve: ${ftx(out)} (díj: ${ftx(fee)}).`, view: bankView(p, n.b) };
                 }
+                if (ctx.log) ctx.log('bank_in', username, { amount: amt, balance: p.bank }); // v0.1.194
                 return { message: `Befizetve: ${ftx(amt)}. A bankban halál után is megmarad.`, view: bankView(p, n.b) };
             });
             if (!r) return;
@@ -799,6 +801,7 @@ function setup(ctx) {
                 p.traderDay = tdNext(td, day, n.b.id, treasure ? 0 : total);
                 if (p.stats) p.stats.traded = (p.stats.traded || 0) + total;
                 flow(username, 'trader_sell', total);
+                if (ctx.log) ctx.log('trader_sell', username, { key: d.key, count, total, at: n.b.name || n.b.id }); // v0.1.194: mit adott el
                 return { message: `Eladtad: ${name}${count > 1 ? ` ×${count}` : ''}. Kaptál ${ftx(total)}.`, view: traderView(p, n.b) };
             });
             if (!r) return;
@@ -819,7 +822,7 @@ function setup(ctx) {
                 const day = dayKey();
                 const td = p.traderDay && p.traderDay.day === day ? p.traderDay : { day, sold: 0, bought: {} };
                 const lim = Math.max(0, traderLeft(p, n.b.id)); let sold = 0, total = 0, pieces = 0, capped = false, gone = false; const sold0 = 0;
-                const names = [];
+                const names = [], soldList = []; // v0.1.194: soldList a naplóhoz
                 const seen = new Set();
                 // csökkenő sorrendben, hogy a kivett helyek ne csússzanak el
                 list.map(x => ({ idx: Math.floor(Number(x && x.idx)), key: String(x && x.key || ''), count: Math.floor(num(x && x.count, 1)) }))
@@ -835,12 +838,14 @@ function setup(ctx) {
                         s.count -= count; if (s.count <= 0) p.inventory.splice(x.idx, 1);
                         total += price * count; pieces += count; if (!treasure) sold += price * count;
                         names.push(`${(itemDatabase[s.key] || {}).name || s.key}${count > 1 ? ` ×${count}` : ''}`);
+                        soldList.push({ key: s.key, count });
                     });
                 if (!pieces) return { save: false, error: capped ? capMsg(p, n.b.id) : gone ? 'Ezek a tárgyak már nincsenek nálad.' : 'Ezeket a kereskedő nem veszi meg.' };
                 p.money = Math.floor(p.money || 0) + total;
                 p.traderDay = tdNext(td, day, n.b.id, sold - sold0);
                 if (p.stats) p.stats.traded = (p.stats.traded || 0) + total;
                 flow(username, 'trader_sell', total);
+                if (ctx.log) ctx.log('trader_sell', username, { items: soldList.slice(0, 40), total, at: n.b.name || n.b.id }); // v0.1.194
                 return { message: `Eladtad: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` és még ${names.length - 4} tétel` : ''}. Kaptál ${ftx(total)}.${capped ? (M.TRADER_DAY_MAX - daySold(p) - (sold - sold0) <= 0 ? ' Elérted a napi eladási keretet.' : ' Ennél a kereskedőnél most elfogyott a keret, a többit később vagy egy másik kereskedőnél adhatod el.') : ''}`, view: traderView(p, n.b) };
             });
             if (!r) return;
@@ -872,6 +877,7 @@ function setup(ctx) {
                 bought[row[0]] = (bought[row[0]] || 0) + count;
                 p.traderDay = tdNext(td, day, null, 0, bought);
                 flow(username, Crates.CRATES[row[0]] ? 'crate_buy' : 'trader_buy', -price * count);
+                if (ctx.log) ctx.log('trader_buy', username, { key: row[0], count, total: price * count, at: n.b.name || n.b.id }); // v0.1.194
                 return { message: `Megvetted: ${itemDatabase[row[0]].name}${count > 1 ? ` ×${count}` : ''} (${ftx(price * count)}).`, view: traderView(p, n.b) };
             });
             if (!r) return;
