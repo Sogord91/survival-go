@@ -554,17 +554,24 @@ function setup(ctx) {
         socket.on('hideout_open', guard(async (d) => hideSend(d.id)));
         socket.on('hideout_put', guard(async (d) => locked(String(d.id), async () => {
             const v = await hideView(username, d.id); if (v.error) return res(v);
-            if ((v.h.items || []).length >= slotsOf(v.h)) return res({ error: isHouse(v.h) ? 'Tele a rejtekház.' : 'Tele a rejtekhely.' });
-            let moved = null;
+            const items = (v.h.items || []).map(x => ({ ...x }));
+            let moved = null, full = false;
             await act((p) => {
                 const i = Number(d.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
                 if (s.key === 'baby_rattle') return { save: false, error: 'Az emléktárgyat nem rejtheted el.' }; // v0.1.153
-                p.inventory.splice(i, 1); moved = s;
-                return { message: `Elrejtetted: ${name(s.key)}${s.count > 1 ? ` ×${s.count}` : ''}.` };
+                // v0.1.193: választható darabszám, és a meglévő halomhoz kerül (nem foglal új helyet)
+                const want = s.kg ? s.count : Math.max(1, Math.min(s.count || 1, Math.floor(Number(d.count)) || s.count || 1));
+                const ex = ctx.isStackable(s.key) && !s.kg ? items.find(x => x.key === s.key && (x.exp || 0) === (s.exp || 0) && x.dur === s.dur) : null;
+                if (!ex && items.length >= slotsOf(v.h)) { full = true; return { save: false, error: isHouse(v.h) ? 'Tele a rejtekház.' : 'Tele a rejtekhely.' }; }
+                const part = { ...s, count: want };
+                if (want >= (s.count || 1)) p.inventory.splice(i, 1); else s.count -= want;
+                if (ex) ex.count += want; else items.push(part);
+                moved = part;
+                return { message: `Elrejtetted: ${name(s.key)}${want > 1 ? ` ×${want}` : ''}.` };
             });
             if (!moved) return;
-            await HideoutModel.updateOne({ _id: v.h._id }, { $set: { items: (v.h.items || []).concat([moved]) } });
+            await HideoutModel.updateOne({ _id: v.h._id }, { $set: { items } });
             await hideSend(d.id);
         })));
         // v0.1.159: rendezés és felpakolás a rejtekhelyen is
@@ -600,13 +607,14 @@ function setup(ctx) {
             const items = (v.h.items || []).slice(), i = Number(d.idx), s = items[i];
             if (!s || s.key !== d.key) return res({ error: 'Ez már nincs a rejtekhelyen.' });
             let ok = false;
+            const want = s.kg ? s.count : Math.max(1, Math.min(s.count || 1, Math.floor(Number(d.count)) || s.count || 1)); // v0.1.193: választható darabszám
             await act((p) => {
-                if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
-                if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp || s.rep ? { exp: s.exp, rep: s.rep } : undefined);
-                ok = true; return { message: `Kivetted: ${name(s.key)}${s.count > 1 ? ` ×${s.count}` : ''}.` };
+                if (!canAddItem(p, s.key, want, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
+                if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, want, s.dur, s.exp || s.rep ? { exp: s.exp, rep: s.rep } : undefined);
+                ok = true; return { message: `Kivetted: ${name(s.key)}${want > 1 ? ` ×${want}` : ''}.` };
             });
             if (!ok) return;
-            items.splice(i, 1);
+            if (want >= (s.count || 1)) items.splice(i, 1); else items[i] = { ...s, count: s.count - want };
             await HideoutModel.updateOne({ _id: v.h._id }, { $set: { items } });
             await hideSend(d.id);
         })));

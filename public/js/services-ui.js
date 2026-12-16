@@ -206,11 +206,13 @@
     // ---------- DARABSZÁM VÁLASZTÓ (v0.1.83): halomnál megkérdezi, mennyit ----------
     window.tsPick = function (mode, idx, key, max, unit) { // unit: darabár érdemben (kivételnél, v0.1.136)
         // v0.1.136: a menedék raktára is ezt használja (sh_put / sh_take)
+        const hd = mode === 'hide_put' || mode === 'hide_take'; // v0.1.193: rejtekhely
+        if (hd) mode = mode === 'hide_put' ? 'sh_put' : 'sh_take';
         const sh = mode === 'sh_put' || mode === 'sh_take', od = mode === 'order'; // order: csapatbolt utánrendelés (Ft a kasszából)
         const bank = od ? ((tsLast && tsLast.shop && tsLast.shop.bank) || 0) : 0;
-        const ev = od ? 'team_shop_order' : sh ? (mode === 'sh_put' ? 'shelter_deposit' : 'shelter_withdraw') : (mode === 'put' ? 'team_stash_put' : 'team_stash_take');
-        const ask = sh ? (mode === 'sh_put' ? 'Mennyit teszel a raktárba?' : 'Mennyit veszel ki?') : (mode === 'put' ? 'Mennyit ajánlasz fel a csapatnak?' : 'Mennyit veszel ki?');
-        const go = od ? 'MEGRENDELEM' : sh ? (mode === 'sh_put' ? 'BETESZEM' : 'KIVESZEM') : (mode === 'put' ? 'FELAJÁNLOM' : 'KIVESZEM');
+        const ev = hd ? (mode === 'sh_put' ? 'hideout_put' : 'hideout_take') : od ? 'team_shop_order' : sh ? (mode === 'sh_put' ? 'shelter_deposit' : 'shelter_withdraw') : (mode === 'put' ? 'team_stash_put' : 'team_stash_take');
+        const ask = hd ? (mode === 'sh_put' ? 'Mennyit rejtesz el?' : 'Mennyit veszel ki?') : sh ? (mode === 'sh_put' ? 'Mennyit teszel a raktárba?' : 'Mennyit veszel ki?') : (mode === 'put' ? 'Mennyit ajánlasz fel a csapatnak?' : 'Mennyit veszel ki?');
+        const go = od ? 'MEGRENDELEM' : sh ? (mode === 'sh_put' ? (hd ? 'ELREJTEM' : 'BETESZEM') : 'KIVESZEM') : (mode === 'put' ? 'FELAJÁNLOM' : 'KIVESZEM');
         const cost = (k) => od ? ` · ${ft(unit * k)}` : (unit ? ` · ${Math.ceil(unit * k)} ÉRDEM` : '');
         let n = od ? Math.min(max, Math.max(1, Math.floor(bank / unit) || 1)) : max; // v0.1.88: egy darabnál is felugrik a lap (név, leírás), és csak a gombra veszi ki / teszi be
         const old = document.getElementById('ts-pick'); if (old) old.remove();
@@ -232,7 +234,7 @@
             if (!b) return;
             if (b.dataset.d) set(n + Number(b.dataset.d));
             else if (b.dataset.s) set(b.dataset.s);
-            else if (b.classList.contains('ok')) { socket.emit(ev, od ? { key, count: n } : sh ? { index: idx, count: n, bin: typeof shelterActBin !== 'undefined' ? shelterActBin : (typeof shelterBin !== 'undefined' ? shelterBin : 'stash'), key } : { idx, key, count: n }); d.remove(); }
+            else if (b.classList.contains('ok')) { socket.emit(ev, hd ? { id: window.__hideId, idx, key, count: n } : od ? { key, count: n } : sh ? { index: idx, count: n, bin: typeof shelterActBin !== 'undefined' ? shelterActBin : (typeof shelterBin !== 'undefined' ? shelterBin : 'stash'), key } : { idx, key, count: n }); d.remove(); }
         });
         d.addEventListener('change', (e) => { if (e.target.tagName === 'INPUT') { set(e.target.value); e.target.value = n; } });
         d.addEventListener('input', (e) => { if (e.target.tagName === 'INPUT' && e.target.value !== '') set(e.target.value); });
@@ -351,9 +353,10 @@
     socket.on('hideout_view', (h) => {
         if (!h) { if (cur === 'hide') svClose(); return; }
         if (h.error) { toast(h.error); return; }
-        const cells = h.items.map(it => `<button class="inv-tile" onclick="socket.emit('hideout_take',{id:'${J(h.id)}',idx:${it.idx},key:'${J(it.key)}'})" title="${E(it.name)} – kivesz">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</button>`);
+        window.__hideId = h.id; // v0.1.193: a darabszám-választóhoz
+        const cells = h.items.map(it => `<button class="inv-tile" onclick="${it.count > 1 && !it.kg ? `tsPick('hide_take',${it.idx},'${J(it.key)}',${it.count})` : `socket.emit('hideout_take',{id:'${J(h.id)}',idx:${it.idx},key:'${J(it.key)}'})`}" title="${E(it.name)} – kivesz">${tile(it.key)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}</button>`);
         for (let i = h.items.length; i < h.slots; i++) cells.push('<div class="inv-tile empty"></div>');
-        const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="socket.emit('hideout_put',{id:'${J(h.id)}',idx:${i},key:'${J(s.key)}'})" title="${E((item(s.key) || {}).name || s.key)} – elrejt">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
+        const inv = (player.inventory || []).map((s, i) => `<button class="inv-tile" onclick="${s.count > 1 && !s.kg ? `tsPick('hide_put',${i},'${J(s.key)}',${s.count})` : `socket.emit('hideout_put',{id:'${J(h.id)}',idx:${i},key:'${J(s.key)}'})`}" title="${E((item(s.key) || {}).name || s.key)} – elrejt">${tile(s.key)}${s.count > 1 ? `<span class="tile-count">×${s.count}</span>` : ''}</button>`).join('');
         const house = h.kind === 'house'; // v0.1.169: rejtekház
         show('hide', `${head(house ? '🏚' : '🗝', house ? 'REJTEKHÁZ' : 'REJTEKHELY', h.name)}
             ${house ? '<div class="sg-tip" style="font-size:12px;margin-bottom:6px">Van itt egy ágyad: ha a közelében pihensz (egy helyben maradsz), fáradtságod csökken és az életed töltődik, ahogy a menedék 1-es fekhelyén. Kilépve is gyógyulsz itt.</div>' : ''}

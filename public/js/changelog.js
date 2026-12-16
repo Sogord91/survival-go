@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.193', date: '2026-12-17', title: 'Darabszám a rejtekhelyen', items: [
+            'A rejtekhelyen és a rejtekházban is megadhatod, hány darabot teszel be vagy veszel ki (pl. 1000 lőszerből csak 100-at). Ami már ott van, ahhoz pakolja, nem foglal új helyet.'
+        ] },
         { v: '0.1.192', date: '2026-12-17', title: 'Nem dob ki hetente', items: [
             'Aki rendszeresen játszik, többé nem kapja játék közben a „munkamenet lejárt” üzenetet: a belépésed minden játékkal megújul. Csak akkor kell újra belépned, ha egy hétig nem jártál a Zónában.'
         ] },
