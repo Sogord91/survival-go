@@ -520,7 +520,10 @@ function setup(ctx) {
     // ---------- zsákok ----------
     async function bagsNear(name) {
         const e = activePlayers[name]; if (!freshPos(e)) return { bags: [] };
-        const all = (await BagModel.find({}).lean()).filter(b => b.until > now());
+        // v0.1.182: nem töltjük be az összes zsákot (az eldobott tárgyak óta sok van): az adatbázis csak a környékbelieket és a saját hullazsákot adja
+        const dLat = 0.004, dLng = 0.004 / Math.max(0.2, Math.cos(e.lat * Math.PI / 180));
+        const all = await BagModel.find({ until: { $gt: now() }, $or: [{ kind: 'corpse', owner: name },
+            { kind: { $ne: 'corpse' }, lat: { $gte: e.lat - dLat, $lte: e.lat + dLat }, lng: { $gte: e.lng - dLng, $lte: e.lng + dLng } }] }).lean();
         const vis = (b) => (b.kind === 'corpse' ? b.owner === name : haversine(e.lat, e.lng, b.lat, b.lng) <= 300); // a hullazsákot csak a gazdája látja, bármilyen messze
         return { bags: all.filter(vis).map(b => ({ id: b._id, lat: b.lat, lng: b.lng, owner: b.owner, killer: b.killer, kind: b.kind || 'pvp', n: b.items.length + (b.money ? 1 : 0), until: b.until, dist: Math.round(haversine(e.lat, e.lng, b.lat, b.lng)), guard: b.guard ? { name: b.guard.name, key: b.guard.key, hp: b.guard.hp, maxHp: b.guard.maxHp } : null })) };
     }
@@ -601,7 +604,7 @@ function setup(ctx) {
         bagLocks.set(id, run.finally(() => { if (bagLocks.get(id) === run) bagLocks.delete(id); }).catch(() => { })); // a hiba a hívóhoz megy, itt ne döntse le a szervert
         return run;
     }
-    if (!process.env.SG_NO_TIMERS) setInterval(() => { BagModel.find({}).lean().then(all => all.filter(b => b.until <= now()).forEach(b => BagModel.deleteOne({ _id: b._id }).catch(() => { }))).catch(() => { }); }, 5 * 60000);
+    if (!process.env.SG_NO_TIMERS) setInterval(() => { BagModel.deleteMany({ until: { $lte: now() } }).catch(() => { }); }, 5 * 60000); // v0.1.182: a lejártakat az adatbázis törli, nem töltjük be őket
 
     // ---------- socket ----------
     function attach(socket) {

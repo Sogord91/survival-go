@@ -93,7 +93,7 @@ function setup(ctx) {
     const caches = new Map();
     async function build(days) {
         const now = Date.now(), from = now - days * DAY;
-        const users = (await PlayerModel.find({}, { password: 0 }).lean()).filter(u => !isStaffName(u.username));
+        const users = (await PlayerModel.find({}, { password: 0, 'playerData.lootHist': 0 }).lean()).filter(u => !isStaffName(u.username)); // v0.1.182: a nagy zsákmánytörténet itt nem kell (memória)
         const regOf = (u) => (u._id && u._id.getTimestamp ? u._id.getTimestamp().getTime() : 0);
         const players = new Set(users.map(u => u.username));
         const evs = (await EventModel.find({ t: { $gte: Math.min(from, now - 30 * DAY) } }, { _id: 0, t: 1, type: 1, user: 1, data: 1 }).lean()).filter(e => !e.user || players.has(e.user));
@@ -242,7 +242,7 @@ function setup(ctx) {
     const weekStart = (ms) => { const d = new Date(dayKey(ms) + 'T12:00:00Z'); const wd = (d.getUTCDay() + 6) % 7; return dayKey(d.getTime() - wd * DAY); };
     async function buildWeek(startKey) {
         const start = Date.parse(startKey + 'T00:00:00+01:00'), end = start + 7 * DAY;
-        const users = (await PlayerModel.find({}, { password: 0 }).lean()).filter(u => !isStaffName(u.username));
+        const users = (await PlayerModel.find({}, { password: 0, 'playerData.lootHist': 0 }).lean()).filter(u => !isStaffName(u.username)); // v0.1.182: a nagy zsákmánytörténet itt nem kell (memória)
         const players = new Set(users.map(u => u.username));
         const evs = (await EventModel.find({ t: { $gte: start, $lt: end } }, { _id: 0, t: 1, type: 1, user: 1, data: 1 }).lean()).filter(e => !e.user || players.has(e.user));
         const of = (t) => evs.filter(e => e.type === t);
