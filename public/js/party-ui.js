@@ -185,15 +185,71 @@
             <div class="text-[11px] text-gray-400 mt-2">Eddig ${c.acts} támadás. XP csak a támadásaid arányában jár.</div>
             <button class="bg-gray-800 text-white py-2 rounded-lg text-xs font-bold mt-2" onclick="socket.emit('coop_leave')">KISZÁLLOK</button>`;
     }
-    socket.on('coop_state', (d) => { coop = d; coopAsk = null; coopRender(); if (typeof partyClose === 'function') { const pm = document.getElementById('party-modal'); if (pm && !pm.classList.contains('hidden')) partyClose(); } });
-    socket.on('coop_end', (d) => { coop = null; coopRender(); if (d && d.text) toast(d.text); });
+    // ---------- v0.1.186: a közös harc a rendes, teljes képernyős harcablakban ----------
+    let CB = null, cbKey = null, cbPrev = null, cbLog = [], cbPick = null;
+    window.coopPick = function (w) { cbPick = w; coopBattle(); };
+    window.coopBattleClose = function () { if (CB) CB.close(); cbKey = null; cbPrev = null; cbPick = null; };
+    function coopBattle(endInfo) {
+        if (!window.SGTeam || !window.SGBattle) return false;
+        if (!CB) CB = SGTeam.make('coop-bt');
+        const B = CB, E2 = SGTeam.E, n = player && player.username;
+        if (endInfo) { // vége
+            if (!cbKey) return false;
+            const t = String(endInfo.text || ''), won = /^Győzelem|legyőzte/.test(t), died = !!endInfo.died || /végzett veled/.test(t);
+            B.play([], died ? 'lost' : won ? 'won' : 'fled', { winTitle: won && /^Győzelem/.test(t) ? 'GYŐZELEM!' : 'VÉGE', winSub: t, loseTitle: 'ELESTÉL', loseSub: t, fledTitle: 'A HARC VÉGET ÉRT', fledSub: t, keep: true });
+            B.setControls(`<div class="bt-note">${E2(t)}</div><button type="button" class="bt-big" onclick="coopBattleClose()">BEZÁR</button>`);
+            B.setTurn('me', '');
+            cbKey = null; cbPrev = null; cbPick = null;
+            return true;
+        }
+        const c = coop; if (!c) return true;
+        const en = c.enemy || {}, hpFoe = { hp: Math.max(0, en.hp), max: en.maxHp || 1 }, hpMe = { hp: c.hp != null ? c.hp : (player.hp || 0), max: c.maxHp || player.maxHp || 100 };
+        const key = c.fighter + ':' + en.name;
+        if (cbKey !== key) {
+            cbKey = key; cbPrev = null; cbLog = (c.log || []).slice(); cbPick = null;
+            const m = document.getElementById('coop-modal'); if (m) m.classList.add('hidden');
+            const known = /^[a-z_]{1,32}$/.test(en.key || '');
+            B.open({ foe: { name: en.name, lvl: en.lvl, key: en.key, img: known ? `/images/enemies/${en.key}.webp` : null }, me: { name: n, avatar: player && player.avatar },
+                mode: 'pve', kicker: `KÖZÖS HARC · ${String(c.fighter).toUpperCase()}`, intro: 'BESZÁLLTÁL!', introCls: 'cool', introSfx: 'dodge', hpMe, hpFoe });
+            (c.log || []).slice(-2).forEach(t => B.feed(t, ''));
+        }
+        // új naplósorok
+        const cur = c.log || [], last = cbLog[cbLog.length - 1], at = last != null ? cur.lastIndexOf(last) : -1;
+        const fresh = at >= 0 ? cur.slice(at + 1) : cur.filter(t => !cbLog.includes(t));
+        cbLog = cur.slice();
+        fresh.forEach(t => B.feed(t, t.indexOf(n) === 0 ? 'g' : /megütötte|−/.test(t) && t.indexOf(en.name) === 0 ? 'r' : ''));
+        const mineLine = fresh.filter(t => t.indexOf(n) === 0).pop();
+        const st = { foeHp: hpFoe.hp, meHp: hpMe.hp, myActedNow: !!(cbPrev && !cbPrev.acted && c.acted), crit: !!(mineLine && /KRITIKUS/.test(mineLine)),
+            missed: !!(mineLine && /nem fogott/.test(mineLine)), weapon: mineLine && (mineLine.match(/\(([^)]+)\)/) || [])[1], dodged: fresh.some(t => t.indexOf(en.name) === 0 && t.indexOf(n) > 0 && /kitért/.test(t)) };
+        const ev = SGTeam.diffEvents(cbPrev, st);
+        cbPrev = { foeHp: hpFoe.hp, meHp: hpMe.hp, acted: !!c.acted };
+        if (ev.length) B.play(ev, null);
+        B.setHp(hpMe, hpFoe);
+        const others = (c.helpers || []).filter(x => x !== n);
+        let html = `<div class="bt-note">Besegítesz: <b>${E2(c.fighter)}</b>${others.length ? ' · veled: ' + others.map(E2).join(', ') : ''}. Eddig ${c.acts} támadás – XP a támadásaid arányában jár.</div>`;
+        if (cbPick === 'heal') {
+            html += `<div class="bt-lbl">MIVEL GYÓGYÍTASZ?</div>${SGTeam.pickList(SGTeam.healItems(), k => `socket.emit('use_item',{itemKey:'${k}'});coopPick(null)`)}
+                <div class="bt-row"><button type="button" class="bt-b" onclick="coopPick(null)">VISSZA</button></div>`;
+        } else {
+            const meds = SGTeam.healItems().reduce((a, x) => a + x.n, 0);
+            html += `<div class="bt-lbl">${c.acted ? 'MÁR TÁMADTÁL – VÁRD A TÁRSAD LÉPÉSÉT' : 'KOPPINTS A FEGYVERRE A TÁMADÁSHOZ'}</div>
+                <div class="bt-w">${SGTeam.cards(slot => `socket.emit('coop_attack',{slot:'${slot}'})`, !!c.acted)}</div>
+                <div class="bt-row"><button type="button" class="bt-b g${!meds ? ' off' : ''}" onclick="coopPick('heal')">GYÓGYÍT <em>${meds}</em></button>
+                <button type="button" class="bt-b" onclick="socket.emit('coop_leave')">KISZÁLLOK</button></div>`;
+        }
+        B.setControls(html);
+        B.setTurn(c.acted ? 'foe' : 'me', `${c.round}. KÖR · ${c.acted ? 'A TÁRSAD JÖN' : 'TE JÖSSZ'}`);
+        return true;
+    }
+    socket.on('coop_state', (d) => { coop = d; coopAsk = null; if (!coopBattle()) coopRender(); if (typeof partyClose === 'function') { const pm = document.getElementById('party-modal'); if (pm && !pm.classList.contains('hidden')) partyClose(); } });
+    socket.on('coop_end', (d) => { coop = null; if (!coopBattle(d || {})) { coopRender(); if (d && d.text) toast(d.text); } else coopRender(); });
     socket.on('coop_msg', (d) => { if (d && d.text) toast(d.text); });
     socket.on('coop_note', (d) => {
         if (!d || !d.text) return;
         if (player && player.combat && typeof combatLogAppend === 'function') combatLogAppend(d.text, 'text-sky-300'); // a harcolónak: a harcnaplóba
         else toast(d.text);
     });
-    window.coopShow = function () { if (coop) coopRender(); else socket.emit('coop_view'); };
+    window.coopShow = function () { if (coop) { if (!coopBattle()) coopRender(); } else socket.emit('coop_view'); };
     socket.on('party_alert', (d) => {
         if (!d) return;
         toast(d.text);

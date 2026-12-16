@@ -177,14 +177,21 @@ function setup(ctx) {
 
     // ---- FŐELLENSÉG-HARC ----
     // a főellenség a résztvevők erejéhez igazodik: élete ≈ ROUNDS kör a közös sebzésükkel, ütése ≈ egy átlagos résztvevő életének 1/HITS része
-    const TUNE = { ROUNDS: 12, HITS: 5.5, COLOSSUS_HP: 2.2, COLOSSUS_DMG: 1.3, MIN_HP: 500 };
+    // v0.1.185: csoportos ellenfél. Az élete legalább 2,5 fős csapatra méretezett (egyedül kb. 26 kör, és közben folyamatosan ütik),
+    // az ütése kb. 4 találatból viszi le az átlagos életet. Egyedül szinte esélytelen, csak jó páncéllal és sok gyógyítással; ketten is kemény.
+    const TUNE = { ROUNDS: 12, HITS: 4, GROUP_MIN: 2.5, COLOSSUS_HP: 2.2, COLOSSUS_DMG: 1.3, MIN_HP: 800 };
     function bossStats(z, fighters) {
         const B = BOSSES[z.boss], col = z.boss === 'colossus';
-        const list = Object.values(fighters);
-        const dpr = list.reduce((a, x) => a + (x.dpr || 30), 0);
-        const avgMax = list.reduce((a, x) => a + (x.max || 100), 0) / Math.max(1, list.length);
+        // v0.1.184: a stáb (admin, tesztfiókok) nem számít bele a főellenség erejébe, különben a 999-es szintjük elrontja
+        // (pl. egy 5000 életű admin mellett a főellenség egy ütéssel leviszi a sima játékost). Ha csak stáb harcol, akkor őket vesszük.
+        const all = Object.entries(fighters), normal = all.filter(([n]) => !Admin_isStaff(n));
+        const list = (normal.length ? normal : all).map(([, x]) => x);
+        const n = Math.max(1, list.length);
+        const avgDpr = list.reduce((a, x) => a + (x.dpr || 30), 0) / n;
+        const avgMax = list.reduce((a, x) => a + (x.max || 100), 0) / n;
         const rel = B.hp / 1300, relD = B.dmg / 45; // a fajták egymáshoz mért ereje
-        const max = Math.round(Math.max(TUNE.MIN_HP, dpr * TUNE.ROUNDS * rel) * (col ? TUNE.COLOSSUS_HP : 1));
+        const crew = 1 + RZ.PER_EXTRA * (Math.max(n, TUNE.GROUP_MIN) - 1); // 1-2 főnél is 2,5 fős csapatnyi élet
+        const max = Math.round(Math.max(TUNE.MIN_HP, avgDpr * TUNE.ROUNDS * crew * rel) * (col ? TUNE.COLOSSUS_HP : 1));
         const dmg = Math.round(avgMax / TUNE.HITS * relD * (col ? TUNE.COLOSSUS_DMG : 1));
         return { max, dmg };
     }

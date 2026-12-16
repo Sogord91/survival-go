@@ -119,6 +119,91 @@
             ${over ? `<div class="sg-bf-end ${f.ended === 'won' ? 'win' : ''}">${endTxt}</div><button class="sg-boss-go" onclick="bossClose()">Bezár</button>` : actions}
             <div class="sg-bf-log">${(f.log || []).slice().reverse().map(l => `<div class="${E(l.kind)}">${E(l.text)}</div>`).join('')}</div>`;
     }
+    // ---------- v0.1.186: a főellenség-harc a rendes, teljes képernyős harcablakban ----------
+    let BB = null, bbKey = null, bbSeen = new Set(), bbPrev = null, bbPick = null, bbTarget = 'boss', bbClock = null, bbDone = false;
+    const logKey = (l) => `${l.t}|${l.text}`;
+    const feedCls = (k) => ({ crit: 'y', hit: 'g', bosshit: 'r', down: 'r', death: 'r', ability: 'o', heal: 'b', revive: 'b', dodge: 'b', kill: 'g' }[k] || '');
+    window.bossPick = function (what) { bbPick = what; renderBattle(); };
+    window.bossTarget = function (t) { bbTarget = t; renderBattle(); };
+    window.bossBattleClose = function () { if (BB) BB.close(); clearInterval(bbClock); bbKey = null; bbPrev = null; bbPick = null; if (fight && (fight.ended || fight.left)) fight = null; };
+    function renderBattle() {
+        const f = fight; if (!f) return;
+        if (!BB) BB = SGTeam.make('boss-bt');
+        const B = BB, n = me(), mine = f.me || {}, pl = (f.players || []).find(x => x.name === n) || {};
+        const over = !!(f.ended || f.left || pl.out);
+        const hpMe = { hp: Math.max(0, Math.round(pl.hp || 0)), max: pl.max || 1 }, hpFoe = { hp: Math.max(0, f.hp), max: f.max || 1 };
+        const key = f.id;
+        if (bbKey !== key) {
+            if (over) return; // egy már véget ért harcot nem nyitunk újra
+            bbKey = key; bbDone = false; bbPrev = null; bbPick = null; bbTarget = 'boss';
+            bbSeen = new Set((f.log || []).map(logKey));
+            const bm = document.getElementById('boss-modal'); if (bm) bm.classList.add('hidden');
+            B.open({ foe: { name: f.name, key: f.boss, img: `/images/enemies/${f.boss}.webp` }, me: { name: n, avatar: player && player.avatar },
+                mode: 'pve', kicker: 'VÖRÖS ZÓNA · FŐELLENSÉG', intro: 'FŐELLENSÉG!', introCls: 'bad', introSfx: 'crit', hpMe, hpFoe });
+            (f.log || []).slice(-2).forEach(l => B.feed(l.text, feedCls(l.kind)));
+        }
+        // új naplósorok + animáció a saját szemszögünkből
+        const fresh = (f.log || []).filter(l => !bbSeen.has(logKey(l)));
+        fresh.forEach(l => { bbSeen.add(logKey(l)); B.feed(l.text, feedCls(l.kind)); });
+        const mineLine = fresh.filter(l => l.text.indexOf(n) === 0).pop();
+        const cur = { foeHp: hpFoe.hp, meHp: hpMe.hp, myActedNow: !!(bbPrev && !bbPrev.acted && mine.acted),
+            crit: !!(mineLine && /KRITIKUS/.test(mineLine.text)), missed: !!(mineLine && /mellément/.test(mineLine.text)),
+            weapon: mineLine && (mineLine.text.match(/\(([^)]+)\)/) || [])[1], dodged: fresh.some(l => l.kind === 'dodge' && l.text.indexOf(n) === 0) };
+        const ev = SGTeam.diffEvents(bbPrev, cur);
+        bbPrev = { foeHp: hpFoe.hp, meHp: hpMe.hp, acted: !!mine.acted };
+        let outcome = null;
+        if (over && !bbDone) { bbDone = true; outcome = f.died || f.ended === 'lost' ? 'lost' : f.ended === 'won' ? 'won' : 'fled'; }
+        if (ev.length || outcome) B.play(ev, outcome, { winTitle: 'GYŐZELEM!', winSub: 'A zsákmány egy zsákban van a főellenség helyén', loseTitle: f.died ? 'ELESTÉL' : 'A FŐELLENSÉG GYŐZÖTT', fledTitle: 'KISZÁLLTÁL', keep: true });
+        B.setHp(hpMe, hpFoe);
+        // vezérlők
+        const E2 = SGTeam.E;
+        const team = `<div class="bt-team">${(f.players || []).map(x => `<div class="bt-tm${x.name === n ? ' me' : ''}${x.down ? ' down' : ''}${x.out ? ' out' : ''}${x.acted ? ' acted' : ''}">
+            <b>${E2(x.name)}</b><span><i style="width:${Math.max(0, Math.min(100, Math.round(x.hp / Math.max(1, x.max) * 100)))}%"></i></span>
+            <small>${x.out ? 'kiesett' : x.down ? 'leterítve!' : x.stunned ? 'kábult' : x.acted ? 'lépett' : 'vár'}${x.poison ? ' · méreg' : ''}</small>
+            ${!over && x.down && !x.out && x.name !== n && !mine.down ? `<button type="button" onclick="bossPick('revive:${E2(x.name)}')">FELSEGÍT</button>` : ''}</div>`).join('')}</div>`;
+        let html = team;
+        if (over) {
+            html += `<div class="bt-note${f.ended === 'won' ? '' : ' bad'}">${f.died ? 'Meghaltál a harcban.' : f.ended === 'won' ? 'GYŐZELEM! A zsákmány egy zsákban van a főellenség helyén, a térképen rákoppinthatsz.' : f.ended === 'lost' ? 'A főellenség győzött.' : 'Kiszálltál a harcból.'}</div>
+                <button type="button" class="bt-big" onclick="bossBattleClose()">BEZÁR</button>`;
+        } else if (mine.down) {
+            html += `<div class="bt-note bad">Le vagy terítve! Egy társad kötszerrel vagy elsősegéllyel felsegíthet, különben meghalsz.</div>`;
+        } else if (bbPick && bbPick.indexOf('revive:') === 0) {
+            const who = bbPick.slice(7);
+            html += `<div class="bt-lbl">MIVEL SEGÍTED FEL: ${E2(who).toUpperCase()}?</div>${SGTeam.pickList(SGTeam.healItems(), k => `bossAct({type:'heal',item:'${k}',target:'${E2(who)}'});bossPick(null)`)}
+                <div class="bt-row"><button type="button" class="bt-b" onclick="bossPick(null)">VISSZA</button></div>`;
+        } else if (bbPick === 'heal') {
+            const tg = window.__bossHealTarget && (f.players || []).some(x => x.name === window.__bossHealTarget && !x.out && !x.down) ? window.__bossHealTarget : n;
+            html += `<div class="bt-lbl">KIT GYÓGYÍTASZ, ÉS MIVEL?</div><div class="bt-tgt">${(f.players || []).filter(x => !x.out && !x.down).map(x => `<button type="button" class="${x.name === tg ? 'on' : ''}" onclick="window.__bossHealTarget='${E2(x.name)}';bossPick('heal')">${x.name === n ? 'MAGAM' : E2(x.name)}</button>`).join('')}</div>
+                ${SGTeam.pickList(SGTeam.healItems(), k => `bossAct({type:'heal',item:'${k}',target:'${E2(tg)}'});bossPick(null)`)}
+                <div class="bt-row"><button type="button" class="bt-b" onclick="bossPick(null)">VISSZA</button></div>`;
+        } else if (bbPick === 'throw') {
+            html += `<div class="bt-lbl">MIT DOBSZ?</div>${SGTeam.pickList(SGTeam.throwItems(), k => `bossAct({type:'throw',item:'${k}',target:'${bbTarget}'});bossPick(null)`)}
+                <div class="bt-row"><button type="button" class="bt-b" onclick="bossPick(null)">VISSZA</button></div>`;
+        } else {
+            const can = !mine.acted && !mine.stunned;
+            const meds = SGTeam.healItems().reduce((a, x) => a + x.n, 0), thr = SGTeam.throwItems().reduce((a, x) => a + x.n, 0);
+            const tgt = f.add && f.add.hp > 0 ? `<div class="bt-tgt"><button type="button" class="${bbTarget !== 'add' ? 'on' : ''}" onclick="bossTarget('boss')">${E2(f.name)}</button><button type="button" class="${bbTarget === 'add' ? 'on' : ''}" onclick="bossTarget('add')">${E2(f.add.name)} · ${f.add.hp}</button></div>` : '';
+            html += `${f.fog ? '<div class="bt-note">Köd: ebben a körben nehéz célozni!</div>' : ''}${tgt}
+                <div class="bt-lbl">${mine.stunned ? 'KÁBULT VAGY, EZT A KÖRT KIHAGYOD' : mine.acted ? 'LÉPTÉL – VÁRJÁTOK MEG A FŐELLENSÉGET' : 'KOPPINTS A FEGYVERRE A TÁMADÁSHOZ'}</div>
+                <div class="bt-w">${SGTeam.cards(slot => `bossAct({type:'attack',slot:'${slot}',target:'${f.add && f.add.hp > 0 && bbTarget === 'add' ? 'add' : 'boss'}'})`, !can)}</div>
+                <div class="bt-row"><button type="button" class="bt-b g${!meds || mine.healed ? ' off' : ''}" onclick="bossPick('heal')">GYÓGYÍT <em>${meds}</em></button>
+                <button type="button" class="bt-b o${!thr || !can ? ' off' : ''}" onclick="bossPick('throw')">DOBÁS <em>${thr}</em></button>
+                <button type="button" class="bt-b" onclick="bossAct({type:'flee'})">MENEKÜLÉS</button></div>`;
+        }
+        B.setControls(html);
+        const can = !over && !mine.acted && !mine.stunned && !mine.down;
+        const turnTxt = () => { const s = Math.max(0, Math.round((f.deadline - Date.now()) / 1000)); return `${f.round}. KÖR · ${can ? 'TE JÖSSZ' : 'VÁRAKOZÁS'} · ${s} mp`; };
+        if (!over) B.setTurn(can ? 'me' : 'foe', turnTxt(), true); else B.setTurn('me', '');
+        clearInterval(bbClock);
+        if (!over) bbClock = setInterval(() => {
+            if (!fight || fight !== f || f.ended || f.left) { clearInterval(bbClock); return; }
+            const s = Math.max(0, (f.deadline - Date.now()) / 1000);
+            const c = B.clockEl && B.clockEl(); if (c) c.style.width = Math.min(100, s / 20 * 100) + '%';
+            const t = document.querySelector('#boss-bt .bt-turn'); if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = turnTxt();
+        }, 500);
+    }
+    const renderOld = renderFight;
+    renderFight = function () { if (window.SGTeam && window.SGBattle) return renderBattle(); return renderOld(); };
     window.renderBoss = renderFight;
 
     socket.on('redzones', (list) => { zones = Array.isArray(list) ? list : []; draw(); });

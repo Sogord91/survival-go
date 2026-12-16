@@ -2,6 +2,13 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.186', date: '2026-12-17', title: 'Új harcablak a főellenségnél és a közös harcban', items: [
+            'A főellenség elleni harc és a közös harc (amikor egy partytársadnak segítesz) mostantól ugyanabban a teljes képernyős harcablakban zajlik, mint a sima harc: nagy kép az ellenfélről, életcsíkok, fegyverkártyák, látható találatok.',
+            'Főellenségnél alul látszanak a társaid is: kinek mennyi élete van, ki lépett már, és ki van leterítve. A leterített társat innen egy gombbal felsegítheted.'
+        ] },
+        { v: '0.1.185', date: '2026-12-17', title: 'Erősebb főellenségek', items: [
+            'A vörös zónák főellenségei jóval erősebbek lettek: ezek csapatnak szóló ellenfelek. Egyedül szinte esélytelen, és ketten is kemény küzdelem. Vigyetek gyógyítót, és figyeljetek egymásra!'
+        ] },
         { v: '0.1.184', date: '2026-12-17', title: 'Javítás: főellenség zsákmánya', items: [
             'A legyőzött főellenség zsákmányos zsákja eddig a főellenség képe alatt rejtőzött a térképen. Most a zsák van felül, így látszik, és rá lehet koppintani.'
         ] },
