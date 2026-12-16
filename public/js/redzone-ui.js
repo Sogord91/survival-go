@@ -16,9 +16,11 @@
             const html = `<div class="sg-boss-mk${z.fight ? ' fight' : ''}${z.defeated ? ' dead' : ''}"><img src="/images/enemies/${E(z.boss)}.webp" alt="" onerror="this.style.visibility='hidden'">
                 <span class="sg-boss-hp"><i style="width:${pct}%"></i></span><b>${E(z.defeated ? 'LEGYŐZVE' : z.fight ? 'HARC!' : (z.name || '').toUpperCase())}</b></div>`;
             const icon = L.divIcon({ className: 'sg-boss-wrap', html, iconSize: [58, 74], iconAnchor: [29, 36] });
-            if (layers[z.id]) { layers[z.id][1].setIcon(icon); return; }
+            // v0.1.184: a legyőzött főellenség jelölője a zsákmányzsák ALÁ kerül (ugyanott vannak), hogy a zsák látszódjon és kattintható legyen
+            const zi = z.defeated ? -300 : 800;
+            if (layers[z.id]) { layers[z.id][1].setIcon(icon); layers[z.id][1].setZIndexOffset(zi); return; }
             const circle = L.circle([z.lat, z.lng], { radius: z.r, color: '#e0402e', weight: 2.5, opacity: 0.85, dashArray: '10 8', fill: true, fillColor: '#c0261a', fillOpacity: 0.13, interactive: false, className: 'sg-rz-ring' }).addTo(map);
-            const mk = L.marker([z.lat, z.lng], { icon, zIndexOffset: 800 }).addTo(map);
+            const mk = L.marker([z.lat, z.lng], { icon, zIndexOffset: zi }).addTo(map);
             mk.on('click', () => openInfo(z.id));
             layers[z.id] = [circle, mk];
         });

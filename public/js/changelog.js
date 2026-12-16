@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.184', date: '2026-12-17', title: 'Javítás: főellenség zsákmánya', items: [
+            'A legyőzött főellenség zsákmányos zsákja eddig a főellenség képe alatt rejtőzött a térképen. Most a zsák van felül, így látszik, és rá lehet koppintani.'
+        ] },
         { v: '0.1.180', date: '2026-12-16', title: 'Eldobott tárgyak, adatlap nyomva tartással', items: [
             'Ha eldobsz valamit, 10 percig ott marad a földön egy zsákban, ahol álltál. Ha véletlenül dobtad el, visszaveheted. Vigyázz: a közelben más is felveheti.',
             'Tárgy adatlapja bárhol: tartsd nyomva egy tárgy képét (Zsibárus, raktárak, csapatbolt, kereskedő), és megnyílik az adatlapja. Gépen jobb klikkel. A sima koppintás ugyanúgy pakol, mint eddig.',
