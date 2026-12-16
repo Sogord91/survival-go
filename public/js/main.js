@@ -199,6 +199,7 @@ function sgSearchApply() {
             const hit = !q || sgNorm(t.getAttribute('title')).includes(q);
             t.style.opacity = hit ? '' : '0.15';
             t.style.outline = q && hit ? '2px solid #f5b83d' : '';
+            t.style.order = q && hit ? '-1' : ''; // v0.1.190: a találatok előre kerülnek
         });
     });
 }
