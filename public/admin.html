@@ -719,7 +719,7 @@ main { max-width: 1500px; }
       <div class="card"><h3>Új rendszerek most</h3><div id="eco-sys"></div></div>
       <div class="card"><h3>Vérdíjak</h3><div id="eco-bounty"></div></div>
       <div class="card"><h3>Csapatkasszák és fejlesztések</h3><div id="eco-teams"></div></div>
-      <div class="card"><h3>Leggazdagabbak</h3><div id="eco-rich"></div></div>
+      <div class="card"><h3>Pénz játékosonként</h3><div id="eco-rich"></div></div>
       <div class="card"><h3>Ki miből keresett? (7 nap)</h3><div id="eco-earn" class="muted">Betöltés…</div></div>
       <div class="card"><h3>Ellenfelek: hányszor győzték le / hány játékost öltek meg</h3><div id="eco-en"></div></div>
       <div class="card" style="grid-column:1/-1"><h3>A leggyakoribb tárgyak a játékosoknál (hátizsák + felszerelés)</h3><div id="eco-items"></div></div>
@@ -1475,7 +1475,7 @@ function renderEco() {
   const E = OV.economy, S = E.systems || {};
   api('/api/admin/ledger-top?days=7', { quiet: true }).then(L => { const el = $('eco-earn'); if (!el || !L || !L.success) return;
     el.innerHTML = L.list.length ? '<table><tr><th>Név</th><th class="n">Egyenleg</th><th>Fő forrás</th></tr>' + L.list.map(x => `<tr class="click" onclick="openPlayer('${esc(x.u)}')"><td>${esc(x.u)}</td><td class="n">${moneyTag(x.net)}</td><td style="font-size:12px">${x.top.map(([a, v]) => `${esc(actName(a))} <span style="color:#9fd36a">+${ftx(v)}</span>`).join('<br>') || '–'}</td></tr>`).join('') + '</table>' : '<p class="muted">Még nincs adat (a pénznapló a v0.1.179-től gyűlik).</p>'; });
-  $('eco-rich').innerHTML = '<table><tr><th></th><th>Név</th><th class="n">Készpénz</th><th class="n">Bank</th></tr>' + E.richest.map((r, i) => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td class="n">${i + 1}.</td><td>${esc(r.name)}</td><td class="n">${ftx(r.money)}</td><td class="n">${ftx(r.bank || 0)}</td></tr>`).join('') + '</table>';
+  window.__ecoRich = E.richest || []; renderEcoRich(); // v0.1.194: rendezhető, teljes lista
   // v0.1.63: gazdaság monitor
   const players = Math.max(1, OV.totals.users);
   const kpi = (v, l) => `<div class="card kpi"><div class="v" style="font-size:22px">${v}</div><div class="s">${l}</div></div>`;
@@ -2415,6 +2415,20 @@ async function loadWinter() {
   $('win-jack').innerHTML = d.wheel.jackpots.length ? '<table>' + d.wheel.jackpots.map(j => `<tr><td>${new Date(j.t).toLocaleString('hu-HU')}</td><td><b>${esc(j.user)}</b></td><td>💎 100</td></tr>`).join('') + '</table>' : '<p class="muted">Még nincs jackpot nyertes.</p>';
   const smax = Math.max(1, ...Object.values(d.daily.streaks));
   $('win-streak').innerHTML = '<h3 style="margin-top:6px">Napi bónusz: hányadik napot vették át (45 nap)</h3>' + [1, 2, 3, 4, 5, 6, 7].map(n => hbar(`${n}. nap`, d.daily.streaks[n] || 0, smax, fmt(d.daily.streaks[n] || 0))).join('');
+}
+
+// v0.1.194: Leggazdagabbak – fejlécre koppintva rendez (név, készpénz, bank, összesen), és mindenki benne van
+var ecoRichSort = { k: 'sum', dir: -1 }, ecoRichAll = false;
+function ecoRichBy(k) { ecoRichSort = ecoRichSort.k === k ? { k, dir: -ecoRichSort.dir } : { k, dir: k === 'name' ? 1 : -1 }; renderEcoRich(); }
+function renderEcoRich() {
+  const el = document.getElementById('eco-rich'); if (!el) return;
+  const val = (r) => ecoRichSort.k === 'name' ? String(r.name).toLowerCase() : ecoRichSort.k === 'sum' ? (r.money || 0) + (r.bank || 0) : (r[ecoRichSort.k] || 0);
+  const list = (window.__ecoRich || []).slice().sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * ecoRichSort.dir; });
+  const shown = ecoRichAll ? list : list.slice(0, 25);
+  const th = (k, t, n) => `<th class="${n ? 'n ' : ''}click" style="cursor:pointer;user-select:none" onclick="ecoRichBy('${k}')">${t}${ecoRichSort.k === k ? (ecoRichSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
+  el.innerHTML = '<table><tr><th></th>' + th('name', 'Név') + th('money', 'Készpénz', 1) + th('bank', 'Bank', 1) + th('sum', 'Összesen', 1) + '</tr>'
+    + shown.map((r, i) => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td class="n">${i + 1}.</td><td>${esc(r.name)}</td><td class="n">${ftx(r.money)}</td><td class="n">${ftx(r.bank || 0)}</td><td class="n">${ftx((r.money || 0) + (r.bank || 0))}</td></tr>`).join('') + '</table>'
+    + (list.length > 25 ? `<p class="muted"><a href="#" onclick="ecoRichAll=!ecoRichAll;renderEcoRich();return false">${ecoRichAll ? 'Csak az első 25' : 'Mind a ' + list.length + ' játékos'}</a> · a fejlécre koppintva rendez</p>` : '<p class="muted">A fejlécre koppintva rendez.</p>');
 }
 </script>
 <style>svg.gi,img.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-0.25em;fill:currentColor;object-fit:contain}</style>

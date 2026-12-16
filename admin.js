@@ -627,7 +627,7 @@ function setup(c) {
         });
         const itemName = (k) => (ctx.itemDatabase[k] && ctx.itemDatabase[k].name) || k;
         const topItems = Object.entries(items).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => ({ key: k, name: itemName(k), count: v }));
-        const richest = users.map(u => ({ name: u.username, money: num(u.playerData && u.playerData.money), bank: num(u.playerData && u.playerData.bank) })).sort((a, b) => (b.money + b.bank) - (a.money + a.bank)).slice(0, 15);
+        const richest = users.map(u => ({ name: u.username, money: num(u.playerData && u.playerData.money), bank: num(u.playerData && u.playerData.bank) })).sort((a, b) => (b.money + b.bank) - (a.money + a.bank)).slice(0, 2000);
         const econ = await economyDetails(users, events, now);
 
         // ellenfelek: kit győztek le, ki öl
