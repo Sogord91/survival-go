@@ -27,7 +27,7 @@ socket.on('player_state', (data) => {
     }
     (data.notices || []).forEach(n => logMessage('🔦 ' + n));
     (data.warnings || []).forEach(w => {
-        if (w === 'hunger') logMessage('⚠️ Éhes vagy! Egyél valamit, mielőtt elfogy az erőd.');
+        if (w === 'hunger') logMessage('⚠️ Éhes vagy! Egyél valamit, mielőtt elfogy az energiád.');
         if (w === 'thirst') logMessage('⚠️ Szomjas vagy! Igyál valamit, mielőtt kiszáradsz.');
     });
     updateUI();
@@ -486,7 +486,7 @@ function itemStatLines(item) {
     if (fx.hp) lines.push(`${signed(fx.hp)} Élet`);
     if (fx.hunger) lines.push(`${signed(fx.hunger)} Étel`);
     if (fx.thirst) lines.push(`${signed(fx.thirst)} Víz`);
-    if (fx.fatigue) lines.push(`${signed(-fx.fatigue)} Erő`); // a fáradtság csökkenése = energia nő
+    if (fx.fatigue) lines.push(`${signed(-fx.fatigue)} Energia`); // a fáradtság csökkenése = energia nő
     if (item.light) lines.push('Fényforrás');
     return lines;
 }

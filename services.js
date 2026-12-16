@@ -345,10 +345,13 @@ function setup(ctx) {
         socket.on('pub_drink', guard(async (d) => {
             const at = await atBuilding(username, d.buildingId, isPub, 'kocsma'); if (at.error) return res(at);
             await act((p) => {
+                // v0.1.188: a hatás (és a -10% fáradtság) óránként egyszer jár; eddig minden sörrel újra levonta a fáradtságot
+                const left = num(p.pubUntil, 0) - now();
+                if (left > 0) return { save: false, error: `🍺 Még hat az előző söröd: ${Math.max(1, Math.ceil(left / 60000))} perc múlva ihatsz újra.` };
                 const e = pay(p, S.PUB_DRINK, 'pub'); if (e) return { save: false, error: e };
                 p.pubUntil = now() + S.PUB_MS;
                 p.fatigue = Math.max(0, num(p.fatigue, 0) - S.PUB_FATIGUE);
-                return { message: `🍺 Jólesett. Egy óráig fele annyit fáradsz. Fizettél: ${ftx(S.PUB_DRINK)}.` };
+                return { message: `🍺 Leültél egy sörre, és kifújtad magad: +${S.PUB_FATIGUE}% energia, és egy óráig fele annyit fáradsz. Fizettél: ${ftx(S.PUB_DRINK)}.` };
             });
         }));
         socket.on('pub_intel', guard(async (d) => {

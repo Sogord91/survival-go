@@ -2021,7 +2021,7 @@ function capacityProblem(p) {
 }
 
 // A fáradtságot a játékos "Energia"-ként látja (100-ról fogy), ezért annak előjele fordított
-const EFFECT_LABELS = { hunger: 'Étel', thirst: 'Víz', hp: 'Élet', fatigue: 'Erő' };
+const EFFECT_LABELS = { hunger: 'Étel', thirst: 'Víz', hp: 'Élet', fatigue: 'Energia' };
 function describeChanges(changes) {
     return Object.entries(changes)
         .map(([key, raw]) => {

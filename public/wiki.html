@@ -227,14 +227,14 @@ const GUIDES = [
       <li><b>Engedélyezd a helymeghatározást.</b> A pálya a valódi környezeted: a térképen a körülötted lévő épületek látszanak.</li>
       <li><b>Nézd meg a kezdőcsomagod</b> a Készletben: ${R().starterKit.map(s => itemLink(s.key, s.count)).join('')}</li>
       <li><b>Menj oda egy épülethez</b> (${R().lootRangeMeters} méteren belülre), koppints rá, és kutasd át. Ez az <a href="#/oldal/epuletek-es-kutatas">átkutatás</a>.</li>
-      <li><b>Figyeld a csíkokat</b> alul: élet, étel, víz, erő. Ha valamelyik fogy, egyél, igyál, pihenj. Lásd: <a href="#/oldal/tuleles">Túlélés alapjai</a>.</li>
+      <li><b>Figyeld a csíkokat</b> alul: élet, étel, víz, energia. Ha valamelyik fogy, egyél, igyál, pihenj. Lásd: <a href="#/oldal/tuleles">Túlélés alapjai</a>.</li>
       <li><b>Csináld végig az Első lépéseket</b> (Küldetés gomb): hat egyszerű feladat, a végén jutalommal. Lásd: <a href="#/oldal/elso-lepesek">Első lépések</a>.</li>
       <li><b>Gyere vissza minden nap</b> a <a href="#/oldal/napi-bonusz">napi bónuszért</a>.</li>
     </ol>
     <div class="box tip">💡 <b>Tipp:</b> az első napokban a lakóházak, kisboltok és élelmiszerboltok a legbiztonságosabbak. A katonai bázisok és bunkerek veszélyesek: oda erősebb felszereléssel menj.</div>
     <div class="box warn">⚠️ <b>Figyelj a forgalomra!</b> Játék közben is nézz fel a telefonról, ne menj magánterületre vagy veszélyes helyre egy épület miatt.</div>` },
   { slug: 'tuleles', title: 'Túlélés alapjai', group: 'Útmutatók', render: () => `
-    <h1>Túlélés alapjai</h1><p class="lead">Élet, étel, víz és erő – a négy csík a képernyő alján.</p>
+    <h1>Túlélés alapjai</h1><p class="lead">Élet, étel, víz és energia – a négy csík a képernyő alján.</p>
     <h2>❤️ Élet</h2>
     <p>Ha 0-ra csökken, a karaktered meghal (lásd <a href="#/oldal/halal">Halál és újrakezdés</a>). Az alap maximum ${R().base.maxHp}, szintenként +${R().hpPerLevel}, és egyes felszerelések is növelik.</p>
     <p><b>Magától visszatöltődik</b>, ha az étel ÉS a víz is ${R().regenAbovePercent}% felett van: 0-ról tele kb. ${R().regenFullMinutes} perc alatt. Gyorsabban gyógyítanak a <a href="#/targyak/medicine">gyógyszerek és kötszerek</a>. Szintlépéskor teljesen meggyógyulsz.</p>
@@ -244,8 +244,8 @@ const GUIDES = [
     <p>Ételt a boltokban, konyhákban, házakban találsz, vizet és italokat szinte mindenhol. A szennyezett vizet <a href="#/receptek/viz-es-etel">szűrd vagy forrald fel</a>.</p>
     <h2>🥩 Romlandó étel</h2>
     <p>A friss étel megromlik, akkor is, ha nem játszol. A nyers hús, a hal és a tej kb. 1 nap, a sült étel kb. 2 nap, a kenyér, a tojás és a zöldség 3–7 nap alatt. A talált étel már nem teljesen friss. A tárgy keretének színe mutatja, mennyire friss (zöld, sárga, majd piros), rákoppintva pedig látod, meddig jó még. A <b>konzerv, a szárított, füstölt, sózott étel és a palackos ital nem romlik</b>: ezt érdemes eltenni. A megromlott étel <b>Romlott étel</b> lesz: megenni veszélyes, de <b>halcsalinak</b> még jó. A menedék raktárában is romlik.</p>
-    <h2>⚡ Erő (fáradtság)</h2>
-    <p>Az ERŐ csík azt mutatja, mennyire vagy kipihent. Fáradsz:</p>
+    <h2>⚡ Energia (fáradtság)</h2>
+    <p>Az ENERGIA csík azt mutatja, mennyire vagy kipihent. Fáradsz:</p>
     <ul><li>gyaloglástól: kilométerenként kb. ${R().fatiguePerKm}%,</li><li>épület átkutatásától: +${R().fatigueLoot}%,</li><li>harctól: +${R().fatigueCombat}%,</li><li>túlsúlytól (lásd <a href="#/oldal/suly">Súly és hátizsák</a>).</li></ul>
     <p><b>Pihenés:</b> ha ${R().restIdleMinutes} percig egy helyben állsz, vagy kilépsz a játékból, pihensz: teljesen kimerültről kb. ${R().fatigueFullRestMinutes} perc alatt pihened ki magad. A kávé, energiaital és energiaszelet is segít.</p>
     <div class="box">Fáradtan rosszabbul harcolsz: 60% fáradtság felett −15% sebzés és nehezebb menekülés, 85% felett −30% sebzés.</div>` },

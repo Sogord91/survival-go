@@ -78,7 +78,7 @@
         const on = (player.pubUntil || 0) > Date.now();
         show('pub', `${head('🍺', 'KOCSMA', b.name || '')}
             <div class="flex flex-col gap-2">
-            ${offer('🍺', 'Egy kör', on ? `Még ${left(player.pubUntil)}-ig hat: fele annyit fáradsz.` : `-10% fáradtság most, és 1 óráig fele annyit fáradsz · ${ft(P.PUB)}`, 'Kérek', `socket.emit('pub_drink',{buildingId:'${bid(b)}'})`)}
+            ${offer('🍺', 'Egy kör', on ? `Még ${left(player.pubUntil)}-ig hat: fele annyit fáradsz.` : `+10% energia most, és 1 óráig fele annyit fáradsz · ${ft(P.PUB)}`, 'Kérek', `socket.emit('pub_drink',{buildingId:'${bid(b)}'})`)}
             ${offer('🕵', 'Hírszerző', `A csapos súg egy közeli ritka épületet, ahol 24 óráig egy Zóna láda vár · ${ft(P.INTEL)}`, 'Fizetek', `socket.emit('pub_intel',{buildingId:'${bid(b)}'})`)}
             </div>${close}`);
     };

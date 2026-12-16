@@ -48,7 +48,7 @@ const INTRO_CARDS = [
     { art: 'app', title: 'Tedd ki a telefonodra', text: 'Így egy koppintással indul, mint egy igazi alkalmazás. Ha kéred, <b>szólunk</b>, ha kinyílt a napi adventi ablak, ajándékvadászat van a környékeden, vagy ha a stáb válaszolt neked.', app: true },
     { art: 'map', title: 'A Zóna a te utcád', text: 'A térkép a valódi környéked. A középen lévő jelölő <b>te vagy</b>: ahogy sétálsz, ő is halad. A középre gombbal mindig visszatalálsz magadhoz.' },
     { art: 'loot', title: 'Kutass, de vigyázz', text: 'Koppints egy közeli épületre: átkutatod. Kezdőként 80 méterről is megy, utána 30 méteren belülre kell menned. Ételt, vizet, fegyvert, alapanyagot találhatsz, de néha ellenség is vár odabent.' },
-    { art: 'bars', title: 'Maradj életben', text: 'Lent látod az életet, az ételt, a vizet és az erőt. Egyél, igyál, pihenj. Ha meghalsz, a szinted elölről kezdődik, a holmid pedig egy hullazsákba kerül 1–2 km-re: új túlélőként visszaszerezheted, ha legyőzöd, aki megölt. A Küldetés gomb alatt végigvezetünk az első lépéseken.' }
+    { art: 'bars', title: 'Maradj életben', text: 'Lent látod az életet, az ételt, a vizet és az energiát. Egyél, igyál, pihenj. Ha meghalsz, a szinted elölről kezdődik, a holmid pedig egy hullazsákba kerül 1–2 km-re: új túlélőként visszaszerezheted, ha legyőzöd, aki megölt. A Küldetés gomb alatt végigvezetünk az első lépéseken.' }
 ];
 
 function showIntro() {
@@ -318,7 +318,7 @@ const TIPS = {
     thirst: '💧 Szomjas vagy! Igyál vizet. A koszos vizet előbb forrald fel, különben megbetegedhetsz.',
     hunger: '🥫 Éhes vagy! Egyél valamit, mielőtt fogyni kezd az életed.',
     weight: '🎒 Túl nehéz a csomagod: gyorsabban fáradsz. Dobj ki vagy tegyél le valamit.',
-    fatigue: '😮‍💨 Kimerült vagy: így nem tudsz kutatni. Állj meg pár percre, és visszajön az erőd.',
+    fatigue: '😮‍💨 Kimerült vagy: így nem tudsz kutatni. Állj meg pár percre, és visszajön az energiád.',
     hp: '🩹 Kevés az életed! Kötözd be magad, mielőtt újabb harcba keveredsz.'
 };
 function tipsSeen() {

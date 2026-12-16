@@ -6,6 +6,8 @@
             'A felszerelés elhasználódása mostantól aszerint számol, mennyit javítasz rajta, nem aszerint, hányszor. Mindegy, hogy sokszor keveset vagy ritkán sokat javítasz: a tárgy ugyanannyi ideig bírja. Eddig a sok kis javítás gyorsan elhasználta a ruhákat.',
             'Egyszeri jóváírás: a tárgyaid eddigi elhasználódását a felére csökkentettük, így sok, eddig már nem javítható darab újra javítható.',
             'A tárgy adatlapján százalékban látszik, mennyire használódott el, és meddig lehet még javítani.',
+            'Az ERŐ csík új neve ENERGIA: ez mutatja, mennyire vagy kipihent (nem a harci erődet). A tárgyaknál is így szerepel, pl. Fekete Kávé: +40 Energia.',
+            'Kocsma: a sör fáradtságcsökkentése óránként egyszer jár. Amíg az előző söröd hat, nem ihatsz újat (eddig minden sörrel újra levonta).',
             'Új: Tervrajzaim. A Barkács ablak tetején egy lenyitható listában látod az összes megtanult tervrajzodat és főzési receptedet, és hogy mit nyitnak meg.'
         ] },
         { v: '0.1.186', date: '2026-12-17', title: 'Új harcablak a főellenségnél és a közös harcban', items: [
