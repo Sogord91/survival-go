@@ -104,7 +104,10 @@ function renderShelterMarkers(me) {
 
 function onShelterMarkerClick(sh) {
     if (!sh) return;
-    if (sh.mine) { openShelterModal(); return; }
+    // v0.1.190: a 'mine' a jelölő rajzolásakor dől el; ha a lakótársi adat (sgHomeShelter) csak később érkezett meg,
+    // a lakótárs az idegen adatlapot kapta (sokszor kellett koppintani). Most koppintáskor is ellenőrizzük.
+    const me = typeof player !== 'undefined' && player ? player.username : null;
+    if (sh.mine || sh.owner === me || (sgHomeShelter && sh.owner === sgHomeShelter.owner)) { openShelterModal(); return; }
     showShelterInfo(sh);
 }
 
@@ -633,6 +636,7 @@ let homeInvites = [];
 socket.on('home_shelter', (d) => {
     sgHomeShelter = (d && d.home) || null;
     if (d && Array.isArray(d.invites)) homeInvites = d.invites;
+    try { if (shelterList.length) renderShelterMarkers(player && player.username); } catch (e) { } // v0.1.190: a jelölő is 'MENEDÉKED' legyen
     const m = document.getElementById('shelter-modal');
     if (m && !m.classList.contains('hidden')) renderShelterModal();
 });
