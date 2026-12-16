@@ -709,7 +709,7 @@ function normalizeItemList(list) {
             const item = itemDatabase[s.key];
             if (item && !item.stackable) {
                 // nem stackelhető: darabonként; a kopó tárgyak (szerszámok) megtartják a tartósságukat
-                for (let i = 0; i < count; i++) { const ns = newSlot(s.key, s.dur); if (num(s.rep, 0) > 0) ns.rep = Math.min(REPAIR_WEAR.MAX, Math.floor(num(s.rep, 0))); if (item.kg && num(s.kg, 0) > 0) ns.kg = Math.round(num(s.kg, 0) * 100) / 100; if (item.shelfH && Number(s.exp) > 0) ns.exp = Number(s.exp); inventory.push(ns); }
+                for (let i = 0; i < count; i++) { const ns = newSlot(s.key, s.dur); if (num(s.rep, 0) > 0) ns.rep = Math.min(REPAIR_WEAR.MAX, Math.round(num(s.rep, 0) * 1000) / 1000); if (item.kg && num(s.kg, 0) > 0) ns.kg = Math.round(num(s.kg, 0) * 100) / 100; if (item.shelfH && Number(s.exp) > 0) ns.exp = Number(s.exp); inventory.push(ns); }
             } else {
                 const exp = item && item.shelfH && Number(s.exp) > 0 ? Number(s.exp) : 0; // romlandó étel lejárata (v0.1.52)
                 const existing = inventory.find(x => x.key === s.key && sameBatch(x, exp));
@@ -740,7 +740,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         inventory,
         equipment,
         equipmentDur: normalizeEquipmentDur(equipment, p.equipmentDur),
-        equipmentRep: (() => { const o = {}; Object.entries(p.equipmentRep || {}).forEach(([k, v]) => { if (equipment && equipment[k] && num(v, 0) > 0) o[k] = Math.min(REPAIR_WEAR.MAX, Math.floor(num(v, 0))); }); return o; })(), // v0.1.170
+        equipmentRep: (() => { const o = {}; Object.entries(p.equipmentRep || {}).forEach(([k, v]) => { if (equipment && equipment[k] && num(v, 0) > 0) o[k] = Math.min(REPAIR_WEAR.MAX, Math.round(num(v, 0) * 1000) / 1000); }); return o; })(), // v0.1.170
         walkMeters: Math.max(0, num(p.walkMeters, 0)),
         wearVersion: WEAR_VERSION,
         lastSeen: (p.lastSeen === null || p.lastSeen === undefined) ? null : num(p.lastSeen, null),
@@ -826,7 +826,7 @@ function modsBack(p, slot) { // v0.1.155: csak a régi, helyhez kötött kiegés
 // tartósságát arányosan átszámoljuk (pl. 9/18 -> 13/25), így senki nem jár rosszul.
 // v0.1.37: minden felszerelés másfélszer tartósabb lett (3. verzió); a megkopott darabok aránya megmarad
 // (pl. egy félig kopott pulóver 30/60 helyett 45/90 lesz), így a meglévő cuccok is tovább bírják.
-const WEAR_VERSION = 3;
+const WEAR_VERSION = 4; // v0.1.188: 4 = az elhasználódás mennyiség szerint számol (a régi javításszámok felezve)
 const WEAR_TABLE_V1 = { melee: [30, 45, 65, 85, 100], ranged: [60, 90, 120, 150, 180], gear: [18, 28, 42, 60, 80] };
 const WEAR_TABLE_V2 = { melee: [40, 60, 90, 120, 150], ranged: [80, 120, 160, 200, 250], gear: [25, 40, 60, 90, 120] };
 function oldWearMax(item, version) {
@@ -838,6 +838,17 @@ function oldWearMax(item, version) {
 function migrateWear(raw) {
     if (!raw || num(raw.wearVersion, 0) >= WEAR_VERSION) return;
     const version = num(raw.wearVersion, 0);
+    // v0.1.188: a régi 'rep' a javítások SZÁMA volt; az új a visszajavított mennyiség. Mivel a régi javítások többnyire részlegesek voltak,
+    // egyszeri jóváírásként a felét vesszük (így az eddig sokat, de keveset javítók tárgyai is újra javíthatók lesznek)
+    if (version < 4) {
+        const half = (s) => { if (s && Number(s.rep) > 0) s.rep = Math.round(Number(s.rep) / 2 * 1000) / 1000; };
+        if (Array.isArray(raw.inventory)) raw.inventory.forEach(half);
+        if (Array.isArray(raw.belt)) raw.belt.forEach(half);
+        if (raw.shelter && Array.isArray(raw.shelter.stash)) raw.shelter.stash.forEach(half);
+        if (raw.shelter && raw.shelter.bins) Object.values(raw.shelter.bins).forEach(l => { if (Array.isArray(l)) l.forEach(half); });
+        if (raw.equipmentRep) Object.keys(raw.equipmentRep).forEach(k => { const v = Number(raw.equipmentRep[k]); if (v > 0) raw.equipmentRep[k] = Math.round(v / 2 * 1000) / 1000; });
+    }
+    if (version >= 3) return; // a tartósság-táblázat a 3-as óta nem változott
     const scale = (key, d) => {
         const item = itemDatabase[key];
         if (!item || !item.wear || d === undefined || d === null || !Number.isFinite(Number(d))) return d;
@@ -1875,6 +1886,8 @@ function pushItem(p, key, count, dur, opts) {
     for (let i = 0; i < count; i++) { const ns = newSlot(key, dur); if (opts && opts.rep > 0) ns.rep = opts.rep; p.inventory.push(ns); } // dur: a levett felszerelés kopottsága; rep: hányszor javították (v0.1.170)
 }
 // v0.1.170: ELHASZNÁLÓDÁS – minden javítás 8%-kal csökkenti a felszerelés legnagyobb tartósságát; 8 javítás után már nem javítható
+// v0.1.188: a 'rep' már nem a javítások SZÁMA, hanem a visszajavított mennyiség teljes tartósságban mérve (0,1 = a tartósság tizedét javították vissza).
+// Így mindegy, hogy valaki sokszor keveset vagy ritkán sokat javít: a tárgy összesen 8 teljes javításnyit bír.
 const REPAIR_WEAR = { STEP: 0.08, MAX: 8 };
 const TOOL_EXTRA_WEAR = 0.25; // v0.1.170: a barkácsszerszámok átlagosan 25%-kal gyorsabban kopnak (minden 4. használat 2-t koptat)
 const repCap = (item, rep) => Math.max(1, Math.round(Number(item.durability || 0) * (1 - REPAIR_WEAR.STEP * Math.min(REPAIR_WEAR.MAX, rep || 0))));
@@ -3819,9 +3832,9 @@ io.on('connection', (socket) => {
             if (!item || !item.wear || !item.durability) return { save: false, error: 'Ezt a tárgyat nem lehet javítani.' };
             // v0.1.170: elhasználódás – minden javítás után kisebb a legnagyobb tartósság
             const gearWear = !(item.type === 'tool'); // a szerszámokra nem vonatkozik
-            if (gearWear && rep >= REPAIR_WEAR.MAX) return { save: false, error: `${item.name}: annyiszor javították már (${rep}×), hogy elhasználódott, többé nem javítható. Ideje lecserélni, vagy szedd szét alapanyagnak!` };
-            const max = gearWear ? repCap(item, rep + 1) : item.durability;
-            if (current === undefined || current >= max) return { save: false, error: gearWear && rep ? `Ez a tárgy nem szorul javításra (${rep} javítás után legfeljebb ${repCap(item, rep)} lehet).` : 'Ez a tárgy nem szorul javításra.' };
+            if (gearWear && rep >= REPAIR_WEAR.MAX - 0.001) return { save: false, error: `${item.name}: annyit javították már, hogy elhasználódott, többé nem javítható. Ideje lecserélni, vagy szedd szét alapanyagnak!` };
+            const max = gearWear ? repCap(item, rep) : item.durability;
+            if (current === undefined || current >= max) return { save: false, error: gearWear && rep ? `Ez a tárgy nem szorul javításra (az elhasználódása miatt legfeljebb ${max} lehet).` : 'Ez a tárgy nem szorul javításra.' };
 
             const isGear = GEAR_SLOTS.includes(item.type);
             const isFirearm = item.type === 'weapon' && typeof item.reqAmmo === 'string' && item.reqAmmo.startsWith('ammo_');
@@ -3880,8 +3893,9 @@ io.on('connection', (socket) => {
             for (const [mat, qty] of Object.entries(materials)) if (qty > 0) takeN(mat, qty);
             const after = Math.min(max, current + Math.ceil(max * fraction * (inWorkshop ? 2 : 1) * (1 + (skillFx(p).repairPct || 0)))); // Szerelő
             setDur(after);
-            if (gearWear) setRep(rep + 1);
-            let message = `🔧 Megjavítottad: ${item.name} (${after}/${item.durability}).${inWorkshop ? ' A műhelyben alaposabban ment.' : ''}${workshopNote}${gearWear ? ` ${rep + 1}. javítás: a legnagyobb tartóssága már csak ${max}${rep + 1 >= REPAIR_WEAR.MAX ? ', és többé nem javítható' : ''}.` : ''}`;
+            const rep2 = gearWear ? Math.min(REPAIR_WEAR.MAX, Math.round((rep + Math.max(0, after - current) / item.durability) * 1000) / 1000) : rep;
+            if (gearWear) setRep(rep2);
+            let message = `🔧 Megjavítottad: ${item.name} (${after}/${item.durability}).${inWorkshop ? ' A műhelyben alaposabban ment.' : ''}${workshopNote}${gearWear ? ` Elhasználódás: ${Math.round(rep2 / REPAIR_WEAR.MAX * 100)}%, a legnagyobb tartóssága ${repCap(item, rep2)}${rep2 >= REPAIR_WEAR.MAX - 0.001 ? ', és többé nem javítható' : ''}.` : ''}`;
             questEvent(p, username, 'repair', null, qFlags());
             const tool = tools[0];
             tools.forEach(t => { delete t.__from; });

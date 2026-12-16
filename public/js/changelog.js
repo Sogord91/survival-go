@@ -2,9 +2,16 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.188', date: '2026-12-17', title: 'Igazságosabb elhasználódás', items: [
+            'A felszerelés elhasználódása mostantól aszerint számol, mennyit javítasz rajta, nem aszerint, hányszor. Mindegy, hogy sokszor keveset vagy ritkán sokat javítasz: a tárgy ugyanannyi ideig bírja. Eddig a sok kis javítás gyorsan elhasználta a ruhákat.',
+            'Egyszeri jóváírás: a tárgyaid eddigi elhasználódását a felére csökkentettük, így sok, eddig már nem javítható darab újra javítható.',
+            'A tárgy adatlapján százalékban látszik, mennyire használódott el, és meddig lehet még javítani.',
+            'Új: Tervrajzaim. A Barkács ablak tetején egy lenyitható listában látod az összes megtanult tervrajzodat és főzési receptedet, és hogy mit nyitnak meg.'
+        ] },
         { v: '0.1.186', date: '2026-12-17', title: 'Új harcablak a főellenségnél és a közös harcban', items: [
             'A főellenség elleni harc és a közös harc (amikor egy partytársadnak segítesz) mostantól ugyanabban a teljes képernyős harcablakban zajlik, mint a sima harc: nagy kép az ellenfélről, életcsíkok, fegyverkártyák, látható találatok.',
-            'Főellenségnél alul látszanak a társaid is: kinek mennyi élete van, ki lépett már, és ki van leterítve. A leterített társat innen egy gombbal felsegítheted.'
+            'Főellenségnél alul látszanak a társaid is, az avatarjukkal együtt: kinek mennyi élete van, ki lépett már, és ki van leterítve. A leterített társat innen egy gombbal felsegítheted.',
+            'A főellenség elleni harcba most már bármelyik körben beállhatsz, amíg tart. Nem csak az első kettőben.'
         ] },
         { v: '0.1.185', date: '2026-12-17', title: 'Erősebb főellenségek', items: [
             'A vörös zónák főellenségei jóval erősebbek lettek: ezek csapatnak szóló ellenfelek. Egyedül szinte esélytelen, és ketten is kemény küzdelem. Vigyetek gyógyítót, és figyeljetek egymásra!'

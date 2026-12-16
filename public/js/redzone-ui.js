@@ -158,7 +158,7 @@
         // vezérlők
         const E2 = SGTeam.E;
         const team = `<div class="bt-team">${(f.players || []).map(x => `<div class="bt-tm${x.name === n ? ' me' : ''}${x.down ? ' down' : ''}${x.out ? ' out' : ''}${x.acted ? ' acted' : ''}">
-            <b>${E2(x.name)}</b><span><i style="width:${Math.max(0, Math.min(100, Math.round(x.hp / Math.max(1, x.max) * 100)))}%"></i></span>
+            <b>${x.avatar ? `<img class="bt-tav" src="/images/avatars/${E2(x.avatar)}" alt="" onerror="this.remove()">` : ''}${E2(x.name)}</b><span><i style="width:${Math.max(0, Math.min(100, Math.round(x.hp / Math.max(1, x.max) * 100)))}%"></i></span>
             <small>${x.out ? 'kiesett' : x.down ? 'leterítve!' : x.stunned ? 'kábult' : x.acted ? 'lépett' : 'vár'}${x.poison ? ' · méreg' : ''}</small>
             ${!over && x.down && !x.out && x.name !== n && !mine.down ? `<button type="button" onclick="bossPick('revive:${E2(x.name)}')">FELSEGÍT</button>` : ''}</div>`).join('')}</div>`;
         let html = team;
@@ -213,7 +213,7 @@
         if (navigator.vibrate) try { navigator.vibrate([200, 80, 200, 80, 200]); } catch (e) { /* */ }
         const m = modal(); m.classList.remove('hidden');
         document.getElementById('boss-body').innerHTML = `<div class="flex justify-between items-start mb-2 border-b border-red-500/40 pb-2"><h2 class="text-sm font-bold text-red-300 tracking-wider">SEGÍTSÉG KELL!</h2><button onclick="bossClose()" class="text-red-400 text-lg font-bold">✕</button></div>
-            <div class="sg-pv-note"><b>${E(d.from)}</b> megtámadta: <b>${E(d.boss)}</b> (${d.dist} m-re tőled). Az első két körben még beállhatsz.</div>
+            <div class="sg-pv-note"><b>${E(d.from)}</b> megtámadta: <b>${E(d.boss)}</b> (${d.dist} m-re tőled). Amíg tart a harc, bármikor beállhatsz.</div>
             <button class="sg-boss-go" onclick="socket.emit('boss_attack',{id:'${E(d.id)}'})">SEGÍTEK</button>`;
     });
     socket.on('boss_state', (st) => {

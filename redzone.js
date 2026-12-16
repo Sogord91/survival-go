@@ -14,7 +14,7 @@ const RZ = {
     ROAM_MULT: 2, ROAM_AGGRO: 0.85,               // utcán: több és vérszomjasabb kóborló
     STEP: 2,                      // a zóna szörnyei ennyi fokkal erősebbek
     COLOSSUS: { CHANCE: 0.1, HP: 1.25, DMG: 1.15 }, // a Kolosszus népe (nem hirdetjük)
-    BOSS_RANGE: 60, JOIN_RANGE: 100, JOIN_ROUNDS: 2, ROUND_MS: 20000, MISS_OUT: 3, DOWN_ROUNDS: 2, MIN_ACTS: 2,
+    BOSS_RANGE: 60, JOIN_RANGE: 100, JOIN_ROUNDS: 999, /* v0.1.186: a társak bármelyik körben beállhatnak */ ROUND_MS: 20000, MISS_OUT: 3, DOWN_ROUNDS: 2, MIN_ACTS: 2,
     PER_EXTRA: 0.8,               // főellenség élete: × (1 + 0,8 × (létszám − 1))
     REGEN_PCT_10M: 0.1            // harc nélkül 10 percenként ennyit gyógyul
 };
@@ -200,7 +200,7 @@ function setup(ctx) {
         return { id: f.zone, boss: f.bossKey, name: BOSSES[f.bossKey].name, round: f.round, deadline: f.deadline, hp: Math.round(f.boss.hp), max: f.boss.max,
             add: f.add && f.add.hp > 0 ? { name: f.add.name, hp: Math.round(f.add.hp), max: f.add.max } : null, fog: !!f.fog, open: f.round <= RZ.JOIN_ROUNDS, place: z.place || '',
             me: f.p[me] ? { acted: !!f.p[me].acted, down: !!f.p[me].down, stunned: !!f.p[me].stunned, healed: f.p[me].healedRound === f.round, poison: f.p[me].poison || 0 } : null,
-            players: Object.entries(f.p).map(([n, x]) => ({ name: n, hp: Math.round(x.hp), max: x.max, acted: !!x.acted, down: !!x.down, out: !!x.out, stunned: !!x.stunned, poison: x.poison || 0 })),
+            players: Object.entries(f.p).map(([n, x]) => ({ name: n, avatar: x.avatar || '', hp: Math.round(x.hp), max: x.max, acted: !!x.acted, down: !!x.down, out: !!x.out, stunned: !!x.stunned, poison: x.poison || 0 })),
             log: f.log.slice(-14), ended: f.ended || null };
     }
     function push(f) { Object.keys(f.p).forEach(n => emitTo(n, 'boss_state', view(f, n))); broadcast(); }
@@ -213,7 +213,7 @@ function setup(ctx) {
             let best = 0;
             Combat.WEAPON_SLOTS.forEach(sl => { try { const w = Combat.weaponInfo(p, itemDatabase, sl); best = Math.max(best, w.dmg || 0); } catch (e) { /* */ } });
             const dpr = Math.max(10, best + ((p.level || 1) - 1) * (Combat.RULES.LEVEL_DMG_BONUS || 0) + (Combat.RULES.DMG_RANDOM || 0) / 2);
-            return { save: false, hp: p.hp, max: SurvivalStats.computeStats(p, itemDatabase).maxHp, lvl: p.level || 1, dead: !!p.dead, busy: !!p.combat, dpr };
+            return { save: false, hp: p.hp, max: SurvivalStats.computeStats(p, itemDatabase).maxHp, lvl: p.level || 1, dead: !!p.dead, busy: !!p.combat, dpr, avatar: p.avatar || '' };
         });
         return r && r.result;
     }
@@ -247,7 +247,7 @@ function setup(ctx) {
             });
             schedule(f);
         } else say(f, `${name} beállt a harcba!`, 'join');
-        f.p[name] = { hp: s.hp, max: s.max, lvl: s.lvl, dpr: s.dpr, acted: false, acts: 0, miss: 0, down: 0, out: false, healedRound: 0, dmg: 0 };
+        f.p[name] = { avatar: s.avatar, hp: s.hp, max: s.max, lvl: s.lvl, dpr: s.dpr, acted: false, acts: 0, miss: 0, down: 0, out: false, healedRound: 0, dmg: 0 };
         fightOf.set(name, z._id);
         // a létszámhoz igazítás: a meglévő sebzés aránya megmarad
         const n = Object.keys(f.p).length;

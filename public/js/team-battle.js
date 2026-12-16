@@ -9,13 +9,14 @@
         if (document.getElementById('sg-team-css')) return;
         const s = document.createElement('style'); s.id = 'sg-team-css';
         s.textContent = `
-        .bt-team { display: flex; gap: 6px; overflow-x: auto; padding: 0 2px 6px; scrollbar-width: none; }
+        .bt-team { display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; padding: 0 2px 6px; scrollbar-width: none; }
         .bt-team::-webkit-scrollbar { display: none; }
         .bt-tm { flex: 1 0 92px; max-width: 150px; background: rgba(10,12,9,.72); border: 1px solid rgba(214,205,180,.18); border-radius: 8px; padding: 4px 7px 5px; }
         .bt-tm.me { border-color: rgba(240,214,138,.7); }
         .bt-tm.down { border-color: #e0402e; background: rgba(90,16,10,.6); }
         .bt-tm.out { opacity: .4; }
         .bt-tm b { display: block; font: 700 11px/14px var(--sg-font, sans-serif); color: #efe8d2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bt-tm b .bt-tav { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; vertical-align: -5px; margin-right: 5px; border: 1px solid rgba(240,214,138,.6); display: inline-block; }
         .bt-tm span { display: block; height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); margin: 3px 0 2px; overflow: hidden; }
         .bt-tm span i { display: block; height: 100%; background: #d9483b; border-radius: 3px; transition: width .4s; }
         .bt-tm small { display: block; font-size: 10px; line-height: 12px; color: #b9b19a; letter-spacing: .04em; text-transform: uppercase; }

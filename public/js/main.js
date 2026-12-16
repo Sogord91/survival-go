@@ -1453,8 +1453,8 @@ function durabilityHtml(slot, item) {
     if (!item || !item.durability || slot.dur === undefined) return '';
     const pct = Math.max(0, Math.min(100, (slot.dur / item.durability) * 100));
     const color = pct > 50 ? 'bg-emerald-500' : pct > 20 ? 'bg-amber-500' : 'bg-red-500';
-    const rp = item.wear && item.type !== 'tool' ? Number(slot.rep) || 0 : 0; // v0.1.170: javítások száma (minden javítás -8% a legnagyobb tartósságból)
-    const label = item.light ? `${Math.ceil(slot.dur)}/${item.durability} perc` : item.wear ? `Tartósság: ${slot.dur}/${item.durability}${rp ? ` · javítva ${rp}× (${rp >= 8 ? 'elhasználódott, nem javítható' : `legfeljebb ${Math.round(item.durability * (1 - 0.08 * Math.min(8, rp + 1)))}-ig javítható`})` : ''}` : `${slot.dur}/${item.durability}`;
+    const rp = item.wear && item.type !== 'tool' ? Number(slot.rep) || 0 : 0; // v0.1.188: elhasználódás (visszajavított mennyiség teljes tartósságban; 8 = vége)
+    const label = item.light ? `${Math.ceil(slot.dur)}/${item.durability} perc` : item.wear ? `Tartósság: ${slot.dur}/${item.durability}${rp ? ` · elhasználódás ${Math.round(Math.min(8, rp) / 8 * 100)}% (${rp >= 7.999 ? 'nem javítható' : `legfeljebb ${Math.max(1, Math.round(item.durability * (1 - 0.08 * Math.min(8, rp))))}-ig javítható`})` : ''}` : `${slot.dur}/${item.durability}`;
     return `<div class="flex items-center gap-1 mt-0.5"><div class="w-16 h-1.5 bg-gray-900 rounded overflow-hidden"><div class="${color} h-full" style="width:${pct}%"></div></div><span class="text-[9px] text-gray-400">${label}</span></div>`;
 }
 
@@ -1544,6 +1544,27 @@ function renderCraftList() {
 
     let html = '';
     if (stationList) html += `<div class="cr-note st">${stationList.map(s => SurvivalBuildings.STATION_LABELS[s]).join(' és ')}: <b>${escapeAttr(craftStation.home ? 'a menedékedben' : craftStation.team ? 'a csapatbázison' : ((at && at.name) || ''))}</b> <button class="underline" onclick="craftStation=null;renderCraftList()">Kézi receptek</button></div>`; // v0.1.155: a magyarázat a „?” mögött
+    // v0.1.188: TERVRAJZAIM – a megtanult tervrajzok és főzési receptek egy helyen, és hogy mit nyitnak meg
+    try {
+        const known = [...new Set(player.blueprints || [])];
+        if (known.length && !q && !onlyReady) {
+            const bpItems = Object.entries(itemDatabase).filter(([, it]) => it && it.type === 'blueprint' && it.learn);
+            const rows = known.map(k => {
+                const bi = bpItems.find(([, it]) => it.learn === k);
+                const rs = craftingRecipes.filter(r => r.bp === k);
+                const title = bi ? String(bi[1].name).replace(/^Tervrajz:\s*/, '') : rs[0] ? rs[0].name : k;
+                const icon = bi ? itemIconHtml(bi[1], '') : rs[0] ? itemIconHtml(itemDatabase[rs[0].result || rs[0].key] || {}, '') : '';
+                const where = [...new Set(rs.map(r => r.station ? (SurvivalBuildings.STATION_LABELS[r.station] || stationName(r)) : 'kézzel'))].join(', ');
+                return { cook: k.startsWith('cook:'), html: `<div class="cr-r ok" style="grid-template-columns:44px 1fr"><div class="cr-res">${icon}</div><div class="min-w-0"><div class="cr-name">${escapeAttr(title)}</div>
+                    <div class="cr-desc">${rs.length ? 'Megnyitja: ' + escapeAttr(rs.map(r => r.name).join(', ')) + (where ? ` · ${escapeAttr(where)}` : '') : ''}</div></div></div>` };
+            });
+            const total = bpItems.length + ((window.RecipeTools && RecipeTools.COOK_BOOK) || []).length;
+            const bp = rows.filter(r => !r.cook), ck = rows.filter(r => r.cook);
+            html += `<details class="cr-cat"${crOpen('__bp') ? ' open' : ''} data-cat="__bp" ontoggle="crRemember(this.dataset.cat, this.open)">
+                <summary>Tervrajzaim<span class="cr-cnt">${known.length}${total ? ' / ' + total : ''} megtanulva</span></summary>
+                <div class="cr-body">${bp.map(r => r.html).join('')}${ck.length ? `<div class="cr-note" style="margin-top:6px">Főzési receptek</div>${ck.map(r => r.html).join('')}` : ''}</div></details>`;
+        }
+    } catch (e) { /* a lista nélkül is menjen a barkács */ }
     // v0.1.155: a kézi receptek magyarázata a „?” mögé került (wiki)
     let shown = 0;
     categories.forEach(cat => {
