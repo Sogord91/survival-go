@@ -3291,6 +3291,7 @@ io.use(async (socket, next) => {
         socket.data.avatar = safeAvatar(user.avatar);
         socket.data.earlySurvivor = !!user.earlySurvivor;
         socket.data.role = Admin.roleOf(user);
+        socket.data.tokenIat = Number(payload.iat) || 0; // v0.1.192: a token megújításához
         try { // v0.1.145: kapcsolódó fiókok (titkosított hálózat- és böngészőlenyomat, csak az admin jelzéshez)
             const xff = String(socket.handshake.headers['x-forwarded-for'] || '').split(',')[0].trim();
             const au = socket.handshake.auth || {};
@@ -3304,6 +3305,11 @@ io.use(async (socket, next) => {
 });
 
 io.on('connection', (socket) => {
+    // v0.1.192: CSÚSZÓ MUNKAMENET – a token 7 napig érvényes, de eddig sosem újult meg, így a naponta játszókat is
+    // hetente kidobta ('A munkamenet lejárt'). Ha a token 12 óránál régebbi, csatlakozáskor újat kap a kliens.
+    try {
+        if (socket.data.username && Date.now() / 1000 - (socket.data.tokenIat || 0) > 12 * 3600) socket.emit('auth_token', { token: issueToken(socket.data.username) });
+    } catch (e) { /* a régi token marad */ }
     { const on0 = socket.on.bind(socket); socket.on = (ev, h) => on0(ev, typeof h === 'function' ? (...a) => actionCtx.run({ act: String(ev) }, () => h(...a)) : h); } // v0.1.179: pénznapló
     const username = socket.data.username;
     socket.emit('server_version', { v: BOOT_VERSION, a: ASSET_VERSION }); // a kliens ebből látja, ha éjjel frissült a játék (v0.1.36)

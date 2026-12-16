@@ -509,6 +509,7 @@
 
         /* Belépés: vászonlap, nagy névszalag */
         #auth-modal { background: rgba(8, 9, 6, 0.94); }
+        #auth-modal:not(.hidden) { z-index: 3600 !important; background: rgba(8, 9, 6, 0.985); } /* v0.1.192: ha játék közben jön elő (lejárt munkamenet), a napló és a gombok ne lógjanak rá */
         /* v0.1.145b: kis képernyőn (pl. Facebook beépített böngészője) a regisztráció görgethető legyen */
         #auth-modal { align-items: flex-start; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 12px 0 calc(24px + env(safe-area-inset-bottom)); }
         #auth-modal > .hud-panel { margin: auto; }

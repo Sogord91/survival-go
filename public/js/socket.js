@@ -75,6 +75,9 @@ socket.on('connect_error', (err) => {
     }
 });
 
+// v0.1.192: a szerver időnként friss tokent küld (csúszó munkamenet), így aki rendszeresen játszik, nem lesz kidobva
+socket.on('auth_token', (d) => { if (d && typeof d.token === 'string' && d.token.length > 20) setAuthToken(d.token); });
+
 // Az adminisztrátor kiléptetett (tiltás, átnevezés): vissza a belépő képernyőre, az okkal
 socket.on('kicked', (data) => {
     clearAuthToken();

@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.192', date: '2026-12-17', title: 'Nem dob ki hetente', items: [
+            'Aki rendszeresen játszik, többé nem kapja játék közben a „munkamenet lejárt” üzenetet: a belépésed minden játékkal megújul. Csak akkor kell újra belépned, ha egy hétig nem jártál a Zónában.'
+        ] },
         { v: '0.1.188', date: '2026-12-17', title: 'Igazságosabb elhasználódás', items: [
             'A felszerelés elhasználódása mostantól aszerint számol, mennyit javítasz rajta, nem aszerint, hányszor. Mindegy, hogy sokszor keveset vagy ritkán sokat javítasz: a tárgy ugyanannyi ideig bírja. Eddig a sok kis javítás gyorsan elhasználta a ruhákat.',
             'Egyszeri jóváírás: a tárgyaid eddigi elhasználódását a felére csökkentettük, így sok, eddig már nem javítható darab újra javítható.',
