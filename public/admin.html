@@ -481,6 +481,7 @@ main { max-width: 1500px; }
         <div class="row">
           <div><label>XP szorzó</label><select id="ev-xp"><option>1</option><option>1.5</option><option>2</option><option>3</option></select></div>
           <div><label>Zsákmány szorzó</label><select id="ev-loot"><option>1</option><option>1.5</option><option>2</option><option>3</option></select></div>
+          <div><label>Kezdés (üresen: azonnal)</label><input id="ev-from" type="datetime-local"></div>
           <div><label>Vége (üresen: amíg ki nem kapcsolod)</label><input id="ev-until" type="datetime-local"></div>
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" onclick="saveEvent()">ÉLESÍTÉS</button><button class="btn red" onclick="stopEvent()">EVENT KIKAPCSOLÁSA</button></div>
@@ -1440,7 +1441,11 @@ async function setRep(id, status) { await api('/api/admin/reports/' + id, { meth
 // ---------- eventek ----------
 function renderEventNow() {
   if (!OV) return;
-  const s = OV.settings;
+  const s = OV.settings, sv = OV.savedSettings || {};
+  if (sv.eventFrom && Date.now() < sv.eventFrom && !(sv.eventUntil && Date.now() > sv.eventUntil)) { // v0.1.183: időzített, még nem indult el
+    $('evt-now').textContent = `IDŐZÍTVE: ${sv.eventName || '(név nélkül)'}\nXP: ${sv.xpMultiplier}×   Zsákmány: ${sv.lootMultiplier}×\nKezdés: ${dt(sv.eventFrom)}${sv.eventUntil ? '   Vége: ' + dt(sv.eventUntil) : ''}`;
+    return;
+  }
   const on = s.xpMultiplier > 1 || s.lootMultiplier > 1 || s.eventName;
   $('evt-now').textContent = on ? `MOST FUT: ${s.eventName || '(név nélkül)'}\nXP: ${s.xpMultiplier}×   Zsákmány: ${s.lootMultiplier}×\n${s.eventUntil ? 'Vége: ' + dt(s.eventUntil) : 'Nincs vége megadva (amíg ki nem kapcsolod)'}` : 'Most nincs event: minden normál (1×).';
 }
@@ -1451,14 +1456,18 @@ function presetEvent(name, xp, loot, mode, from, to) {
   if (mode === 'weekend') { end = new Date(now); end.setDate(now.getDate() + ((7 - now.getDay()) % 7)); end.setHours(23, 59, 0, 0); }
   else { const [m, d] = (to || from).split('-').map(Number); end = new Date(now.getFullYear() + (m < now.getMonth() + 1 ? 1 : 0), m - 1, d, 23, 59); }
   $('ev-until').value = localInput(end.getTime());
-  toast('Kitöltve: ' + name + '. Az ÉLESÍTÉS gombbal indul. (Kezdés: amikor élesíted.)');
+  if (mode === 'weekend') { const st = new Date(end); st.setDate(end.getDate() - 1); st.setHours(0, 0, 0, 0); $('ev-from').value = st.getTime() > Date.now() ? localInput(st.getTime()) : ''; } // szombat 0:00
+  else $('ev-from').value = '';
+  toast('Kitöltve: ' + name + '. Az ÉLESÍTÉS gombbal mented; ' + ($('ev-from').value ? 'a megadott kezdéskor magától indul.' : 'azonnal indul.'));
 }
 async function saveEvent() {
   const until = $('ev-until').value ? new Date($('ev-until').value).getTime() : 0;
-  const d = await api('/api/admin/settings', { method: 'POST', body: { eventName: $('ev-name').value, xpMultiplier: Number($('ev-xp').value), lootMultiplier: Number($('ev-loot').value), eventUntil: until } });
+  const from = $('ev-from').value ? new Date($('ev-from').value).getTime() : 0;
+  if (until && from && until <= from) return toast('A vége a kezdés után legyen.');
+  const d = await api('/api/admin/settings', { method: 'POST', body: { eventName: $('ev-name').value, xpMultiplier: Number($('ev-xp').value), lootMultiplier: Number($('ev-loot').value), eventFrom: from, eventUntil: until } });
   toast(d.message); loadOverview();
 }
-async function stopEvent() { const d = await api('/api/admin/settings', { method: 'POST', body: { eventName: '', xpMultiplier: 1, lootMultiplier: 1, eventUntil: 0 } }); toast('Event kikapcsolva.'); loadOverview(); }
+async function stopEvent() { const d = await api('/api/admin/settings', { method: 'POST', body: { eventName: '', xpMultiplier: 1, lootMultiplier: 1, eventFrom: 0, eventUntil: 0 } }); toast('Event kikapcsolva.'); loadOverview(); }
 
 // ---------- gazdaság ----------
 function renderEco() {
@@ -1610,7 +1619,7 @@ function renderServer() {
   const s = OV.server;
   const up = s.uptimeSec > 86400 ? Math.floor(s.uptimeSec / 86400) + ' nap' : s.uptimeSec > 3600 ? Math.floor(s.uptimeSec / 3600) + ' óra' : Math.floor(s.uptimeSec / 60) + ' perc';
   const k = (l, v, sub) => `<div class="card kpi"><h3>${l}</h3><div class="v">${v}</div><div class="s">${sub || ''}</div></div>`;
-  $('srv-kpis').innerHTML = k('Fut', up, 'az utolsó újraindítás óta') + k('Memória', s.rssMb + ' MB', 'heap ' + s.heapMb + ' MB') + k('Adatbázis', s.dbState === 1 ? 'OK' : 'HIBA?', 'állapot: ' + s.dbState) + k('Hibák', s.errors, 'újraindítás óta') + k('Node', s.node, '') +
+  $('srv-kpis').innerHTML = k('Fut', up, 'az utolsó újraindítás óta') + k('Memória', s.rssMb + ' MB', 'heap ' + s.heapMb + ' MB' + (s.heapTotalMb != null ? ' (lefoglalt ' + s.heapTotalMb + ' MB) · külső ' + s.extMb + ' MB' : '')) + k('Adatbázis', s.dbState === 1 ? 'OK' : 'HIBA?', 'állapot: ' + s.dbState) + k('Hibák', s.errors, 'újraindítás óta') + k('Node', s.node, '') +
     k('Épületek', fmt(s.counts.survivalbuildings), 'tárolt épület') + k('Cellák', fmt(s.counts.survivalcells), 'betöltött térképnégyzet') + k('Napló', fmt(s.counts.survivalevents), 'esemény (180 napig)')
     + (s.perf && s.perf.total ? k('Válaszidő', s.perf.total.avg + ' ms', `átlag egy játékos-műveletre (90%: ${s.perf.total.p90} ms) · adatbázis: betöltés ${s.perf.load ? s.perf.load.avg : '?'} ms, mentés ${s.perf.save ? s.perf.save.avg : '?'} ms · sorban állás ${s.perf.wait ? s.perf.wait.avg : '?'} ms`) : '')
     + (s.perf && s.perf.tap ? k('Koppintás → kutatás', s.perf.tap.avg + ' ms', `a játékosok telefonján mérve, hálózattal együtt (90%: ${s.perf.tap.p90} ms, max ${s.perf.tap.max} ms) · szerver-akadás: átlag ${s.perf.lag ? s.perf.lag.avg : '?'} ms, max ${s.perf.lag ? s.perf.lag.max : '?'} ms${s.perf.transports ? ` · kapcsolat: ${s.perf.transports.websocket} websocket, ${s.perf.transports.polling} lassú (polling)` : ''}`) : '')

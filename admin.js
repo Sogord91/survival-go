@@ -168,7 +168,7 @@ const supportSchema = new mongoose.Schema({ t: { type: Number, index: true }, us
 const SupportModel = mongoose.models.SurvivalSupport || mongoose.model('SurvivalSupport', supportSchema);
 
 // ---------------- élő beállítások (eventek) ----------------
-const DEFAULT_SETTINGS = { xpMultiplier: 1, lootMultiplier: 1, eventName: '', eventUntil: 0 };
+const DEFAULT_SETTINGS = { xpMultiplier: 1, lootMultiplier: 1, eventName: '', eventFrom: 0, eventUntil: 0 };
 let settings = { ...DEFAULT_SETTINGS };
 function normalizeSettings(s) {
     s = s || {};
@@ -176,12 +176,14 @@ function normalizeSettings(s) {
         xpMultiplier: Math.min(5, Math.max(1, num(s.xpMultiplier, 1))),
         lootMultiplier: Math.min(5, Math.max(1, num(s.lootMultiplier, 1))),
         eventName: String(s.eventName || '').slice(0, 60),
+        eventFrom: Math.max(0, num(s.eventFrom, 0)), // v0.1.183: időzített kezdés (0 = azonnal)
         eventUntil: Math.max(0, num(s.eventUntil, 0))
     };
 }
 // Lejárt event = alapértékek
 function activeSettings() {
     if (settings.eventUntil && Date.now() > settings.eventUntil) return { ...DEFAULT_SETTINGS };
+    if (settings.eventFrom && Date.now() < settings.eventFrom) return { ...DEFAULT_SETTINGS }; // v0.1.183: még nem kezdődött el
     return settings;
 }
 // Képesség-újraosztás ára (v0.1.20): nem jár le, mint az eventek
@@ -318,6 +320,9 @@ function setup(c) {
     const { app, io, PlayerModel, config, authToken, activePlayers } = c;
 
     SettingModel.findById('game').lean().then(d => { if (d) settings = normalizeSettings(d.value); }).catch(() => { });
+    // v0.1.183: az időzített event magától indul és ér véget: ha változik, szólunk a játékosoknak
+    let evSeen = JSON.stringify(publicEvent());
+    if (!c.noTimers) setInterval(() => { const now = JSON.stringify(publicEvent()); if (now !== evSeen) { evSeen = now; io.emit('game_event', { event: publicEvent() }); } }, 30000);
     SettingModel.findById('skills').lean().then(d => { if (d) skillPricesValue = normalizeSkillPrices(d.value); }).catch(() => { });
     SettingModel.findById('prices').lean().then(d => { if (d) gamePricesValue = Prices.normalize(d.value); }).catch(() => { });
 
@@ -684,7 +689,7 @@ function setup(c) {
             economy: { money, topItems, richest, ...econ },
             enemies, online,
             server: {
-                uptimeSec: Math.round((now - startedAt) / 1000), node: process.version, rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576),
+                uptimeSec: Math.round((now - startedAt) / 1000), node: process.version, rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576), heapTotalMb: Math.round(mem.heapTotal / 1048576), extMb: Math.round(((mem.external || 0) + (mem.arrayBuffers || 0)) / 1048576), // v0.1.183: hová megy a memória
                 errors: errorCount, recentErrors: errorLog.slice(0, 20), lastBackup, counts, dbState: mongoose.connection ? mongoose.connection.readyState : null,
                 perf: c.perfStats ? c.perfStats() : null, // v0.1.119: válaszidők (ms)
                 machine: (() => { const m = machineNow(); return { totalMb: Math.round(m.total / 1048576), availMb: Math.round(m.avail / 1048576), load: m.load, cpus: m.cpus,
@@ -1139,7 +1144,8 @@ function setup(c) {
         await SettingModel.updateOne({ _id: 'game' }, { value: settings }, { upsert: true });
         io.emit('game_event', { event: publicEvent() });
         audit(req, 'settings', null, settings);
-        res.json({ success: true, message: 'Beállítások élesítve.', settings });
+        const soon = settings.eventFrom && Date.now() < settings.eventFrom;
+        res.json({ success: true, message: soon ? 'Beállítások elmentve, a megadott kezdéskor magától indul.' : 'Beállítások élesítve.', settings });
     }, 'events');
     route('post', '/api/admin/broadcast', async (req, res) => {
         const text = String((req.body && req.body.text) || '').trim().slice(0, 300);

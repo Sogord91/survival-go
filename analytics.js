@@ -91,12 +91,25 @@ function setup(ctx) {
 
     // ---------- 2. elemzés ----------
     const caches = new Map();
+    // v0.1.183: a játékosokat és az utolsó 30 nap naplóját egyszer töltjük be, és 3 percig az 1/7/30 napos elemzés
+    // (és az export) is ezt használja. Korábban mindegyik külön betöltötte: ez sok memóriát vitt el, és másodpercekre megakasztotta a szervert.
+    let base = null, baseAt = 0, baseSpan = 0;
+    function loadBase(span) {
+        if (base && baseSpan >= span && Date.now() - baseAt < 180000) return base;
+        baseAt = Date.now(); baseSpan = span; const t0 = baseAt;
+        base = (async () => {
+            const users = (await PlayerModel.find({}, { password: 0, 'playerData.lootHist': 0 }).lean()).filter(u => !isStaffName(u.username));
+            const players = new Set(users.map(u => u.username));
+            const evs = (await EventModel.find({ t: { $gte: t0 - span * DAY } }, { _id: 0, t: 1, type: 1, user: 1, data: 1 }).lean()).filter(e => !e.user || players.has(e.user));
+            return { users, players, evs };
+        })().catch(e => { base = null; throw e; });
+        const drop = setTimeout(() => { if (baseAt === t0) base = null; }, 180000); if (drop.unref) drop.unref(); // utána ne tartsa a memóriában
+        return base;
+    }
     async function build(days) {
         const now = Date.now(), from = now - days * DAY;
-        const users = (await PlayerModel.find({}, { password: 0, 'playerData.lootHist': 0 }).lean()).filter(u => !isStaffName(u.username)); // v0.1.182: a nagy zsákmánytörténet itt nem kell (memória)
+        const { users, players, evs } = await loadBase(Math.max(30, days));
         const regOf = (u) => (u._id && u._id.getTimestamp ? u._id.getTimestamp().getTime() : 0);
-        const players = new Set(users.map(u => u.username));
-        const evs = (await EventModel.find({ t: { $gte: Math.min(from, now - 30 * DAY) } }, { _id: 0, t: 1, type: 1, user: 1, data: 1 }).lean()).filter(e => !e.user || players.has(e.user));
         const inRange = evs.filter(e => e.t >= from);
         const by = (type) => inRange.filter(e => e.type === type);
 
