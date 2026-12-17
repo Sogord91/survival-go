@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.198', date: '2026-12-17', title: 'Trófeafal a raktárból', items: [
+            'A trófeafalra, a vitrinbe és a ritkaságpolcra a menedék raktárában lévő darabokat is kiteheted, nem kell előbb a hátizsákodba venni őket.',
+            'A raktárban, a rejtekhelyen és a csapatraktárban is látszik a tárgyak tartósságcsíkja. A még nem használt szerszámoknál (pl. csapszegvágó) is ott a teli csík, és az adatlapjukon a tartósság.'
+        ] },
         { v: '0.1.193', date: '2026-12-17', title: 'Darabszám a rejtekhelyen', items: [
             'A rejtekhelyen és a rejtekházban is megadhatod, hány darabot teszel be vagy veszel ki (pl. 1000 lőszerből csak 100-at). Ami már ott van, ahhoz pakolja, nem foglal új helyet.'
         ] },

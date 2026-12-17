@@ -36,6 +36,24 @@
             <div class="flex gap-2 mt-3">${onlyNew ? '<button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="openChangelog(false)">Mind</button>' : ''}<button class="flex-1 bg-emerald-700 text-white py-2.5 rounded-lg text-xs font-bold" onclick="closeChangelog()">Rendben</button></div></div>`;
         m.classList.remove('hidden');
     };
+    // v0.1.197: TÁMOGATÁS – egy rövid lap arról, hogyan lehet támogatni (kapcsolatfelvétel, játékbeli előny nélkül)
+    window.openSupportInfo = function () {
+        let m = document.getElementById('sup-info-modal');
+        if (!m) { m = document.createElement('div'); m.id = 'sup-info-modal'; m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3000]'; document.body.appendChild(m);
+            m.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); }); }
+        m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl clipped-panel border-amber-500/70">
+            <div class="flex justify-between items-start mb-3 border-b border-amber-500/30 pb-2"><h2 class="text-sm font-bold text-amber-300 tracking-wider">☕ TÁMOGATÁS</h2>
+            <button onclick="document.getElementById('sup-info-modal').classList.add('hidden')" class="text-emerald-500 hover:text-emerald-300 text-lg font-bold">✕</button></div>
+            <div class="text-[13px] leading-relaxed text-emerald-100/90">
+                <p class="mb-2">Ha tetszik a játék, és szeretnéd támogatni, <b class="text-amber-300">vedd fel velünk a kapcsolatot</b>:</p>
+                <p class="mb-1">• a Discordon, a <b>#támogatás</b> csatornán, vagy</p>
+                <p class="mb-3">• e-mailben: <a class="text-amber-300 underline" href="mailto:info@survivalgo.hu">info@survivalgo.hu</a></p>
+                <p class="text-[12px] text-emerald-300/70">A támogatás önkéntes. Most nem jár érte előny a játékban, csak a hálánk és a Támogató rang a Discordon. Köszönjük, hogy itt vagy!</p>
+            </div>
+            <div class="sg-comm" style="margin-top:12px"><a class="dc" href="https://discord.gg/PN4w2VACfh" target="_blank" rel="noopener" onclick="socket.emit('social_visit',{key:'discord'})">Discord<small>#támogatás</small></a></div>
+        </div>`;
+        m.classList.remove('hidden');
+    };
     window.closeChangelog = function () {
         const m = document.getElementById('cl-modal'); if (m) m.classList.add('hidden');
         try { localStorage.setItem(KEY, window.SurvivalChangelog.latest); } catch (e) { /* */ }

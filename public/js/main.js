@@ -454,9 +454,11 @@ function tileIconHtml(item) {
 
 // Kopáscsík a rács mezőjének alján (szerszám, lámpa)
 function tileDurabilityHtml(slot, item) {
-    if (!item || !item.durability || slot.dur === undefined) return '';
-    if (item.wear && slot.dur >= item.durability) return ''; // ép felszerelésnél nincs csík (kevesebb zaj a rácsban)
-    const pct = Math.max(0, Math.min(100, (slot.dur / item.durability) * 100));
+    if (!item || !item.durability || !slot) return '';
+    // v0.1.198: a még nem használt szerszámnak nincs 'dur' értéke (= teljesen ép); eddig ilyenkor nem volt csík, most tele zöld
+    const dur = slot.dur === undefined ? item.durability : slot.dur;
+    if (item.wear && dur >= item.durability) return ''; // ép felszerelésnél nincs csík (kevesebb zaj a rácsban)
+    const pct = Math.max(0, Math.min(100, (dur / item.durability) * 100));
     const color = pct > 50 ? '#10b981' : pct > 20 ? '#f59e0b' : '#ef4444';
     return `<div class="tile-dur"><div style="width:${pct}%;background:${color}"></div></div>`;
 }
@@ -1451,7 +1453,8 @@ function strengthInfo() {
 
 // Kopó tárgy (szerszám) tartóssága kis csíkkal
 function durabilityHtml(slot, item) {
-    if (!item || !item.durability || slot.dur === undefined) return '';
+    if (!item || !item.durability || !slot) return '';
+    if (slot.dur === undefined) slot = { ...slot, dur: item.durability }; // v0.1.198: a még nem használt tárgy teljesen ép
     const pct = Math.max(0, Math.min(100, (slot.dur / item.durability) * 100));
     const color = pct > 50 ? 'bg-emerald-500' : pct > 20 ? 'bg-amber-500' : 'bg-red-500';
     const rp = item.wear && item.type !== 'tool' ? Number(slot.rep) || 0 : 0; // v0.1.188: elhasználódás (visszajavított mennyiség teljes tartósságban; 8 = vége)

@@ -1096,9 +1096,19 @@ function setup(c) {
             r.status = 'done'; r.doneBy = req.admin || ''; r.doneAt = Date.now(); await r.save();
             if (ctx.adminAreaCells) await ctx.adminAreaCells(r.lat, r.lng, 0.4, true);
             if (ctx.areaInvalidate) ctx.areaInvalidate(r.lat, r.lng, 0.4);
+            // v0.1.199: eddig csak a memóriába ment egy felugró üzenet, ami éjféli újraindításkor elveszett, ha a játékos nem volt bent.
+            // Most a stáb-csevegésbe is bekerül (Üzenetek, megmarad), és ha nincs bent, push-értesítést is kap.
+            const text = '🏠 Berajzoltuk a hiányzó épületet, amit jeleztél' + (r.note ? ` („${String(r.note).slice(0, 60)}”)` : '') + ': már ott van a térképen. Köszönjük a segítséget!';
             if (ctx.queueNotice) ctx.queueNotice(r.user, 'Berajzoltuk a hiányzó épületet, amit jeleztél: már ott van a térképen. Köszönjük!');
+            let how = 'a következő belépéskor látja az Üzenetekben';
+            try {
+                const m = await SupportModel.create({ t: Date.now(), at: new Date(), user: r.user, from: 'staff', staff: req.admin, staffRole: req.role, text, readByStaff: true, readByPlayer: false });
+                const a = activePlayers[r.user];
+                if (a) { io.to(a.socketId).emit('support_msg', { message: publicSupport(m) }); how = 'bent van, azonnal látja'; }
+                else if (ctx.push && await ctx.push.notifyUser(r.user, { title: '🏠 Berajzoltuk!', body: 'A hiányzó épület, amit jeleztél, már ott van a térképen.', url: '/?support=1', tag: 'support' }).catch(() => 0)) how = 'értesítést kapott a telefonjára';
+            } catch (e) { /* a felugró üzenet akkor is ott van */ }
             audit(req, 'missing_done', r.user, { lat: r.lat, lng: r.lng });
-            return res.json({ success: true, message: 'Kész: a környék frissült, a játékos értesítést kapott.' });
+            return res.json({ success: true, message: `Kész: a környék frissült, a játékos üzenetet kapott (${how}).` });
         }
         if (action === 'refresh') { // csak frissítés (pl. ha még nem jelent meg)
             if (ctx.adminAreaCells) await ctx.adminAreaCells(r.lat, r.lng, 0.4, true);

@@ -535,7 +535,7 @@ function renderShelterModal() {
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
             const sb = bin === 'all' ? allRows[j].bin : bin, i = bin === 'all' ? allRows[j].i : j; // melyik tároló hányadik helye
             const tag = bin === 'all' ? `<img class="shs-src" src="/images/shelter/s-${sb}.webp" alt="" title="${escapeAttr(binTitle(sb))}">` : '';
-            grid += `${tag ? '<div class="shs-tilewrap">' + tag : ''}<button class="inv-tile" data-src="stash" data-bin="${sb}" data-index="${i}" ${near && shCan(sh, 'take') ? `onclick="shelterTileClick('stash', ${i}, '${sb}')"` : 'disabled'} title="${escapeAttr(item.name)} – kivétel">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>${tag ? '</div>' : ''}`;
+            grid += `${tag ? '<div class="shs-tilewrap">' + tag : ''}<button class="inv-tile" data-src="stash" data-bin="${sb}" data-index="${i}" ${near && shCan(sh, 'take') ? `onclick="shelterTileClick('stash', ${i}, '${sb}')"` : 'disabled'} title="${escapeAttr(item.name)} – kivétel">${tileIconHtml(item)}${typeof tileDurabilityHtml === 'function' ? tileDurabilityHtml(slot, item) : ''}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>${tag ? '</div>' : ''}`;
         }
         let bag = '';
         const inv = player.inventory || [];
@@ -544,7 +544,7 @@ function renderShelterModal() {
             const slot = inv[i];
             if (!slot) { bag += '<div class="inv-tile empty"></div>'; continue; }
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
-            bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near && shCan(sh, 'put') ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
+            bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near && shCan(sh, 'put') ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${typeof tileDurabilityHtml === 'function' ? tileDurabilityHtml(slot, item) : ''}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
             ${strip}<div class="sg-sh-sect"><span>${sh.shared ? 'KÖZÖS RAKTÁR' : bin === 'all' ? `MINDEN TÁROLÓ · ${list.length} tárgy` : `${binTitle(bin).toUpperCase()} · ${list.length} / ${cap} hely`}</span><span class="mono">${!sh.shared && list.length && bin !== 'all' ? `<button class="sg-sh-sort" onclick="shUnpack('${bin}')" title="A tároló tartalma a hátizsákodba, amennyi elfér">▼ KIPAKOL</button> ` : ''}${list.length > 1 && bin !== 'all' ? `<button class="sg-sh-sort" onclick="sgSortMenu('stash', this)" title="Rendezés">⇅ RENDEZ</button>` : ''}</span></div>

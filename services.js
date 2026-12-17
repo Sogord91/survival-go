@@ -250,7 +250,7 @@ function setup(ctx) {
         if (d > (isHouse(h) ? S.HOUSE_RANGE : S.HIDEOUT_RANGE)) return { error: `Menj közelebb ${isHouse(h) ? 'a rejtekházhoz' : 'a rejtekhelyhez'}! (${Math.round(d)} m)` };
         return { h };
     }
-    const slotPub = (s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, name: name(s.key), icon: (itemDatabase[s.key] || {}).icon || '' });
+    const slotPub = (s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, name: name(s.key), icon: (itemDatabase[s.key] || {}).icon || '' });
     const hideLocks = new Map();
     const locked = (id, fn) => { const prev = hideLocks.get(id) || Promise.resolve(); const run = prev.catch(() => { }).then(fn); hideLocks.set(id, run.finally(() => { if (hideLocks.get(id) === run) hideLocks.delete(id); }).catch(() => { })); return run; };
 

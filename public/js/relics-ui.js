@@ -7,6 +7,8 @@
     const tile = (k) => { const it = item(k); return typeof tileIconHtml === 'function' && it ? tileIconHtml(it) : ''; };
     const ft = (u) => (window.SurvivalMoney ? SurvivalMoney.ftx(u) : u * 100 + ' Ft');
     const have = (k) => ((typeof player !== 'undefined' && player && player.inventory) || []).reduce((a, s) => a + (s.key === k ? s.count : 0), 0);
+    // v0.1.198: a trófeafalhoz a menedék raktárában lévő darabok is számítanak
+    const haveW = (k) => have(k) + (typeof stashCountClient === 'function' && typeof myShelter === 'function' ? stashCountClient(myShelter(), k) : 0);
     let tab = 'wall', last = null, colB = null, rfSel = 'weapon';
     function modal() {
         let m = document.getElementById('rl-modal');
@@ -56,11 +58,11 @@
             const wall = v.wall || [];
             const shelves = Object.entries(Rr.WALL_CAT).map(([c, d]) => {
                 // v0.1.162: az egyedi (személyre szóló) tárgy, pl. az Ezüst Babacsörgő, csak annál látszik, akinek megvan – a többieknél ne legyen elérhetetlen üres hely
-                const all = Object.keys(Rr.WALL_ITEMS).filter(k => Rr.WALL_ITEMS[k] === c && (!(item(k) || {}).unique || wall.includes(k) || have(k) > 0));
+                const all = Object.keys(Rr.WALL_ITEMS).filter(k => Rr.WALL_ITEMS[k] === c && (!(item(k) || {}).unique || wall.includes(k) || haveW(k) > 0));
                 const on = all.filter(k => wall.includes(k));
                 const locked = d.need && !((v.built || {})[d.need] >= 1);
                 const slots = all.map(k => {
-                    const placed = wall.includes(k), mine = !placed && have(k) > 0;
+                    const placed = wall.includes(k), mine = !placed && haveW(k) > 0;
                     return `<div class="inv-tile" style="width:100%;aspect-ratio:1;position:relative;${placed ? '' : 'opacity:.28;filter:grayscale(1)'}${mine ? ';opacity:.75;filter:none;outline:2px dashed #f59e0b' : ''}" title="${E((item(k) || {}).name || k)}${(item(k) || {}).bound && player.keepsakeName ? E(' · „' + player.keepsakeName + '”') : ''}" ${mine && v.atShelter ? `onclick="rlWall('${J(k)}')"` : ''}>${tile(k)}</div>`;
                 }).join('');
                 if (locked) return `<div class="mb-3" style="padding:10px;border-radius:12px;background:rgba(0,0,0,.35);border:1px dashed rgba(245,184,61,.4)"><div class="mk-sub">${d.place} <span style="color:#9ca3af">· zárva</span></div><div class="text-[11px] text-amber-200/80">Építs ${E(d.needAcc)} a menedékedben (Menedék → ${E(d.needName)}), és utána ide teheted a ${E(d.mine)} (${E(d.label)} darabonként).</div></div>`;

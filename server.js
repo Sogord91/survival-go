@@ -6337,7 +6337,11 @@ io.on('connection', (socket) => {
             const need = SurvivalRelics.WALL_CAT[SurvivalRelics.WALL_ITEMS[key]]; // v0.1.153: kiállítóhely kell hozzá
             if (need && need.need && SurvivalShelter.level(p.shelter, need.need) < 1) return { save: false, error: `Ehhez előbb építs ${need.needAcc} a menedékedben (Menedék → ${need.needName}).` };
             if (wall.length >= SurvivalRelics.WALL_MAX) return { save: false, error: `A fal megtelt (${SurvivalRelics.WALL_MAX} hely).` };
-            if (!removeItem(p, key, 1)) return { save: false, error: 'Nincs nálad ez a tárgy.' };
+            // v0.1.198: a menedék raktárából (és a tárolókból) is kirakható, nem csak a hátizsákból
+            if (!removeItem(p, key, 1)) {
+                if (stashCount(p.shelter, key) < 1) return { save: false, error: 'Nincs ilyen tárgyad sem a hátizsákodban, sem a menedék raktárában.' };
+                takeFromStash(p.shelter, key, 1);
+            }
             wall.push(key); p.markModified && p.markModified('shelter');
             Admin.logEvent('wall_place', username, { key });
             const cat = SurvivalRelics.WALL_CAT[SurvivalRelics.WALL_ITEMS[key]];
@@ -6987,7 +6991,7 @@ io.on('connection', (socket) => {
         const v = id ? await socialHooks.teams.stashView(id, username) : null;
         let home = false, courier = false;
         try { const u = await PlayerModel.findOne({ username }, { 'playerData.shelter': 1 }).lean(); const pp = { shelter: u && u.playerData && normalizeShelter(u.playerData.shelter) }; home = await teamStashPlace(pp); if (!home) courier = await teamCourier(pp); } catch (e) { home = false; }
-        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, cost: s.cost })), merit: v.merit, shop: v.shop, home: home || courier, courier: !home && courier } : { error: 'Nem vagy csapatban.' });
+        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, cost: s.cost })), merit: v.merit, shop: v.shop, home: home || courier, courier: !home && courier } : { error: 'Nem vagy csapatban.' });
     };
     socket.on('team_stash_open', () => { teamStashSend().catch(logError('Közös raktár hiba:')); });
     socket.on('team_stash_sort', () => { (async () => { // v0.1.85: a közös raktár rendezése
