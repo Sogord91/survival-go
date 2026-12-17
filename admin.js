@@ -758,7 +758,7 @@ function setup(c) {
         const targetRole = roleOf(u);
         if (!Roles.canActOn(req.role, targetRole)) return deny(res, `${name} rangja (${Roles.info(targetRole).name}) nem alacsonyabb a tiédnél, nem módosíthatod.`);
         const need = { ban: (num(body.hours, 0) > 0 && num(body.hours, 0) <= Roles.BAN_TEMP_MAX_HOURS) ? 'ban_temp' : 'ban_perm', unban: 'ban_temp', kick: 'kick',
-            password: 'edit_player', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player' }[action];
+            password: 'edit_player', email: 'emails', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player' }[action];
         if (need && !Roles.can(req.role, need)) return deny(res, need === 'ban_perm' ? `Legfeljebb ${Roles.BAN_TEMP_MAX_HOURS / 24} napra tilthatsz.` : 'Ehhez a művelethez nincs jogod.');
         if (action === 'hunt') { // v0.1.146: Hibavadász pont kézzel (pl. chatben vagy Discordon jelzett hibáért)
             const d = num(body.delta, 1) < 0 ? -1 : 1;
@@ -802,6 +802,14 @@ function setup(c) {
             await PlayerModel.updateOne({ _id: u._id }, { password: await ctx.bcrypt.hash(pw, 10), pwAt: Math.floor(Date.now() / 1000) }); // v0.1.143: a régi munkamenetek lejárnak
             audit(req, 'password', name);
             return res.json({ success: true, message: `${name} új jelszava beállítva. Közöld vele biztonságos módon.` });
+        }
+        if (action === 'email') { // v0.1.201: elírt vagy kitalált e-mail-cím javítása (az elfelejtett jelszóhoz kell)
+            if (!Roles.can(req.role, 'edit_player')) return deny(res, 'Ehhez a művelethez nincs jogod.');
+            const email = String(body.email || '').trim();
+            if (email.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ success: false, message: 'Ez nem érvényes e-mail-cím.' });
+            await PlayerModel.updateOne({ _id: u._id }, { email });
+            audit(req, 'email', name);
+            return res.json({ success: true, message: `${name} e-mail-címe átírva: ${email}` });
         }
         if (action === 'rename') {
             const newName = String(body.newName || '').trim();
@@ -1489,6 +1497,11 @@ function setup(c) {
         const n = NL(), m = nlMsg(req.body); if (!n) return res.status(500).json({ success: false, message: 'Nem érhető el.' });
         if (!m.subject || !m.body) return res.status(400).json({ success: false, message: 'Írd meg a tárgyat és a szöveget.' });
         const me = await PlayerModel.findOne({ username: req.admin }, { username: 1, email: 1 }).lean();
+        // v0.1.200: a tesztlevél mehet egy megadott címre is (ha a saját fiókodban nem valódi e-mail van)
+        const to = String((req.body && req.body.to) || '').trim().toLowerCase();
+        if (to && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/.test(to)) return res.status(400).json({ success: false, message: 'Ez nem érvényes e-mail-cím.' });
+        if (to) me.email = to;
+        if (!me.email) return res.status(400).json({ success: false, message: 'Add meg, melyik címre menjen a tesztlevél.' });
         await n.sendOne(me, '[TESZT] ' + m.subject, m.body);
         res.json({ success: true, message: `Tesztlevél elküldve ide: ${me.email}` });
     }, 'announce');

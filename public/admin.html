@@ -431,7 +431,7 @@ main { max-width: 1500px; }
         <p class="muted" id="nl-stat">…</p>
         <label>Tárgy (max. 120 karakter)</label><input id="nl-subject" style="width:100%" maxlength="120" placeholder="Új szereplők és megbízások a Zónában">
         <label>Szöveg (üres sor = új bekezdés; a {nev} helyére a játékos neve kerül)</label><textarea id="nl-body" maxlength="5000" style="min-height:160px" placeholder="Rég nem jártál a Zónában, {nev}! Azóta…"></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="nlPreview()">ELŐNÉZET</button><button class="btn ghost" onclick="nlTest()">TESZTLEVÉL NEKEM</button><button class="btn gold" onclick="nlSend()">KÜLDÉS A FELIRATKOZOTTAKNAK</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="nlPreview()">ELŐNÉZET</button><input id="nl-to" type="email" placeholder="tesztcím (üresen: a fiókod címe)" style="flex:1;min-width:180px"><button class="btn ghost" onclick="nlTest()">TESZTLEVÉL</button><button class="btn gold" onclick="nlSend()">KÜLDÉS A FELIRATKOZOTTAKNAK</button></div>
         <p class="muted">A levél elejére a „Szia [név]!” megszólítás, a végére az „Irány a Zóna” gomb és a leiratkozó link magától kerül. Ne küldj túl gyakran: legfeljebb havonta 2–3 levelet.</p>
         <iframe id="nl-prev" style="width:100%;height:0;border:0;border-radius:8px;margin-top:8px;background:#14160f"></iframe>
       </div>
@@ -1239,6 +1239,7 @@ async function openPlayer(name) {
       ${b('edit_player', `<button class="btn ghost" onclick="renameP()">🏷 ÁTNEVEZ</button>`)}
       ${can('reports') ? `<span class="row" style="gap:4px;align-items:center"><button class="btn" title="Hasznos hibajelzés kézzel (pl. chatben vagy Discordon jelzett hibáért)" onclick="pAct('hunt',{delta:1})">HIBAVADÁSZ +1</button><button class="btn ghost" title="Ha tévedésből adtad" onclick="pAct('hunt',{delta:-1})">−1</button><small class="muted">${d.bugHunter || 0}/${d.bugHunterMin || 10}${(d.bugHunter || 0) >= (d.bugHunterMin || 10) ? ' · Hibavadász' : ''}</small></span>` : ''}
       ${b('edit_player', `<button class="btn ghost" onclick="pwP()">🔑 ÚJ JELSZÓ</button>`)}
+      ${can('emails') ? b('edit_player', `<button class="btn ghost" title="Elírt vagy kitalált cím javítása, hogy működjön az elfelejtett jelszó és a hírlevél" onclick="emailP()">✉ E-MAIL ÁTÍRÁSA</button>`) : ''}
       ${b('ban_temp', r.banned ? `<button class="btn" onclick="pAct('unban')">TILTÁS FELOLDÁSA</button>` : `<button class="btn red" onclick="banP()">⛔ FELFÜGGESZT</button>`)}
       ${!canEdit ? '<span class="muted">Magasabb vagy azonos rangú stábtagot nem módosíthatsz.</span>' : ''}
     </div>
@@ -1268,6 +1269,7 @@ function banP() {
     <input id="ban-r" placeholder="Ok (a játékos is látja)" style="flex:1;min-width:200px"><button class="btn red" onclick="pAct('ban', { hours: Number($('ban-h').value), reason: $('ban-r').value })">FELFÜGGESZT</button></div></div>`;
 }
 function renameP() { const n = prompt('Új név (3–16 betű vagy szám):', curPlayer.row.name); if (n && n !== curPlayer.row.name) pAct('rename', { newName: n }); }
+function emailP() { const cur = (curPlayer && curPlayer.row && curPlayer.row.email) || ''; const e = prompt('Az új e-mail-cím:', cur); if (e && e.trim() && e.trim() !== cur) pAct('email', { email: e.trim() }); }
 function pwP() { const p = prompt('Új jelszó (legalább 4 karakter). Közöld a játékossal biztonságos módon:'); if (p) pAct('password', { password: p }); }
 function openSet() {
   const r = curPlayer.row;
@@ -2375,7 +2377,7 @@ async function nlPreview() {
   const d = await api('/api/admin/newsletter/preview', { method: 'POST', body: nlBody() }); const f = $('nl-prev');
   f.style.height = '520px'; f.srcdoc = d.html;
 }
-async function nlTest() { const d = await api('/api/admin/newsletter/test', { method: 'POST', body: nlBody() }); toast(d.message); }
+async function nlTest() { const d = await api('/api/admin/newsletter/test', { method: 'POST', body: { ...nlBody(), to: ($('nl-to') && $('nl-to').value) || '' } }); toast(d.message, !d.success); }
 async function nlSend() {
   const b = nlBody(); if (!b.subject.trim() || !b.body.trim()) { toast('Írd meg a tárgyat és a szöveget.', true); return; }
   if (!confirm('Biztosan kiküldöd minden feliratkozott játékosnak? Előtte érdemes egy tesztlevelet küldeni magadnak.')) return;
