@@ -151,7 +151,7 @@
         if (tags.amenity === 'bank' || tags.amenity === 'bureau_de_change') return 'Bank / Pénzintézet'; // v0.1.53
         if (tags.amenity === 'atm') return 'Pénzautomata (ATM)'; // v0.1.161
         if (tags.amenity === 'marketplace') return 'Piac / Vásárcsarnok';
-        if (tags.building === 'garages' || tags.amenity === 'parking') return 'Garázs';
+        if (tags.building === 'garages' || tags.building === 'garage' || tags.amenity === 'parking') return 'Garázs'; // v0.1.205: az egyes garázs (building=garage) is Garázs, nem romos ház
         if (tags.landuse === 'garages') return 'Autóbontó / Roncstelep';
         if (tags.railway === 'station' || tags.building === 'train_station') return 'Vasútállomás / Rendezőpályaudvar';
         if (tags.man_made === 'water_tower' || tags.utility === 'water') return 'Víztorony / Vízmű';

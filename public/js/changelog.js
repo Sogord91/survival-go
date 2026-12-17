@@ -2,10 +2,14 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.205', date: '2026-12-17', title: 'Garázsok', items: [
+            'A garázsok mostantól garázsként jelennek meg a térképen, nem romos házként. Pár napon belül mindenhol frissül.'
+        ] },
+        { v: '0.1.204', date: '2026-12-17', title: 'Javítás: avatarkeret', items: [
+            'A választott avatarkeret és a rangjelzés újra látszik a bal felső sarokban.'
+        ] },
         { v: '0.1.202', date: '2026-12-17', title: 'Új főellenség: A Vértehén', items: [
-            'Egy új főellenség bukkanhat fel a vörös zónákban: A Vértehén. Csak a tapasztalt, 11. szint fölötti túlélők környékén jelenik meg.',
-            'Vért szív: minden ütésével gyógyul egy kicsit, és néha belemar valakibe, ilyenkor nagyot sebez és sokat gyógyul. Csak összeszedett csapattal érdemes nekimenni.',
-            'Ritka trófeája A Vértehén Kolompja, ami a trófeafalra is kitehető.'
+            'Új főellenség a vörös zónákban: A Vértehén. Vért szív, csak csapattal érdemes nekimenni.'
         ] },
         { v: '0.1.198', date: '2026-12-17', title: 'Trófeafal a raktárból', items: [
             'A trófeafalra, a vitrinbe és a ritkaságpolcra a menedék raktárában lévő darabokat is kiteheted, nem kell előbb a hátizsákodba venni őket.',

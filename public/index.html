@@ -2170,6 +2170,11 @@
         .sg-ava .sg-ava-ring { visibility: hidden; }
         .sg-ava::before { content: ''; position: absolute; inset: -3px; z-index: 2; pointer-events: none; background: url(/images/hud/ava-ring.webp) center / contain no-repeat; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
         .sg-ava-img { left: 12px !important; top: 12px !important; width: 40px !important; height: 40px !important; }
+        /* v0.1.204: a választott keret (és a stáb kerete) a rézgyűrű FÖLÖTT látszik, a rang felvarrója és a jelvények is a gyűrű fölé kerülnek */
+        .sg-ava.sg-cos:after, .sg-ava.sg-role:after { z-index: 3; inset: -4px; border-width: 4px; }
+        .sg-ava .sg-rank-patch, .sg-ava .sg-staff { z-index: 4; }
+        .sg-ava .sg-ava-badge { z-index: 5; }
+        .sg-ava.cos-frame_rust_s1:after, .sg-ava.cos-frame_frost26:after { display: none; } /* ezeknek saját képes kerete van */
         /* alsó menüsor: vászonsáv fém végekkel, középen kivágás a kerek gombnak */
         .nav-bar { background: none !important; border: 0 !important; box-shadow: none !important; border-style: solid !important; border-color: transparent !important; border-width: 4px 20px 0 !important; border-image: url(/images/hud/navbar.webp) 18 105 0 fill / 6px 24px 0 stretch !important; padding-left: 0 !important; padding-right: 0 !important; }
         .nav-bar:before { display: none !important; }
