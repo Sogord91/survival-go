@@ -24,9 +24,12 @@ const BOSSES = {
     colossus:         { name: 'A Kolosszus',       hp: 3200, dmg: 62, minions: ['mutant', 'beast', 'bonecrusher'], ability: 'quake', xp: 1100, trophy: 'colossus_skull' },
     choir:            { name: 'A Kórus',           hp: 1400, dmg: 42, minions: ['ghoul', 'hospital_ghoul', 'prophet'], ability: 'song', xp: 450, trophy: 'choir_tongue' },
     bog_mother:       { name: 'A Lápanya',         hp: 1300, dmg: 40, minions: ['swamp_ghoul', 'fogling', 'ghoul'], ability: 'fog', xp: 450, trophy: 'bog_heart' },
-    cordon_commander: { name: 'A Kordon-parancsnok', hp: 1200, dmg: 48, minions: ['cordon_soldier', 'deserter', 'mercenary'], ability: 'grenade', xp: 450, trophy: 'commander_insignia' }
+    cordon_commander: { name: 'A Kordon-parancsnok', hp: 1200, dmg: 48, minions: ['cordon_soldier', 'deserter', 'mercenary'], ability: 'grenade', xp: 450, trophy: 'commander_insignia' },
+    // v0.1.202: a Vértehén csak a tapasztalt (11.+ szintű) túlélők környékén nyílik; vért szív, a sebzése egy részét visszagyógyítja
+    blood_cow:        { name: 'A Vértehén',        hp: 1500, dmg: 52, minions: ['pack_alpha', 'bonecrusher', 'beast'], ability: 'drain', xp: 650, trophy: 'blood_bell', minLvl: 11 }
 };
-const NORMAL = ['tuner', 'choir', 'bog_mother', 'cordon_commander'];
+const NORMAL = ['tuner', 'choir', 'bog_mother', 'cordon_commander', 'blood_cow'];
+const DRAIN = { HIT: 0.25, BITE: 1, BITE_MULT: 1.3 }; // Vértehén: sima ütésnél a sebzés 25%-át, harapásnál 100%-át gyógyítja vissza
 const LOOT = {
     common: [['medkit', 1], ['antirad_pills', 2], ['ammo_762', 20], ['ammo_9mm', 25], ['ammo_556', 15], ['compression_bandage', 2], ['canned_bacon', 2], ['repair_kit', 1], ['gun_cleaning_kit', 1]],
     rare: [['night_vision', 1], ['acog_scope', 1], ['kevlar_vest', 1], ['ext_mag', 1], ['adrenaline_shot', 1], ['gold_bar', 1], ['diamond_gem', 1], ['bp_gun_modern', 1], ['bp_gun_ak47', 1]],
@@ -95,7 +98,8 @@ function setup(ctx) {
     // ---- megnyitás ----
     async function open(lat, lng, opts) {
         opts = opts || {};
-        const boss = opts.boss && BOSSES[opts.boss] ? opts.boss : (Math.random() < RZ.COLOSSUS.CHANCE ? 'colossus' : NORMAL[Math.floor(Math.random() * NORMAL.length)]);
+        const pool = NORMAL.filter(k => !BOSSES[k].minLvl || (opts.lvl || 0) >= BOSSES[k].minLvl);
+        const boss = opts.boss && BOSSES[opts.boss] ? opts.boss : (Math.random() < RZ.COLOSSUS.CHANCE ? 'colossus' : pool[Math.floor(Math.random() * pool.length)]);
         const z = { _id: 'rz' + now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6,
             r: opts.r || Math.round(RZ.MIN_R + Math.random() * (RZ.MAX_R - RZ.MIN_R)), boss, at: now(), until: now() + (opts.hours ? opts.hours * 3600000 : RZ.DURATION_MS),
             hp: null, max: null, hpAt: now(), winners: [], place: '', manual: !!opts.manual, by: opts.by || '' };
@@ -146,7 +150,7 @@ function setup(ctx) {
         for (let tries = 0; tries < 6; tries++) {
             const [lat, lng] = offset(e.lat, e.lng, RZ.MIN_OFF + Math.random() * (RZ.MAX_OFF - RZ.MIN_OFF), Math.random() * Math.PI * 2);
             if (zones.some(z => haversine(z.lat, z.lng, lat, lng) < RZ.SPACING_M)) continue;
-            await open(lat, lng, {});
+            await open(lat, lng, { lvl: e.level || 1 });
             return;
         }
     }
@@ -374,7 +378,8 @@ function setup(ctx) {
             else if (B.ability === 'song') { say(f, `${B.name} rákezd az énekre, és sebei begyógyulnak.`, 'ability'); pickN(2).forEach(n => hits.push([n, 0.9])); f.boss.hp = Math.min(f.boss.max, Math.round(f.boss.hp + f.boss.max * 0.06)); }
             else if (B.ability === 'fog') { say(f, `${B.name} sűrű ködöt fúj: a következő körben nehéz célozni! Kettőtöket megmérgez.`, 'ability'); f.fog = true; pickN(2).forEach(n => { f.p[n].poison = 3; }); hits.push([pickN(1)[0], 0.6]); }
             else if (B.ability === 'grenade') { say(f, `${B.name} gránátot dob!`, 'ability'); targets.forEach(([n]) => hits.push([n, 0.7])); }
-        } else hits.push([pickN(1)[0], 1]);
+            else if (B.ability === 'drain') { const v = pickN(1)[0]; say(f, `${B.name} belemar valakibe: ${v} vérét szívja!`, 'ability'); hits.push([v, DRAIN.BITE_MULT, DRAIN.BITE]); }
+        } else hits.push([pickN(1)[0], 1, B.ability === 'drain' ? DRAIN.HIT : 0]);
         // Kordon-parancsnok: 50% alatt egyszer erősítést hív
         if (f.bossKey === 'cordon_commander' && !f.addCalled && f.boss.hp < f.boss.max * 0.5) {
             f.addCalled = true; const m = Math.round(f.boss.max * 0.22);
@@ -385,7 +390,8 @@ function setup(ctx) {
         // méreg
         targets.forEach(([n, x]) => { if (x.poison > 0) { hits.push([n, 0.25]); x.poison -= 1; } });
         // a találatok alkalmazása (a játékos védelme és kitérése számít)
-        for (const [n, mult] of hits) {
+        let drained = 0;
+        for (const [n, mult, drain] of hits) {
             if (!n || !f.p[n] || f.p[n].out || f.p[n].down) continue;
             const dmg = Math.max(1, Math.round(f.boss.dmg * mult));
             const r = await withPlayer(n, (p) => {
@@ -404,7 +410,12 @@ function setup(ctx) {
             const x = f.p[n]; x.hp = res.hp;
             if (res.dodge) say(f, `${n} kitért az ütés elől.`, 'dodge');
             else if (res.hit) say(f, `${B.name} eltalálta: ${n} −${res.hit}`, 'bosshit');
+            if (drain && res.hit) drained += Math.round(res.hit * drain);
             if (res.downed) { x.down = f.round; x.poison = 0; say(f, `${n} elesett! ${RZ.DOWN_ROUNDS} körön belül felsegíthetitek (kötszerrel, elsősegéllyel).`, 'down'); }
+        }
+        if (drained > 0 && f.boss.hp > 0) { // a Vértehén a kiszívott vérből gyógyul
+            const before = f.boss.hp; f.boss.hp = Math.min(f.boss.max, Math.round(f.boss.hp + drained));
+            if (f.boss.hp > before) { say(f, `${B.name} a kiszívott vérből gyógyul: +${Math.round(f.boss.hp - before)}`, 'ability'); const z = zones.find(x => x._id === f.zone); if (z) { z.hp = f.boss.hp; z.hpAt = now(); } }
         }
         // akit nem segítettek fel időben: meghal
         for (const [n, x] of Object.entries(f.p)) {

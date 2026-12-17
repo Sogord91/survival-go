@@ -24,12 +24,12 @@
         church_cross: 'valuable', ancient_coin: 'valuable', porcelain_vase: 'valuable', stethoscope: 'valuable', fox_fur: 'valuable', silver_coin: 'valuable',
         fox_trophy: 'trophy', deer_trophy: 'trophy', boar_trophy: 'trophy', hound_trophy: 'trophy',
         pheasant_plume: 'trophy', ghoul_skull: 'trophy', beast_fang: 'trophy', shade_mask: 'trophy', bonecrusher_jaw: 'trophy', alpha_pelt: 'trophy', nest_eye: 'trophy', tuner_crown: 'trophy', // v0.1.152
-        colossus_skull: 'trophy', choir_tongue: 'trophy', bog_heart: 'trophy', commander_insignia: 'trophy', // v0.1.178: főellenségek
+        colossus_skull: 'trophy', choir_tongue: 'trophy', bog_heart: 'trophy', commander_insignia: 'trophy', blood_bell: 'trophy', // v0.1.178 (+ v0.1.202 Vértehén): főellenségek
         prewar_photo: 'collectible', soviet_badge: 'collectible', vinyl_record: 'collectible', antique_compass: 'collectible', old_passport: 'collectible',
         rubber_ducky: 'collectible', music_box: 'collectible', brass_orrery: 'collectible', baby_rattle: 'collectible'
     };
     const WALL_MAX = Object.keys(WALL_ITEMS).length; // v0.1.152: nincs külön korlát, minden fajtából egy
-    const MONSTER_TROPHY = ['baby_rattle', 'ghoul_skull', 'beast_fang', 'shade_mask', 'bonecrusher_jaw', 'alpha_pelt', 'nest_eye', 'tuner_crown', 'pheasant_plume', 'colossus_skull', 'choir_tongue', 'bog_heart', 'commander_insignia'];
+    const MONSTER_TROPHY = ['baby_rattle', 'ghoul_skull', 'beast_fang', 'shade_mask', 'bonecrusher_jaw', 'alpha_pelt', 'nest_eye', 'tuner_crown', 'pheasant_plume', 'colossus_skull', 'choir_tongue', 'bog_heart', 'commander_insignia', 'blood_bell'];
     // Erősítés
     const REINF_MAX = 5;
     // v0.1.152: a TÁRGY kap szintet (+1..+5). Fegyver: +8% sebzés/szint, ruha: +1 védelem/szint, táska: +1 hely és +2 kg/szint.
@@ -118,7 +118,7 @@
         return out;
     }
     // a kategória gyűjthető darabjai (az egyedi, személyre szóló tárgy, pl. a babacsörgő nem kell hozzá)
-    const WALL_UNIQUE = ['baby_rattle', 'colossus_skull', 'choir_tongue', 'bog_heart', 'commander_insignia']; // v0.1.178: a főellenség-trófeák pluszban // egyedi, személyre szóló darab: a teljes sorhoz nem kell
+    const WALL_UNIQUE = ['baby_rattle', 'colossus_skull', 'choir_tongue', 'bog_heart', 'commander_insignia', 'blood_bell']; // v0.1.178: a főellenség-trófeák pluszban // egyedi, személyre szóló darab: a teljes sorhoz nem kell
     function setItems(c) { return Object.keys(WALL_ITEMS).filter(k => WALL_ITEMS[k] === c && !WALL_UNIQUE.includes(k)); }
     function setComplete(wall, c) { const need = setItems(c); return need.length > 0 && need.every(k => wall.includes(k)); }
     const api = { setItems, setComplete, RELICS, WALL_MAX, WALL_CAT, WALL_ITEMS, REINF_MAX, REINF_SLOTS, REINF_CHANCE, REINF_CAP, REINF_BOOSTS, groupOf, reinfCost, reinfCostFor, reinfChance, nextKey, COLLECT_BONUS, COLLECT_REWARD, weekKey, collectorWeek, fx };

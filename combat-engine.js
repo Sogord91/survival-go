@@ -68,6 +68,7 @@ const ENEMIES = {
     colossus:         { name: 'A Kolosszus',          avatar: '🗿', lvl: 14, hp: 3200, dmg: 62, drops: [], redZoneOnly: true, boss: true, habitat: [] },
     choir:            { name: 'A Kórus',              avatar: '👥', lvl: 10, hp: 1400, dmg: 42, drops: [], redZoneOnly: true, boss: true, habitat: [] },
     bog_mother:       { name: 'A Lápanya',            avatar: '🌿', lvl: 10, hp: 1300, dmg: 40, drops: [], redZoneOnly: true, boss: true, habitat: [] },
+    blood_cow:        { name: 'A Vértehén',           avatar: '🐄', lvl: 12, hp: 1500, dmg: 52, drops: [], redZoneOnly: true, boss: true, habitat: [] }, // v0.1.202
     cordon_commander: { name: 'A Kordon-parancsnok',  avatar: '🎖', lvl: 10, hp: 1200, dmg: 48, drops: [], redZoneOnly: true, boss: true, habitat: [] },
     // VADÁSZAT (v0.1.42): az állatok csak a térképen, becserkészve jönnek (épületben soha: üres a habitat)
     rabbit:         { name: 'Mezei Nyúl',             avatar: '🏹', lvl: 1, hp: 25,  dmg: 1,  drops: [], animal: true, habitat: [] },
