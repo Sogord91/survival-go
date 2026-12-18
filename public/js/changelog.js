@@ -2,6 +2,10 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.210', date: '2026-12-18', title: 'Tovább bírja a telefon', items: [
+            'A játék kevesebbet fogyaszt: állva ritkábban kéri a GPS-t, és nem rajzolja újra feleslegesen a térképet.',
+            'Ha fogy az akkumulátor, a játék szól, és felajánlja az Energiatakarékos módot. Tippek a wikiben (Mozgás, GPS és XP).'
+        ] },
         { v: '0.1.209', date: '2026-12-18', title: 'Minden a helyén', items: [
             'Az új helyek jellegzetes holmit rejtenek: a kamrában befőtt, az ólban tojás és trágya, az üvegházban vetőmag, a lakókocsiban kempingfőző.',
             'Új tárgyak: Csalis Doboz (csónakház), Régi Laptop (irodaház, szétszedhető), Régi Katonai Térkép (bunker), és kúriák kincsei: Ezüst Gyertyatartó, Régi Festmény, Családi Pecsétgyűrű.'

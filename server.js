@@ -2985,6 +2985,16 @@ async function fetchCellsFromOsm(cellIds) {
 // Visszaad: { cells: Map(cellId -> épületek), failed: [cellId] }. Ha az OSM nem elérhető, de van
 // régebbi tárolt változat, azt adjuk vissza (jobb, mint a semmi).
 if (process.env.SG_TEST) global.__fetchCells = (ids) => fetchCellsFromOsm(ids);
+// v0.1.210: ha új besorolás jön (CELL_CLASSIFY_VERSION), a régi, de még friss cellákat nem egyszerre kérjük le újra az OSM-től,
+// hanem percenként legfeljebb UPGRADE_PER_MIN cellát; a többi addig a tárolt (régi besorolású) épületeket mutatja.
+const UPGRADE_PER_MIN = 30;
+let upgradeWindow = 0, upgradeUsed = 0;
+function takeUpgradeSlot() {
+    const m = Math.floor(Date.now() / 60000);
+    if (m !== upgradeWindow) { upgradeWindow = m; upgradeUsed = 0; }
+    if (upgradeUsed >= UPGRADE_PER_MIN) return false;
+    upgradeUsed++; return true;
+}
 async function getCells(cellIds) {
     const now = Date.now();
     const cells = new Map();
@@ -3010,6 +3020,8 @@ async function getCells(cellIds) {
                 if (cellIsFresh(d.fetchedAt, now, d.v || 1, !(d.ids || []).length)) {
                     rememberCell(d._id, list, d.fetchedAt);
                     cells.set(d._id, list);
+                } else if (cellIsFresh(d.fetchedAt, now, undefined, !(d.ids || []).length) && !takeUpgradeSlot()) {
+                    cells.set(d._id, list); // v0.1.210: csak a besorolás régebbi – fokozatosan frissítjük, hogy ne terheljük túl a térképszervert
                 } else {
                     stale.set(d._id, list);
                 }

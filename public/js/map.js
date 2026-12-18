@@ -224,6 +224,8 @@ let lastGpsAccuracy = null; // a bevezető GPS-ellenőrzéséhez
 let lastFixAge = null, resumedAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumedAt = Date.now(); });
 window.addEventListener('pageshow', () => { resumedAt = Date.now(); });
+const gpsLast = { sent: null, sentAt: 0, drawn: null, drawnAt: 0 };
+function distM(a, lat, lng) { const dy = (lat - a.lat) * 111320, dx = (lng - a.lng) * 111320 * Math.cos(lat * Math.PI / 180); return Math.hypot(dx, dy); }
 function startTracking() {
     if ("geolocation" in navigator) {
         navigator.geolocation.watchPosition(position => {
@@ -249,9 +251,15 @@ function startTracking() {
                 playerMarker.setLatLng([lat, lng]);
                 if (hasFetchedRealGPS) followPlayer(lat, lng); // v0.1.158: követés
 
-                sendMyPosition(lat, lng, accuracy);
-                updateArea(lat, lng);  // folyamatos betöltés: előtted megjelennek, mögötted eltűnnek az épületek
-                refreshMapMarkers();   // éjszaka a látható kör a játékossal együtt mozog
+                // v0.1.210: AKKUKÍMÉLÉS – állva nem küldjük és nem rajzoljuk újra másodpercenként ugyanazt.
+                // A szerver a mozgást ugyanúgy megkapja (2 m-enként vagy 4 mp-enként), a térkép 5 m-enként vagy 8 mp-enként frissül.
+                const nowFix = Date.now(), movedSent = gpsLast.sent ? distM(gpsLast.sent, lat, lng) : Infinity, movedDrawn = gpsLast.drawn ? distM(gpsLast.drawn, lat, lng) : Infinity;
+                if (movedSent >= 2 || nowFix - gpsLast.sentAt >= 4000) { sendMyPosition(lat, lng, accuracy); gpsLast.sent = { lat, lng }; gpsLast.sentAt = nowFix; }
+                if (movedDrawn >= 5 || nowFix - gpsLast.drawnAt >= 8000) {
+                    gpsLast.drawn = { lat, lng }; gpsLast.drawnAt = nowFix;
+                    updateArea(lat, lng);  // folyamatos betöltés: előtted megjelennek, mögötted eltűnnek az épületek
+                    refreshMapMarkers();   // éjszaka a látható kör a játékossal együtt mozog
+                }
             }
 
             if (!isMapInitialized && map && hasFetchedRealGPS) {
@@ -1155,6 +1163,17 @@ function sgEcoApply() {
     else if (!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') || sgCompassOn) startCompass();
 }
 function toggleEco(on) { try { localStorage.setItem('sg-eco', on ? 'on' : 'off'); } catch (e) { } sgEcoApply(); if (on) logMessage('Energiatakarékos mód bekapcsolva: nincs hóesés, animáció és iránytű.'); }
+// v0.1.210: ha fogy az akkumulátor (Androidon a böngésző megmondja), egyszer felajánljuk az Energiatakarékos módot
+(function () {
+    let told = false;
+    function check(b) {
+        if (told || !b || b.charging || b.level > 0.25 || sgEco()) return;
+        told = true;
+        logMessage('🔋 Fogy az akkumulátor. A Menüben bekapcsolhatod az Energiatakarékos módot, azzal tovább bírja a telefon.');
+        if (typeof showToast === 'function') showToast('🔋 Fogy az akkumulátor: Menü → Energiatakarékos mód');
+    }
+    try { if (navigator.getBattery) navigator.getBattery().then(b => { check(b); b.addEventListener('levelchange', () => check(b)); }).catch(() => { }); } catch (e) { }
+})();
 document.addEventListener('DOMContentLoaded', sgEcoApply); if (document.readyState !== 'loading') setTimeout(sgEcoApply, 0);
 let sgCompassOn = false;
 function onCompass(e) {

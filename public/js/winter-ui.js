@@ -268,19 +268,19 @@ function snowStart() {
     cv.classList.remove('hidden');
     const fit = () => { cv.width = innerWidth; cv.height = innerHeight; };
     fit(); addEventListener('resize', fit);
-    const N = Math.round(Math.min(90, innerWidth * innerHeight / 9000));
+    const N = Math.round(Math.min(70, innerWidth * innerHeight / 11000)); // v0.1.210: kevesebb pehely
     snowFlakes = Array.from({ length: N }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: 0.8 + Math.random() * 2.2, s: 0.3 + Math.random() * 0.9, w: Math.random() * 6.28 }));
     const ctx = cv.getContext('2d');
     let last = 0;
     const step = (t) => {
         snowRaf = requestAnimationFrame(step);
-        if (document.hidden || t - last < 33) return; // ~30 fps, takarékosan
+        if (document.hidden || t - last < 50) return; // ~20 fps, akkukímélően (v0.1.210)
         last = t;
         ctx.clearRect(0, 0, cv.width, cv.height);
         ctx.fillStyle = 'rgba(235,245,255,.85)';
         ctx.beginPath();
         snowFlakes.forEach(f => {
-            f.y += f.s; f.w += 0.02; f.x += Math.sin(f.w) * 0.4;
+            f.y += f.s * 1.5; f.w += 0.03; f.x += Math.sin(f.w) * 0.6; // 20 fps mellett ugyanolyan tempó
             if (f.y > cv.height + 4) { f.y = -4; f.x = Math.random() * cv.width; }
             ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, 6.283);
         });
