@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.218', date: '2026-12-18', title: 'Javítás', items: [
+        'A menedék meghívóján rendes ELFOGADOM gomb van (eddig X-nek látszott).'
+    ] },
     { v: '0.1.217', date: '2026-12-18', title: 'Apró javítások', items: [
         'Nagyobbak a felszerelt tárgyak, a fegyverkiegészítők a fegyver mellett látszanak.',
         'Barátot a listából is törölhetsz (✕ gomb).',

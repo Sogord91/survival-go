@@ -458,7 +458,7 @@
         .hud-panel input::placeholder { color: rgba(233,227,207,.35); }
 
         /* Bezárás gomb: kis varrott folt */
-        .hud-panel button[id^="btn-close"], .hud-panel button[onclick*="close"]:not([class*="bg-"]), .hud-panel button[onclick*="classList.add('hidden')"] {
+        .hud-panel button[id^="btn-close"], .hud-panel button[onclick*="close"]:not([class*="bg-"]):not(.sg-sh-btn), .hud-panel button[onclick*="classList.add('hidden')"]:not([class*="bg-"]):not(.sg-sh-btn) {
             width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0 !important;
             background: var(--sg-pocket); border: 2px solid var(--sg-dark); color: var(--sg-thread) !important; font-size: 15px !important; }
 
@@ -2127,7 +2127,7 @@
             text-shadow: 0 1px 2px rgba(0,0,0,.9) !important; color: #efe6c8 !important; }
         .hud-panel h3 { outline: none !important; }
         /* bezáró gomb: festett X-tábla */
-        .hud-panel button[id^="btn-close"], .hud-panel button[onclick*="close"]:not([class*="bg-"]), .hud-panel button[onclick*="classList.add('hidden')"], .sg-hub-x {
+        .hud-panel button[id^="btn-close"], .hud-panel button[onclick*="close"]:not([class*="bg-"]):not(.sg-sh-btn), .hud-panel button[onclick*="classList.add('hidden')"]:not([class*="bg-"]):not(.sg-sh-btn), .sg-hub-x {
             width: 40px !important; height: 40px !important; border: 0 !important; color: transparent !important; font-size: 0 !important;
             background: url(/images/hud/close.webp) center / contain no-repeat !important; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
         .hud-panel button[id^="btn-close"] *, .sg-hub-x * { display: none !important; }

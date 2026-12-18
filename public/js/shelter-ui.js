@@ -128,7 +128,7 @@ function showShelterInfo(sh) {
         const own = !!myShelter();
         document.getElementById('shelter-info-body').innerHTML += `<div class="sg-hm-inv" style="margin-top:10px"><b>${escapeAttr(sh.owner)}</b> meghívott a menedékébe lakótársnak.
             <div class="sg-sh-hint">Az elfogadáshoz a menedéknél kell állnod.${own ? ' A saját menedéked ekkor megszűnik: előbb ürítsd ki a raktárát és a kasszáját.' : ''}</div>
-            <button class="sg-sh-btn" style="width:100%;margin-top:6px" onclick="document.getElementById('shelter-info-modal').classList.add('hidden');homeJoin('${escapeAttr(sh.owner)}', ${own ? 1 : 0})">ELFOGADOM, BEKÖLTÖZÖM</button></div>`;
+            <button class="sg-sh-btn" style="width:100%;margin-top:6px" onclick="homeJoinInfo('${escapeAttr(sh.owner)}', ${own ? 1 : 0})">ELFOGADOM, BEKÖLTÖZÖM</button></div>`;
     }
     modal.classList.remove('hidden');
 }
@@ -649,6 +649,8 @@ function homeInvitesHtml(hasOwn) {
         <div class="sg-sh-hint">Az elfogadáshoz a menedéknél kell állnod.${hasOwn ? ' A saját menedéked ekkor megszűnik: előbb ürítsd ki a raktárát és a kasszáját.' : ''}</div>
         <button class="sg-sh-btn" onclick="homeJoin('${escapeAttr(x.owner)}', ${hasOwn ? 1 : 0})">ELFOGADOM, BEKÖLTÖZÖM</button></div>`).join('');
 }
+// v0.1.217: külön függvény – a bezáró gombok stílusa minden olyan gombot X-nek rajzol, aminek az onclick-jében ablakbezárás van
+function homeJoinInfo(owner, hasOwn) { const m = document.getElementById('shelter-info-modal'); if (m) m.classList.add('hidden'); homeJoin(owner, hasOwn); }
 function homeJoin(owner, hasOwn) {
     if (hasOwn && !confirm('Biztosan beköltözöl? A saját menedéked és minden építménye megszűnik.')) return;
     socket.emit('shelter_join', { owner });
