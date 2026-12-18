@@ -34,7 +34,9 @@
     function maybeAsk() {
         if (asked || typeof player === 'undefined' || !player || player.dead || player.combat) return;
         if ((player.level || 1) < 4) return;
-        if (player.feedbackAt && Date.now() - player.feedbackAt < 45 * 86400000) return;
+        // v0.1.214: aki 4 vagy kevesebb csillagot adott, 10 nap múlva újra megkérdezzük (sokat fejlődik a játék); aki 5-öt, 60 nap múlva
+        const again = player.feedbackR && player.feedbackR <= 4 ? 10 : player.feedbackR === 5 ? 60 : 45;
+        if (player.feedbackAt && Date.now() - player.feedbackAt < again * 86400000) return;
         try { if (Number(localStorage.getItem('sg_fb_later')) > Date.now()) return; } catch (e) { /* */ }
         asked = true;
         setTimeout(openFeedback, 20000);
@@ -44,8 +46,8 @@
         let rating = 0;
         const el = document.createElement('div'); el.id = 'sg-fb';
         el.innerHTML = `<div class="fb-veil"></div><div class="fb-box">
-            <div class="fb-h">MENNYIRE TETSZIK A JÁTÉK?</div>
-            <div class="fb-p">Fejlesztjük a játékot, és számít a véleményed. Egy perc az egész.</div>
+            <div class="fb-h">${player && player.feedbackR ? 'VÁLTOZOTT A VÉLEMÉNYED?' : 'MENNYIRE TETSZIK A JÁTÉK?'}</div>
+            <div class="fb-p">${player && player.feedbackR ? `Legutóbb ${player.feedbackR} csillagot adtál. Azóta sok minden változott a Zónában: most hányat adnál?` : 'Fejlesztjük a játékot, és számít a véleményed. Egy perc az egész.'}</div>
             <div class="fb-stars">${[1, 2, 3, 4, 5].map(i => `<button data-r="${i}">${i}</button>`).join('')}</div>
             <div class="fb-scale"><span>Nem tetszik</span><span>Nagyon tetszik</span></div>
             <textarea maxlength="1000" placeholder="Mi hiányzik? Mit csinálnál másképp? (nem kötelező)"></textarea>
@@ -63,7 +65,7 @@
         send.onclick = () => {
             if (!rating) return;
             socket.emit('feedback', { rating, text: el.querySelector('textarea').value });
-            if (player) player.feedbackAt = Date.now();
+            if (player) { player.feedbackAt = Date.now(); player.feedbackR = rating; }
             close();
             const msg = 'Köszönjük a visszajelzést!';
             if (typeof showToast === 'function') showToast(msg); else if (typeof logMessage === 'function') logMessage(msg);

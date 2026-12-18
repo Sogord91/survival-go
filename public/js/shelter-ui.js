@@ -17,7 +17,7 @@ const SH_ROOMS = [
     { k: 'garage', n: 'GARÁZS', spots: { bench: [38, 86], workbench: [30, 46], lab: [58, 31], smelter: [83, 44], generator: [62, 68], toolchest: [17, 62] } },
     { k: 'cellar', n: 'PINCE', spots: { stash: [36, 50], gunlocker: [72, 40] } },
     { k: 'garden', n: 'KERT', spots: { rain: [16, 44], garden: [42, 52], greenhouse: [74, 36], compost: [22, 69] } },
-    { k: 'outside', n: 'HÁZ KÖRÜL', spots: { wall: [30, 38], barricade: [32, 70], trap: [76, 72], shed: [70, 31], container: [84, 49], woodshed: [53, 56] } }
+    { k: 'outside', n: 'HÁZ KÖRÜL', spots: { wall: [30, 38], barricade: [32, 70], trap: [76, 72], shed: [70, 31], container: [84, 49], woodshed: [53, 56], alarm: [12, 20] } }
 ];
 const SH_FURN = { living: ['storage_sofa', 'bookshelf'], kitchen: ['sideboard', 'pantry_shelf'], bedroom: ['dresser', 'nightstand'], garage: ['pegboard', 'metal_rack'], cellar: ['jar_shelf', 'storage_barrels'], outside: ['tarp_shelter'] }; // v0.1.163: bútorok
 function shRoomSet(k) { shelterRoom = k; shSheet = null; try { localStorage.setItem('sgShRoom', k); } catch (e) { } renderShelterModal(); }
@@ -121,7 +121,7 @@ function showShelterInfo(sh) {
     document.getElementById('shelter-info-body').innerHTML = `
         <div class="sg-sh-sub">${escapeAttr(sh.name)}</div>
         <div class="sg-sh-facts"><span>FAL <b>${escapeAttr(wallName)}</b></span><span>BARIKÁD <b>${escapeAttr(barName)}</b></span><span>SZERKEZETI PONT <b>${sh.hp}</b></span></div>
-        <div class="sg-tip sg-sh-note">A betörés a PvP frissítéssel érkezik. Akkor csak szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe.</div>`;
+        ${typeof raidForeignHtml === 'function' ? raidForeignHtml(sh) : ''}`;
     // v0.1.152: ha a tulajdonos meghívott lakótársnak, itt, a menedékére koppintva is elfogadható
     const inv = (typeof homeInvites !== 'undefined' ? homeInvites : []).find(x => x.owner === sh.owner);
     if (inv) {
@@ -365,7 +365,7 @@ function shelterStructureCard(key, sh, near) {
 
 // ===== A MENEDÉK HÁZA (v0.1.79): a ház belseje felülről, a berendezésre koppintva felcsúszik a lapja =====
 const SH_SPOTS = { garden: [86, 30], greenhouse: [9, 34], compost: [89, 80], dryer: [36, 66], distiller: [21, 19], lab: [35, 34], stash: [24, 46], workbench: [47, 22], bed: [67, 32], hearth: [73, 47], rain: [12, 64], barricade: [51.5, 78],
-    wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88], bench: [60, 16],
+    wall: [87, 66], smelter: [55, 58], generator: [22, 82], trap: [74, 88], bench: [60, 16], alarm: [8, 12],
     stove: [45, 44], trophy_shelf: [64, 68], vitrine: [38, 86], curio_shelf: [94, 47] }; // v0.1.153
 const SH_SHORT = { storage_sofa: 'Kanapé', bookshelf: 'Könyvespolc', sideboard: 'Kredenc', pantry_shelf: 'Kamrapolc', dresser: 'Komód', nightstand: 'Éjjeliszekr.', pegboard: 'Szerszámfal', metal_rack: 'Fémpolc', jar_shelf: 'Befőttespolc', storage_barrels: 'Hordók', tarp_shelter: 'Ponyva', gunlocker: 'Fegyverek', medcab: 'Gyógyszerek', fridge: 'Hűtő', wardrobe: 'Ruhás', toolchest: 'Szerszámos', woodshed: 'Fatároló', shed: 'Fészer', container: 'Konténer', stove: 'Kályha', trophy_shelf: 'Trófeafal', vitrine: 'Vitrin', curio_shelf: 'Ritkaságok', distiller: 'Lepárló', lab: 'Labor', garden: 'Veteményes', greenhouse: 'Üvegház', compost: 'Komposzt', dryer: 'Szárító', stash: 'Raktár', bench: 'Munkapad', workbench: 'Műhely', bed: 'Fekhely', hearth: 'Tűzhely', rain: 'Esővíz', barricade: 'Barikád', wall: 'Falak', smelter: 'Kohó', generator: 'Generátor', trap: 'Csapdák' };
 function shOpen(k) { shSheet = k; gardenPick = null; renderShelterModal(); }
@@ -568,9 +568,9 @@ function renderShelterModal() {
             ${shelterStructureCard('bench', sh, near)}${shelterStructureCard('workbench', sh, near)}${shelterStructureCard('smelter', sh, near)}${shelterStructureCard('bed', sh, near)}${shelterStructureCard('hearth', sh, near)}${shelterStructureCard('rain', sh, near)}${shelterStructureCard('generator', sh, near)}
             <div class="sg-tip sg-sh-hint">Az alapanyag a hátizsákodból fogy, ha ott nincs elég, a raktárból. Egyszerre egy építkezés futhat, valódi időben.</div>`;
     } else {
-        html += `<div class="sg-sh-sect"><span>VÉDELEM</span><span class="mono">${SurvivalShelter.structureHp(sh)} PONT</span></div>
-            ${shelterStructureCard('wall', sh, near)}${shelterStructureCard('barricade', sh, near)}${shelterStructureCard('trap', sh, near)}
-            <div class="sg-sh-note"><b>RAID-IDŐ:</b> a PvP frissítéssel szombaton és vasárnap 11:00–18:00 között lehet majd betörni a menedékekbe. A szerkezeti pontot (fal + barikád) kell lebontani hozzá.</div>`;
+        html += `<div class="sg-sh-sect"><span>VÉDELEM</span><span class="mono">${window.SurvivalRaid ? SurvivalRaid.curHp(sh, SurvivalShelter) : SurvivalShelter.structureHp(sh)} / ${SurvivalShelter.structureHp(sh)} PONT</span></div>
+            ${shelterStructureCard('wall', sh, near)}${shelterStructureCard('barricade', sh, near)}${shelterStructureCard('trap', sh, near)}${shelterStructureCard('alarm', sh, near)}
+            ${typeof raidOwnHtml === 'function' ? raidOwnHtml(sh, near) : ''}`;
     }
     if (!sh.shared && typeof openRelics === 'function') html += `<button class="sg-sh-btn" style="width:100%;margin:8px 0" onclick="openRelics('wall')">TRÓFEAFAL ÉS ERŐSÍTÉS</button>`; // v0.1.152
     if (!sh.shared) html += `<button class="sg-sh-link" onclick="startShelterClaim()">Költözés másik épületbe</button>`;

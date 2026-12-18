@@ -32,6 +32,14 @@ const FEATURES = [
 
 function setup(ctx) {
     const { route, EventModel, PlayerModel, activePlayers, items, enemies, recipes, isStaffName, logEvent, push, isAdminName, noTimers } = ctx;
+    // v0.1.214: egyszeri pótlás – akik már értékeltek, azoknál eltároljuk a legutóbbi csillagszámot (ebből tudjuk, kit kérdezzünk újra)
+    if (!noTimers) setTimeout(async () => {
+        try {
+            const ev = await EventModel.find({ type: 'feedback' }, { _id: 0, user: 1, t: 1, data: 1 }).sort({ t: 1 }).lean();
+            const last = new Map(); ev.forEach(e => { if (e.user && e.data && !e.data.skip && e.data.r) last.set(e.user, Math.round(Number(e.data.r))); });
+            for (const [u, r] of last) await PlayerModel.updateOne({ username: u, $or: [{ 'playerData.feedbackR': { $exists: false } }, { 'playerData.feedbackR': 0 }] }, { $set: { 'playerData.feedbackR': r } });
+        } catch (e) { console.error('Értékelés-pótlás hiba:', e.message); }
+    }, 30000);
 
     // ---------- 1. adatgyűjtés ----------
     function snap() {
@@ -80,7 +88,7 @@ function setup(ctx) {
             if (!(r >= 1 && r <= 5) && !d.skip) return;
             const text = String(d.text || '').trim().slice(0, 1000);
             if (!d.skip) logEvent('feedback', username, { r, text, os: client && client.os });
-            if (ctx.withPlayer) ctx.withPlayer(username, (p) => { p.feedbackAt = Date.now(); return {}; }).catch(() => { });
+            if (ctx.withPlayer) ctx.withPlayer(username, (p) => { p.feedbackAt = Date.now(); if (!d.skip) p.feedbackR = r; return {}; }).catch(() => { }); // v0.1.214: az utolsó értékelés
         });
         socket.on('disconnect', () => {
             const ms = Date.now() - started;
@@ -229,10 +237,13 @@ function setup(ctx) {
         const errors = Object.values(errGroups).map(g => ({ ...g, users: g.users.size, os: Object.entries(g.os).map(([k, v]) => `${k} ${v}`).join(', ') })).sort((a, b) => b.n - a.n).slice(0, 40);
 
         // --- visszajelzés ---
-        const fb = evs.filter(e => e.type === 'feedback');
+        // v0.1.214: aki újra értékelt, annak csak a legutóbbi értékelése számít az átlagba
+        const fbAll = evs.filter(e => e.type === 'feedback' && e.data && !e.data.skip);
+        const fbLast = new Map(); fbAll.forEach(e => { const o = fbLast.get(e.user); if (!o || e.t > o.t) fbLast.set(e.user, e); });
+        const fb = [...fbLast.values()];
         const feedback = { n: fb.length, avg: Math.round(fb.reduce((a, e) => a + num(e.data && e.data.r), 0) / Math.max(1, fb.length) * 10) / 10,
             dist: [1, 2, 3, 4, 5].map(r => fb.filter(e => num(e.data && e.data.r) === r).length),
-            texts: fb.filter(e => e.data && e.data.text).sort((a, b) => b.t - a.t).slice(0, 60).map(e => ({ t: e.t, user: e.user, r: e.data.r, text: e.data.text })) };
+            texts: fbAll.filter(e => e.data && e.data.text).sort((a, b) => b.t - a.t).slice(0, 60).map(e => ({ t: e.t, user: e.user, r: e.data.r, text: e.data.text })) };
 
         return {
             days, generatedAt: now, players: users.length, active: activeUsers.size,

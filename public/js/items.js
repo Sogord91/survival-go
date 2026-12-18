@@ -1148,6 +1148,14 @@ Object.keys(itemDatabase).forEach(key => {
     [['old_boot', 1], ['empty_jar', 1]].forEach(([k, w]) => put(k, 'shed', w));
 })();
 
+// --- v0.1.213: MENEDÉK-BETÖRÉS robbanóanyagai (csak falbontásra; harcban nem használhatók) ---
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    add('c4_charge', { name: 'C4 Plasztik Töltet', type: 'material', icon: '🧨', desc: 'Katonai robbanóanyag. Detonátorral egy menedék falába rakva egy csapásra 500 szerkezeti pontot bont', weight: 0.6, stackable: true, loot: { military: 0.12, bunker: 1.2 } });
+    add('detonator', { name: 'Detonátor', type: 'tool', icon: '📟', desc: 'A C4 töltet felrobbantásához kell. Kopik (5 robbantás)', durability: 5, wear: true, weight: 0.3, stackable: false, loot: { military: 0.25, bunker: 1, police: 0.1 } });
+    add('pipe_bomb', { name: 'Házi Robbanótöltet', type: 'material', icon: '💣', desc: 'Barkácsolt töltet falbontáshoz: egy csapásra 200 szerkezeti pontot bont egy menedék falából', weight: 0.9, stackable: true });
+})();
+
 // --- LABOR ÉS FÜGGŐSÉG (v0.1.96, Zóna-szerek 3. lépés): lepárló, laborasztal, harci szerek, Keserű elixír ---
 // combatDrug: harci szer (naponta legfeljebb 3); addict: függőségi pont (kicsi 5, közepes 12, nagy 25)
 (function () {

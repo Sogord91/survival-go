@@ -154,6 +154,8 @@ const craftingRecipes = [
     { key: 'scrap_solar', cat: 'Szétszerelés', result: 'copper_wire', count: 2, extra: { radio_parts: 1, glass_shards: 1 }, name: 'Napelem Szétszedése', desc: 'Rézdrót, elektronika és üveg', req: { solar_panel: 1 }, tools: ['screwdriver'] },
     // --- HARCI ESZKÖZÖK (v0.1.34) – a "bp" receptekhez előbb el kell olvasni a tervrajzot ---
     { key: 'molotov', cat: 'Harci eszközök', name: 'Molotov-koktél', desc: 'Szesz egy palackban, rongykanóccal', req: { alcohol: 1, plastic_bottle: 1, rag: 1 } },
+    { key: 'pipe_bomb', cat: 'Harci eszközök', station: 'workshop', name: 'Házi Robbanótöltet', desc: 'Falbontáshoz (menedék-betörés)', req: { gas_canister: 1, fertilizer: 2, nails: 6, duct_tape: 2 }, tools: [['pliers', 'multitool']] }, // v0.1.213
+    { key: 'detonator', cat: 'Harci eszközök', name: 'Detonátor', desc: 'A C4 töltethez', req: { radio_parts: 2, copper_wire: 1, aa_batteries: 1 }, tools: [['screwdriver', 'multitool']] }, // v0.1.213
     { key: 'frag_grenade', cat: 'Harci eszközök', station: 'workshop', bp: 'frag_grenade', name: 'Repeszgránát', desc: 'Konzervdoboz, lőpor és csavarok', req: { empty_can: 1, gunpowder: 2, rusty_bolts: 3, duct_tape: 1 }, tools: [['pliers', 'multitool']] },
     { key: 'smoke_grenade', cat: 'Harci eszközök', station: 'workshop', bp: 'smoke_grenade', name: 'Füstgránát', desc: 'Vegyszeres füstpatron', req: { empty_can: 1, chemical_solvent: 1, old_newspaper: 2, gunpowder: 1 } },
     { key: 'flashbang', cat: 'Harci eszközök', station: 'workshop', bp: 'flashbang', name: 'Villanógránát', desc: 'Lőpor, magnézium-kanóc, elemes gyújtás', req: { empty_can: 1, gunpowder: 1, aa_batteries: 1, copper_wire: 1 }, tools: [['pliers', 'multitool']] },

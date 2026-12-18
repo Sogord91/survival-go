@@ -3,7 +3,7 @@
 // - Egy játékosnak egy menedéke lehet: egy valódi épület a térképen. Mindenki látja.
 // - A raktár tartalma a halál után is megmarad.
 // - Az építmények szintenként fejleszthetők; egyszerre egy építkezés fut, valódi időben.
-// - A betörés (raid) a PvP frissítéssel jön: csak szombaton és vasárnap 11:00–18:00 között lesz lehetséges.
+// - Betörés (v0.1.213, raid.js): szombaton és vasárnap 11:00–18:00 között.
 (function (root) {
     const RANGE_METERS = 45;            // ilyen közel kell lenni a menedékhez (30 m + 15 m GPS-tűrés, mint a lootnál)
     const MOVE_COOLDOWN_DAYS = 7;       // ennyi időnként lehet máshová költözni
@@ -72,6 +72,14 @@
                 { name: 'Nincs csapda' },
                 { name: 'Konzervriasztó', desc: 'A zörgő konzervek figyelmeztetnek: a menedékednél az első lövés nehezebben talál el', req: { empty_can: 4, hemp_rope: 1 }, minutes: 15, img: 'new/bear_trap' },
                 { name: 'Medvecsapda', desc: 'Aki a menedékednél rád támad, belelép: -25 élet', req: { bear_trap_part: 1, iron_chain: 1, rusty_bolts: 4 }, minutes: 60, img: 'new/bear_trap', requires: { trap: 1 }, bp: 'shelter:trap' }
+            ]
+        },
+        // v0.1.213: riasztó – ha betörnek, a tulajdonos (és a lakótársak) azonnal értesítést kapnak
+        alarm: {
+            name: 'Riasztó', tab: 'defense', icon: '🚨',
+            levels: [
+                { name: 'Nincs riasztó' },
+                { name: 'Riasztórendszer', desc: 'Ha betörnek a menedékedbe, azonnal értesítést kapsz a telefonodra (a lakótársaid is)', req: { radio_parts: 3, copper_wire: 2, aa_batteries: 2, car_battery: 1 }, minutes: 60, img: 'new/field_radio', requires: { wall: 1 } }
             ]
         },
         rain: {

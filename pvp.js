@@ -198,14 +198,14 @@ function setup(ctx) {
         }
     }
 
-    async function start(a, d) {
+    async function start(a, d, opts) {
         const chk = await canAttack(a, d);
         if (chk.error) return chk;
         const ea = activePlayers[a], ed = activePlayers[d];
         const f = { id: 'f' + crypto.randomBytes(5).toString('hex'), a, d, startedAt: now(), lat: (ea.lat + ed.lat) / 2, lng: (ea.lng + ed.lng) / 2,
             phase: 'fight', turn: 'd', round: 1, log: [], p: {}, surrenderUsed: false, refused: false, end: null, timer: null };
         fights.set(f.id, f); fightOf.set(a, f.id); fightOf.set(d, f.id);
-        await setBandit(a, R.BANDIT_MS); // aki kezdeményez, az bandita
+        if (!(opts && opts.defend)) await setBandit(a, R.BANDIT_MS); // aki kezdeményez, az bandita (v0.1.213: a menedékét védő nem)
         // az első lövés: ritkán talál
         let cover = 0, shot = null, hit = false, trap = 0, trapHit = 0;
         const ra = await withPlayer(a, (p) => {

@@ -92,6 +92,7 @@ let partnerHooks = null;         // partnerhelyek (partners.js, v0.1.51)
 let pvpHooks = null;
 let partyHooks = null; // v0.1.177: party
 let redzoneHooks = null; // v0.1.178: vörös zónák
+let raidHooks = null; // v0.1.213: menedék-betörés
 let naviHooks = null; // v0.1.179: koordináták, nyomkövető-kódok
 let coopHooks = null; // v0.1.179: közös harc (partytárs besegít)
 const PARTY_EXTRA_CHANCE = 0.5, PARTY_MAX_STACKS = 4; // közös kutatás: a második sorsolás tárgyai fele eséllyel, legfeljebb 4 féle
@@ -278,6 +279,7 @@ const userSchema = new mongoose.Schema({
         addiction: { type: mongoose.Schema.Types.Mixed, default: null }, // függőség: { pts, at } (v0.1.96)
         books: { type: mongoose.Schema.Types.Mixed, default: null },
         comebackAt: { type: Number, default: 0 },                         // mikor kapott utoljára visszatérő csomagot (v0.1.101)
+        feedbackR: { type: Number, default: 0 },                           // v0.1.214: az utolsó értékelés (1–5)
         feedbackAt: { type: Number, default: 0 },                         // mikor válaszolt a "mennyire tetszik" kérdésre (v0.1.98)     // könyvek: { read, sp, mag, reading } (v0.1.97; halálkor elvész)
         drugDay: { type: mongoose.Schema.Types.Mixed, default: null },   // harci szerek aznap: { day, n } (v0.1.96)
         herbQuest: { type: mongoose.Schema.Types.Mixed, default: null }, // Az első gyűjtés küldetéssor (v0.1.93)  // ételhatás: { key, name, until, maxHp, regen, fatigue, needs, dmg, night } (v0.1.92)                     // hányszor cserélt avatart (az első ingyenes, v0.1.91)                             // vésztároló: [{ key, count, until, from }] legfeljebb 5, 12 óráig (v0.1.91)
@@ -765,6 +767,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         addiction: SurvivalStats.addictionPts(p) > 0.5 ? { pts: Math.round(SurvivalStats.addictionPts(p) * 10) / 10, at: Date.now() } : null,
         books: normalizeBooks(p.books),
         feedbackAt: Math.max(0, num(p.feedbackAt, 0)),
+        feedbackR: Math.max(0, Math.min(5, Math.round(num(p.feedbackR, 0)))), // v0.1.214
         comebackAt: Math.max(0, num(p.comebackAt, 0)),
         drugDay: p.drugDay && typeof p.drugDay === 'object' && typeof p.drugDay.day === 'string' ? { day: p.drugDay.day, n: clamp(Math.floor(num(p.drugDay.n, 0)), 0, 20) } : null,
         herbQuest: normalizeChainState(p.herbQuest),
@@ -1490,6 +1493,10 @@ function normalizeShelter(raw) {
         invites: (Array.isArray(raw.invites) ? raw.invites : []).filter(x => x && typeof x.u === 'string' && Date.now() - num(x.at, 0) < INVITE_TTL_MS).slice(0, 6).map(x => ({ u: x.u.slice(0, 40), at: num(x.at, 0) })),
         cash: Math.max(0, Math.floor(num(raw.cash, 0))),
         stoveUntil: Math.max(0, num(raw.stoveUntil, 0)), // v0.1.153: meddig ég még a kályha
+        dmg: Math.max(0, Math.floor(num(raw.dmg, 0))), // v0.1.213: betörésből maradt kár (szerkezeti pont)
+        raidWk: typeof raw.raidWk === 'string' ? raw.raidWk.slice(0, 10) : null, // v0.1.213: melyik hétvégén törték fel
+        raidLog: (Array.isArray(raw.raidLog) ? raw.raidLog : []).filter(x => x && typeof x.by === 'string').slice(-30).map(x => ({ t: num(x.t, 0), by: String(x.by).slice(0, 40), a: String(x.a || '').slice(0, 8),
+            items: (Array.isArray(x.items) ? x.items : []).filter(i => Array.isArray(i) && typeof i[0] === 'string').slice(-60).map(i => [i[0].slice(0, 60), Math.max(1, Math.floor(num(i[1], 1)))]) })),
         fridgeAt: Math.max(0, num(raw.fridgeAt, 0)), // v0.1.163: a hűtő utolsó „óraállása”
         wall: (Array.isArray(raw.wall) ? raw.wall : []).filter((k, i, arr) => SurvivalRelics.WALL_ITEMS[k] && arr.indexOf(k) === i).slice(0, SurvivalRelics.WALL_MAX), // v0.1.152: trófeafal
         log: (Array.isArray(raw.log) ? raw.log : []).filter(x => x && typeof x.u === 'string').slice(-SHELTER_LOG_MAX).map(x => ({ t: num(x.t, 0), u: String(x.u).slice(0, 40), a: String(x.a || '').slice(0, 12), k: x.k ? String(x.k).slice(0, 60) : undefined, n: x.n ? Math.floor(num(x.n, 0)) : undefined })),
@@ -1508,13 +1515,14 @@ const shelterIndexSchema = new mongoose.Schema({
     bounds: { type: mongoose.Schema.Types.Mixed, default: null },    // v0.1.142: a lakótársak távolságához
     residents: { type: mongoose.Schema.Types.Mixed, default: [] },  // v0.1.142: [{ u, perms }]
     invites: { type: [String], default: [] },                       // v0.1.142: meghívott nevek
+    dmg: { type: Number, default: 0 }, raidWk: { type: String, default: null }, // v0.1.213: betörés
     updatedAt: Number
 });
 const ShelterIndexModel = mongoose.model('SurvivalShelterIndex', shelterIndexSchema);
 const shelterIndex = new Map(); // tulajdonos -> { owner, buildingId, name, lat, lng, levels, build }
 ShelterIndexModel.find({}).then(rows => {
     rows.forEach(r => shelterIndex.set(r._id, { owner: r._id, buildingId: r.buildingId, name: r.name, lat: r.lat, lng: r.lng, levels: r.levels || {}, build: r.build || null,
-        bounds: r.bounds || null, residents: Array.isArray(r.residents) ? r.residents : [], invites: Array.isArray(r.invites) ? r.invites : [] }));
+        bounds: r.bounds || null, residents: Array.isArray(r.residents) ? r.residents : [], invites: Array.isArray(r.invites) ? r.invites : [], dmg: r.dmg || 0, raidWk: r.raidWk || null }));
     console.log(`🏚 Menedékek betöltve: ${rows.length}`);
 }).catch(err => console.error('Hiba a menedékek betöltésekor:', err));
 
@@ -1524,9 +1532,9 @@ function updateShelterIndex(owner, shelter) {
         return ShelterIndexModel.deleteOne({ _id: owner }).catch(err => console.error('Hiba a menedék törlésekor:', err));
     }
     const row = { owner, buildingId: shelter.buildingId, name: shelter.name, lat: shelter.lat, lng: shelter.lng, levels: shelter.levels, build: shelter.build,
-        bounds: shelter.bounds || null, residents: (shelter.residents || []).map(r => ({ u: r.u, perms: r.perms })), invites: (shelter.invites || []).map(x => x.u) };
+        bounds: shelter.bounds || null, residents: (shelter.residents || []).map(r => ({ u: r.u, perms: r.perms })), invites: (shelter.invites || []).map(x => x.u), dmg: shelter.dmg || 0, raidWk: shelter.raidWk || null };
     shelterIndex.set(owner, row);
-    return ShelterIndexModel.updateOne({ _id: owner }, { $set: { buildingId: row.buildingId, name: row.name, lat: row.lat, lng: row.lng, levels: row.levels, build: row.build, bounds: row.bounds, residents: row.residents, invites: row.invites, updatedAt: Date.now() } }, { upsert: true })
+    return ShelterIndexModel.updateOne({ _id: owner }, { $set: { buildingId: row.buildingId, name: row.name, lat: row.lat, lng: row.lng, levels: row.levels, build: row.build, bounds: row.bounds, residents: row.residents, invites: row.invites, dmg: row.dmg, raidWk: row.raidWk, updatedAt: Date.now() } }, { upsert: true })
         .catch(err => console.error('Hiba a menedék mentésekor:', err));
 }
 
@@ -1540,7 +1548,7 @@ function sheltersAround(lat, lng, radius, viewer) {
         if (row.owner !== viewer && Admin.isStaffName(row.owner)) return;
         const settled = SurvivalShelter.settle({ levels: row.levels, build: row.build }, now);
         out.push({ owner: row.owner, name: row.name, lat: row.lat, lng: row.lng, levels: settled.levels,
-            hp: SurvivalShelter.structureHp(settled), building: !!settled.build });
+            hp: Math.max(0, SurvivalShelter.structureHp(settled) - (row.dmg || 0)), maxHp: SurvivalShelter.structureHp(settled), building: !!settled.build }); // v0.1.213: a betörés kára
     });
     return out;
 }
@@ -3345,6 +3353,7 @@ io.on('connection', (socket) => {
     if (pvpHooks) pvpHooks.attach(socket); // támadás, zsákok (v0.1.26)
     if (partyHooks) partyHooks.attach(socket); // v0.1.177: party
     if (redzoneHooks) redzoneHooks.attach(socket); // v0.1.178: vörös zónák
+    if (raidHooks) raidHooks.attach(socket, atShelter); // v0.1.213: menedék-betörés
     if (naviHooks) naviHooks.attach(socket); // v0.1.179: navigáció
     if (coopHooks) coopHooks.attach(socket); // v0.1.179: közös harc
     if (marketHooks) marketHooks.attach(socket, username); // bank, kereskedő, csere (v0.1.53)
@@ -7625,6 +7634,19 @@ if (process.env.SG_TEST) global.__naviHooks = naviHooks;
 coopHooks = require('./coop').setup({ io, activePlayers, withPlayer, sendPlayerState, itemDatabase, Combat, wearEquipment, wearGearOnHit, addItem, grantXp, partyHooks,
     logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } } });
 if (process.env.SG_TEST) global.__coopHooks = coopHooks;
+// v0.1.213: MENEDÉK-BETÖRÉS
+raidHooks = require('./raids').setup({
+    io, activePlayers, withPlayer, sendPlayerState, itemDatabase, Shelter: SurvivalShelter, shelterIndex, updateShelterIndex,
+    distanceToBuilding: SurvivalBuildings.distanceToBuilding, canAddItem, pushItem, isStackable, removeItem, countItem, addFatigue, wearEquipment,
+    myTeamId: (n) => (socialHooks && socialHooks.teams ? socialHooks.teams.myTeamId(n) : null),
+    isStaff: (n) => (Admin.isStaffName ? Admin.isStaffName(n) : false),
+    inFight: (n) => !!((pvpHooks && pvpHooks.inFight(n)) || (redzoneHooks && redzoneHooks.inBossFight && redzoneHooks.inBossFight(n))),
+    notifyPush: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'raid' }).catch(() => { }); },
+    queueNotice, positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000,
+    pvpStart: (a, d, o) => (pvpHooks ? pvpHooks.start(a, d, o) : { error: 'Most nem lehet.' }),
+    logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } }
+});
+if (process.env.SG_TEST) global.__raidHooks = raidHooks;
 // v0.1.178: VÖRÖS ZÓNÁK
 redzoneHooks = require('./redzone').setup({
     io, activePlayers, withPlayer, sendPlayerState, haversine: SurvivalBuildings.haversine, itemDatabase, Combat, SurvivalStats, grantXp, addFatigue, bumpStat,

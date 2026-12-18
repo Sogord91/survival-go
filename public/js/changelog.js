@@ -2,6 +2,13 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.214', date: '2026-12-18', title: 'Újraértékelés', items: [
+            'Ha korábban 4 vagy kevesebb csillagot adtál, pár nap múlva a játék újra megkérdezi, változott-e a véleményed.'
+        ] },
+        { v: '0.1.213', date: '2026-12-18', title: 'Betörés a menedékekbe', items: [
+            'Szombaton és vasárnap 11:00–18:00 között fel lehet törni mások menedékét: le kell bontani a falat, utána bármit elvihetsz, ami a táskádba fér.',
+            'Új védelem: Riasztó, ami azonnal szól, ha betörnek hozzád. Új tárgyak: Házi Robbanótöltet, C4 Plasztik Töltet és Detonátor.'
+        ] },
         { v: '0.1.212', date: '2026-12-18', title: 'Könnyebb indulás', items: [
             'Ha a Facebook vagy Instagram ablakában nyitod meg a játékot, már az elején szól, és Androidon egy gombbal átvált Chrome-ba, ahol működik a GPS.'
         ] },
