@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.212', date: '2026-12-18', title: 'Könnyebb indulás', items: [
+            'Ha a Facebook vagy Instagram ablakában nyitod meg a játékot, már az elején szól, és Androidon egy gombbal átvált Chrome-ba, ahol működik a GPS.'
+        ] },
         { v: '0.1.210', date: '2026-12-18', title: 'Tovább bírja a telefon', items: [
             'A játék kevesebbet fogyaszt: állva ritkábban kéri a GPS-t, és nem rajzolja újra feleslegesen a térképet.',
             'Ha fogy az akkumulátor, a játék szól, és felajánlja az Energiatakarékos módot. Tippek a wikiben (Mozgás, GPS és XP).'

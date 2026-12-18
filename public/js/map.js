@@ -956,7 +956,7 @@ function gpsCopyLink() {
     const done = () => { if (typeof showToast === 'function') showToast('Link kimásolva! Nyisd meg a Chrome-ot / Safarit, és illeszd be a címsorba.'); };
     try { navigator.clipboard.writeText(url).then(done, () => prompt('Másold ki ezt a linket:', url)); } catch (e) { prompt('Másold ki ezt a linket:', url); }
 }
-function showInAppGate() {
+function showInAppGate(early) {
     const apple = isAppleDevice();
     const url = location.origin + '/';
     const androidIntent = 'intent://' + location.host + '/#Intent;scheme=https;package=com.android.chrome;end';
@@ -968,7 +968,7 @@ function showInAppGate() {
         <p style="margin:10px 0 0;color:#a7a28f;font-size:12px">A fiókod megmarad: a böngészőben ugyanazzal a névvel és jelszóval lépsz be.</p>`,
         (apple ? '' : gpsGateBtn('MEGNYITÁS CHROME-BAN', `location.href='${androidIntent}'`, true))
         + gpsGateBtn('LINK MÁSOLÁSA', 'gpsCopyLink()', apple)
-        + gpsGateBtn('Mégis itt próbálom', 'gpsGateClose();gpsStart()', false));
+        + gpsGateBtn('Mégis itt próbálom', early ? 'window.__iabSkip=true;gpsGateClose()' : 'gpsGateClose();gpsStart()', false));
 }
 function showGpsExplain() {
     gpsGate('📍 A Zóna a te környéked',
@@ -979,7 +979,7 @@ function showGpsExplain() {
 }
 function initMapAndGame() {
     // 1) Facebook / Messenger / Instagram böngésző: ott nincs GPS – szólunk, hogyan nyissa meg máshol
-    if (inAppBrowser()) { showInAppGate(); return; }
+    if (inAppBrowser() && !window.__iabSkip) { showInAppGate(); return; }
     // 2) Ha még sosem kérdezett rá a telefon, előbb elmagyarázzuk, miért kell a hely
     let explained = false; try { explained = localStorage.getItem('sgGpsExplained') === '1'; } catch (e) { explained = true; }
     if (!explained && navigator.permissions && navigator.permissions.query) {
@@ -1427,4 +1427,11 @@ setTimeout(function fenceHook() { if (typeof map !== 'undefined' && map && map.o
     st.textContent = 'html.sg-ingame, html.sg-ingame body { overflow: hidden; }';
     document.head.appendChild(st);
     setInterval(() => { const h = document.getElementById('game-hud-container'); document.documentElement.classList.toggle('sg-ingame', !!(h && !h.classList.contains('hud-hidden'))); }, 2000);
+})();
+
+// v0.1.212: a Facebook / Messenger / Instagram ablakában már a NYITÓKÉPERNYŐN szólunk (eddig csak regisztráció után,
+// addigra sokan elakadtak). Androidon egy gombbal átvált Chrome-ba; iPhone-on lépésenkénti útmutató.
+(function () {
+    const go = () => { try { if (inAppBrowser()) showInAppGate(true); } catch (e) { } };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(go, 300)); else setTimeout(go, 300);
 })();
