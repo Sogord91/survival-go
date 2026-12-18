@@ -2687,7 +2687,17 @@ function rememberBuilding(building) {
 // Egy Overpass lekérdezés a tartalék szerverekkel. Ha egy szerver nem válaszol OVERPASS_TIMEOUT_MS alatt,
 // hibát ad, vagy félbeszakadt választ küld ("remark": időtúllépés, memória), a következőt kérdezzük.
 let overpassLastFail = ''; // v0.1.126: miért nem sikerült utoljára (a hibanaplóhoz)
+// v0.1.210: egyszerre legfeljebb OVERPASS_PARALLEL lekérdezés fut; a többi sorban vár. A nyilvános OSM-szerverek
+// egy géptől csak néhány párhuzamos kérést fogadnak, a többit elutasítják (ettől lett sok „nem sikerült betölteni”).
+const OVERPASS_PARALLEL = 3;
+let overpassRunning = 0; const overpassQueue = [];
 async function overpassQuery(query, timeoutMs) {
+    if (overpassRunning >= OVERPASS_PARALLEL) await new Promise(r => overpassQueue.push(r));
+    overpassRunning++;
+    try { return await overpassQueryRun(query, timeoutMs); }
+    finally { overpassRunning--; const next = overpassQueue.shift(); if (next) next(); }
+}
+async function overpassQueryRun(query, timeoutMs) {
     const fails = [];
     for (const url of config.OVERPASS_URLS) {
         const host = url.replace(/^https?:\/\/([^/]+).*$/, '$1');
@@ -2911,7 +2921,9 @@ async function adminAreaCells(lat, lng, km, refresh) {
     const buildings = docs.reduce((n, d) => n + ((d.ids || []).length), 0);
     const empty = docs.filter(d => !(d.ids || []).length).length;
     const oldest = docs.reduce((m, d) => Math.min(m, d.fetchedAt || Date.now()), Date.now());
-    if (refresh) { ids.forEach(id => cellCache.delete(id)); await CellModel.deleteMany({ _id: { $in: ids } }); }
+    // v0.1.211: az újratöltés nem törli a tárolt épületeket, csak elavultnak jelöli őket. Így ha a térképszerver épp nem válaszol,
+    // a régi épületek látszanak (eddig üres maradt a környék, amíg az OSM újra nem felelt).
+    if (refresh) { ids.forEach(id => cellCache.delete(id)); await CellModel.updateMany({ _id: { $in: ids } }, { $set: { fetchedAt: 0 } }); }
     return { cells: ids.length, stored: docs.length, empty, buildings, oldestDays: docs.length ? Math.round((Date.now() - oldest) / 86400000 * 10) / 10 : null, refreshed: !!refresh };
 }
 function rememberCell(cellId, buildings, fetchedAt) {
