@@ -47,6 +47,25 @@
         'Víztorony / Vízmű':                             { icon: '💧', color: '#0284c7', groups: ['utility', 'drinks'], empty: 0.55, encounter: 0.05 },
         'Elektromos Alállomás / Trafóház':               { icon: '⚡', color: '#eab308', groups: ['utility', 'industrial'], empty: 0.55, encounter: 0.05 },
         'Romos ház':                                     { icon: '🏠', color: '#c9a66b', groups: ['household'], empty: 0.60, encounter: 0.05 },
+        // v0.1.207: udvari melléképületek, mind külön: kevesebb, de jellegzetes zsákmány; lőfegyver nincs. art: a térképi kép (images/icons)
+        'Fészer':                                        { icon: '🪚', art: 'shed', color: '#8a7a55', groups: ['tools', 'hardware', 'farm', 'shed'], noGuns: true,
+                                                           onlyTypes: ['tool', 'material', 'weapon', 'gloves', 'shoes', 'food', 'drink'], empty: 0.68, encounter: 0.03 },
+        'Kamra':                                         { icon: '🫙', art: 'pantry', color: '#8a7a55', groups: ['grocery', 'kitchen', 'farm', 'pantry'], noGuns: true,
+                                                           onlyTypes: ['food', 'drink', 'material', 'tool'], empty: 0.68, encounter: 0.02 },
+        'Ól':                                            { icon: '🥓', art: 'sty', color: '#8a7a55', groups: ['farm', 'sty'], noGuns: true,
+                                                           onlyTypes: ['food', 'material', 'tool', 'weapon', 'gloves', 'shoes'], empty: 0.72, encounter: 0.06 },
+        'Pajta':                                         { icon: '🌾', art: 'barn', color: '#8a7a55', groups: ['farm', 'tools', 'hardware', 'barn'], noGuns: true,
+                                                           onlyTypes: ['tool', 'material', 'weapon', 'gloves', 'shoes', 'food', 'drink'], empty: 0.62, encounter: 0.04 },
+        // v0.1.208: további valós épülettípusok az OSM building címkéje alapján (eddig mind romos háznak látszott)
+        'Panelház / Társasház':                          { icon: '🏢', art: 'panel', color: '#a39577', groups: ['household', 'kitchen', 'smallgoods'], empty: 0.58, encounter: 0.06 },
+        'Hétvégi ház / Nyaraló':                         { icon: '🏡', art: 'cabin', color: '#a39577', groups: ['household', 'beach', 'kitchen', 'drinks'], noGuns: true, empty: 0.64, encounter: 0.04 },
+        'Lakókocsi':                                     { icon: '🚐', art: 'caravan', color: '#a39577', groups: ['household', 'grocery', 'smallgoods', 'caravan'], noGuns: true, empty: 0.68, encounter: 0.04 },
+        'Kastély / Kúria':                               { icon: '🏰', art: 'manor', color: '#c2a046', groups: ['valuables', 'culture', 'museum', 'manor'], empty: 0.62, encounter: 0.06 },
+        'Üvegház / Fóliasátor':                          { icon: '🌱', art: 'greenhouse', color: '#a3a33c', groups: ['farm', 'greenhouse'], noGuns: true,
+                                                           onlyTypes: ['food', 'material', 'tool', 'gloves', 'shoes'], empty: 0.7, encounter: 0.03 },
+        'Csónakház':                                     { icon: '⚓', art: 'boathouse', color: '#5b93b5', groups: ['beach', 'sport', 'hardware', 'boathouse'], noGuns: true, empty: 0.66, encounter: 0.04 },
+        'Irodaház':                                      { icon: '💼', art: 'office', color: '#4f66a0', groups: ['office', 'smallgoods'], noGuns: true, empty: 0.6, encounter: 0.05 },
+        'Bunker':                                        { icon: '🪖', art: 'bunker', color: '#c2702c', groups: ['military', 'hazmat', 'bunker'], empty: 0.8, encounter: 0.08 },
         'Szálloda / Hotel / Panzió':                     { icon: '🏨', color: '#9333ea', groups: ['household', 'kitchen', 'valuables'], empty: 0.50, encounter: 0.05 },
         'Motel / Kamionos pihenő':                       { icon: '🏨', color: '#793e75', groups: ['household', 'drinks', 'smallgoods'], empty: 0.50, encounter: 0.05 },
         'Sportcsarnok / Edzőterem':                      { icon: '🏋️', color: '#2563eb', groups: ['sport', 'drinks'], empty: 0.50, encounter: 0.05, gym: true },
@@ -151,7 +170,22 @@
         if (tags.amenity === 'bank' || tags.amenity === 'bureau_de_change') return 'Bank / Pénzintézet'; // v0.1.53
         if (tags.amenity === 'atm') return 'Pénzautomata (ATM)'; // v0.1.161
         if (tags.amenity === 'marketplace') return 'Piac / Vásárcsarnok';
-        if (tags.building === 'garages' || tags.building === 'garage' || tags.amenity === 'parking') return 'Garázs'; // v0.1.205: az egyes garázs (building=garage) is Garázs, nem romos ház
+        if (tags.building === 'garages' || tags.building === 'garage' || tags.amenity === 'parking') return 'Garázs';
+        // v0.1.207: az udvari melléképületek külön típust kapnak
+        if (/^(shed|hut)$/.test(tags.building || '')) return 'Fészer';
+        if (/^(storage|outbuilding)$/.test(tags.building || '')) return 'Kamra';
+        if (/^(sty|cowshed|farm_auxiliary)$/.test(tags.building || '')) return 'Ól';
+        if (tags.building === 'barn') return 'Pajta';
+        // v0.1.208: további valós típusok
+        const bt = tags.building || '';
+        if (bt === 'apartments' || (bt === 'residential' && Number(tags['building:levels']) >= 4)) return 'Panelház / Társasház';
+        if (bt === 'cabin' || bt === 'bungalow') return 'Hétvégi ház / Nyaraló';
+        if (bt === 'static_caravan') return 'Lakókocsi';
+        if (bt === 'manor' || bt === 'castle' || tags.historic === 'manor' || tags.historic === 'castle') return 'Kastély / Kúria';
+        if (bt === 'greenhouse') return 'Üvegház / Fóliasátor';
+        if (bt === 'boathouse') return 'Csónakház';
+        if (bt === 'office') return 'Irodaház';
+        if (bt === 'bunker' || tags.military === 'bunker') return 'Bunker'; // v0.1.205: az egyes garázs (building=garage) is Garázs, nem romos ház
         if (tags.landuse === 'garages') return 'Autóbontó / Roncstelep';
         if (tags.railway === 'station' || tags.building === 'train_station') return 'Vasútállomás / Rendezőpályaudvar';
         if (tags.man_made === 'water_tower' || tags.utility === 'water') return 'Víztorony / Vízmű';
@@ -170,6 +204,11 @@
         if (tags.building === 'supermarket') return 'Élelmiszerbolt';
         if (tags.building === 'kiosk') return 'Kisbolt / Trafik';
         if (tags.building === 'retail' || tags.building === 'commercial') return 'Üzlet / Bolt';
+        // v0.1.207: ha csak az épület címkéje mondja meg, mi az (egyéb jelölés nélkül), az is számítson – eddig ezek romos háznak látszottak
+        const BY_BUILDING = { church: 'Templom / Kápolna', chapel: 'Templom / Kápolna', cathedral: 'Templom / Kápolna', school: 'Iskola / Óvoda', kindergarten: 'Iskola / Óvoda',
+            hospital: 'Kórház', water_tower: 'Víztorony / Vízmű', service: 'Elektromos Alállomás / Trafóház', transformer_tower: 'Elektromos Alállomás / Trafóház',
+            stable: 'Állatfarm / Lovarda', hangar: 'Elhagyatott raktár', dormitory: 'Szálloda / Hotel / Panzió', hotel: 'Szálloda / Hotel / Panzió' };
+        if (BY_BUILDING[tags.building]) return BY_BUILDING[tags.building];
         return DEFAULT_TYPE;
     }
 
@@ -316,12 +355,12 @@
     const SEARCH_SECONDS_SMALL = 8;
     const SEARCH_SECONDS_MEDIUM = 15;
     const SEARCH_SECONDS_LARGE = 30;
-    const SMALL_TYPES = ['Romos ház', 'Garázs', 'Kisbolt / Trafik', 'Temető', 'Ruházati bolt', 'Drogéria / Szépségbolt', 'Üzlet / Bolt', 'Partnerhely'];
+    const SMALL_TYPES = ['Romos ház', 'Garázs', 'Fészer', 'Kamra', 'Ól', 'Pajta', 'Hétvégi ház / Nyaraló', 'Lakókocsi', 'Üvegház / Fóliasátor', 'Csónakház', 'Kisbolt / Trafik', 'Temető', 'Ruházati bolt', 'Drogéria / Szépségbolt', 'Üzlet / Bolt', 'Partnerhely'];
     const LARGE_TYPES = ['Kórház', 'Rendőrség', 'Tűzoltóság', 'Katonai bázis', 'Kormányzati Bunker / Óvóhely',
         'Elhagyatott Katonai Ellenőrzőpont / Blokád', 'Katasztrófavédelmi / Vegyvédelmi Központ', 'Elhagyatott raktár',
         'Ipari létesítmény / Gyár', 'Vasútállomás / Rendezőpályaudvar', 'Szálloda / Hotel / Panzió', 'Stadion / Futballpálya',
         'Mezőgazdasági Géptelep / Téesz', 'Kolostor / Apátság', 'Városháza / Polgármesteri Hivatal', 'Barkácsáruház',
-        'Bevásárlóközpont / Pláza'];
+        'Bevásárlóközpont / Pláza', 'Kastély / Kúria'];
     function searchSeconds(type) {
         if (SMALL_TYPES.includes(type)) return SEARCH_SECONDS_SMALL;
         if (LARGE_TYPES.includes(type)) return SEARCH_SECONDS_LARGE;
@@ -400,8 +439,8 @@
     const FOOD_KEEP = { food: 0.6, drink: 0.65 }; // v0.1.151: ritkább étel és ital (eddig 0.7 / 0.75)
     // v0.1.168: TÁJ SZERINTI ZSÁKMÁNY – az általános épületekben vidéken több falusi holmi (mezőgazdaság, szerszám, befőtt, fa),
     // kevesebb gyógyszer, lőszer és lőfegyver; városban több gyógyszer, elem, lőszer. Az össz-mennyiség (üres esély, darabszám) nem változik.
-    const LAND_TYPES = ['Romos ház', 'Garázs', 'Kisbolt / Trafik', 'Üzlet / Bolt', 'Piac / Vásárcsarnok', 'Kocsma / Pub / Söröző', 'Motel / Kamionos pihenő', 'Szálloda / Hotel / Panzió'];
-    const LAND_CORE = ['Romos ház', 'Garázs']; // a település sűrűségét a többi (nem lakó) épület száma adja
+    const LAND_TYPES = ['Romos ház', 'Garázs', 'Panelház / Társasház', 'Hétvégi ház / Nyaraló', 'Lakókocsi', 'Kisbolt / Trafik', 'Üzlet / Bolt', 'Piac / Vásárcsarnok', 'Kocsma / Pub / Söröző', 'Motel / Kamionos pihenő', 'Szálloda / Hotel / Panzió'];
+    const LAND_CORE = ['Romos ház', 'Garázs', 'Panelház / Társasház', 'Hétvégi ház / Nyaraló', 'Lakókocsi']; // a település sűrűségét a többi (nem lakó) épület száma adja
     function landTable(type, itemDatabase, land) {
         const table = lootTable(type, itemDatabase);
         if (!land || !LAND_TYPES.includes(type)) return table;
@@ -517,8 +556,8 @@
         'Templom / Kápolna': 'culture', 'Kolostor / Apátság': 'culture', 'Múzeum / Kiállítóterem': 'culture', 'Mozi / Színház / Művelődési Ház': 'culture', 'Temető': 'culture',
         'Elhagyatott raktár': 'industry', 'Ipari létesítmény / Gyár': 'industry', 'Autószerviz / Gumis': 'industry', 'Autóbontó / Roncstelep': 'industry', 'Garázs': 'industry', 'Vasútállomás / Rendezőpályaudvar': 'industry',
         'Benzinkút / Kút': 'industry', 'Víztorony / Vízmű': 'industry', 'Elektromos Alállomás / Trafóház': 'industry',
-        'Mezőgazdasági Géptelep / Téesz': 'farm', 'Malom / Gabonasiló': 'farm', 'Állatfarm / Lovarda': 'farm',
-        'Romos ház': 'living', 'Saját ház': 'living', 'Szálloda / Hotel / Panzió': 'living', 'Motel / Kamionos pihenő': 'living',
+        'Mezőgazdasági Géptelep / Téesz': 'farm', 'Malom / Gabonasiló': 'farm', 'Állatfarm / Lovarda': 'farm', 'Fészer': 'farm', 'Kamra': 'farm', 'Ól': 'farm', 'Pajta': 'farm',
+        'Romos ház': 'living', 'Saját ház': 'living', 'Panelház / Társasház': 'living', 'Hétvégi ház / Nyaraló': 'living', 'Lakókocsi': 'living', 'Kastély / Kúria': 'culture', 'Üvegház / Fóliasátor': 'farm', 'Csónakház': 'sport', 'Irodaház': 'office', 'Bunker': 'military', 'Szálloda / Hotel / Panzió': 'living', 'Motel / Kamionos pihenő': 'living',
         'Sportcsarnok / Edzőterem': 'sport', 'Stadion / Futballpálya': 'sport', 'Strand / Uszoda': 'sport'
     };
     function familyOf(type) { const k = FAMILY_OF[type] || 'living'; return { key: k, ...FAMILIES[k] }; }

@@ -33,7 +33,7 @@
     const WATER_RANGE = 45;          // ennyin belül kell lenni a vízparthoz
     const WAIT_MIN_S = 30, WAIT_MAX_S = 70;   // ennyi ideig tart, mire kapás van
     const LATE_S = 120;              // ha ennél később húzod ki, a hal leakad
-    const BAITS = ['worms', 'spoiled_food', 'bread_loaf', 'tortilla', 'raw_game_meat'];
+    const BAITS = ['bait_box', 'worms', 'spoiled_food', 'bread_loaf', 'tortilla', 'raw_game_meat'];
     const CATCH = [                  // [tárgy, súly]
         ['fish_crucian', 40], ['fish_carp', 28], ['fish_pike', 14], ['fish_catfish', 5], ['old_boot', 9], ['message_bottle', 2], ['map_piece', 2]
     ];

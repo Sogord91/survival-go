@@ -1126,6 +1126,28 @@ Object.keys(itemDatabase).forEach(key => {
     add('bone_tonic', { name: 'Csonttonik', type: 'drink', icon: '🦴', img: 'new/bone_tonic', desc: '+10 Víz. Hatás 90 percig: +15% max élet, de 15%-kal gyorsabban szomjazol.', effects: { thirst: 10 }, herb: { min: 90, maxHp: 0.15, needs: -0.15 }, herbal: true, weight: 0.3, stackable: true });
 })();
 
+// --- v0.1.209: ÚJ HELYEK JELLEGZETES TÁRGYAI és a meglévők a helyükre: minden a valóságban várható helyen esik ---
+// A csoportok (shed, pantry, sty, barn, greenhouse, boathouse, caravan, manor, bunker) csak az adott új épülettípusban számítanak.
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    add('bait_box', { name: 'Csalis Doboz', type: 'material', icon: '🪱', img: 'new/bait_box', desc: 'Etetőanyag és csonti egy dobozban. A legjobb csali: 25%-kal hamarabb jön vele a kapás', weight: 0.15, stackable: true, lootCount: [1, 2], loot: { boathouse: 12, sport: 0.4 } });
+    add('silver_candlestick', { name: 'Ezüst Gyertyatartó', type: 'valuable', icon: '🕯', img: 'new/silver_candlestick', desc: 'Nehéz, háromágú ezüst gyertyatartó egy régi kúriából. A Gyűjtő jó pénzt ad érte', weight: 0.9, stackable: true, sellValue: 70, loot: { manor: 3, museum: 0.4 } });
+    add('old_painting', { name: 'Régi Festmény', type: 'valuable', icon: '🖼', img: 'new/old_painting', desc: 'Megfakult olajfestmény aranyozott keretben: egy rég elfeledett család portréja', weight: 1.6, stackable: true, sellValue: 110, loot: { manor: 1.5, museum: 0.5 } });
+    add('signet_ring', { name: 'Családi Pecsétgyűrű', type: 'valuable', icon: '💍', img: 'new/signet_ring', desc: 'Arany pecsétgyűrű címerrel. Ritka darab', weight: 0.02, stackable: true, sellValue: 160, loot: { manor: 0.6 } });
+    add('old_laptop', { name: 'Régi Laptop', type: 'material', icon: '💻', img: 'new/old_laptop', desc: 'Már nem kapcsol be, de szétszedve hasznos elektronika van benne (Barkács → Szétszerelés)', weight: 2.2, stackable: true, loot: { office: 6, household: 0.1 } });
+    add('mil_map', { name: 'Régi Katonai Térkép', type: 'curio', special: 'treasure_mil', icon: '🗺', img: 'new/mil_map', desc: 'Megsárgult katonai térkép, rajta egy bejelölt raktár. Nyisd ki, és megtalálod, amit ott hagytak', weight: 0.04, stackable: true, loot: { bunker: 2 } });
+    // meglévő tárgyak a helyükön (csak az új típusokban hatnak, máshol nem változik semmi)
+    const put = (key, group, w) => { const it = itemDatabase[key]; if (!it) return; it.loot = { ...(it.loot || {}), [group]: w }; };
+    [['empty_jar', 7], ['lecso_jar', 6], ['szilvalekvar', 6], ['canned_peaches', 3], ['lard', 3], ['kolbasz', 1.5], ['potato', 3], ['onion', 3]].forEach(([k, w]) => put(k, 'pantry', w));
+    [['eggs', 3], ['compost', 3], ['lard', 1], ['leather', 0.8], ['rubber_boots', 1], ['shovel', 0.8]].forEach(([k, w]) => put(k, 'sty', w));
+    [['seed_tomato', 1.6], ['seed_pepper', 1.6], ['seed_onion', 1.6], ['seed_potato', 1.6], ['seed_chamomile', 1], ['seed_mint', 1], ['fertilizer', 1.2], ['compost', 1.5], ['tomato', 1.5]].forEach(([k, w]) => put(k, 'greenhouse', w));
+    [['camping_stove', 9], ['gas_canister', 12], ['sleeping_bag', 2], ['canned_food', 4]].forEach(([k, w]) => put(k, 'caravan', w));
+    [['fishing_rod', 5], ['hemp_rope', 4], ['worms', 6]].forEach(([k, w]) => put(k, 'boathouse', w));
+    [['map_piece', 3], ['antirad_pills', 4], ['mre_ration', 3], ['dry_galette', 4], ['gp5_mask', 1]].forEach(([k, w]) => put(k, 'bunker', w));
+    [['wood_log', 1.5], ['split_timber', 1.5], ['hemp_rope', 1], ['fertilizer', 0.8]].forEach(([k, w]) => put(k, 'barn', w));
+    [['old_boot', 1], ['empty_jar', 1]].forEach(([k, w]) => put(k, 'shed', w));
+})();
+
 // --- LABOR ÉS FÜGGŐSÉG (v0.1.96, Zóna-szerek 3. lépés): lepárló, laborasztal, harci szerek, Keserű elixír ---
 // combatDrug: harci szer (naponta legfeljebb 3); addict: függőségi pont (kicsi 5, közepes 12, nagy 25)
 (function () {

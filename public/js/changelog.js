@@ -2,6 +2,21 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+        { v: '0.1.209', date: '2026-12-18', title: 'Minden a helyén', items: [
+            'Az új helyek jellegzetes holmit rejtenek: a kamrában befőtt, az ólban tojás és trágya, az üvegházban vetőmag, a lakókocsiban kempingfőző.',
+            'Új tárgyak: Csalis Doboz (csónakház), Régi Laptop (irodaház, szétszedhető), Régi Katonai Térkép (bunker), és kúriák kincsei: Ezüst Gyertyatartó, Régi Festmény, Családi Pecsétgyűrű.'
+        ] },
+        { v: '0.1.208', date: '2026-12-18', title: 'Még több valós épület', items: [
+            'Új helyek a térképen: panelház, hétvégi ház, lakókocsi, kastély, üvegház, csónakház, irodaház és bunker, mindegyik a maga zsákmányával.'
+        ] },
+        { v: '0.1.207', date: '2026-12-18', title: 'Új helyek: Fészer, Kamra, Ól, Pajta', items: [
+            'Az udvari melléképületek mostantól külön jelennek meg a térképen, mindegyik a saját, jellegzetes zsákmányával. Pár napon belül mindenhol frissül.',
+            'Több épület kapja meg a valódi típusát (pl. templom, iskola, trafóház, istálló), amelyek eddig romos háznak látszottak.'
+        ] },
+        { v: '0.1.206', date: '2026-12-18', title: 'Apró javítások', items: [
+            'A tartósság egyetlen számmal látszik: a kopott tárgynál az, ameddig még javítható.',
+            'A bevezető olvasása közben nem ugranak fel értesítések.'
+        ] },
         { v: '0.1.205', date: '2026-12-17', title: 'Garázsok', items: [
             'A garázsok mostantól garázsként jelennek meg a térképen, nem romos házként. Pár napon belül mindenhol frissül.'
         ] },

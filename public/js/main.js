@@ -142,6 +142,8 @@ const TOAST_MAX = 3;
 function showToast(text) {
     const stack = document.getElementById('toast-stack');
     if (!stack) return;
+    const intro = document.getElementById('intro-modal'); // v0.1.206: a bevezető alatt ne ugráljanak fel értesítések (a naplóba azért bekerülnek)
+    if (intro && !intro.classList.contains('hidden')) return;
     const item = document.createElement('div');
     item.className = 'toast-item';
     item.textContent = text;
@@ -888,7 +890,7 @@ function renderItemSheet() {
         else if (SurvivalStats.isEquippable(item)) actions += btn('Felvesz', 'bg-emerald-700 hover:bg-emerald-600', `itemSheetAction('equip')`);
         // v0.1.34: tervrajz elolvasása, kiegészítő felszerelése lőfegyverre
         if (item.type === 'carcass') actions += btn(ref.key === 'pheasant_carcass' ? 'Megkopasztom' : 'Megnyúzom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('skin_carcass',{key:'${ref.key}'});closeItemSheet()`);
-        if (item.special) actions += btn({ firework: 'Fellövöm', sparkler: 'Meggyújtom', horn: 'Megfújom', bottle: 'Kinyitom', treasure: 'Követem', piggy: 'Feltöröm', coinbox: 'Feltöröm' }[item.special] || 'Használ', 'bg-amber-600 hover:bg-amber-500', `socket.emit('special_use',{key:'${ref.key}'});closeItemSheet()`);
+        if (item.special) actions += btn({ firework: 'Fellövöm', sparkler: 'Meggyújtom', horn: 'Megfújom', bottle: 'Kinyitom', treasure: 'Követem', treasure_mil: 'Követem', piggy: 'Feltöröm', coinbox: 'Feltöröm' }[item.special] || 'Használ', 'bg-amber-600 hover:bg-amber-500', `socket.emit('special_use',{key:'${ref.key}'});closeItemSheet()`);
         if (item.storage) actions += btn('🏠 Beépítem a menedékbe', 'bg-emerald-700 hover:bg-emerald-600', `closeItemSheet();placeStorage('${ref.key}')`); // v0.1.60
         if (item.trap) actions += btn('🪤 Kihelyezem', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();socket.emit('trap_place',{key:'${ref.key}'})`); // v0.1.61
         if (ref.key === 'hideout_box') actions += btn('🕳 Elásom itt', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();buryHideout()`);
@@ -1455,10 +1457,12 @@ function strengthInfo() {
 function durabilityHtml(slot, item) {
     if (!item || !item.durability || !slot) return '';
     if (slot.dur === undefined) slot = { ...slot, dur: item.durability }; // v0.1.198: a még nem használt tárgy teljesen ép
-    const pct = Math.max(0, Math.min(100, (slot.dur / item.durability) * 100));
-    const color = pct > 50 ? 'bg-emerald-500' : pct > 20 ? 'bg-amber-500' : 'bg-red-500';
     const rp = item.wear && item.type !== 'tool' ? Number(slot.rep) || 0 : 0; // v0.1.188: elhasználódás (visszajavított mennyiség teljes tartósságban; 8 = vége)
-    const label = item.light ? `${Math.ceil(slot.dur)}/${item.durability} perc` : item.wear ? `Tartósság: ${slot.dur}/${item.durability}${rp ? ` · elhasználódás ${Math.round(Math.min(8, rp) / 8 * 100)}% (${rp >= 7.999 ? 'nem javítható' : `legfeljebb ${Math.max(1, Math.round(item.durability * (1 - 0.08 * Math.min(8, rp))))}-ig javítható`})` : ''}` : `${slot.dur}/${item.durability}`;
+    // v0.1.206: egy mérce – a kopott tárgynál a javítással még elérhető legnagyobb tartósság a viszonyítás (KodSarkany ötlete)
+    const cap = rp ? Math.max(1, Math.round(item.durability * (1 - 0.08 * Math.min(8, rp)))) : item.durability;
+    const pct = Math.max(0, Math.min(100, (slot.dur / (rp >= 7.999 ? item.durability : cap)) * 100));
+    const color = pct > 50 ? 'bg-emerald-500' : pct > 20 ? 'bg-amber-500' : 'bg-red-500';
+    const label = item.light ? `${Math.ceil(slot.dur)}/${item.durability} perc` : item.wear ? `Tartósság: ${slot.dur}/${rp >= 7.999 ? item.durability : cap}${rp >= 7.999 ? ' · nem javítható' : ''}` : `${slot.dur}/${item.durability}`;
     return `<div class="flex items-center gap-1 mt-0.5"><div class="w-16 h-1.5 bg-gray-900 rounded overflow-hidden"><div class="${color} h-full" style="width:${pct}%"></div></div><span class="text-[9px] text-gray-400">${label}</span></div>`;
 }
 

@@ -469,6 +469,9 @@ function buildingMarkerIcon(bData, state) {
     else if (SurvivalBuildings.atmBroken && SurvivalBuildings.atmBroken(bData)) { // v0.1.161: a sérült automata saját képet kap
         iconHtml = `<div class="sg-poi" style="--ring:${poiRing('#c0603a')}" data-noicon>${typeof sgIcon === 'function' ? sgIcon('atm-broken', 'sg-poi-img') : '🏧'}</div>`;
     }
+    else if (ti.art && typeof sgIcon === 'function') { // v0.1.207: saját térképi kép (pl. Fészer, Kamra, Ól, Pajta)
+        iconHtml = `<div class="sg-poi" style="--ring:${poiRing(SurvivalBuildings.familyOf(bData.type).color)}" data-noicon>${sgIcon(ti.art, 'sg-poi-img')}${badge}</div>`;
+    }
     else { const c = SurvivalBuildings.typeInfo(bData.type); iconHtml = mk(SurvivalBuildings.familyOf ? SurvivalBuildings.familyOf(bData.type).color : c.color, c.icon); } // v0.1.95: színcsalád
     if (SurvivalBuildings.isAtm && SurvivalBuildings.isAtm(bData.type)) return L.divIcon({ className: 'custom-icon sg-atm', html: iconHtml, iconSize: [26, 26], iconAnchor: [13, 13] }); // v0.1.161: kisebb jelölő
     return L.divIcon({ className: 'custom-icon', html: iconHtml, iconSize: [33, 33], iconAnchor: [16, 16] });
@@ -785,7 +788,7 @@ function buildingActions(b, info) {
     if (SurvivalBuildings.isHospital(b.type) && window.SurvivalStats && SurvivalStats.addictionPts(player) >= 10) items.push({ ic: '💉', t: 'Méregtelenítés', js: 'doctorDetox(window.__actB)' }); // v0.1.96
     if (typeof npcActionsFor === 'function') npcActionsFor(b).forEach(x => items.push(x)); // NPC-k (v0.1.110)
     items.push({ ic: '❌', t: 'Mégse', js: '' });
-    const iconName = (window.SG_EMOJI && SG_EMOJI[String(info.icon).replace(/\ufe0f/g, '')]) || 'house';
+    const iconName = info.art || (window.SG_EMOJI && SG_EMOJI[String(info.icon).replace(/\ufe0f/g, '')]) || 'house'; // v0.1.207: art
     radialMenu({ img: `/images/icons/${iconName}.webp`, title: b.name || b.type, sub: b.type.split(' / ')[0] }, items, x, y);
 }
 

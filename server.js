@@ -2868,7 +2868,7 @@ const CELL_CACHE_LIMIT = 3000;
 const CELL_FETCH_CHUNK = 9;    // egy Overpass lekérdezésben legfeljebb ennyi cella (kb. 600 x 600 m)
 
 // Ha az épületek besorolása változik (pl. új bolttípusok), ezt emeljük: a régebbi cellákat újra lekérdezzük.
-const CELL_CLASSIFY_VERSION = 7; // 7: a cellát tartalmazó nagy telepek (is_in) és a többrészes körvonalak (v0.1.178); // 6: bekerített telepek körvonala (v0.1.164); // 5: pénzautomaták (v0.1.161); 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
+const CELL_CLASSIFY_VERSION = 8; // 8: garázs, melléképületek, sok új épülettípus (v0.1.205–208); // 7: a cellát tartalmazó nagy telepek (is_in) és a többrészes körvonalak (v0.1.178); // 6: bekerített telepek körvonala (v0.1.164); // 5: pénzautomaták (v0.1.161); 2: boltok, diszkontok, plázák; 3: bank és piac (v0.1.53); 4: területhasználat, pl. iparterület (v0.1.70)
 // v0.1.123: az ÜRES cella csak 12 óráig friss. Ha a térképszerver épp hiányos választ adott, egy lakott utca
 // ne maradjon napokig épület nélkül (Veresegyház-eset); a valóban üres mező/erdő 12 óránként egy olcsó újrakérdezés.
 const EMPTY_CELL_TTL_MS = 12 * 60 * 60 * 1000;
@@ -5616,6 +5616,7 @@ io.on('connection', (socket) => {
         'Aki a csapatát nem hagyja el, azt a Zóna sem hagyja el.'
     ];
     const BOTTLE_GIFTS = ['rag', 'bandage', 'copper_coins', 'silver_coin', 'pocket_watch', 'matchbox', 'aa_batteries', 'map_piece', 'energy_bar'];
+    const TREASURE_MIL = [['mre_ration', 2], ['dry_galette', 3], ['antirad_pills', 2], ['gp5_mask', 1], ['tourniquet', 1], ['ammo_762', 15], ['ammo_9mm', 12], ['bandage', 3], ['knife', 1]]; // v0.1.209: régi katonai térkép
     const TREASURE = [['ammo_9mm', 12], ['bandage', 3], ['silver_coin', 2], ['gold_ring', 1], ['pocket_watch', 1], ['medkit', 1], ['ammo_762', 10], ['gold_bar', 1], ['canned_food', 3], ['energy_drink', 2], ['toolbox', 1], ['kevlar_fabric', 2]];
     socket.on('special_use', (data) => {
         if (!data || typeof data.key !== 'string') return;
@@ -5654,9 +5655,9 @@ io.on('connection', (socket) => {
                 const extra = itemDatabase[coin] && giveItem(p, coin, 1 + Math.floor(Math.random() * 2), 'Persely', username) ? `, és ${itemDatabase[coin].name}` : '';
                 return { message: it.special === 'piggy' ? `🎉 Feltörted a szerencsemalacot: +${ftx(money)}${extra}. Boldog új évet!` : `🪙 Feltörted a perselyt: +${ftx(money)}${extra}.` };
             }
-            if (it.special === 'treasure') {
+            if (it.special === 'treasure' || it.special === 'treasure_mil') {
                 removeItem(p, data.key, 1);
-                const got = [], pool = TREASURE.slice().sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
+                const got = [], pool = (it.special === 'treasure_mil' ? TREASURE_MIL : TREASURE).slice().sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
                 pool.forEach(([k, n]) => { if (itemDatabase[k] && giveItem(p, k, n, 'Rejtekhely', username)) got.push(`${n > 1 ? n + ' ' : ''}${itemDatabase[k].name}`); });
                 const money = 100 + Math.floor(Math.random() * 201);
                 p.money = (p.money || 0) + money;
@@ -6177,7 +6178,7 @@ io.on('connection', (socket) => {
                 lure.dur = (lure.dur === undefined ? itemDatabase.casing_lure.durability : lure.dur) - 1;
                 if (lure.dur <= 0) { p.inventory = p.inventory.filter(s => s !== lure); kept = false; }
             } else { kept = chance(ffx.baitSave); if (!kept) removeItem(p, bait, 1); } // Csalimester
-            const wait = (SurvivalHunting.WAIT_MIN_S + Math.random() * (SurvivalHunting.WAIT_MAX_S - SurvivalHunting.WAIT_MIN_S)) * (1 - Math.min(0.6, ffx.fishFast || 0)); // Türelmes horgász
+            const wait = (SurvivalHunting.WAIT_MIN_S + Math.random() * (SurvivalHunting.WAIT_MAX_S - SurvivalHunting.WAIT_MIN_S)) * (1 - Math.min(0.6, ffx.fishFast || 0)) * (bait === 'bait_box' ? 0.75 : 1); // Türelmes horgász; v0.1.209: a csalis dobozzal 25%-kal hamarabb kap
             p.fishing = { until: Date.now() + wait * 1000, lat: e.lat, lng: e.lng, bait };
             return { message: `Kivetettél (csali: ${itemName(bait)}${lure ? (kept ? '' : ', és most elkopott') : kept ? ', és meg is maradt' : ''}). Várd a kapást!`, payload: { until: p.fishing.until, lateS: SurvivalHunting.LATE_S } };
         })).then(reply('fish_result')).catch(logError('Hiba a horgászatnál:'));
