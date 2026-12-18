@@ -39,6 +39,7 @@ let supportUnread = 0, staffUnread = 0;
 function renderMenuBadges() {
     const set = (id, n) => { const el = document.getElementById(id); if (el) { el.textContent = n; el.classList.toggle('hidden', !n); } };
     set('support-badge', supportUnread);
+    set('sos-badge', supportUnread); // v0.1.219: az SOS rádió gombon is
     set('admin-badge', staffUnread);
     const news = typeof changelogUnread === 'function' ? changelogUnread() : 0; // újdonság (v0.1.65)
     set('changelog-badge', news ? 'ÚJ' : 0);
@@ -47,7 +48,7 @@ function renderMenuBadges() {
 }
 
 // ---------- Csevegés a stábbal (játékos oldal) ----------
-let supportMessages = [];
+let supportMessages = [], supportTyping = null, supportAi = false;
 function supportTime(t) { const d = new Date(t); return d.toLocaleDateString('hu-HU', { month: '2-digit', day: '2-digit' }) + ' ' + d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }); }
 function renderSupport() {
     const box = document.getElementById('support-list');
@@ -57,15 +58,17 @@ function renderSupport() {
     supportMessages.forEach(m => {
         const div = document.createElement('div');
         const r = m.from === 'staff' && window.SurvivalRoles ? SurvivalRoles.info(m.staffRole) : null;
-        div.className = 'sg-msg ' + (m.from === 'staff' ? 'staff' : 'me');
+        div.className = 'sg-msg ' + (m.from === 'staff' ? 'staff' : m.from === 'ai' ? 'staff ai' : 'me');
         if (r) div.style.setProperty('--role-c', r.color);
         const small = document.createElement('small');
-        small.textContent = (m.from === 'staff' ? `${m.staff || 'Stáb'}${m.staffRoleName ? ' · ' + m.staffRoleName : ''}` : 'Te') + ' · ' + supportTime(m.t);
+        small.textContent = (m.from === 'ai' ? '📻 Rádiós · AI segítő' : m.from === 'staff' ? `${m.staff || 'Stáb'}${m.staffRoleName ? ' · ' + m.staffRoleName : ''}` : 'Te') + ' · ' + supportTime(m.t);
         if (m.edited) small.textContent += ' · szerkesztve';
         div.appendChild(small);
         div.appendChild(document.createTextNode(m.text));
         box.appendChild(div);
     });
+    // v0.1.219: „a Rádiós ír…” jelzés, amíg az AI válaszon dolgozik
+    if (supportTyping) { const t = document.createElement('div'); t.className = 'sg-msg staff ai sg-typing'; t.textContent = `📻 ${supportTyping} adásban…`; box.appendChild(t); }
     box.scrollTop = box.scrollHeight;
 }
 function openSupportModal() {
@@ -93,12 +96,21 @@ document.addEventListener('keydown', (e) => {
 });
 // v0.1.122: a stáb szerkesztett vagy törölt egy üzenetet: újratöltjük a beszélgetést
 socket.on('support_changed', () => { if (supportOpen()) socket.emit('support_history'); else supportMessages = []; });
-socket.on('support_history', (data) => { supportMessages = (data && Array.isArray(data.messages)) ? data.messages : []; renderSupport(); });
+socket.on('support_history', (data) => { supportMessages = (data && Array.isArray(data.messages)) ? data.messages : []; supportAi = !!(data && data.ai); supportHead(); renderSupport(); });
+socket.on('support_typing', (data) => { supportTyping = (data && data.name) || null; if (supportOpen()) renderSupport(); });
+// v0.1.219: ha a Rádiós (AI) be van kapcsolva, a fejléc őt mutatja
+function supportHead() {
+    const t = document.getElementById('support-title'), f = document.getElementById('support-from');
+    if (t) t.textContent = supportAi ? '📻 Rádió – segítség' : '💬 Üzenet a stábnak';
+    if (f) f.textContent = supportAi ? 'Itt a Rádiós (AI segítő). Kérdés, gond, ötlet? Írj nyugodtan, válaszolok.' : 'Kérdés, gond, ötlet? Írj nyugodtan, amint tudunk, válaszolunk.';
+}
 socket.on('support_msg', (data) => {
     const m = data && data.message;
     if (!m) return;
     if (!supportMessages.some(x => x.id === m.id)) supportMessages.push(m);
+    if (m.from === 'ai') supportTyping = null;
     if (supportOpen()) { renderSupport(); if (m.from === 'staff') socket.emit('support_history'); return; }
+    if (m.from === 'ai') { supportUnread++; renderMenuBadges(); if (typeof logMessage === 'function') logMessage(`📻 A Rádiós válaszolt: ${m.text.slice(0, 60)}${m.text.length > 60 ? '…' : ''}`); }
     if (m.from === 'staff') {
         supportUnread++; renderMenuBadges();
         if (typeof logMessage === 'function') logMessage(`💬 Válasz a stábtól (${m.staff}): ${m.text.slice(0, 60)}${m.text.length > 60 ? '…' : ''} – Menü → Üzenet a stábnak`);

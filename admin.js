@@ -9,6 +9,7 @@ const fs = require('fs');
 const { execFile } = require('child_process');
 const XLSX = require('./xlsx');
 const Roles = require('./public/js/roles');
+const AiHelper = require('./ai-helper'); // v0.1.219: Rádiós, az AI segítő
 
 const DAY = 86400000;
 const TZ = 'Europe/Budapest';
@@ -164,7 +165,7 @@ async function reportMissing(user, d) {
 }
 // csevegés a stábbal (v0.1.14): játékosonként egy beszélgetés
 const supportSchema = new mongoose.Schema({ t: { type: Number, index: true }, user: { type: String, index: true }, from: String, staff: String, staffRole: String, text: String,
-    readByStaff: { type: Boolean, default: false }, readByPlayer: { type: Boolean, default: false }, edited: Number, at: { type: Date, expires: 365 * 86400 } });
+    readByStaff: { type: Boolean, default: false }, readByPlayer: { type: Boolean, default: false }, edited: Number, aiNote: String /* v0.1.219: a Rádiós (AI) átadási jegyzete a stábnak */, at: { type: Date, expires: 365 * 86400 } });
 const SupportModel = mongoose.models.SurvivalSupport || mongoose.model('SurvivalSupport', supportSchema);
 
 // ---------------- élő beállítások (eventek) ----------------
@@ -1618,7 +1619,12 @@ function setup(c) {
     }, 'export');
 
     // ---------------- játékos oldali socket események ----------------
+    // v0.1.219: Rádiós (AI segítő) – az „Üzenet a stábnak” beszélgetésben válaszol először
+    const aiHelper = AiHelper.setup({ SupportModel, SettingModel, PlayerModel, activePlayers, io, publicSupport, staffOnline: supportStaffOnline, logEvent, itemDatabase: c.itemDatabase || {} });
+    route('get', '/api/admin/ai', async (req, res) => res.json({ success: true, ...(await aiHelper.status()) }), 'support');
+    route('post', '/api/admin/ai', async (req, res) => { const st = await aiHelper.setOn(!!(req.body && req.body.on)); audit(req, 'ai_helper', '', { on: st.on }); res.json({ success: true, ...st }); }, 'support');
     function publicSupport(m) {
+        if (m.from === 'ai') return { id: String(m._id), t: m.t, from: 'ai', staff: AiHelper.NAME, staffRole: null, staffRoleName: 'AI segítő', text: m.text, edited: m.edited || undefined };
         const r = Roles.info(m.staffRole);
         return { id: String(m._id), t: m.t, from: m.from, staff: m.from === 'staff' ? m.staff : null, staffRole: m.from === 'staff' ? (m.staffRole || '') : null, staffRoleName: r ? r.name : null, text: m.text, edited: m.edited || undefined };
     }
@@ -1634,7 +1640,7 @@ function setup(c) {
             if (Roles.can(socket.data.role, 'support')) SupportModel.countDocuments({ from: 'player', readByStaff: { $ne: true } }).then(n => { if (n) socket.emit('support_staff_unread', { count: n }); }).catch(() => { });
             socket.on('support_history', () => {
                 SupportModel.find({ user: username }).sort({ t: 1 }).lean().then(async (msgs) => {
-                    socket.emit('support_history', { messages: msgs.slice(-100).map(publicSupport) });
+                    socket.emit('support_history', { messages: msgs.slice(-100).map(publicSupport), ai: aiHelper.isOn() });
                     await SupportModel.updateMany({ user: username, from: 'staff', readByPlayer: { $ne: true } }, { readByPlayer: true });
                 }).catch(err => console.error('Hiba a csevegés betöltésekor:', err));
             });
@@ -1644,9 +1650,11 @@ function setup(c) {
                 if (!text) return;
                 if (Date.now() - lastSupportAt < 3000) return socket.emit('support_error', { message: 'Lassabban, pár másodperc múlva küldheted.' });
                 lastSupportAt = Date.now();
-                SupportModel.create({ t: Date.now(), at: new Date(), user: username, from: 'player', text, readByPlayer: true, readByStaff: false }).then(m => {
+                SupportModel.create({ t: Date.now(), at: new Date(), user: username, from: 'player', text, readByPlayer: true, readByStaff: false }).then(async m => {
                     socket.emit('support_msg', { message: publicSupport(m) });
-                    supportStaffOnline().forEach(a => { if (a.username !== username) io.to(a.socketId).emit('support_staff_new', { user: username, text: text.slice(0, 80) }); });
+                    // v0.1.219: először a Rádiós (AI) próbál válaszolni; ha nem veszi át, a stáb kap értesítést, mint eddig
+                    const took = await aiHelper.onPlayerMessage(username, m, socket).catch(() => false);
+                    if (!took) supportStaffOnline().forEach(a => { if (a.username !== username) io.to(a.socketId).emit('support_staff_new', { user: username, text: text.slice(0, 80) }); });
                 }).catch(() => socket.emit('support_error', { message: 'Nem sikerült elküldeni, próbáld újra.' }));
             });
             const ev = publicEvent();

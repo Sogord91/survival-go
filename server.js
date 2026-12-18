@@ -1278,7 +1278,7 @@ function claimQuestReward(p, q, c) {
         q[key + 'BonusClaimed'] = true;
         const B = key === 'weekly' ? SurvivalQuests.WEEKLY_BONUS : SurvivalQuests.DAILY_BONUS;
         p.money += B.money;
-        return { xp: B.xp, money: B.money, levels: grantXp(p, B.xp), title: key === 'weekly' ? 'Heti bónusz' : 'Napi bónusz' };
+        { const levels = grantXp(p, B.xp); return { xp: xpGot, money: B.money, levels, title: key === 'weekly' ? 'Heti bónusz' : 'Napi bónusz' }; }
     }
     const list = c.scope === 'weekly' ? q.weekly : q.daily, quest = list && list[c.index];
     if (!quest || !quest.done || quest.claimed) return null;
@@ -1286,7 +1286,7 @@ function claimQuestReward(p, q, c) {
     const base = SurvivalQuests.describe(quest);
     const xp = Math.round(base.xp * qb), money = Math.round(base.money * qb);
     p.money += money;
-    return { xp, money, levels: grantXp(p, xp), title: base.title };
+    { const levels = grantXp(p, xp); return { xp: xpGot, money, levels, title: base.title }; }
 }
 
 function normalizeDaily(raw) {
@@ -1369,7 +1369,7 @@ function claimChain(p, C) {
     }
     const levels = grantXp(p, st.xp);
     sq.step += 1; sq.ready = false;
-    const got = [`+${st.xp} XP`].concat(items.map(r => itemDatabase[r.key].name)).join(', ');
+    const got = [`+${xpGot} XP`].concat(items.map(r => itemDatabase[r.key].name)).join(', ');
     const last = sq.step >= Q.STEPS.length;
     return { leveledUp: levels > 0, message: last ? `${C.name}: kész! (${got})` : `Átvetted: ${got}. Következő: ${Q.STEPS[sq.step].title}.` };
 }
@@ -2056,9 +2056,11 @@ function teamPerks(who) {
 const teamPrice = (who, cost) => Math.max(1, Math.round(cost * (1 - (teamPerks(who).discount || 0) / 100)));
 
 // XP jóváírása (több szintlépés is lehet egyszerre). Szintlépéskor teljes gyógyulás.
+let xpGot = 0; // v0.1.220: a legutóbbi grantXp ténylegesen jóváírt XP-je (eventszorzóval, csapatbónusszal) – az üzenetekben ezt írjuk ki
 function grantXp(p, amount, raw) {
     // event (pl. dupla XP hétvége): az admin oldalon állítható szorzó; az admin ajándéka (raw) nem szorzódik
     if (!raw) amount = Math.round(amount * Admin.xpMultiplier() * (1 + (teamPerks(p).xp || 0) / 100)); // + csapat XP bónusz (v0.1.69)
+    xpGot = amount;
     if (!raw && p.stats) { // összes valaha szerzett XP (v0.1.24); a régieknél a jelenlegi szintből indul
         p.stats.xpTotal = Math.max(p.stats.xpTotal || 0, SurvivalSeason.xpForLevel(p.level) + (p.xp || 0)) + amount;
     }
@@ -4913,7 +4915,7 @@ io.on('connection', (socket) => {
                     guardSet = { id: combat.guard, hp: null };
                     Admin.logEvent('corpse_guard', username, { e: combat.enemy.key, o: 'won' });
                     Object.assign(payload, { items: [], xp: reward.xp, money: reward.money, buildingName: 'a hullazsákodnál', cache: null, roam: true, corpse: combat.guard });
-                    return { leveledUp: levels > 0, message: `Legyőzted: ${combat.enemy.name}! +${reward.xp} XP, +${ftx(reward.money)}. A hullazsákod most már szabad, vedd fel a holmidat!`, payload };
+                    return { leveledUp: levels > 0, message: `Legyőzted: ${combat.enemy.name}! +${xpGot} XP, +${ftx(reward.money)}. A hullazsákod most már szabad, vedd fel a holmidat!`, payload };
                 }
                 if (step.outcome === 'fled') {
                     p.combat = null;
@@ -4945,7 +4947,7 @@ io.on('connection', (socket) => {
                 const levels = grantXp(p, reward.xp);
                 questEvent(p, username, 'hunt', { enemy: combat.enemy.key }, qFlags());
                 const carcass = (SurvivalHunting.ANIMALS[enemyKey] || {}).carcass;
-                let msg = `Elejtetted: ${combat.enemy.name}! +${reward.xp} XP.`;
+                let msg = `Elejtetted: ${combat.enemy.name}! +${xpGot} XP.`;
                 if (carcass && itemDatabase[carcass]) {
                     if (addItem(p, carcass, 1).ok) msg += ` A hátizsákodba tetted: ${itemDatabase[carcass].name}. Késsel megnyúzhatod (Barkács → Vadászat).`;
                     else { dropAtPlayer(username, [{ key: carcass, count: 1 }]); msg += ` A ${itemDatabase[carcass].name} nem fért el: ott maradt a földön (a térképen zsák jelzi, 30 percig). Koppints rá, és késsel ott helyben feldarabolhatod, majd elviheted, ami elfér.`; }
@@ -4971,7 +4973,7 @@ io.on('connection', (socket) => {
                 const levels = grantXp(p, reward.xp);
                 const base = Combat.ENEMIES[enemyKey] || {};
                 const drop = (base.drops || []).length && Math.random() < (combat.zone ? 0.8 : SurvivalRoamers.R.DROP_CHANCE) ? base.drops[Math.floor(Math.random() * base.drops.length)] : null;
-                const messages = [`Legyőzted: ${combat.enemy.name}! +${reward.xp} XP, +${ftx(reward.money)}.`];
+                const messages = [`Legyőzted: ${combat.enemy.name}! +${xpGot} XP, +${ftx(reward.money)}.`];
                 const found = drop && itemDatabase[drop] ? [{ key: drop, count: 1 }] : [];
                 if (found.length) {
                     if (addItem(p, drop, 1).ok) messages.push(`Nála volt: ${itemDatabase[drop].name}. A hátizsákodba tetted.`);
@@ -5011,7 +5013,7 @@ io.on('connection', (socket) => {
                 p.money += reward.money;
                 if (cfx.combatXp) reward.xp = Math.round(reward.xp * (1 + cfx.combatXp)); // Harci tapasztalat
                 const levels = grantXp(p, reward.xp);
-                const messages = [`Legyőzted: ${combat.enemy.name}! +${reward.xp} XP, +${ftx(reward.money)}.`];
+                const messages = [`Legyőzted: ${combat.enemy.name}! +${xpGot} XP, +${ftx(reward.money)}.`];
                 // Győzelem után átkutatod az épületet (kisebb eséllyel üres); az ellenfélnél lévő tárgy is a zsákmányba kerül.
                 // Minden a Zsákmány ablakba megy, amit nem teszel el, az LOOT_CACHE_MINUTES percig az épületben marad.
                 const pick = useLockpick(p);
@@ -5305,7 +5307,7 @@ io.on('connection', (socket) => {
             SurvivalTutorial.FINAL_REWARD.forEach(r => addItem(p, r.key, r.count));
             const levels = grantXp(p, SurvivalTutorial.FINAL_XP);
             p.tutorial.finalClaimed = true;
-            return { leveledUp: levels > 0, message: `Teljesítetted az Első lépéseket! Megkaptad a túlélőcsomagot és +${SurvivalTutorial.FINAL_XP} XP-t. Sok szerencsét a Zónában!` };
+            return { leveledUp: levels > 0, message: `Teljesítetted az Első lépéseket! Megkaptad a túlélőcsomagot és +${xpGot} XP-t. Sok szerencsét a Zónában!` };
         })).then(reply('tutorial_result')).catch(logError('Hiba a bevezető jutalmánál:'));
     });
 
@@ -5464,7 +5466,7 @@ io.on('connection', (socket) => {
             const levels = grantXp(p, reward.xp);
             p.daily = { lastDay: st.today, streak: st.day };
             const names = reward.items.map(r => `${r.count > 1 ? r.count + ' ' : ''}${itemDatabase[r.key].name}`).join(', ');
-            return { leveledUp: levels > 0, message: `Napi bónusz (${st.day}. nap): ${names}, +${reward.xp} XP${reward.money ? `, +${ftx(reward.money)}` : ''}.`, payload: { day: st.day } };
+            return { leveledUp: levels > 0, message: `Napi bónusz (${st.day}. nap): ${names}, +${xpGot} XP${reward.money ? `, +${ftx(reward.money)}` : ''}.`, payload: { day: st.day } };
         })).then(reply('daily_result')).catch(logError('Hiba a napi bónusznál:'));
     });
 
@@ -5609,7 +5611,7 @@ io.on('connection', (socket) => {
             const names = reward.items.map(r => `${r.count > 1 ? r.count + ' ' : ''}${itemDatabase[r.key].name}`).join(', ');
             const stashNote = placed.toStash.length ? ` (Nem fért el nálad, a menedéked raktárába került: ${placed.toStash.map(r => itemDatabase[r.key].name).join(', ')}.)` : '';
             const cos = cosKey && SurvivalShop.BY_KEY[cosKey];
-            return { leveledUp: levels > 0, message: `Adventi naptár, ${day}. ablak${chk.catchup ? ' (pótlás)' : ''}: ${names}${reward.money ? `, +${ftx(reward.money)}` : ''}, +${reward.xp} XP${cos ? `, és a(z) „${cos.name}” ${cos.kind === 'frame' ? 'keret' : 'cím'}` : ''}!${complete && !reward.cosmetic ? ' Mind a 24 ablakot kinyitottad, gratulálunk!' : ''}${stashNote}`,
+            return { leveledUp: levels > 0, message: `Adventi naptár, ${day}. ablak${chk.catchup ? ' (pótlás)' : ''}: ${names}${reward.money ? `, +${ftx(reward.money)}` : ''}, +${xpGot} XP${cos ? `, és a(z) „${cos.name}” ${cos.kind === 'frame' ? 'keret' : 'cím'}` : ''}!${complete && !reward.cosmetic ? ' Mind a 24 ablakot kinyitottad, gratulálunk!' : ''}${stashNote}`,
                 payload: { day, items: reward.items, xp: reward.xp, money: reward.money || 0, cosmetic: cosKey, complete, toStash: placed.toStash.map(r => r.key) } };
         })).then(async (r) => {
             if (r && !r.result.error && r.result.payload && r.result.payload.cosmetic && premiumHooks && premiumHooks.grantCosmetic) {
@@ -5935,7 +5937,7 @@ io.on('connection', (socket) => {
             }
             if (reward.money) { p.money = Math.floor(num(p.money, 0)) + reward.money; got.push(ftx(reward.money)); }
             let levels = 0;
-            if (reward.xp) { levels = grantXp(p, reward.xp); got.push(`+${reward.xp} XP`); }
+            if (reward.xp) { levels = grantXp(p, reward.xp); got.push(`+${xpGot} XP`); }
             if (reward.key) got.push('Láda kulcs (a Gyűjteményben)'); // v0.1.134: a mentés után írjuk jóvá
             st[track].push(lvl); p.pass = st;
             Admin.logEvent('pass_claim', username, { track, lvl });

@@ -1677,6 +1677,7 @@
         .sg-msg { max-width: 82%; padding: 7px 10px; font: 500 13px/1.4 var(--sg-font); white-space: pre-wrap; word-wrap: break-word; }
         .sg-msg.me { align-self: flex-end; background: #59652f; color: var(--sg-thread); }
         .sg-msg.staff { align-self: flex-start; background: #ece6d6; color: #2a2620; border-left: 4px solid var(--role-c, #d9c58a); }
+        .sg-msg.ai { --role-c: #e0a238; } .sg-msg.sg-typing { font-style: italic; opacity: .75; } /* v0.1.219: Rádiós (AI segítő) */
         .sg-msg small { display: block; font: 700 9.5px var(--sg-mono); letter-spacing: .06em; opacity: .7; margin-bottom: 2px; }
         .sg-chat-empty { margin: auto; text-align: center; color: var(--sg-muted); font: 600 12px var(--sg-font); }
         .sg-chat-send { display: flex; gap: 6px; margin-top: 8px; }
@@ -2007,8 +2008,8 @@
         .sg-ann-title { font: 800 15px var(--sg-font); letter-spacing: .14em; color: var(--sg-gold); text-transform: uppercase; }
         .sg-ann-from { font: 600 10px var(--sg-mono); color: var(--sg-muted); letter-spacing: .1em; margin-top: 2px; }
         .sg-bug-ta { width: 100%; min-height: 120px; margin-top: 8px; padding: 10px; background: #ece6d6; color: #2a2620; border: 2px solid var(--sg-dark); font: 13px/1.45 var(--sg-font); }
-        .sg-event-chip { position: absolute; z-index: 1001; left: 50%; transform: translateX(-50%); top: calc(var(--sg-safe-t) + 134px); padding: 4px 12px; pointer-events: none;
-            background: rgba(94,68,25,.92); border: 1.5px solid var(--sg-gold); color: #ffe9b8; font: 800 11px var(--sg-font); letter-spacing: .16em; white-space: nowrap;
+        .sg-event-chip { position: absolute; z-index: 1001; left: 12px; top: calc(var(--sg-safe-t) + 146px); padding: 2px 8px; pointer-events: none; border-radius: 3px; /* v0.1.220: kicsi, bal oldalt */
+            background: rgba(94,68,25,.88); border: 1px solid var(--sg-gold); color: #ffe9b8; font: 800 9.5px var(--sg-font); letter-spacing: .06em; white-space: nowrap; max-width: 62vw; overflow: hidden; text-overflow: ellipsis;
             box-shadow: 0 3px 8px rgba(0,0,0,.6); animation: sg-pop .35s ease-out; }
         .sg-notice-big { position: fixed; z-index: 9998; left: 50%; top: calc(var(--sg-safe-t) + 14px); transform: translateX(-50%); width: min(92vw, 26rem); padding: 12px 14px;
             background: rgba(120,24,18,.96); border: 2px solid #f0b8a8; color: #fff3ec; font: 700 14px/1.4 var(--sg-font); box-shadow: 0 10px 30px rgba(0,0,0,.8); cursor: pointer; animation: sg-pop .35s ease-out; }
@@ -2492,6 +2493,12 @@
         .sg-radio-fab { position: absolute; z-index: 1000; right: 14px; bottom: calc(var(--sg-safe-b) + 310px); /* v0.1.176: az iránytű (felfedezés) gomb fölé */ width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--sg-dark);
             box-shadow: 0 3px 6px rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 0; }
         .sg-radio-fab img { width: 28px; height: 28px; }
+        /* v0.1.219: SOS rádió – egy koppintással a Rádiós (AI segítő) és a stáb */
+        .sg-sos-fab { position: absolute; z-index: 1000; right: 14px; bottom: calc(var(--sg-safe-b) + 422px); width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--sg-dark);
+            box-shadow: 0 3px 6px rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 0; background: #2b2f22; }
+        .sg-sos-fab img { width: 40px; height: 40px; object-fit: contain; }
+        .sg-sos-fab i { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #d6453a; color: #fff; font: 800 11px/18px var(--sg-font); font-style: normal; text-align: center; }
+        .sg-sos-fab i.hidden { display: none; }
         .sg-radio-fab .nav-badge { position: absolute; top: -4px; right: -4px; }
         .sg-radio-fab.unread { animation: sgRadioPing 1.4s ease-in-out infinite; } /* v0.1.121: új adás jött */
         @keyframes sgRadioPing { 0%, 100% { box-shadow: 0 0 0 0 rgba(233,196,90,.75), 0 3px 10px rgba(0,0,0,.6); } 60% { box-shadow: 0 0 0 12px rgba(233,196,90,0), 0 3px 10px rgba(0,0,0,.6); } }
@@ -2877,6 +2884,12 @@
             <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="8" fill="none" stroke="#e9e3cf" stroke-width="2"/><circle cx="13" cy="13" r="2.5" fill="#e9e3cf"/><path d="M13 1v5M13 20v5M1 13h5M20 13h5" stroke="#e9e3cf" stroke-width="2"/></svg>
         </button>
 
+        <!-- v0.1.219: SOS RÁDIÓ – segítség (Rádiós, AI segítő + stáb), staff.js: openSupportModal -->
+        <button id="btn-sos" onclick="openSupportModal()" title="Segítség – SOS rádió" aria-label="Segítség" class="sg-canvas sg-sos-fab">
+            <img src="/images/icons/sos_radio.webp" alt="">
+            <i id="sos-badge" class="hidden">0</i>
+        </button>
+
         <!-- GYORSSÁV (main.js: renderQuickbar) -->
         <div id="quickbar" class="sg-quickbar"></div>
 
@@ -3045,10 +3058,10 @@
     <div id="support-modal" class="fixed inset-0 modal hidden flex items-center justify-center p-3">
         <div class="hud-panel w-full max-w-md rounded-2xl p-4 clipped-panel shadow-2xl flex flex-col" style="height:min(620px,86vh)">
             <div class="flex justify-between items-center">
-                <div class="sg-ann-title">💬 Üzenet a stábnak</div>
+                <div class="sg-ann-title" id="support-title">💬 Üzenet a stábnak</div>
                 <button onclick="closeSupportModal()" class="text-emerald-500 text-lg font-bold">✕</button>
             </div>
-            <div class="sg-ann-from">Kérdés, gond, ötlet? Írj nyugodtan, amint tudunk, válaszolunk.</div>
+            <div class="sg-ann-from" id="support-from">Kérdés, gond, ötlet? Írj nyugodtan, amint tudunk, válaszolunk.</div>
             <div id="support-list" class="sg-chat"></div>
             <div class="sg-chat-send">
                 <textarea id="support-text" maxlength="500" rows="2" placeholder="Írd ide az üzenetedet…"></textarea>

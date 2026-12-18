@@ -2,6 +2,13 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.220', date: '2026-12-19', title: 'Apró javítások', items: [
+        'Kisebb lett az esemény jelzése a térképen.',
+        'A jutalmaknál a ténylegesen kapott XP látszik (dupla XP-nél a duplája).'
+    ] },
+    { v: '0.1.219', date: '2026-12-19', title: 'SOS rádió', items: [
+        'Új SOS rádió gomb a térképen: egy koppintással kérhetsz segítséget.'
+    ] },
     { v: '0.1.218', date: '2026-12-18', title: 'Javítás', items: [
         'A menedék meghívóján rendes ELFOGADOM gomb van (eddig X-nek látszott).'
     ] },

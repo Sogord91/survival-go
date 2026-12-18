@@ -81,6 +81,7 @@ tr.click:hover td { background: #2a2f20; cursor: pointer; }
 .conv b { color: var(--text); } .conv .muted { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cm { max-width: 78%; margin: 6px 0; padding: 7px 10px; white-space: pre-wrap; word-wrap: break-word; }
 .cm.player { background: #2b3021; } .cm.staff { margin-left: auto; background: #4a5427; }
+.cm.ai { margin-left: auto; background: #2f3a44; } .cm-note { margin-top: 6px; padding: 5px 7px; border-left: 3px solid #e9b949; background: rgba(233,185,73,.12); color: #f0d68a; font-size: 12px; white-space: normal; }
 .cm small { display: block; color: var(--muted); font: 11px var(--mono); margin-bottom: 2px; padding-right: 26px; }
 .cm { position: relative; }
 .cm .cm-dots { position: absolute; top: 2px; right: 2px; width: 26px; height: 24px; background: none; border: 0; color: var(--muted); font: 700 18px/1 var(--font); cursor: pointer; border-radius: 4px; }
@@ -376,6 +377,7 @@ main { max-width: 1500px; }
 
   <!-- CSEVEGÉS -->
   <section class="tab" id="t-chat">
+    <div class="card" id="ai-bar" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px"><b>📻 Rádiós (AI segítő)</b><span id="ai-st" class="muted">…</span><span style="flex:1"></span><button class="btn ghost" id="ai-tg" onclick="aiToggle()">…</button></div>
     <div class="grid" style="grid-template-columns:minmax(220px,320px) 1fr;align-items:start" id="chat-grid">
       <div class="card" style="padding:0"><div id="chat-convs" style="max-height:72vh;overflow:auto"></div></div>
       <div class="card" id="chat-thread-card">
@@ -1676,13 +1678,23 @@ async function downloadExcel() {
 
 // ---------- csevegés ----------
 let chatUser = null, CONVS = [];
+// v0.1.219: Rádiós (AI segítő) állapota és kapcsolója
+let AI = null;
+async function loadAi() {
+  AI = await api('/api/admin/ai', { quiet: true }).catch(() => null); if (!AI) return;
+  $('ai-st').textContent = !AI.hasKey ? 'Nincs API-kulcs a szerveren (ANTHROPIC_API_KEY), ezért minden üzenet hozzád jön.'
+    : `${AI.on ? 'BEKAPCSOLVA' : 'KIKAPCSOLVA'} · ma ${AI.answersToday} válasz, ebből ${AI.handoffsToday} átadva neked · játékosonként napi ${AI.perDay}, összesen ${AI.cap}`;
+  $('ai-tg').textContent = AI.on ? 'KIKAPCSOL' : 'BEKAPCSOL'; $('ai-tg').disabled = !AI.hasKey;
+}
+async function aiToggle() { if (!AI) return; const r = await api('/api/admin/ai', { method: 'POST', body: { on: !AI.on } }); if (r) { AI = r; loadAi(); } }
 async function loadConvs() {
   if (!can('support')) return;
+  loadAi();
   CONVS = (await api('/api/admin/support', { quiet: true })).conversations;
   const unread = CONVS.reduce((a, c) => a + c.unread, 0);
   $('chat-badge').textContent = unread; $('chat-badge').classList.toggle('hidden', !unread);
   $('chat-convs').innerHTML = CONVS.map(c => `<div class="conv ${c.user === chatUser ? 'on' : ''}" onclick="openChat('${esc(c.user)}')"><div class="row"><b>${esc(c.user)}</b>${c.online ? '<span class="pill on">online</span>' : ''}<span class="sp" style="flex:1"></span>${c.unread ? `<span class="badge" style="background:var(--red);padding:0 6px;border-radius:9px">${c.unread}</span>` : ''}</div>
-    <div class="muted">${c.last.from === 'staff' ? '↩ ' : ''}${esc(c.last.text)}</div><div class="muted mono" style="font-size:11px">${ago(c.last.t)}</div></div>`).join('') || '<p class="muted" style="padding:12px">Még senki nem írt. A játékosok a Menü → „Üzenet a stábnak” gombbal írhatnak.</p>';
+    <div class="muted">${c.last.from === 'staff' ? '↩ ' : c.last.from === 'ai' ? '📻 ' : ''}${esc(c.last.text)}</div><div class="muted mono" style="font-size:11px">${ago(c.last.t)}</div></div>`).join('') || '<p class="muted" style="padding:12px">Még senki nem írt. A játékosok a Menü → „Üzenet a stábnak” gombbal írhatnak.</p>';
 }
 function chatBack() { chatUser = null; $('chat-grid').classList.remove('open'); loadConvs(); }
 async function openChat(user) {
@@ -1696,7 +1708,7 @@ async function openChat(user) {
   const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   if (chatBusy && box.dataset.user === user) return; // épp nyitva a ⋮ menü vagy a szerkesztés: nem rajzoljuk újra
   CHAT_MSGS = d.messages;
-  box.innerHTML = d.messages.map(m => `<div class="cm ${m.from}" data-id="${esc(String(m._id))}"><button class="cm-dots" title="Műveletek" onclick="chatMenu(event,'${esc(String(m._id))}')">⋮</button><small>${m.from === 'staff' ? esc(m.staff) + ' (stáb)' : esc(m.user)} · ${dt(m.t)}${m.edited ? ' · szerkesztve' : ''}</small><span class="cm-t">${esc(m.text)}</span></div>`).join('') || '<p class="muted">Még nincs üzenet. Írj neki elsőként!</p>';
+  box.innerHTML = d.messages.map(m => `<div class="cm ${m.from}" data-id="${esc(String(m._id))}"><button class="cm-dots" title="Műveletek" onclick="chatMenu(event,'${esc(String(m._id))}')">⋮</button><small>${m.from === 'staff' ? esc(m.staff) + ' (stáb)' : m.from === 'ai' ? '📻 Rádiós (AI)' : esc(m.user)} · ${dt(m.t)}${m.edited ? ' · szerkesztve' : ''}</small><span class="cm-t">${esc(m.text)}</span>${m.aiNote ? `<div class="cm-note">➜ Neked átadva: ${esc(m.aiNote)}</div>` : ''}</div>`).join('') || '<p class="muted">Még nincs üzenet. Írj neki elsőként!</p>';
   if (atBottom || box.dataset.user !== user) box.scrollTop = box.scrollHeight;
   box.dataset.user = user;
   loadConvs();

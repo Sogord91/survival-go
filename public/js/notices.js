@@ -56,8 +56,10 @@ function renderEventChip() {
     const parts = [];
     if (e.xp > 1) parts.push(`${e.xp}× XP`);
     if (e.loot > 1) parts.push(`${e.loot}× ZSÁKMÁNY`);
-    const until = e.until ? ' · ' + new Date(e.until).toLocaleString('hu-HU', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '-ig' : '';
-    chip.textContent = '🎉 ' + [e.name ? e.name.toUpperCase() : '', parts.join(' · ')].filter(Boolean).join(' · ') + until;
+    const until = e.until ? ' · ' + new Date(e.until).toLocaleString('hu-HU', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    // v0.1.220: kicsi, nem takarja a térképet; a név helyett csak a szorzók (a név gyakran ugyanezt ismétli)
+    chip.textContent = '🎉 ' + (parts.join(' · ') || (e.name || '').toUpperCase()) + until;
+    chip.title = e.name || '';
     chip.classList.remove('hidden');
 }
 socket.on('game_event', (data) => { currentEvent = data && data.event ? data.event : null; renderEventChip(); });
