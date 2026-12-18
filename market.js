@@ -494,7 +494,10 @@ function setup(ctx) {
         const t = Date.now(), { day } = bpParts(t), h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', hour: '2-digit', hour12: false }).format(t));
         if (!isFairDay(t) || fairAnnounced === day || h < 8) return;
         fairAnnounced = day;
-        if (ctx.announceAs) ctx.announceAs('Zsibárus Kálmán', 'Ma vásárnap van! Egész nap fele annyi a jutalékom. Hozzátok, amit eladnátok, és nézzétek meg a pultot!');
+        // v0.1.216: az adatbázisban is megjegyezzük, hogy ma már szólt – eddig minden frissítés (újraindítás) után újra hirdetett
+        const SM = mongoose.models.SurvivalSetting;
+        const claim = SM ? SM.findOneAndUpdate({ _id: 'fair_announced', value: { $ne: day } }, { $set: { value: day } }, { upsert: true }).then(() => true).catch(() => false) : Promise.resolve(true);
+        claim.then(ok => { if (ok && ctx.announceAs) ctx.announceAs('Zsibárus Kálmán', 'Ma vásárnap van! Egész nap fele annyi a jutalékom. Hozzátok, amit eladnátok, és nézzétek meg a pultot!'); });
     }
     if (!process.env.SG_NO_TIMERS) setInterval(fairTick, 5 * 60000);
     function attach(socket, username) {
@@ -1119,7 +1122,7 @@ function setup(ctx) {
             return { message: `Átvetted: ${took.map(b => `${(itemDatabase[b.item.key] || {}).name || b.item.key}${b.item.count > 1 ? ` ×${b.item.count}` : ''}`).join(', ')}.${rest ? ` ${rest} csomag nem fért el, az még vár.` : ''}` };
         }
         // a vásárnapot belépéskor is jelezzük
-        if (isFairDay(Date.now())) setTimeout(() => socket.emit('server_notice', { text: 'Ma vásárnap van Zsibárus Kálmánnál: egész nap fél jutalék! (a kereskedőknél)' }), 6000);
+        if (isFairDay(Date.now())) setTimeout(() => socket.emit('server_notice', { text: 'Ma vásárnap van Zsibárus Kálmánnál: egész nap fél jutalék! (a kereskedőknél)', once: 'fair-' + bpParts(Date.now()).day }), 6000); // v0.1.216: naponta egyszer
         // --- CSERE ---
         socket.on('trade_request', guard(async (d) => {
             const to = String(d.to || '');

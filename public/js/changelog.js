@@ -2,6 +2,12 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.217', date: '2026-12-18', title: 'Apró javítások', items: [
+        'Nagyobbak a felszerelt tárgyak, a fegyverkiegészítők a fegyver mellett látszanak.',
+        'Barátot a listából is törölhetsz (✕ gomb).',
+        'Beköltözéskor kiírja, melyik tárolóban maradt még tárgy.',
+        'A vásárnapot Kálmán naponta csak egyszer hirdeti.'
+    ] },
         { v: '0.1.215', date: '2026-12-18', title: 'Gyorsabb indulás', items: [
             'Ha bent a házban lassan jön a GPS-jel, a játék előbb egy közelítő hellyel indul, és amint megvan a pontos jel, odaugrik.',
             'Számítógépről megnyitva a játék szól, hogy telefonon játszható, és egy gombbal átküldheted a linket.'

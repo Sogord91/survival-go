@@ -968,6 +968,7 @@ function perfStats() {
     const out = {};
     Object.entries(perfLog).forEach(([k, a]) => { if (!a.length) { out[k] = null; return; } const s = [...a].sort((x, y) => x - y); out[k] = { n: s.length, avg: Math.round(s.reduce((x, y) => x + y, 0) / s.length), p90: s[Math.floor(s.length * 0.9)], max: s[s.length - 1] }; });
     out.fields = perfBigFields();
+    out.osm = { ...osmStat, lastFail: overpassLastFail, queue: overpassQueue.length, running: overpassRunning }; // v0.1.215
     // v0.1.124: milyen kapcsolaton vannak a játékosok (websocket = gyors; polling = lassú, ha a proxy nem engedi a websocketet)
     try { const t = { websocket: 0, polling: 0 }; io.of('/').sockets.forEach(sk => { const n = sk.conn && sk.conn.transport && sk.conn.transport.name; if (n === 'websocket') t.websocket++; else t.polling++; }); out.transports = t; } catch (e) { /* */ }
     return out;
@@ -2695,6 +2696,7 @@ function rememberBuilding(building) {
 // Egy Overpass lekérdezés a tartalék szerverekkel. Ha egy szerver nem válaszol OVERPASS_TIMEOUT_MS alatt,
 // hibát ad, vagy félbeszakadt választ küld ("remark": időtúllépés, memória), a következőt kérdezzük.
 let overpassLastFail = ''; // v0.1.126: miért nem sikerült utoljára (a hibanaplóhoz)
+const osmStat = { ok: 0, fail: 0, lastOkAt: 0, lastFailAt: 0, since: Date.now() }; // v0.1.215: a térképszerver állapota az admin panelhez
 // v0.1.210: egyszerre legfeljebb OVERPASS_PARALLEL lekérdezés fut; a többi sorban vár. A nyilvános OSM-szerverek
 // egy géptől csak néhány párhuzamos kérést fogadnak, a többit elutasítják (ettől lett sok „nem sikerült betölteni”).
 const OVERPASS_PARALLEL = 3;
@@ -2724,6 +2726,7 @@ async function overpassQueryRun(query, timeoutMs) {
             try { json = JSON.parse(txt); } catch (e) { const plain = txt.replace(/<head[\s\S]*?<\/head>/i, ' ').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim(); const m = /(error|remark)[:\s]+(.{0,180})/i.exec(plain); fails.push(`${host} nem JSON: ${(m ? m[0] : plain.slice(0, 160))}`); continue; }
             if (!json || !Array.isArray(json.elements)) { fails.push(`${host} rossz válasz`); continue; }
             if (typeof json.remark === 'string' && /error|timed out|out of memory/i.test(json.remark)) { fails.push(`${host} ${json.remark.slice(0, 60)}`); continue; }
+            osmStat.ok++; osmStat.lastOkAt = Date.now();
             return json;
         } catch (err) {
             // hálózati hiba / időtúllépés / hibás válasz: jöhet a következő szerver
@@ -2733,6 +2736,7 @@ async function overpassQueryRun(query, timeoutMs) {
         }
     }
     overpassLastFail = fails.join('; ');
+    osmStat.fail++; osmStat.lastFailAt = Date.now();
     throw osmError('OSM_UNAVAILABLE');
 }
 
@@ -2943,7 +2947,7 @@ function rememberCell(cellId, buildings, fetchedAt) {
 
 // Néhány (szomszédos) cella lekérdezése egyetlen Overpass hívással, a cellák közös befoglaló téglalapjában.
 // Minden épület abba a cellába kerül, amelyikbe a középpontja esik.
-async function fetchCellsFromOsm(cellIds) {
+async function fetchCellsFromOsm(cellIds, opts) {
     const parsed = cellIds.map(id => SurvivalBuildings.parseCellId(id));
     const s = Math.min(...parsed.map(c => c.south)), w = Math.min(...parsed.map(c => c.west));
     const n = Math.max(...parsed.map(c => c.north)), e = Math.max(...parsed.map(c => c.east));
@@ -2951,7 +2955,8 @@ async function fetchCellsFromOsm(cellIds) {
     // v0.1.178: a bbox minden lekérdezésben külön (nem globálisan), hogy a cellákat TARTALMAZÓ nagy telepek is meglegyenek
     // (egy laktanya körvonalának sarkai gyakran messze esnek a cellától, így a bbox-szűrő kihagyta) – is_in: mely területeken áll a cella
     const B = `(${bbox})`;
-    const centers = cellIds.map(id => SurvivalBuildings.cellCenter ? SurvivalBuildings.cellCenter(id) : null).filter(Boolean).slice(0, 12);
+    // v0.1.215: „könnyű” lekérdezés (ha a teljes nem sikerült): a cellát tartalmazó nagy telepek (is_in) nélkül – ez a legnehezebb rész
+    const centers = opts && opts.light ? [] : cellIds.map(id => SurvivalBuildings.cellCenter ? SurvivalBuildings.cellCenter(id) : null).filter(Boolean).slice(0, 12);
     const fenceRe = FENCE_LANDUSE.join('|');
     const query = `[out:json][timeout:25];` +
         `(node[shop]${B};node[amenity]${B};node[tourism]${B};node[leisure]${B};node[building]${B};)->.n;` +
@@ -2995,7 +3000,7 @@ async function fetchCellsFromOsm(cellIds) {
         })), { ordered: false });
     }
     await CellModel.bulkWrite([...result.entries()].map(([id, list]) => ({
-        updateOne: { filter: { _id: id }, update: { $set: { ids: list.map(b => b.id), fetchedAt: now, v: CELL_CLASSIFY_VERSION } }, upsert: true }
+        updateOne: { filter: { _id: id }, update: { $set: { ids: list.map(b => b.id), fetchedAt: now, v: opts && opts.light ? CELL_CLASSIFY_VERSION + 0.5 : CELL_CLASSIFY_VERSION } }, upsert: true } // v0.1.215: a könnyű lekérdezés később (fokozatosan) teljesre cserélődik
     })), { ordered: false });
     result.forEach((list, id) => rememberCell(id, list, now));
     return result;
@@ -3057,7 +3062,9 @@ async function getCells(cellIds) {
     toFetch.sort();
     for (let i = 0; i < toFetch.length; i += CELL_FETCH_CHUNK) {
         const chunk = toFetch.slice(i, i + CELL_FETCH_CHUNK);
-        const job = fetchCellsFromOsm(chunk);
+        // v0.1.215: ha a teljes lekérdezés nem sikerül (időtúllépés, túl nagy terület), egy könnyebbel újrapróbáljuk,
+        // hogy ne maradjon épület nélküli folt a térképen
+        const job = fetchCellsFromOsm(chunk).catch(err => { osmStat.light = (osmStat.light || 0) + 1; return fetchCellsFromOsm(chunk, { light: true }); });
         chunk.forEach(id => cellFetches.set(id, job));
         job.catch(() => {}).finally(() => chunk.forEach(id => { if (cellFetches.get(id) === job) cellFetches.delete(id); }));
         waits.push(...chunk);
@@ -7252,7 +7259,15 @@ io.on('connection', (socket) => {
             if (homeOwnerOf(username)) return homeErr('Már lakótárs vagy egy menedékben. Előbb költözz ki.');
             const pre = await withPlayer(username, freeOnly((p) => {
                 if (p.shelter && p.shelter.residents.length) return { save: false, error: 'A menedékedben lakótársak élnek. Előbb ők költözzenek ki, vagy tedd ki őket.' };
-                if (p.shelter && shelterItems(p.shelter).length) return { save: false, error: 'Előbb ürítsd ki a saját menedéked raktárát: beköltözéskor a saját menedéked megszűnik.' };
+                if (p.shelter && shelterItems(p.shelter).length) {
+                    // v0.1.217: megmondjuk, melyik tárolóban maradt még valami; a már lebontott (nem látható) tárolóból a raktárba tesszük
+                    const sh = p.shelter, S = SurvivalShelter; let moved = 0;
+                    S.BIN_KEYS.forEach(k => { const l = sh.bins && sh.bins[k]; if (Array.isArray(l) && l.length && S.level(sh, k) < 1) { sh.stash = (sh.stash || []).concat(l.filter(Boolean)); sh.bins[k] = []; moved++; } });
+                    if (moved) return { error: 'Egy lebontott tárolóban maradt néhány tárgy: áttettük a menedéked raktárába. Vedd ki onnan, és próbáld újra!' };
+                    const where = [['stash', sh.stash]].concat(S.BIN_KEYS.map(k => [k, sh.bins && sh.bins[k]])).filter(([, l]) => Array.isArray(l) && l.length)
+                        .map(([k, l]) => `${k === 'stash' ? 'Raktár' : ((S.STRUCTURES[k] && S.STRUCTURES[k].name) || k)} (${l.length})`);
+                    return { save: false, error: `Előbb ürítsd ki a saját menedékedet, mert beköltözéskor megszűnik. Még van benne: ${where.join(', ')}.` };
+                }
                 if (p.shelter && p.shelter.cash) return { save: false, error: 'Előbb vedd ki a pénzt a saját menedéked kasszájából.' };
                 if (p.shelter && p.shelter.build && p.shelter.build.until > Date.now()) return { save: false, error: 'Építkezés közben nem költözhetsz.' };
                 return { save: false };

@@ -1363,8 +1363,8 @@ function renderPassives() {
         const s = belt[n], it = s && itemDatabase[s.key];
         const b = document.createElement('button');
         b.className = 'eq-pass' + (it ? '' : ' empty');
-        b.style.left = '84.5%';
-        b.style.top = (8 + n * 14.5) + '%';
+        b.style.left = '86%';
+        b.style.top = (4 + n * 15.5) + '%'; // v0.1.217: nagyobb kiegészítő-helyek
         if (it) { b.title = it.name; b.innerHTML = tileIconHtml(it) + (s.dur !== undefined && it.durability ? tileDurabilityHtml(s, it) : ''); b.onclick = () => openItemSheet('belt', n); }
         else { b.title = 'Üres kiegészítő hely'; b.onclick = () => showToast('Üres kiegészítő hely. Koppints a hátizsákban egy hasznos tárgyra (rádió, hálózsák, termosz, iránytű, szerencsetárgy, pénztárca…), és válaszd a „Kiegészítőnek” gombot.'); }
         doll.appendChild(b);

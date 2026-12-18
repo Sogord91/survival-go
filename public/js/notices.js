@@ -33,6 +33,8 @@ socket.on('announcements', (data) => {
 socket.on('server_notice', (data) => {
     const text = data && data.text ? String(data.text) : '';
     if (!text) return;
+    // v0.1.216: a „naponta egyszer” jelzések (pl. vásárnap) ne jöjjenek elő minden belépéskor
+    if (data.once) { try { if (localStorage.getItem('sgOnce_' + data.once)) return; localStorage.setItem('sgOnce_' + data.once, '1'); } catch (e) { /* */ } }
     // a napló alján is megmarad (felül nem kell külön értesítés, ott a nagy sáv)
     if (typeof logMessage === 'function' && typeof gameLogVisible === 'function' && gameLogVisible()) logMessage(text);
     const el = document.createElement('div');
