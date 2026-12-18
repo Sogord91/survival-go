@@ -678,10 +678,15 @@ function setup(c) {
             span, daily, byHour, peak: { online: peak.online, t: peak.t },
             retention: { d1: d1Base ? Math.round(100 * d1Hit / d1Base) : null, d1Base, d7: d7Base ? Math.round(100 * d7Hit / d7Base) : null, d7Base },
             newbies: (() => { // v0.1.154: az utóbbi 7 nap új játékosai (és az előző 7 nap, összehasonlításhoz): GPS-hiba, első épület, 3. szint
-                const gpsUsers = new Set(eventsAll.filter(e => e.type === 'gps_error' && e.user).map(e => e.user));
+                // v0.1.215: GPS-hiba = telefonról jött, volt helyhiba, és NEM is indult el (nem kutatott, nem sétált). A gépről nézőket külön számoljuk.
+                const DESK = /^(Windows|Mac|Linux)$/;
+                const gpsUsers = new Set(eventsAll.filter(e => e.type === 'gps_error' && e.user && !(e.data && DESK.test(e.data.os || ''))).map(e => e.user));
+                const deskUsers = new Set(eventsAll.filter(e => e.type === 'gps_error' && e.user && e.data && DESK.test(e.data.os || '')).map(e => e.user));
+                const started = (u) => num(u.playerData && u.playerData.stats && u.playerData.stats.buildingsLooted) > 0 || num(u.playerData && u.playerData.stats && u.playerData.stats.walkedMeters) > 0;
                 const win = (from, to) => { const list = users.filter(u => { const r = regTime(u); return r >= from && r < to; });
                     const looted = list.filter(u => num(u.playerData && u.playerData.stats && u.playerData.stats.buildingsLooted) > 0).length;
-                    return { n: list.length, gps: list.filter(u => gpsUsers.has(u.username)).length, looted, lvl2: list.filter(u => num(u.playerData && u.playerData.level) >= 2).length,
+                    const desk = list.filter(u => deskUsers.has(u.username) && !gpsUsers.has(u.username)).length;
+                    return { n: list.length - desk, desk, gps: list.filter(u => gpsUsers.has(u.username) && !started(u)).length, looted, lvl2: list.filter(u => num(u.playerData && u.playerData.level) >= 2).length,
                         lvl3: list.filter(u => num(u.playerData && u.playerData.level) >= 3).length }; };
                 return { span, cur: win(now - span * DAY, now + 1), prev: win(now - 2 * span * DAY, now - span * DAY) };
             })(),

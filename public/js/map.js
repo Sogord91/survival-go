@@ -237,6 +237,7 @@ function startTracking() {
             if (typeof position.coords.heading === 'number' && isFinite(position.coords.heading) && (position.coords.speed || 0) > 0.7) setHeading(position.coords.heading, 'gps'); // v0.1.151
 
             hideGpsProblem();
+            window._gpsOkAt = Date.now(); // v0.1.215
             if (playerMarker) {
                 // Ha ez az első valódi GPS jel, oda ugrik a térkép
                 initMapFollow();
@@ -269,7 +270,10 @@ function startTracking() {
         }, error => {
             showGpsProblem(error);
             // v0.1.133: GPS-hiba naplózása (alkalmanként egyszer), hogy lássuk, hány embernél ez a gond
-            try { if (!window._gpsErrSent && typeof socket !== 'undefined') { window._gpsErrSent = true; socket.emit('gps_problem', { code: error && error.code, apple: typeof isAppleDevice === 'function' && isAppleDevice(), ua: navigator.userAgent, pwa: typeof isRunningAsApp === 'function' && isRunningAsApp(), explained: (() => { try { return localStorage.getItem('sgGpsExplained') === '1'; } catch (e) { return null; } })() }); } } catch (e) { /* */ }
+            // v0.1.215: a pillanatnyi időtúllépés (bent a házban, lassú első jel) nem hiba, ha utána megjön a jel: csak akkor naplózzuk, ha 60 mp alatt sem lett pozíció
+            const gpsLogNow = () => { try { if (!window._gpsErrSent && typeof socket !== 'undefined') { window._gpsErrSent = true; socket.emit('gps_problem', { code: error && error.code, apple: typeof isAppleDevice === 'function' && isAppleDevice(), ua: navigator.userAgent, pwa: typeof isRunningAsApp === 'function' && isRunningAsApp(), explained: (() => { try { return localStorage.getItem('sgGpsExplained') === '1'; } catch (e) { return null; } })() }); } } catch (e) { /* */ } };
+            if (error && error.code === 1) gpsLogNow();
+            else if (!window._gpsErrTimer) { const t0 = Date.now(); window._gpsErrTimer = setTimeout(() => { window._gpsErrTimer = null; if (!window._gpsOkAt || window._gpsOkAt < t0) gpsLogNow(); }, 60000); }
         }, { 
             enableHighAccuracy: true,
             timeout: 20000,
@@ -977,7 +981,26 @@ function showGpsExplain() {
         <p style="margin:10px 0 0;color:#a7a28f;font-size:12px">A pontos helyedet senki más nem látja, csak a játék használja.</p>`,
         gpsGateBtn('RENDBEN, MEHET', "try{localStorage.setItem('sgGpsExplained','1')}catch(e){};gpsGateClose();gpsStart()", true));
 }
+function isDesktopDevice() {
+    const ua = navigator.userAgent || '';
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false;
+    if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return false; // iPad asztali módban
+    return /Windows|Macintosh|Linux|CrOS/i.test(ua);
+}
+// v0.1.215: gépről (Windows, Mac) a játék nem tud sétálni – szólunk, hogy telefonon játszható, és átküldhető a link
+function showDesktopGate() {
+    const url = location.origin + '/';
+    const share = navigator.share ? gpsGateBtn('LINK KÜLDÉSE', `navigator.share({title:'Survival GO',url:'${url}'}).catch(()=>{})`, false) : '';
+    gpsGate('📱 A Survival GO telefonos játék',
+        `<p style="margin:0 0 10px">A játékban a valódi környékeden sétálsz: a telefonod GPS-e viszi a karakteredet. Számítógépről ezért nem lehet igazán játszani.</p>
+        <p style="margin:0 0 10px">Nyisd meg a telefonodon: <b style="color:#f5c45a">${url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</b> (Androidon Chrome, iPhone-on Safari). A fiókod ugyanaz marad.</p>`,
+        gpsGateBtn('LINK MÁSOLÁSA', 'gpsCopyLink()', true) + share
+        + gpsGateBtn('Mégis itt nézelődöm', "try{sessionStorage.setItem('sgDeskOk','1')}catch(e){};gpsGateClose();initMapAndGame()", false));
+}
 function initMapAndGame() {
+    // 0) gépről: telefonos játék (egyszer munkamenetenként)
+    let deskOk = false; try { deskOk = sessionStorage.getItem('sgDeskOk') === '1'; } catch (e) { deskOk = true; }
+    if (isDesktopDevice() && !deskOk) { showDesktopGate(); return; }
     // 1) Facebook / Messenger / Instagram böngésző: ott nincs GPS – szólunk, hogyan nyissa meg máshol
     if (inAppBrowser() && !window.__iabSkip) { showInAppGate(); return; }
     // 2) Ha még sosem kérdezett rá a telefon, előbb elmagyarázzuk, miért kell a hely
@@ -1048,6 +1071,16 @@ function gpsStartReal() {
         logMessage("[GPS] Pozíció rögzítve, épületek betöltése...");
     }, error => {
         console.warn("GPS hiba:", error && error.code, error && error.message);
+        // v0.1.215: ha a pontos GPS nem jött meg időben (bent a házban), előbb egy gyors, közelítő hely (wifi / mobilhálózat),
+        // hogy elindulhasson a játék; a pontos jel a háttérben tovább érkezik, és odaugrik
+        if (error && (error.code === 3 || error.code === 2)) {
+            navigator.geolocation.getCurrentPosition(pos => {
+                hideGpsProblem();
+                initMap(pos.coords.latitude, pos.coords.longitude, true);
+                logMessage("[GPS] Közelítő hely: menj szabad ég alá vagy ablak közelébe, és a pontos jel pár pillanat alatt megjön.");
+            }, () => { initMap(DEFAULT_POSITION.lat, DEFAULT_POSITION.lng); showGpsProblem(error); }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60000 });
+            return;
+        }
         initMap(DEFAULT_POSITION.lat, DEFAULT_POSITION.lng);
         showGpsProblem(error);
     }, GPS_FIRST_FIX_OPTIONS);
