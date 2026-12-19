@@ -83,6 +83,7 @@ module.exports = {
         'https://overpass-api.de/api/interpreter',                   // a hivatalos (gyakran túlterhelt)
         'https://maps.mail.ru/osm/tools/overpass/api/interpreter'    // tartalék
     ],
+    OVERPASS_LOCAL_URL: 'http://127.0.0.1:12345/api/interpreter', // v0.1.223: saját térképszerver (scripts/terkep-szerver.sh); csak ha kész és friss, akkor kerül előre
     OVERPASS_TIMEOUT_MS: 12000,         // ennyi ideig várunk egy Overpass szerverre, utána a következő jön
 
     // --- ÉPÜLETEK BETÖLTÉSE (térképrács, lásd buildings.js) ---

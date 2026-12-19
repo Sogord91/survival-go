@@ -2755,6 +2755,27 @@ function rememberBuilding(building) {
 // hibát ad, vagy félbeszakadt választ küld ("remark": időtúllépés, memória), a következőt kérdezzük.
 let overpassLastFail = ''; // v0.1.126: miért nem sikerült utoljára (a hibanaplóhoz)
 const osmStat = { ok: 0, fail: 0, lastOkAt: 0, lastFailAt: 0, since: Date.now() }; // v0.1.215: a térképszerver állapota az admin panelhez
+// v0.1.223: SAJÁT TÉRKÉPSZERVER (scripts/terkep-szerver.sh). 10 percenként megnézzük, kész-e (területek is) és friss-e
+// (legfeljebb 3 napos). Ha igen, ezt kérdezzük elsőnek, és a cellák 1 nap után frissülnek; ha nem, marad a nyilvános.
+let overpassLocalOk = false;
+async function checkLocalOverpass() {
+    const url = config.OVERPASS_LOCAL_URL; if (!url) return;
+    let ok = false;
+    try {
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'data=' + encodeURIComponent('[out:json][timeout:10];is_in(47.4979,19.0402);out ids;'), signal: ctl.signal });
+        clearTimeout(t);
+        if (res.ok) {
+            const j = await res.json();
+            const base = Date.parse(j && j.osm3s && j.osm3s.timestamp_osm_base || '');
+            ok = Array.isArray(j.elements) && j.elements.some(e => e.type === 'area') && base > Date.now() - 3 * 86400000;
+        }
+    } catch (e) { ok = false; }
+    if (ok !== overpassLocalOk) console.log(`[osm] saját térképszerver: ${ok ? 'BE (ezt használjuk elsőnek)' : 'KI (nyilvános szerverek)'}`);
+    overpassLocalOk = ok; osmStat.local = ok;
+}
+if (config.OVERPASS_LOCAL_URL && !process.env.SG_TEST) { setTimeout(checkLocalOverpass, 5000); setInterval(checkLocalOverpass, 10 * 60 * 1000); }
 // v0.1.210: egyszerre legfeljebb OVERPASS_PARALLEL lekérdezés fut; a többi sorban vár. A nyilvános OSM-szerverek
 // egy géptől csak néhány párhuzamos kérést fogadnak, a többit elutasítják (ettől lett sok „nem sikerült betölteni”).
 const OVERPASS_PARALLEL = 3;
@@ -2767,7 +2788,7 @@ async function overpassQuery(query, timeoutMs) {
 }
 async function overpassQueryRun(query, timeoutMs) {
     const fails = [];
-    for (const url of config.OVERPASS_URLS) {
+    for (const url of (overpassLocalOk ? [config.OVERPASS_LOCAL_URL, ...config.OVERPASS_URLS] : config.OVERPASS_URLS)) {
         const host = url.replace(/^https?:\/\/([^/]+).*$/, '$1');
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs || config.OVERPASS_TIMEOUT_MS);
@@ -2954,19 +2975,19 @@ const CELL_CLASSIFY_VERSION = 8; // 8: garázs, melléképületek, sok új épü
 const EMPTY_CELL_TTL_MS = 12 * 60 * 60 * 1000;
 function cellIsFresh(fetchedAt, now, v, empty) {
     if (v !== undefined && v !== CELL_CLASSIFY_VERSION) return false;
-    const ttl = empty ? EMPTY_CELL_TTL_MS : config.AREA_CELL_TTL_DAYS * 24 * 60 * 60 * 1000;
+    const ttl = empty ? EMPTY_CELL_TTL_MS : (overpassLocalOk ? 1 : config.AREA_CELL_TTL_DAYS) * 24 * 60 * 60 * 1000; // v0.1.223: saját szerverrel naponta
     return typeof fetchedAt === 'number' && now - fetchedAt < ttl;
 }
 
 // ===== KERESKEDŐK KIJELÖLÉSE (v0.1.86) =====
 // Egy épület akkor kereskedő, ha jelölt (piac, városháza, pláza, bolt…), és TRADER_SPACING_M-en belül még nincs másik kereskedő.
 // A kijelölés megmarad (adatbázis), így a kereskedő nem vándorol. A fontosabb típus (piac) kerül előre egy betöltésen belül.
-const traderSpotSchema = new mongoose.Schema({ _id: String, lat: Number, lng: Number, at: Number });
+const traderSpotSchema = new mongoose.Schema({ _id: String, lat: Number, lng: Number, at: Number, admin: Boolean });
 const TraderSpotModel = mongoose.model('SurvivalTraderSpot', traderSpotSchema);
 const traderSpots = []; // { id, lat, lng }
 let traderSpotsLoaded = false;
 async function loadTraderSpots() {
-    try { (await TraderSpotModel.find({}).lean()).forEach(d => { if (!SurvivalBuildings.TRADER_IDS.has(d._id)) { SurvivalBuildings.TRADER_IDS.add(d._id); traderSpots.push({ id: d._id, lat: d.lat, lng: d.lng }); } }); }
+    try { (await TraderSpotModel.find({}).lean()).forEach(d => { if (!SurvivalBuildings.TRADER_IDS.has(d._id)) { SurvivalBuildings.TRADER_IDS.add(d._id); traderSpots.push({ id: d._id, lat: d.lat, lng: d.lng, admin: d.admin !== false }); } }); } // a régi (jelölés nélküli) helyeket védettnek vesszük
     catch (e) { console.error('Kereskedők betöltése:', e.message); }
     traderSpotsLoaded = true;
 }
@@ -2997,9 +3018,9 @@ function assignTraders(buildings) {
     const fresh = [];
     for (const b of cands) {
         if (traderSpots.some(t => Math.abs(t.lat - b.lat) < 0.02 && SurvivalBuildings.haversine(t.lat, t.lng, b.lat, b.lng) < SurvivalBuildings.TRADER_SPACING_M)) continue;
-        const t = { id: b.id, lat: b.lat, lng: b.lng }; traderSpots.push(t); SurvivalBuildings.TRADER_IDS.add(b.id); fresh.push(t);
+        const t = { id: b.id, lat: b.lat, lng: b.lng, admin: false }; traderSpots.push(t); SurvivalBuildings.TRADER_IDS.add(b.id); fresh.push(t);
     }
-    if (fresh.length) TraderSpotModel.insertMany(fresh.map(t => ({ _id: t.id, lat: t.lat, lng: t.lng, at: Date.now() })), { ordered: false }).catch(() => { });
+    if (fresh.length) TraderSpotModel.insertMany(fresh.map(t => ({ _id: t.id, lat: t.lat, lng: t.lng, at: Date.now(), admin: false })), { ordered: false }).catch(() => { });
 }
 // ADMIN (v0.1.105): egy környék térképadatainak ellenőrzése / újratöltése (ha egy helyen nem jelennek meg az épületek).
 // check: hány cella és épület van tárolva; refresh: a tárolt cellák törlése, a következő belépéskor újra lekérdezzük az OSM-ből.
@@ -3015,7 +3036,19 @@ async function adminAreaCells(lat, lng, km, refresh) {
     if (refresh) { ids.forEach(id => cellCache.delete(id)); await CellModel.updateMany({ _id: { $in: ids } }, { $set: { fetchedAt: 0 } }); }
     return { cells: ids.length, stored: docs.length, empty, buildings, oldestDays: docs.length ? Math.round((Date.now() - oldest) / 86400000 * 10) / 10 : null, refreshed: !!refresh };
 }
+// v0.1.223: ha az OSM-ben átrajzolták / átcímkézték a kereskedő épületét, a régi helye „szellem” lett: nem látszott, de 2 km-en
+// belül nem engedett újat (pl. Algyő). Ha a cella friss adataiban már nincs ott az épület (vagy már nem bolt), töröljük a helyet.
+function dropGhostTraders(cellId, buildings) {
+    if (!traderSpotsLoaded || !buildings.length) return;
+    const have = new Map(buildings.map(b => [b.id, b]));
+    const ghosts = traderSpots.filter(t => SurvivalBuildings.cellOf(t.lat, t.lng) === cellId && (!have.has(t.id) || (!t.admin && !SurvivalBuildings.isTraderCandidate(have.get(t.id)))));
+    if (!ghosts.length) return;
+    for (const t of ghosts) { SurvivalBuildings.TRADER_IDS.delete(t.id); traderSpots.splice(traderSpots.indexOf(t), 1); }
+    TraderSpotModel.deleteMany({ _id: { $in: ghosts.map(t => t.id) } }).catch(() => { });
+    console.log(`[kereskedő] eltűnt épület, hely törölve: ${ghosts.map(t => t.id).join(', ')}`);
+}
 function rememberCell(cellId, buildings, fetchedAt) {
+    dropGhostTraders(cellId, buildings);
     assignTraders(buildings);
     buildings.forEach(svcRemember); // v0.1.221
     if (cellCache.size >= CELL_CACHE_LIMIT) cellCache.delete(cellCache.keys().next().value);
@@ -4276,10 +4309,54 @@ io.on('connection', (socket) => {
     }
 
     // --- CRAFTOLÁS ---
-    socket.on('craft_item', (data) => {
+    socket.on('craft_item', async (data) => {
         if (!data || typeof data.recipeKey !== 'string') return;
+        // v0.1.223: LAKÓTÁRS – a közös menedéknél a közös raktár (és tárolók) alapanyaga is számít, ha kivehet és barkácsolhat.
+        // A hiányzó alapanyagot előbb kivesszük a tulajdonos raktárából (foglalás), a barkácsolás ebből fogyaszt, a maradék visszakerül.
+        let reserved = null, resLive = null, rh = null;
+        try {
+            const h = residentHome(username), rc = craftingRecipes.find(r => r.key === data.recipeKey);
+            if (h && h.perms.craft && h.perms.take && rc && !rc.byKg) {
+                const pre = await withPlayer(username, freeOnly((p) => {
+                    if (p.shelter || residentAt(username, h).error) return { save: false, need: null };
+                    const need = {};
+                    for (const [k, q] of Object.entries(rc.req || {})) { const short = q - countItem(p, k); if (short > 0) need[k] = short; }
+                    if (rc.water && !RecipeTools.WATER_SOURCES.some(k => countItem(p, k) >= rc.water + (rc.req[k] || 0))) need.__water = rc.water;
+                    return { save: false, need };
+                }));
+                const need = pre && pre.result && pre.result.need;
+                if (need && Object.keys(need).length) {
+                    const got = {};
+                    const r = await withPlayer(h.owner, (op) => {
+                        const sh = op.shelter;
+                        if (!sh || !sh.residents.some(x => x.u === username && x.perms.take && x.perms.craft)) return { save: false };
+                        const plan = Object.entries(need).filter(([k]) => k !== '__water');
+                        if (need.__water) { const wk = RecipeTools.WATER_SOURCES.find(k => stashCount(sh, k) >= need.__water + (need[k] || 0)); if (wk) plan.push([wk, need.__water]); }
+                        const take = {}; plan.forEach(([k, n]) => { take[k] = (take[k] || 0) + n; });
+                        const ok = Object.entries(take).filter(([k, n]) => stashCount(sh, k) >= n);
+                        if (!ok.length) return { save: false };
+                        for (const [k, n] of ok) { takeFromStash(sh, k, n); got[k] = n; shelterLog(sh, username, 'take', k, n); }
+                        if (op.markModified) op.markModified('shelter');
+                        return {};
+                    });
+                    if (r && !r.result.error && Object.keys(got).length) { reserved = got; rh = h; }
+                }
+            }
+        } catch (e) { reserved = null; }
+        const giveBack = async () => {
+            if (!reserved) return;
+            const left = Object.entries(resLive || reserved).filter(([, n]) => n > 0);
+            if (!left.length) return;
+            await withPlayer(rh.owner, (op) => { if (!op.shelter) return { save: false }; left.forEach(([k, n]) => { if (!stashPut(op.shelter, { key: k, count: n })) op.shelter.stash.push({ key: k, count: n }); }); if (op.markModified) op.markModified('shelter'); return {}; });
+        };
 
         withPlayer(username, freeOnly(async (p) => {
+            const out = await craftCore(p);
+            if (!out || out.error || out.save === false) resLive = null; // nem sikerült: minden foglalt anyag visszajár
+            return out;
+        })).then(async (res) => { await giveBack().catch(logError('Közös raktár visszatöltés:')); return res; }).then(reply('craft_result')).catch(logError("Hiba a szerver oldali craftolás során:"));
+
+        async function craftCore(p) {
             const recipe = craftingRecipes.find(r => r.key === data.recipeKey);
             if (!recipe) return { save: false, error: 'Ismeretlen recept!' };
             if (recipe.station) { const se = await stationError(p, recipe.station, data.buildingId); if (se) return { save: false, error: se }; }
@@ -4289,8 +4366,9 @@ io.on('connection', (socket) => {
             const itemName = (key) => (itemDatabase[key] ? itemDatabase[key].name : key);
             // v0.1.134: a saját menedékedben a raktár holmija is számít (alapanyag, víz, gyufa, szerszám) – nem kell előbb kipakolni
             const home = !!(p.shelter && Array.isArray(p.shelter.stash) && atShelter(activePlayers[username], p.shelter).ok);
-            const haveN = (k) => countItem(p, k) + (home && !(recipe.byKg && itemDatabase[k] && itemDatabase[k].kg) ? stashCount(p.shelter, k) : 0);
-            const takeN = (k, n) => { const a = Math.min(countItem(p, k), n); if (a > 0) removeItem(p, k, a); if (n - a > 0 && home) takeFromStash(p.shelter, k, n - a); };
+            resLive = reserved ? { ...reserved } : null; // v0.1.223: a közös raktárból foglalt anyag
+            const haveN = (k) => countItem(p, k) + (resLive && resLive[k] || 0) + (home && !(recipe.byKg && itemDatabase[k] && itemDatabase[k].kg) ? stashCount(p.shelter, k) : 0);
+            const takeN = (k, n) => { const a = Math.min(countItem(p, k), n); if (a > 0) removeItem(p, k, a); let rest = n - a; if (rest > 0 && resLive && resLive[k]) { const r = Math.min(resLive[k], rest); resLive[k] -= r; rest -= r; } if (rest > 0 && home) takeFromStash(p.shelter, k, rest); };
 
             for (const [matKey, reqQty] of Object.entries(recipe.req)) {
                 if (haveN(matKey) < reqQty) {
@@ -4429,8 +4507,9 @@ io.on('connection', (socket) => {
             if (servingNote) message += servingNote;
             if (broken.length > 0) message += ` Eltört: ${broken.join(', ')}.`;
             if (eqWear.length > 0) message += ' ' + eqWear.join(' ');
+            if (reserved) message += ' (A közös raktárból is.)';
             return { message, payload: { broken } };
-        })).then(reply('craft_result')).catch(logError("Hiba a szerver oldali craftolás során:"));
+        }
     });
 
     // --- LOOTOLÁS (csalásbiztos) ---
@@ -6511,8 +6590,8 @@ io.on('connection', (socket) => {
             for (const t of old) { SurvivalBuildings.TRADER_IDS.delete(t.id); traderSpots.splice(traderSpots.indexOf(t), 1); }
             if (old.length) await TraderSpotModel.deleteMany({ _id: { $in: old.map(t => t.id) } });
             if (!SurvivalBuildings.TRADER_IDS.has(b.id)) {
-                traderSpots.push({ id: b.id, lat: b.lat, lng: b.lng }); SurvivalBuildings.TRADER_IDS.add(b.id);
-                await TraderSpotModel.updateOne({ _id: b.id }, { $set: { lat: b.lat, lng: b.lng, at: Date.now() } }, { upsert: true });
+                traderSpots.push({ id: b.id, lat: b.lat, lng: b.lng, admin: true }); SurvivalBuildings.TRADER_IDS.add(b.id);
+                await TraderSpotModel.updateOne({ _id: b.id }, { $set: { lat: b.lat, lng: b.lng, at: Date.now(), admin: true } }, { upsert: true });
             }
             io.emit('trader_moved', { add: b.id, remove: old.map(t => t.id) });
             Admin.logEvent('admin', username, { action: 'trader_move', to: b.id, from: old.map(t => t.id) });
@@ -7500,7 +7579,7 @@ io.on('connection', (socket) => {
     });
     // lakótárs: tárgy be a közös raktárba / ki onnan (két játékos adata: előbb az egyiknél vesszük el, hiba esetén visszaadjuk)
     const residentDeposit = async (h, data) => {
-        let moved = null;
+        let moved = null, putBin = 'stash';
         const a = await withPlayer(username, freeOnly((p) => {
             const at = residentAt(username, h); if (at.error) return { save: false, error: at.error };
             if (!h.perms.put) return { save: false, error: 'A tulajdonos nem engedte, hogy tárgyat tegyél a raktárba.' };
@@ -7513,7 +7592,16 @@ io.on('connection', (socket) => {
         if (!a || a.result.error) return homeErr(a ? a.result.error : 'Hiba.');
         const b = await withPlayer(h.owner, (p) => {
             if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.put)) return { save: false, error: 'Ehhez nincs jogod.' };
-            if (!stashPut(p.shelter, moved)) return { save: false, error: 'Megtelt a raktár!' };
+            // v0.1.223: a lakótárs is a külön tárolókba (hűtő, szekrény…) tehet; „auto”: ahol már van ilyen, vagy a hozzá illőbe
+            const sh = p.shelter; let bin = binOf(sh, data.bin);
+            if (data.bin === 'auto') {
+                const built = ['stash'].concat(SurvivalShelter.BIN_KEYS.filter(k => SurvivalShelter.level(sh, k) >= 1));
+                const room = (b) => SurvivalShelter.binList(sh, b).length < SurvivalShelter.binSlots(sh, b) || SurvivalShelter.binList(sh, b).some(x => x.key === moved.key && isStackable(moved.key));
+                bin = built.find(b => SurvivalShelter.binList(sh, b).some(x => x && x.key === moved.key) && room(b)) || built.find(b => b !== 'stash' && SurvivalShelter.BINS[b].fits(itemDatabase[moved.key], moved.key) && room(b)) || 'stash';
+            }
+            if (bin === 'stash' ? !stashPut(sh, moved) : !binPut(sh, bin, moved, moved.count)) return { save: false, error: `Megtelt: ${binName(bin)}!` };
+            if (bin !== 'stash' && p.markModified) p.markModified('shelter');
+            putBin = bin;
             shelterLog(p.shelter, username, 'put', moved.key, moved.count);
             return {};
         });
@@ -7523,7 +7611,7 @@ io.on('connection', (socket) => {
             return homeErr(b ? b.result.error : 'Hiba.');
         }
         Admin.logEvent('shelter_put', username, { key: moved.key, count: moved.count, owner: h.owner });
-        homeOk(`A közös raktárba tetted: ${itemName(moved.key)}${moved.count > 1 ? ` (${moved.count} db)` : ''}.`, a.p);
+        homeOk(`${putBin === 'stash' ? 'A közös raktárba tetted' : binName(putBin) + ': betetted'}: ${itemName(moved.key)}${moved.count > 1 ? ` (${moved.count} db)` : ''}.`, a.p);
     };
     const residentWithdraw = async (h, data) => {
         const pre = await withPlayer(username, freeOnly(() => { const at = residentAt(username, h); return at.error ? { save: false, error: at.error } : { save: false }; }));
@@ -7531,12 +7619,14 @@ io.on('connection', (socket) => {
         let moved = null;
         const b = await withPlayer(h.owner, (p) => {
             if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.take)) return { save: false, error: 'A tulajdonos nem engedte, hogy tárgyat vegyél ki a raktárból.' };
-            const slot = p.shelter.stash[data.index];
-            if (!slot || (data.key && slot.key !== data.key)) return { save: false, error: 'Ez a tárgy már nincs a raktárban.' };
+            const bin = binOf(p.shelter, data.bin), list = SurvivalShelter.binList(p.shelter, bin); // v0.1.223: a külön tárolókból is
+            const slot = list[data.index];
+            if (!slot || (data.key && slot.key !== data.key)) return { save: false, error: 'Ez a tárgy már nincs a tárolóban.' };
+            if (bin !== 'stash' && p.markModified) p.markModified('shelter');
             const count = Number.isInteger(data.count) && data.count > 0 ? Math.min(data.count, slot.count) : slot.count;
             if (!canAddItem(pre.p, slot.key, isStackable(slot.key) ? count : 1, slot.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
             if (isStackable(slot.key) && count < slot.count) { slot.count -= count; moved = { ...slot, count }; }
-            else { p.shelter.stash.splice(data.index, 1); moved = { ...slot }; }
+            else { list.splice(data.index, 1); moved = { ...slot }; }
             shelterLog(p.shelter, username, 'take', moved.key, moved.count);
             return {};
         });

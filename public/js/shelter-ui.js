@@ -465,7 +465,7 @@ function shelterSceneHtml(sh, near) {
 }
 function shelterSheetHtml(sh, near, k) {
     const def = SurvivalShelter.STRUCTURES[k]; if (!def) return '';
-    const binOpen = SurvivalShelter.BINS[k] && SurvivalShelter.level(sh, k) >= 1 && !sh.shared; // v0.1.163
+    const binOpen = SurvivalShelter.BINS[k] && SurvivalShelter.level(sh, k) >= 1; // v0.1.163 (v0.1.223: a lakótársnak is)
     const extra = k === 'stash' ? `<button class="bg-emerald-800 tb-wide" onclick="shOpenBin('stash')">RAKTÁR MEGNYITÁSA<small>${sh.stash.length} / ${SurvivalShelter.stashSlots(sh)} hely</small></button>`
         : binOpen ? `<button class="bg-emerald-800 tb-wide" onclick="shOpenBin('${k}')">${escapeAttr(def.name.toUpperCase())} MEGNYITÁSA<small>${SurvivalShelter.binList({ ...sh, bins: { ...(sh.bins || {}) } }, k).length} / ${SurvivalShelter.binSlots(sh, k)} hely</small></button>`
         : (k === 'garden' || k === 'greenhouse') ? gardenHtml(sh, near && shCan(sh, 'garden')) : '';
@@ -516,7 +516,7 @@ function renderShelterModal() {
     let html = farHtml;
     if (shelterTab === 'stash') {
         // v0.1.163: tárolók – a megépítettek sora; a rács a kiválasztottat mutatja
-        const bins = sh.shared ? ['stash'] : ['stash'].concat(SurvivalShelter.BIN_KEYS.filter(k => SurvivalShelter.level(sh, k) >= 1));
+        const bins = ['stash'].concat(SurvivalShelter.BIN_KEYS.filter(k => SurvivalShelter.level(sh, k) >= 1));
         const multi = bins.length > 1; // v0.1.163: közös nézet (ÖSSZES) – minden tároló tartalma egyben, kereshetően
         if (!bins.includes(shelterBin) && !(shelterBin === 'all' && multi)) shelterBin = 'stash';
         const bin = shelterBin, binArr = (k) => k === 'stash' ? sh.stash : ((sh.bins && sh.bins[k]) || []);
@@ -550,7 +550,7 @@ function renderShelterModal() {
             bag += `<button class="inv-tile" data-src="bag" data-index="${i}" ${near && shCan(sh, 'put') ? `onclick="shelterTileClick('bag', ${i})"` : 'disabled'} title="${escapeAttr(item.name)} – raktárba">${tileIconHtml(item)}${typeof tileDurabilityHtml === 'function' ? tileDurabilityHtml(slot, item) : ''}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
-            ${strip}<div class="sg-sh-sect"><span>${sh.shared ? 'KÖZÖS RAKTÁR' : bin === 'all' ? `MINDEN TÁROLÓ · ${list.length} tárgy` : `${binTitle(bin).toUpperCase()} · ${list.length} / ${cap} hely`}</span><span class="mono">${!sh.shared && list.length && bin !== 'all' ? `<button class="sg-sh-sort" onclick="shUnpack('${bin}')" title="A tároló tartalma a hátizsákodba, amennyi elfér">▼ KIPAKOL</button> ` : ''}${list.length > 1 && bin !== 'all' ? `<button class="sg-sh-sort" onclick="sgSortMenu('stash', this)" title="Rendezés">⇅ RENDEZ</button>` : ''}</span></div>
+            ${strip}<div class="sg-sh-sect"><span>${sh.shared && bin === 'stash' ? 'KÖZÖS RAKTÁR' : bin === 'all' ? `MINDEN TÁROLÓ · ${list.length} tárgy` : `${binTitle(bin).toUpperCase()} · ${list.length} / ${cap} hely`}</span><span class="mono">${!sh.shared && list.length && bin !== 'all' ? `<button class="sg-sh-sort" onclick="shUnpack('${bin}')" title="A tároló tartalma a hátizsákodba, amennyi elfér">▼ KIPAKOL</button> ` : ''}${list.length > 1 && bin !== 'all' ? `<button class="sg-sh-sort" onclick="sgSortMenu('stash', this)" title="Rendezés">⇅ RENDEZ</button>` : ''}</span></div>
             ${bin === 'fridge' ? `<div class="sg-tip sg-sh-hint" style="color:${SurvivalShelter.fridgeCold(sh) ? '#9fd08a' : '#e0a060'}">${SurvivalShelter.fridgeCold(sh) ? 'Benne háromszor lassabban romlik az étel (a Generátor ad áramot).' : 'Áram nélkül csak tárol: építs Generátort, és háromszor lassabban romlik benne az étel.'}</div>` : ''}
             <div class="sg-tip sg-sh-hint">${sh.shared ? `${shCan(sh, 'take') ? 'Kivehetsz a raktárból.' : 'Kivenni nem engedte a tulajdonos.'} ${shCan(sh, 'put') ? 'Betehetsz a raktárba.' : 'Betenni nem engedte a tulajdonos.'}` : 'Koppints egy tárgyra a kivételhez, vagy húzd le a hátizsákba. A KIPAKOL ennek a tárolónak az egészét kiveszi.'}</div>
             ${typeof sgSearchHtml === 'function' ? sgSearchHtml() : ''}

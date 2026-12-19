@@ -2,6 +2,7 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.223', date: '2026-12-19', title: 'Rádió és navigáció', items: ['A tábori rádió és a navigáció is új külsőt kapott.', 'Jobban látszik a JELEK gomb.', 'A lakótárs is használhatja a közös menedék tárolóit (hűtő, szekrények…), és barkácsoláskor a közös raktár alapanyaga is számít.'] },
     { v: '0.1.222', date: '2026-12-19', title: 'Új kinézet', items: [
         'A GPS-figyelmeztetés egy kézi GPS kijelzőjén, a segítség-chat egy tábori rádión, a küldetések egy füzetben jelennek meg.',
         'A szereplők nagy portréval és saját névtáblával beszélnek hozzád.',
