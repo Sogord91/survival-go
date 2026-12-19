@@ -151,6 +151,7 @@ app.set('trust proxy', 1);
 mongoose.connect(config.MONGO_URI, { compressors: ['zlib'], zlibCompressionLevel: 3 }).then(() => {
     console.log("🔥 MongoDB sikeresen csatlakoztatva!");
     loadTraderSpots(); // v0.1.86
+    loadServiceIdx(); // v0.1.221: térképszéli jelek
 }).catch(err => {
     console.error("❌ MongoDB csatlakozási hiba:", err);
     process.exit(1); // adatbázis nélkül nincs értelme futni; a tárhely újraindítja a szervert
@@ -1453,8 +1454,8 @@ function bumpStat(p, key, amount) {
 // A térképes megjelenítéshez egy kis külön gyűjtemény (SurvivalShelterIndex) tartja a helyet és a szinteket.
 // v0.1.142: közös menedék – lakótárs-jogok (put: tárgyat betehet, take: kivehet, cin/cout: pénzt betehet/kivehet,
 // craft: műhelyek (barkácsasztal, kemence, szárító...), garden: veteményes/üvegház). A fekhely minden lakótársnak jár.
-const RES_PERMS = ['put', 'take', 'cin', 'cout', 'craft', 'garden'];
-const RES_DEFAULT = { put: true, take: false, cin: false, cout: false, craft: true, garden: true };
+const RES_PERMS = ['put', 'take', 'cin', 'cout', 'craft', 'garden', 'build']; // v0.1.223: build – építhet/fejleszthet a közös raktár anyagaiból
+const RES_DEFAULT = { put: true, take: false, cin: false, cout: false, craft: true, garden: true, build: false };
 const INVITE_TTL_MS = 7 * 86400000, SHELTER_LOG_MAX = 40;
 function normalizeResidents(raw) {
     return (Array.isArray(raw) ? raw : []).filter(r => r && typeof r.u === 'string' && r.u).slice(0, SurvivalShelter.RESIDENT_MAX)
@@ -1538,6 +1539,61 @@ function updateShelterIndex(owner, shelter) {
     return ShelterIndexModel.updateOne({ _id: owner }, { $set: { buildingId: row.buildingId, name: row.name, lat: row.lat, lng: row.lng, levels: row.levels, build: row.build, bounds: row.bounds, residents: row.residents, invites: row.invites, dmg: row.dmg, raidWk: row.raidWk, updatedAt: Date.now() } }, { upsert: true })
         .catch(err => console.error('Hiba a menedék mentésekor:', err));
 }
+
+// v0.1.223: ÁTNEVEZÉS – a menedékhez kötött nevek átírása (eddig átnevezés után a lakótárs nem fért hozzá a közös menedékhez,
+// a saját menedék pedig régi néven is ott maradt a listában). Többször lefuttatva sem árt.
+async function renameShelterRefs(from, to) {
+    if (!from || !to || from === to) return;
+    if (await PlayerModel.exists({ username: from }).catch(() => true)) return; // a régi nevet azóta más vette fel: nem nyúlunk hozzá
+    if (shelterIndex.has(from)) {
+        shelterIndex.delete(from);
+        await ShelterIndexModel.deleteOne({ _id: from }).catch(() => { });
+        await withPlayer(to, (p) => { if (!p.shelter) return { save: false }; updateShelterIndex(to, p.shelter); return { save: false }; }).catch(() => { });
+    }
+    for (const row of Array.from(shelterIndex.values())) {
+        if (!(row.residents || []).some(r => r.u === from) && !(row.invites || []).includes(from)) continue;
+        await withPlayer(row.owner, (p) => {
+            if (!p.shelter) return { save: false };
+            (p.shelter.residents || []).forEach(r => { if (r.u === from) r.u = to; });
+            (p.shelter.invites || []).forEach(x => { if (x.u === from) x.u = to; });
+            (p.shelter.log || []).forEach(x => { if (x.u === from) x.u = to; });
+            updateShelterIndex(row.owner, p.shelter);
+            return {};
+        }).catch(() => { });
+    }
+    const res = await PlayerModel.find({ 'playerData.residentOf': from }, { username: 1 }).lean().catch(() => []);
+    for (const u of res) await withPlayer(u.username, (p) => { if (p.residentOf !== from) return { save: false }; p.residentOf = to; return {}; }).catch(() => { });
+}
+async function renameFriendsMarket(from, to) {
+    if (!from || !to || from === to) return;
+    if (await PlayerModel.exists({ username: from }).catch(() => true)) return;
+    const FM = mongoose.models.SurvivalFriend;
+    if (FM) {
+        const list = await FM.find({ $or: [{ a: from }, { b: from }] }).lean();
+        for (const d of list) {
+            const a = d.a === from ? to : d.a, b = d.b === from ? to : d.b, id = [a, b].sort().join('|');
+            await FM.updateOne({ _id: id }, { $set: { a, b, from: d.from === from ? to : d.from, status: d.status, t: d.t, gifts: d.gifts } }, { upsert: true });
+            if (id !== d._id) await FM.deleteOne({ _id: d._id });
+        }
+    }
+    const LM = mongoose.models.SurvivalListing, BM = mongoose.models.SurvivalBox;
+    if (LM) { await LM.updateMany({ seller: from }, { seller: to }); await LM.updateMany({ buyer: from }, { buyer: to }); }
+    if (BM) { await BM.updateMany({ owner: from }, { owner: to }); }
+}
+// induláskor a korábbi átnevezések javítása (az admin naplójából), hogy a már átnevezett játékosok is hozzáférjenek a menedékükhöz
+if (!process.env.SG_TEST) setTimeout(async () => {
+    try {
+        const pairs = [];
+        const ev = await Admin.models.EventModel.find({ type: 'admin', 'data.action': 'rename' }, { t: 1, data: 1 }).lean();
+        ev.forEach(e => { if (e.data && e.data.target && e.data.newName) pairs.push([e.t || 0, e.data.target, e.data.newName]); });
+        // a boltban vett névváltoztatás (a tranzakció megjegyzésében: „régi → új”)
+        const tx = await Premium.models.TxModel.find({ reason: 'rename' }).lean().catch(() => []);
+        tx.forEach(x => { const m = String(x.note || '').match(/^(.+?) → (.+)$/); if (m) pairs.push([x.t || x.at || 0, m[1], m[2]]); });
+        pairs.sort((a, b) => a[0] - b[0]);
+        for (const [, from, to] of pairs) { await renameShelterRefs(from, to); await renameFriendsMarket(from, to); }
+        if (pairs.length) console.log(`🏚 Átnevezések utólagos javítása: ${pairs.length}`);
+    } catch (e) { console.error('Átnevezés-javítás hiba:', e.message); }
+}, 25000);
 
 // A térképre: a környék menedékei (mindenki látja őket)
 // v0.1.111: a stáb menedéke csak a tulajdonosának látszik (viewer: a néző neve)
@@ -2914,6 +2970,25 @@ async function loadTraderSpots() {
     catch (e) { console.error('Kereskedők betöltése:', e.message); }
     traderSpotsLoaded = true;
 }
+// v0.1.221: TÉRKÉPSZÉLI JELEK – a legközelebbi bank és kórház (a kereskedők a traderSpots listában vannak)
+const serviceIdx = { bank: new Map(), hospital: new Map() }; // id -> { lat, lng, name }
+const svcKind = (type) => SurvivalBuildings.isBank(type) ? 'bank' : SurvivalBuildings.isHospital(type) ? 'hospital' : null;
+function svcRemember(b) { const k = b && svcKind(b.type); if (k && typeof b.lat === 'number') serviceIdx[k].set(b.id, { lat: b.lat, lng: b.lng, name: b.name || '' }); }
+async function loadServiceIdx() {
+    try {
+        const types = Object.keys(SurvivalBuildings.BUILDING_TYPES).filter(t => svcKind(t));
+        (await BuildingModel.find({ type: { $in: types } }, { type: 1, lat: 1, lng: 1, name: 1 }).lean()).forEach(d => svcRemember({ id: d._id, type: d.type, lat: d.lat, lng: d.lng, name: d.name }));
+    } catch (e) { console.error('Szolgáltató helyek betöltése:', e.message); }
+}
+const BLIP_MAX_M = 30000;
+function nearestBlips(lat, lng) {
+    const near = (list) => { let best = null, bd = BLIP_MAX_M; for (const t of list) { if (Math.abs(t.lat - lat) > 0.3 || Math.abs(t.lng - lng) > 0.45) continue; const d = SurvivalBuildings.haversine(lat, lng, t.lat, t.lng); if (d < bd) { bd = d; best = t; } } return best; };
+    const out = [];
+    const tr = near(traderSpots);
+    if (tr) { const b = buildingCache.get(tr.id); out.push({ kind: 'trader', id: tr.id, lat: tr.lat, lng: tr.lng, name: (b && b.name) || '' }); }
+    for (const k of ['bank', 'hospital']) { const best = near(Array.from(serviceIdx[k], ([id, v]) => ({ id, ...v }))); if (best) out.push({ kind: k, id: best.id, lat: best.lat, lng: best.lng, name: best.name }); }
+    return out;
+}
 function assignTraders(buildings) {
     if (!traderSpotsLoaded) return;
     const rank = (b) => SurvivalBuildings.TRADER_RANK.indexOf(b.type);
@@ -2942,6 +3017,7 @@ async function adminAreaCells(lat, lng, km, refresh) {
 }
 function rememberCell(cellId, buildings, fetchedAt) {
     assignTraders(buildings);
+    buildings.forEach(svcRemember); // v0.1.221
     if (cellCache.size >= CELL_CACHE_LIMIT) cellCache.delete(cellCache.keys().next().value);
     cellCache.set(cellId, { buildings, fetchedAt });
     buildings.forEach(rememberBuilding);
@@ -3271,12 +3347,11 @@ function landOf(b) {
 
 function rollBuildingLoot(building, emptyFactor, fx) {
     fx = fx || {};
-    // event: több zsákmány szorzó (kevesebb üres épület, több darab)
+    // event: zsákmány szorzó – v0.1.223: csak az esélyt növeli (kevesebb az üres épület), a darabszámot nem duplázza
     const mult = Admin.lootMultiplier();
     emptyFactor = emptyFactor * (1 - Math.min(0.6, (fx.emptySave || 0) + (fx.lucky ? 0.1 : 0) + (fx.teamLoot || 0))); // Éles szem (Felderítő), kéményseprő, csapat (v0.1.69)
     const land = landOf(building); // v0.1.168
-    const roll = () => SurvivalBuildings.rollLoot(building.type, itemDatabase, Math.random, { emptyFactor: emptyFactor / mult, land })
-        .map(({ key, count }) => ({ key, count: mult > 1 ? Math.max(1, Math.round(count * mult)) : count }));
+    const roll = () => SurvivalBuildings.rollLoot(building.type, itemDatabase, Math.random, { emptyFactor: emptyFactor / mult, land });
     const rep = Math.max(0, Math.min(4, Number(fx.repeat) || 0)); // v0.1.166: kifosztottság
     let found = roll();
     if (rep && found.length && Math.random() < 0.15 * rep) found = []; // ismétlésenként +15% esély, hogy már nem maradt semmi
@@ -4058,6 +4133,14 @@ io.on('connection', (socket) => {
     });
 
     // --- POZÍCIÓ SZINKRON + MOZGÁS (fáradtság, XP) ---
+    // v0.1.221: térképszéli jelek – a legközelebbi kereskedő, bank, kórház (legfeljebb 5 mp-enként)
+    let blipAt = 0;
+    socket.on('blips_get', (data) => {
+        if (Date.now() - blipAt < 5000) return; blipAt = Date.now();
+        const lat = Number(data && data.lat), lng = Number(data && data.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+        socket.emit('blips', { list: nearestBlips(lat, lng) });
+    });
     socket.on('update_position', (data) => {
         if (!data || typeof data.lat !== 'number' || typeof data.lng !== 'number') return;
         if (!Number.isFinite(data.lat) || !Number.isFinite(data.lng)) return;
@@ -5217,12 +5300,15 @@ io.on('connection', (socket) => {
             const G = SurvivalGarden, now = Date.now();
             const dry = sh.beds.map((b, i) => (b && !b.wateredAt && ['growing', 'thirsty'].includes(G.bedState(sh, i, now).state) ? i : -1)).filter(i => i >= 0);
             if (!dry.length) return { save: false, error: 'Most nincs mit megöntözni.' };
-            if (countItem(p, G.WATER_TOOL) < 1) return { save: false, error: 'Locsolókanna kell az öntözéshez.' };
+            // v0.1.223: a menedék raktárában (és tárolóiban) lévő locsolókanna és víz is jó
+            if (countItem(p, G.WATER_TOOL) + stashCount(sh, G.WATER_TOOL) < 1) return { save: false, error: 'Locsolókanna kell az öntözéshez (nálad vagy a menedék raktárában).' };
             const need = chance(skillFx(p).waterSave) ? 0 : Math.ceil(dry.length / 2); // Jó gazda (v0.1.96)
             const waters = RecipeTools.WATER_SOURCES;
+            const have = waters.reduce((a, k) => a + countItem(p, k) + stashCount(sh, k), 0);
+            if (have < need) return { save: false, error: `Víz kell: ${need} adag (bármilyen, a szennyezett is jó), nálad vagy a menedék raktárában.` };
             let left = need;
             for (const k of waters) { const c = Math.min(left, countItem(p, k)); if (c > 0) { removeItem(p, k, c); left -= c; } if (!left) break; }
-            if (left > 0) return { save: false, error: `Víz kell: ${need} adag (bármilyen, a szennyezett is jó).` };
+            for (const k of waters) { if (!left) break; const c = Math.min(left, stashCount(sh, k)); if (c > 0) { takeFromStash(sh, k, c); left -= c; } }
             dry.forEach(i => { sh.beds[i].wateredAt = now; });
             return { message: `Megöntözted: ${dry.length} ágyás (${need ? need + ' adag víz' : 'víz nélkül, jó gazda módjára'}).`, payload: { action: 'water' } };
         });
@@ -7165,6 +7251,40 @@ io.on('connection', (socket) => {
 
     socket.on('shelter_build', (data) => {
         if (!data || typeof data.key !== 'string' || !SurvivalShelter.STRUCTURES[data.key]) return;
+        // v0.1.223: lakótárs is építhet a közös menedéken, ha a tulajdonos megengedte – a közös raktár anyagaiból
+        { const h = residentHome(username); if (h) {
+            const err = (m) => io.to(socket.id).emit('shelter_result', { success: false, message: m });
+            if (!h.perms.build) return err('A tulajdonos nem engedte, hogy építs vagy fejlessz.');
+            const at = residentAt(username, h); if (at.error) return err(at.error);
+            withPlayer(h.owner, (p) => {
+                if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.build)) return { save: false, error: 'Ehhez nincs jogod.' };
+                const now = Date.now();
+                const blocker = SurvivalShelter.buildBlocker(p.shelter, data.key, now, p.blueprints);
+                if (blocker) return { save: false, error: blocker };
+                const nextLevel = SurvivalShelter.level(p.shelter, data.key) + 1;
+                const def = SurvivalShelter.STRUCTURES[data.key].levels[nextLevel];
+                const itemName = (key) => (itemDatabase[key] ? itemDatabase[key].name : key);
+                const haveAll = (req) => Object.entries(req || {}).every(([key, need]) => stashCount(p.shelter, key) >= need);
+                const req = def.alt && haveAll(def.alt) ? def.alt : def.req;
+                for (const [key, need] of Object.entries(req || {})) {
+                    if (stashCount(p.shelter, key) < need) return { save: false, error: `Nincs elég alapanyag a közös raktárban: ${itemName(key)} (kellene: ${need}). Tedd be a raktárba, és próbáld újra.` };
+                }
+                for (const [key, need] of Object.entries(req || {})) takeFromStash(p.shelter, key, need);
+                const minutes = (req === def.alt ? Math.min(def.minutes, 20) : def.minutes) * (config.SHELTER_TIME_SCALE ?? 1);
+                p.shelter.build = { key: data.key, level: nextLevel, startedAt: now, until: now + Math.round(minutes * 60000) };
+                shelterLog(p.shelter, username, 'build', data.key);
+                updateShelterIndex(h.owner, p.shelter);
+                const mm = Math.round(minutes / (config.SHELTER_TIME_SCALE ?? 1));
+                return { message: `Elkezdted: ${def.name}. Kb. ${mm >= 60 ? `${Math.round(mm / 60)} óra` : `${mm} perc`} múlva kész.` };
+            }).then(r => {
+                if (!r) return;
+                if (r.result.error) return err(r.result.error);
+                if (activePlayers[h.owner]) sendPlayerState(h.owner, r.p);
+                pushHomeToResidents(h.owner, r.p.shelter);
+                io.to(socket.id).emit('shelter_result', { success: true, message: r.result.message });
+            }).catch(logError('Közös építés hiba:'));
+            return;
+        } }
         withPlayer(username, freeOnly((p) => {
             const at = atShelter(activePlayers[username], p.shelter);
             if (at.error) return { save: false, error: at.error };
@@ -7573,9 +7693,11 @@ adminHooks = Admin.setup({
             () => Premium.models.OrderModel.updateMany({ user: from }, { user: to }),
             () => Premium.models.TxModel.updateMany({ user: from }, { user: to }),
             () => (socialHooks ? socialHooks.teams.renameUser(from, to) : null),
-            () => (socialHooks ? socialHooks.dm.renameUser(from, to) : null)
+            () => (socialHooks ? socialHooks.dm.renameUser(from, to) : null),
+            () => renameShelterRefs(from, to), // v0.1.223: menedék (saját, lakótárs, meghívás)
+            () => renameFriendsMarket(from, to) // v0.1.223: barátok, Zsibárus-pult, futárcsomagok
         ];
-        for (const step of steps) { try { await step(); } catch (e) { /* folytatjuk */ } }
+        for (const step of steps) { try { await step(); } catch (e) { console.error('Átnevezés lépés hiba:', e.message); } }
     },
     noTimers: !!process.env.SG_TEST
 });
@@ -7590,6 +7712,7 @@ analyticsHooks = require('./analytics').setup({
 const comebackHooks = Comeback.setup({ PlayerModel, logEvent: Admin.logEvent, noTimers: !!process.env.SG_TEST,
     push: { notifyUser: (user, msg) => (pushHooks ? pushHooks.notifyUser(user, msg) : Promise.resolve(0)) } });
 if (process.env.SG_TEST) global.__comebackHooks = comebackHooks;
+if (process.env.SG_TEST) global.__renameShelterRefs = renameShelterRefs; // v0.1.223 teszt
 // Telefonos értesítések (v0.1.19). A napi emlékeztető szövege a mai naptól függ.
 pushHooks = require('./push').setup({
     app, io, PlayerModel, activePlayers, SettingModel: Admin.models.SettingModel,

@@ -334,13 +334,15 @@ function shelterStructureCard(key, sh, near) {
     const icon = (next && next.img) || (cur && cur.img);
     const iconHtml = SurvivalShelter.BINS[key] ? `<img src="/images/shelter/s-${key}.webp" alt="">` : icon ? `<img src="/images/items/${icon}.webp" alt="" onerror="this.onerror=null;this.src='/images/icons/cardboard-box.webp'">` : `<span>${def.icon}</span>`; // v0.1.163: a tárolók saját képe
     let action = '';
-    if (sh.shared) { // v0.1.142: lakótárs: építeni és fejleszteni csak a tulajdonos tud
+    if (sh.shared && !shCan(sh, 'build')) { // v0.1.142: lakótárs: építeni és fejleszteni csak a tulajdonos tud (v0.1.223: vagy akinek megengedte)
         action = lvl > 0 ? `<span class="sg-sh-btn done">${lvl}. SZINT</span>` : '';
+    } else if (building && sh.shared) {
+        action = `<span class="sg-sh-btn time">${fmtDuration(sh.build.until - shelterNow())}</span>`;
     } else if (building) {
         action = `<span class="sg-sh-btn time">${fmtDuration(sh.build.until - shelterNow())}</span><button class="sg-sh-btn" onclick="if(confirm('Befejezteted most ${ftx(SurvivalShelter.rushPrice(sh.build, shelterNow()))}-ért?'))socket.emit('shelter_rush')" title="Gyorsítás pénzért">${ftx(SurvivalShelter.rushPrice(sh.build, shelterNow()))}</button>`;
     } else if (next) {
-        const blocker = SurvivalShelter.buildBlocker(sh, key, shelterNow(), player.blueprints);
-        const lack = (req) => Object.entries(req || {}).some(([k, n]) => invCountClient(k) + stashCountClient(sh, k) < n);
+        const blocker = sh.shared ? (sh.build ? 'épül' : null) : SurvivalShelter.buildBlocker(sh, key, shelterNow(), player.blueprints); // a lakótársnál a szerver dönt
+        const lack = (req) => Object.entries(req || {}).some(([k, n]) => (sh.shared ? 0 : invCountClient(k)) + stashCountClient(sh, k) < n); // lakótárs: csak a közös raktárból
         const missing = lack(next.req) && (!next.alt || lack(next.alt)); // v0.1.163: megtalált tárolóval is
         const disabled = !near || blocker || missing;
         action = `<button class="sg-sh-btn${disabled ? ' dim' : ''}" ${disabled ? 'disabled' : ''} onclick="buildShelter('${key}')">${lvl === 0 ? 'ÉPÍT' : 'FEJLESZT'}</button>`;
@@ -481,6 +483,7 @@ function renderShelterModal() {
         sub.textContent = 'Még nincs menedéked';
         tabs.classList.add('hidden');
         const kits = invCountClient(SurvivalShelter.CLAIM_ITEM);
+        body._sgHtml = null;
         body.innerHTML = homeInvitesHtml(false) + `
             <div class="sg-sh-empty">
                 <div class="sg-sh-hero">🏚</div>
@@ -575,6 +578,9 @@ function renderShelterModal() {
     if (!sh.shared && typeof openRelics === 'function') html += `<button class="sg-sh-btn" style="width:100%;margin:8px 0" onclick="openRelics('wall')">TRÓFEAFAL ÉS ERŐSÍTÉS</button>`; // v0.1.152
     if (!sh.shared) html += `<button class="sg-sh-link" onclick="startShelterClaim()">Költözés másik épületbe</button>`;
     if (shelterTab === 'home' && shSheet) html += shelterSheetHtml(sh, near, shSheet);
+    // v0.1.223: ha semmi nem változott, nem rajzoljuk újra (eddig a gyakori frissítéstől a kert képe 1-2 mp-enként ugrált)
+    if (body._sgHtml === html && body.childElementCount) { shSheetShown = shelterTab === 'home' && shSheet ? shSheet : null; return; }
+    body._sgHtml = html;
     const hadFocus = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('sg-item-search') && body.contains(document.activeElement);
     // v0.1.163: frissítéskor (be-/kipakolás után) ne ugorjon a tetejére, és a vízszintes sávok (helyiségek, tárolók) se ugorjanak vissza
     const scrollers = [document.getElementById('shelter-modal'), body, body.parentElement].filter(Boolean);
@@ -641,8 +647,8 @@ socket.on('home_shelter', (d) => {
     if (m && !m.classList.contains('hidden')) renderShelterModal();
 });
 socket.on('connect', () => setTimeout(() => socket.emit('home_request'), 2200));
-const HM_PERMS = [['put', 'Tárgyat betehet'], ['take', 'Tárgyat kivehet'], ['cin', 'Pénzt betehet'], ['cout', 'Pénzt kivehet'], ['craft', 'Műhelyek'], ['garden', 'Kert']];
-const HM_ACT = { put: 'betett', take: 'kivett', cin: 'pénzt tett a kasszába', cout: 'pénzt vett ki a kasszából', join: 'beköltözött', leave: 'kiköltözött', kick: 'kitette:', invite: 'meghívta:', plant: 'ültetett:', water: 'öntözött', harvest: 'betakarított:' };
+const HM_PERMS = [['put', 'Tárgyat betehet'], ['take', 'Tárgyat kivehet'], ['cin', 'Pénzt betehet'], ['cout', 'Pénzt kivehet'], ['craft', 'Műhelyek'], ['garden', 'Kert'], ['build', 'Építhet']];
+const HM_ACT = { build: 'építkezést indított:', put: 'betett', take: 'kivett', cin: 'pénzt tett a kasszába', cout: 'pénzt vett ki a kasszából', join: 'beköltözött', leave: 'kiköltözött', kick: 'kitette:', invite: 'meghívta:', plant: 'ültetett:', water: 'öntözött', harvest: 'betakarított:' };
 function homeInvitesHtml(hasOwn) {
     if (!homeInvites.length) return '';
     return homeInvites.map(x => `<div class="sg-hm-inv"><b>${escapeAttr(x.owner)}</b> meghívott a menedékébe lakótársnak (${escapeAttr(x.name || '')}).
@@ -669,6 +675,7 @@ function homeLogHtml(sh) {
         if (x.a === 'cin' || x.a === 'cout') return `${HM_ACT[x.a]}: ${ftx(x.n || 0)}`;
         if (x.a === 'put' || x.a === 'take') return `${HM_ACT[x.a]}: ${escapeAttr(it || '')}${x.n > 1 ? ` (${x.n} db)` : ''}`;
         if (x.a === 'plant' || x.a === 'harvest') return `${HM_ACT[x.a]} ${escapeAttr((typeof SurvivalGarden !== 'undefined' && SurvivalGarden.CROPS[x.k] && SurvivalGarden.CROPS[x.k].name) || x.k || '')}`;
+        if (x.a === 'build') return `${HM_ACT.build} ${escapeAttr((SurvivalShelter.STRUCTURES[x.k] && SurvivalShelter.STRUCTURES[x.k].name) || x.k)}`;
         return `${HM_ACT[x.a] || x.a}${x.k ? ' ' + escapeAttr(x.k) : ''}`;
     };
     return `<div class="sg-hm-log">${log.map(x => `<div><i>${t(x.t)}</i><b>${escapeAttr(x.u)}</b> ${what(x)}</div>`).join('')}</div>`;

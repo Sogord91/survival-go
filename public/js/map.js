@@ -1050,7 +1050,7 @@ function gpsDeniedHelp() {
         : /SamsungBrowser/i.test(ua) ? ['Koppints a címsor melletti <b>lakat</b> ikonra.', '<b>Engedélyek → Hely</b>: kapcsold be.', 'Ha nincs ott: a böngésző menüje (☰) → Beállítások → Webhelyek és letöltések → Webhelyengedélyek → Hely.', 'Nyomd meg lent az ÚJRAPRÓBÁLOM gombot.']
         : ['Koppints a címsor bal szélén a <b>lakat</b> (vagy beállítások) ikonra.', '<b>Engedélyek → Hely</b>: válaszd az <b>Engedélyezés</b> lehetőséget.', app ? 'Ha a kezdőképernyőről indítod: tartsd nyomva a játék ikonját → <b>Alkalmazásinfó → Engedélyek → Hely → Engedélyezés</b>.' : 'Ellenőrizd azt is, hogy a telefonon be van-e kapcsolva a <b>Helymeghatározás</b> (húzd le a felső sávot).', 'Nyomd meg lent az ÚJRAPRÓBÁLOM gombot.'];
     const d = document.createElement('div'); d.id = 'sg-gps-help'; d.className = 'sg-gps-modal';
-    d.innerHTML = `<div class="sg-gps-card"><div class="sg-gps-big">📍</div><h3>Nincs engedély a helyzetedhez</h3>
+    d.innerHTML = `<div class="sg-gps-card sg-dev-gps"><div class="sg-gps-big">📍</div><h3>Nincs engedély a helyzetedhez</h3>
         <p>A játék a valódi helyzeted nélkül nem tud működni. Így kapcsolhatod vissza:</p>
         <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>
         <button class="sg-gps-go">ÚJRAPRÓBÁLOM</button><button class="sg-gps-later">Később</button></div>`;

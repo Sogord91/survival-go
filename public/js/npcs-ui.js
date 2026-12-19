@@ -83,16 +83,18 @@
         socket.emit('npc_donate', Object.assign({ npc: cur.npc, list }, cur.where));
     };
 
+    // v0.1.223: „karakter beszél” elrendezés – nagy portré fölül, vászonkeretes szövegdoboz, rézplakett a névvel
+    const vn = (k, n, role, inner) => `<div class="npc-vn"><div class="npc-por">${portrait(k, 'npc-big')}</div>
+        <div class="npc-plate">${E(n.name)}<small>${E(role)}</small></div><button class="npc-x npc-vx" onclick="npcClose()">✕</button>
+        <div class="hud-panel w-full shadow-2xl npc-box npc-frame">${inner}</div></div>`;
     function render() {
         if (!cur || !N()) return;
         if (don && N().DONATE.npcs.includes(cur.npc)) {
             const k = cur.npc, n = N().NPCS[k];
             let m = document.getElementById('npc-modal');
             if (!m) { m = document.createElement('div'); m.id = 'npc-modal'; m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3500]'; document.body.appendChild(m); }
-            m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-4 shadow-2xl clipped-panel border-amber-500/70 npc-box">
-                <div class="npc-head">${portrait(k, 'npc-pic')}<div><div class="npc-name">${E(n.name)}</div><div class="npc-role">adomány ${E(N().DONATE.who[k] || '')}</div></div><button class="npc-x" onclick="npcClose()">✕</button></div>
-                ${trustHtml(k)}${donateHtml()}
-                <div class="npc-btns"><button class="npc-btn main" onclick="npcDonSend()">Adományozom</button><button class="npc-btn ghost" onclick="npcDonBack()">Vissza</button></div></div>`;
+            m.innerHTML = vn(k, n, 'adomány ' + (N().DONATE.who[k] || ''), `${trustHtml(k)}${donateHtml()}
+                <div class="npc-btns"><button class="npc-btn main" onclick="npcDonSend()">Adományozom</button><button class="npc-btn ghost" onclick="npcDonBack()">Vissza</button></div>`);
             m.classList.remove('hidden');
             return;
         }
@@ -123,10 +125,8 @@
         const sent = here.length ? `<div class="npc-note">Ide küldtek: ${here.map(([kk, aa]) => E(N().questOf(kk, aa).title)).join(', ')}. Ha elég messze vagy onnan, ahol a megbízást kaptad, ez a lépés kész.</div>` : '';
         let m = document.getElementById('npc-modal');
         if (!m) { m = document.createElement('div'); m.id = 'npc-modal'; m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-4 z-[3500]'; document.body.appendChild(m); }
-        m.innerHTML = `<div class="hud-panel w-full max-w-sm rounded-2xl p-4 shadow-2xl clipped-panel border-amber-500/70 npc-box">
-            <div class="npc-head">${portrait(k, 'npc-pic')}<div><div class="npc-name">${E(n.name)}</div><div class="npc-role">${E(n.role)}</div></div><button class="npc-x" onclick="npcClose()">✕</button></div>
-            ${trustHtml(k)}<div class="npc-say">${E(say)}</div>${sent}${body}
-            <div class="npc-btns">${btns}${go('', 'Viszlát', 'ghost').replace("npcSend('')", 'npcClose()')}</div></div>`;
+        m.innerHTML = vn(k, n, n.role, `<div class="npc-say">${E(say)}</div>${trustHtml(k)}${sent}${body}
+            <div class="npc-btns">${btns}${go('', 'Viszlát', 'ghost').replace("npcSend('')", 'npcClose()')}</div>`);
         m.classList.remove('hidden');
     }
     window.npcOpen = function (k, where) {

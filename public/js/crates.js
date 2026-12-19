@@ -118,6 +118,6 @@
     // a kereskedő alapkínálata (a ládák mellett), fejenként napi korláttal – a szerver (market.js) és a tárgyinfó ablak is ezt használja (v0.1.74)
     const BASIC_SHOP = [['water_bottle', 5], ['canned_food', 5], ['dry_galette', 5], ['rag_bandage', 5], ['bandage', 3], ['painkillers', 2],
         ['matchbox', 3], ['candle', 2], ['aa_batteries', 3], ['rag', 10], ['nails', 10], ['duct_tape', 3], ['cotton_cord', 5],
-        ['machine_oil', 2], ['worms', 10], ['ammo_9mm', 20], ['ammo_buckshot', 10], ['arrow', 10]];
+        ['machine_oil', 2], ['worms', 10], ['ammo_9mm', 20], ['ammo_buckshot', 10], ['arrow', 10], ['zone_locator', 1]]; // v0.1.221: Zóna-lokátor
     return { CRATES, KEYS, TIER_NAMES, roll, strip, odds, onSale, BASIC_SHOP };
 });

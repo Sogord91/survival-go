@@ -237,11 +237,22 @@ function renderQuestModal() {
     const steps = SurvivalTutorial.STEPS;
     const n = SurvivalTutorial.doneCount(t);
     const nextKey = (steps.find(s => !t.done[s.key]) || {}).key;
-    let html = (typeof adventCardHtml === 'function' ? adventCardHtml() : '') + (typeof winterCardHtml === 'function' ? winterCardHtml() : '') + (typeof collectCardHtml === 'function' ? collectCardHtml() : '') + (typeof inviteCardHtml === 'function' ? inviteCardHtml() : '') + (typeof npcQuestsHtml === 'function' ? npcQuestsHtml() : '') + shelterQuestHtml() + herbQuestHtml() + dailyCompactHtml() + (typeof questsCardHtml === 'function' ? questsCardHtml() : '');
+    // v0.1.223: a napló cetlis fülei (Mind / Napi / Heti / Megbízás / Esemény / Kezdő): a tartalom részekre bontva
+    const qsec = (k, h) => h ? `<section class="sg-qsec" data-qs="${k}">${h}</section>` : '';
+    const qc = typeof questsCardHtml === 'function' ? questsCardHtml() : '';
+    const wi = qc.indexOf('<span>HETI KÜLDETÉSEK'), wh = wi > 0 ? qc.lastIndexOf('<div class="sg-q-head"', wi) : -1;
+    const fc = (f) => typeof f === 'function' ? f() : '';
+    const secs = {
+        event: fc(window.adventCardHtml) + fc(window.winterCardHtml) + fc(window.collectCardHtml) + fc(window.inviteCardHtml),
+        npc: fc(window.npcQuestsHtml) + shelterQuestHtml() + herbQuestHtml(),
+        heti: wh > 0 ? qc.slice(wh) : ''
+    };
+    let html = qsec('event', secs.event) + qsec('npc', secs.npc) + qsec('napi', dailyCompactHtml());
+    let kezdo = '';
     if (!t.finalClaimed) {
-        html += `<div class="sg-q-head"><span>ELSŐ LÉPÉSEK</span><span>${n} / ${steps.length}</span></div>
+        kezdo += `<div class="sg-q-head"><span>ELSŐ LÉPÉSEK</span><span>${n} / ${steps.length}</span></div>
             <div class="sg-q-prog"><i style="width:${Math.round(n / steps.length * 100)}%"></i></div>`;
-        html += steps.map(s => {
+        kezdo += steps.map(s => {
             const done = !!t.done[s.key];
             return `<div class="sg-q-step${done ? ' done' : ''}${s.key === nextKey ? ' next' : ''}">
                 <span class="sg-q-check">${done ? '✓' : ''}</span>
@@ -253,14 +264,19 @@ function renderQuestModal() {
             return `<span title="${escapeAttr(item.name)}">${tileIconHtml(item)}${r.count > 1 ? `<b>×${r.count}</b>` : ''}</span>`;
         }).join('');
         const ready = SurvivalTutorial.allDone(t);
-        html += `<div class="sg-q-reward"><div class="sg-q-head" style="justify-content:center;margin:0">TÚLÉLŐCSOMAG · +${SurvivalTutorial.FINAL_XP} XP</div>
+        kezdo += `<div class="sg-q-reward"><div class="sg-q-head" style="justify-content:center;margin:0">TÚLÉLŐCSOMAG · +${SurvivalTutorial.FINAL_XP} XP</div>
             <div class="sg-q-items">${items}</div>
             <button class="sg-tu-big${ready ? '' : ' sg-tu-ghost'}" ${ready ? '' : 'disabled'} onclick="socket.emit('tutorial_claim')">${ready ? 'JUTALOM ÁTVÉTELE' : 'TELJESÍTSD MIND A 6 LÉPÉST'}</button></div>`;
-    } else {
-        html += `<div class="sg-q-head"><span>ELSŐ LÉPÉSEK</span><span>✓ KÉSZ</span></div>`;
     }
-    body.innerHTML = html;
+    html += qsec('kezdo', kezdo) + qsec('napi', wh > 0 ? qc.slice(0, wh) : qc) + qsec('heti', secs.heti);
+    const TABS = [['mind', 'Mind'], ['napi', 'Napi'], ['heti', 'Heti'], ['npc', 'Megbízás'], ['event', 'Esemény'], ['kezdo', 'Kezdő']]
+        .filter(([k]) => k === 'mind' || (k === 'napi') || (k === 'heti' && secs.heti) || (k === 'npc' && secs.npc) || (k === 'event' && secs.event) || (k === 'kezdo' && kezdo));
+    if (!TABS.some(([k]) => k === questTab)) questTab = 'mind';
+    body.dataset.f = questTab;
+    body.innerHTML = `<div class="sg-qtabs">${TABS.map(([k, n]) => `<button class="sg-qtab t-${k}${k === questTab ? ' on' : ''}" onclick="setQuestTab('${k}')">${n}</button>`).join('')}</div>` + html;
 }
+let questTab = 'mind';
+function setQuestTab(k) { questTab = k; renderQuestModal(); const b = document.getElementById('quest-body'); if (b) b.scrollTop = 0; }
 
 // ---------- Egyszeri küldetéssorok (v0.1.91 Saját menedék, v0.1.93 Az első gyűjtés) ----------
 // A teljesített lépés jutalmát kézzel kell átvenni; ha nem fér el, a szerver nem ad semmit.

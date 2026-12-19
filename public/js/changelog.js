@@ -2,6 +2,20 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.222', date: '2026-12-19', title: 'Új kinézet', items: [
+        'A GPS-figyelmeztetés egy kézi GPS kijelzőjén, a segítség-chat egy tábori rádión, a küldetések egy füzetben jelennek meg.',
+        'A szereplők nagy portréval és saját névtáblával beszélnek hozzád.',
+        'A naplóban színes cetlikkel szűrheted a küldetéseket (napi, heti, megbízás, esemény).',
+        'A menedék ablaka (pl. a veteményes) már nem ugrál frissítéskor.',
+        'A veteményes a raktárban lévő locsolókannát és vizet is használja.',
+        'Lakótárs is építhet a közös menedéken, ha a tulajdonos megengedi (Lakók → Építhet).',
+        'Névváltás után is megmarad a hozzáférés a menedékhez és a barátokhoz.',
+        'Zsákmány-eseménynél ritkábban üres egy épület, de a talált tárgyak száma nem duplázódik.'
+    ] },
+    { v: '0.1.221', date: '2026-12-19', title: 'Zóna-lokátor', items: [
+        'Új a kereskedőknél: Zóna-lokátor. Kiegészítőként a térkép szélén mutatja a legközelebbi kereskedőt, bankot, kórházat és a menedékedet.',
+        'A jeleket a térképen a JELEK gombbal kapcsolhatod ki-be.'
+    ] },
     { v: '0.1.220', date: '2026-12-19', title: 'Apró javítások', items: [
         'Kisebb lett az esemény jelzése a térképen.',
         'A jutalmaknál a ténylegesen kapott XP látszik (dupla XP-nél a duplája).'

@@ -168,7 +168,7 @@ const SHOP = [
     ...Object.keys(Crates.CRATES).filter(k => !Crates.CRATES[k].noShop).map(k => [k, Crates.CRATES[k].daily]), // Zóna ládák (v0.1.59; a Deres Láda nem kapható)
     ...Crates.BASIC_SHOP // alapdolgok (v0.1.74: a crates.js-ben, hogy a kliens is lássa)
 ];
-const shopPrice = (itemDb, key) => Crates.CRATES[key] ? Crates.CRATES[key].price : Math.max(3, 3 * valueOf(itemDb, { key }));
+const shopPrice = (itemDb, key) => Crates.CRATES[key] ? Crates.CRATES[key].price : (itemDb[key] && itemDb[key].shopPrice) || Math.max(3, 3 * valueOf(itemDb, { key })); // v0.1.221: saját bolti ár (Zóna-lokátor)
 
 function setup(ctx) {
     const { io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, giveItem, cellBuildings, isStaff } = ctx;
