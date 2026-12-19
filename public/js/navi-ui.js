@@ -48,7 +48,7 @@
         if (!m) {
             m = document.createElement('div'); m.id = 'navi-modal';
             m.className = 'fixed inset-0 modal hidden flex items-center justify-center p-3 z-[3360]';
-            m.innerHTML = '<div class="hud-panel w-full max-w-sm rounded-2xl p-4 flex flex-col max-h-[92vh] shadow-2xl clipped-panel"><div id="navi-body" class="flex flex-col min-h-0 overflow-y-auto"></div></div>';
+            m.innerHTML = '<div class="hud-panel w-full max-w-sm rounded-2xl p-4 flex flex-col max-h-[92vh] shadow-2xl clipped-panel sg-dev-navi"><div id="navi-body" class="flex flex-col min-h-0 overflow-y-auto"></div></div>';
             m.addEventListener('click', (e) => { if (e.target === m) window.naviClose(); });
             document.body.appendChild(m);
         }

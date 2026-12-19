@@ -368,7 +368,8 @@
         body:has(#search-panel:not(.hidden)) .sg-log-tg { visibility: hidden; }
         /* v0.1.221: térképszéli jelek (blips.js) */
         .sg-blip-tg { position: absolute; z-index: 951; left: 78px; bottom: calc(var(--sg-safe-b) + 282px); padding: 2px 8px; border-radius: 6px; font: 700 9.5px var(--sg-font); letter-spacing: .08em; color: #e9e3cf; background: rgba(10,12,8,.7); border: 1px solid rgba(233,227,207,.3); }
-        .sg-blip-tg.off { opacity: .55; }
+        .sg-blip-tg { color: #f0d68a !important; border-color: rgba(240,214,138,.6) !important; background: rgba(10,12,8,.85) !important; } /* v0.1.223: jobban látszik */
+        .sg-blip-tg.off { opacity: .85; border-style: dashed !important; }
         body.log-open .sg-blip-tg { bottom: calc(var(--sg-safe-b) + 362px); }
         body:has(#search-panel:not(.hidden)) .sg-blip-tg, body:has(#search-panel:not(.hidden)) .sg-blip { visibility: hidden; }
         .sg-blip { position: absolute; z-index: 940; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 3px; padding: 3px 7px 3px 5px; border-radius: 999px;
@@ -2556,6 +2557,19 @@
         #navi-modal .sg-navi-btn { padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(232,176,60,.6); color: #f0d68a; font-size: 11px; font-weight: 700; letter-spacing: .04em; background: rgba(232,176,60,.08); }
         #navi-modal .sg-navi-btn.red { border-color: rgba(224,64,46,.6); color: #ef9a8a; background: rgba(224,64,46,.08); }
         #navi-modal h3 { font-size: 11px; letter-spacing: .12em; color: #e8b03c; margin: 14px 0 4px; font-weight: 700; }
+        /* v0.1.222: a navigáció a kézi GPS kijelzőjén */
+        #navi-modal > .hud-panel.sg-dev-navi { border-style: solid !important; border-color: transparent !important; border-width: 114px 58px 91px 72px !important;
+            border-image: url(/images/ui/frame_gps.webp) 190 97 151 120 fill stretch !important; background: none !important; outline: none !important; box-shadow: none !important; border-radius: 0 !important;
+            padding: 8px 10px !important; max-width: 420px !important; filter: drop-shadow(0 10px 22px rgba(0,0,0,.85)); color: #b9f08a; font-family: var(--sg-mono) !important; text-shadow: 0 0 5px rgba(140,230,90,.45); }
+        #navi-modal > .sg-dev-navi::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); }
+        #navi-modal > .sg-dev-navi { position: relative; }
+        .sg-dev-navi h2, .sg-dev-navi h3 { color: #d7f0a8 !important; font-family: var(--sg-mono) !important; border-image: none !important; background: none !important; padding: 0 !important; }
+        .sg-dev-navi .sg-navi-row { border-bottom-color: rgba(185,240,138,.18) !important; }
+        .sg-dev-navi input { background: rgba(0,0,0,.4) !important; border-color: rgba(185,240,138,.45) !important; color: #d7f0a8 !important; font-family: var(--sg-mono); }
+        .sg-dev-navi .sg-navi-btn { background: transparent !important; border-color: #b9f08a !important; color: #b9f08a !important; border-radius: 0 !important; font-family: var(--sg-mono); }
+        .sg-dev-navi .sg-navi-btn.red { border-color: #ef9a8a !important; color: #ef9a8a !important; }
+        .sg-dev-navi .sg-navi-code { color: #d7f0a8 !important; border-color: rgba(185,240,138,.6) !important; }
+        .sg-dev-navi button[onclick*="naviClose"] { color: #b9f08a !important; }
         #navi-modal .sg-navi-code { font-family: monospace; font-size: 22px; letter-spacing: .18em; color: #7fd0e8; text-align: center; padding: 6px; border: 1px dashed rgba(127,208,232,.5); border-radius: 8px; }
         /* PARTY (v0.1.177, js/party-ui.js) */
         [data-k], .inv-tile img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } /* v0.1.180: nyomva tartás = adatlap, ne jöjjön a kép menüje */
@@ -2643,6 +2657,15 @@
         .sg-rd-screen { margin-top: 10px; flex: 1; min-height: 180px; height: min(42vh, 340px); overflow-y: auto; padding: 8px 9px; border-radius: 8px; border: 3px solid #1c1f14;
             background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px), #0f1810; box-shadow: inset 0 0 18px rgba(0,0,0,.8);
             font: 500 13px/1.4 var(--sg-font, sans-serif); color: #bfe3a6; }
+        /* v0.1.222: a TR-49 tábori rádió a festett rádiókeretben */
+        #radio-modal { padding: 10px 6px !important; }
+        .sg-radio { width: min(430px, 98vw) !important; max-height: calc(100vh - 16px) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+            border-style: solid !important; border-color: transparent !important; border-width: 132px 47px 110px 49px !important; border-image: url(/images/ui/frame_radio.webp) 246 87 205 92 fill stretch !important;
+            padding: 6px 8px !important; filter: drop-shadow(0 10px 22px rgba(0,0,0,.85)); }
+        .sg-radio .sg-rd-antenna, .sg-radio .sg-rd-grille { display: none !important; }
+        .sg-radio .sg-rd-screen { height: min(34vh, 300px); min-height: 140px; border-width: 2px; }
+        .sg-radio .sg-rd-ptt { flex-wrap: wrap; gap: 6px; margin-top: 6px; } .sg-radio .sg-rd-ptt input { flex: 1 1 100%; } .sg-radio .sg-rd-ptt button { flex: 1 1 40%; padding-top: 8px; padding-bottom: 8px; }
+        .sg-radio .sg-rd-foot { font-size: 10px; }
         .sg-rd-msg { margin: 2px 0 5px; word-break: break-word; }
         .sg-rd-msg .t { color: #6f8f5c; font: 600 10px var(--sg-mono, monospace); }
         .sg-rd-msg a { color: #f0c35a; font-weight: 700; cursor: pointer; }
