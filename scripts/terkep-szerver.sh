@@ -2,7 +2,7 @@
 # SAJÁT TÉRKÉPSZERVER (v0.1.223)
 # Egy saját Overpass szerver ugyanezen a gépen, csak Magyarország térképével.
 # - Docker konténerben fut (wiktorn/overpass-api), csak a gépen belülről érhető el (127.0.0.1:12345).
-# - Az első betöltés 1–3 óra (letöltés + feldolgozás + területek). Utána óránként magától frissül az OSM-ből.
+# - Az első betöltés 1–3 óra (letöltés + feldolgozás + területek). Utána naponta magától frissül az OSM-ből (Geofabrik).
 # - A játék 10 percenként megnézi, kész-e és friss-e; ha igen, ezt használja elsőnek, különben a nyilvánosakat.
 #   Semmit nem kell átállítani, újraindítani sem.
 #
@@ -15,7 +15,7 @@
 NAME=overpass
 DB=/opt/overpass_db
 PORT=12345
-IMAGE=wiktorn/overpass-api:0.7.62
+IMAGE=wiktorn/overpass-api:latest
 URL="http://127.0.0.1:$PORT/api/interpreter"
 
 teszt() {
@@ -86,9 +86,11 @@ docker run -d --name $NAME --restart unless-stopped \
     --memory 4g --log-opt max-size=20m --log-opt max-file=3 \
     -e OVERPASS_META=no \
     -e OVERPASS_MODE=init \
-    -e OVERPASS_PLANET_URL=https://download.geofabrik.de/europe/hungary-latest.osm.bz2 \
-    -e OVERPASS_DIFF_URL=https://download.openstreetmap.fr/replication/europe/hungary/minute/ \
+    -e OVERPASS_PLANET_URL=https://download.geofabrik.de/europe/hungary-latest.osm.pbf \
+    -e OVERPASS_PLANET_PREPROCESS='mv /db/planet.osm.bz2 /db/planet.osm.pbf && osmium cat -o /db/planet.osm.bz2 /db/planet.osm.pbf && rm /db/planet.osm.pbf' \
+    -e OVERPASS_DIFF_URL=https://download.geofabrik.de/europe/hungary-updates/ \
     -e OVERPASS_COMPRESSION=gz \
+    -e OVERPASS_FLUSH_SIZE=2 \
     -e OVERPASS_RULES_LOAD=10 \
     -e OVERPASS_UPDATE_SLEEP=3600 \
     -e OVERPASS_STOP_AFTER_INIT=false \

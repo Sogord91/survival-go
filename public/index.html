@@ -2182,6 +2182,13 @@
         .sg-dev-book .sg-q-xp { font: 700 12px 'Segoe Print', 'Comic Sans MS', cursive; color: #9e3b2e; }
         .sg-dev-book .sg-q-step.done { opacity: .5; } .sg-dev-book .sg-q-step.done .sg-q-t { text-decoration: line-through; text-decoration-color: #9e3b2e; }
         .sg-dev-book .npc-ql { background: none !important; border: 0 !important; border-bottom: 1px dashed rgba(90,70,40,.45) !important; border-radius: 0 !important; padding: 7px 0 !important; margin: 0 !important; }
+        /* v0.1.223: megbízás lépései a füzetben – sötét tinta a világos papíron (eddig halvány, olvashatatlan volt) */
+        .sg-dev-book .npc-st { color: #2e2518 !important; font: 13px/1.35 Georgia, serif; } .sg-dev-book .npc-st.done { color: #5c6a3a !important; }
+        .sg-dev-book .npc-st > span { border: 1.5px solid #3a2e1e !important; color: #3a2e1e !important; background: none !important; font: 700 11px var(--sg-font); }
+        .sg-dev-book .npc-st.now > span { border-color: #9e3b2e !important; color: #9e3b2e !important; } .sg-dev-book .npc-st.done > span { background: #5c7a2e !important; border-color: #5c7a2e !important; color: #fff !important; }
+        .sg-dev-book .npc-have span { color: #7a1f14 !important; background: rgba(216,64,46,.1) !important; border: 1.5px solid #b0402e !important; font: 700 11.5px var(--sg-font); padding: 2px 6px; }
+        .sg-dev-book .npc-have span.ok { color: #2f4a12 !important; background: rgba(92,122,46,.12) !important; border-color: #5c7a2e !important; }
+        .sg-dev-book .npc-bar { background: rgba(90,70,40,.22) !important; height: 16px; } .sg-dev-book .npc-bar i { background: #6f8f3a !important; } .sg-dev-book .npc-bar span { color: #1e180f !important; text-shadow: none !important; font-weight: 800; }
         .sg-dev-book .npc-qn { color: #9e3b2e !important; font-family: var(--sg-font); font-size: 11px; }
         /* v0.1.223: napló – színes cetli-fülek, szűrés */
         .sg-qtabs { display: none; }
