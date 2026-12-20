@@ -2797,7 +2797,10 @@ async function overpassQuery(query, timeoutMs) {
 }
 async function overpassQueryRun(query, timeoutMs) {
     const fails = []; let localEmpty = null;
-    for (const url of (overpassLocalOk ? [config.OVERPASS_LOCAL_URL, ...config.OVERPASS_URLS] : config.OVERPASS_URLS)) {
+    // v0.1.226: a saját térképszerveren csak Magyarország van – külföldi területnél (pl. Rotterdam) rögtön a nyilvánosat kérdezzük
+    const bb = /\((-?\d+\.\d+),(-?\d+\.\d+),(-?\d+\.\d+),(-?\d+\.\d+)\)/.exec(query);
+    const inHu = !bb || (Number(bb[3]) > 45.7 && Number(bb[1]) < 48.6 && Number(bb[4]) > 16.1 && Number(bb[2]) < 22.9);
+    for (const url of (overpassLocalOk && inHu ? [config.OVERPASS_LOCAL_URL, ...config.OVERPASS_URLS] : config.OVERPASS_URLS)) {
         const host = url.replace(/^https?:\/\/([^/]+).*$/, '$1');
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs || config.OVERPASS_TIMEOUT_MS);
@@ -2816,7 +2819,8 @@ async function overpassQueryRun(query, timeoutMs) {
             if (typeof json.remark === 'string' && /error|timed out|out of memory/i.test(json.remark)) { fails.push(`${host} ${json.remark.slice(0, 60)}`); continue; }
             // v0.1.225: ha a SAJÁT térképszerver üres választ ad (pl. határ mentén / külföldön, mert csak Magyarország van rajta,
             // vagy hiányos adatbázis), a nyilvánosokat is megkérdezzük – az üres választ csak végső esetben használjuk
-            if (url === config.OVERPASS_LOCAL_URL && json.elements.length === 0) { localEmpty = json; osmStat.localEmpty = (osmStat.localEmpty || 0) + 1; continue; }
+            // v0.1.226: épület-lekérdezésnél az is „üres”, ha jött válasz (pl. övezetek), de egyetlen épület / bolt sem volt benne
+            if (url === config.OVERPASS_LOCAL_URL && (json.elements.length === 0 || (query.includes('way[building]') && !json.elements.some(el => el.tags && (el.tags.building || el.tags.shop || el.tags.amenity))))) { localEmpty = json; osmStat.localEmpty = (osmStat.localEmpty || 0) + 1; continue; }
             osmStat.ok++; osmStat.lastOkAt = Date.now();
             return json;
         } catch (err) {
@@ -3037,6 +3041,22 @@ function assignTraders(buildings) {
 }
 // ADMIN (v0.1.105): egy környék térképadatainak ellenőrzése / újratöltése (ha egy helyen nem jelennek meg az épületek).
 // check: hány cella és épület van tárolva; refresh: a tárolt cellák törlése, a következő belépéskor újra lekérdezzük az OSM-ből.
+// v0.1.226: TÉRKÉPSZERVER-PRÓBA – ugyanarra a kis területre (kb. 400×400 m) hány épületet ad a saját és a nyilvános térképszerver
+async function probeBuildings(lat, lng) {
+    const d = 0.0018, bbox = [lat - d, lng - d * 1.5, lat + d, lng + d * 1.5].map(v => v.toFixed(6)).join(',');
+    const q = `[out:json][timeout:20];way[building](${bbox});out count;`;
+    const one = async (url) => {
+        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
+        try {
+            const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'SurvivalGO/1.0 (survivalgo.hu)' }, body: 'data=' + encodeURIComponent(q), signal: ctl.signal });
+            if (!r.ok) return 'hiba ' + r.status;
+            const j = await r.json(); const c = j.elements && j.elements[0] && j.elements[0].tags;
+            return c ? Number(c.ways || c.total || 0) : 'rossz válasz';
+        } catch (e) { return e && e.name === 'AbortError' ? 'időtúllépés' : 'nem elérhető'; } finally { clearTimeout(tm); }
+    };
+    const [local, pub] = await Promise.all([config.OVERPASS_LOCAL_URL ? one(config.OVERPASS_LOCAL_URL) : Promise.resolve('nincs beállítva'), one(config.OVERPASS_URLS[0])]);
+    return { local, public: pub, localOk: !!overpassLocalOk };
+}
 async function adminAreaCells(lat, lng, km, refresh) {
     const ring = Math.max(1, Math.min(12, Math.round((Number(km) || 1) * 1000 / 200)));
     const ids = SurvivalBuildings.cellsAround(lat, lng, ring);
@@ -3047,7 +3067,8 @@ async function adminAreaCells(lat, lng, km, refresh) {
     // v0.1.211: az újratöltés nem törli a tárolt épületeket, csak elavultnak jelöli őket. Így ha a térképszerver épp nem válaszol,
     // a régi épületek látszanak (eddig üres maradt a környék, amíg az OSM újra nem felelt).
     if (refresh) { ids.forEach(id => cellCache.delete(id)); await CellModel.updateMany({ _id: { $in: ids } }, { $set: { fetchedAt: 0 } }); }
-    return { cells: ids.length, stored: docs.length, empty, buildings, oldestDays: docs.length ? Math.round((Date.now() - oldest) / 86400000 * 10) / 10 : null, refreshed: !!refresh };
+    const probe = refresh ? await probeBuildings(lat, lng).catch(() => null) : null;
+    return { probe, cells: ids.length, stored: docs.length, empty, buildings, oldestDays: docs.length ? Math.round((Date.now() - oldest) / 86400000 * 10) / 10 : null, refreshed: !!refresh };
 }
 // v0.1.223: ha az OSM-ben átrajzolták / átcímkézték a kereskedő épületét, a régi helye „szellem” lett: nem látszott, de 2 km-en
 // belül nem engedett újat (pl. Algyő). Ha a cella friss adataiban már nincs ott az épület (vagy már nem bolt), töröljük a helyet.

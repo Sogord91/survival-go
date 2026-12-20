@@ -725,10 +725,27 @@ function setup(c) {
         const showEmail = Roles.can(req.role, 'emails');
         res.json({ success: true, players: users.map(playerRow).map(r => (showEmail ? r : { ...r, email: '' })) });
     });
+    // v0.1.226: GPS-PONTOSSÁG FIGYELŐ – a kutatások naplójából (7 nap). Valódi telefonon a pontosság ingadozik (3–50 m),
+    // a hamis helyadat-alkalmazások jellemzően állandóan 1 m-t (vagy kevesebbet) jelentenek.
+    const gpsAgg = async (user) => {
+        const match = { type: 'search', t: { $gte: Date.now() - 7 * 86400000 }, 'data.acc': { $exists: true } };
+        if (user) match.user = user;
+        const rows = await EventModel.aggregate([{ $match: match }, { $group: { _id: '$user', n: { $sum: 1 }, low: { $sum: { $cond: [{ $lte: ['$data.acc', 1] }, 1, 0] } }, avg: { $avg: '$data.acc' }, max: { $max: '$data.acc' } } }]);
+        const jm = { type: 'gps_jump', t: match.t }; if (user) jm.user = user;
+        const jumps = new Map((await EventModel.aggregate([{ $match: jm }, { $group: { _id: '$user', j: { $sum: 1 } } }])).map(r => [r._id, r.j]));
+        return rows.map(r => ({ name: r._id, n: r.n, low: r.low, pct: Math.round(r.low / r.n * 100), avg: Math.round(r.avg || 0), max: Math.round(r.max || 0), jumps: jumps.get(r._id) || 0 }));
+    };
+    route('get', '/api/admin/gps-check', async (req, res) => {
+        const all = await gpsAgg(null);
+        const tot = all.reduce((a, r) => a + r.n, 0), low = all.reduce((a, r) => a + r.low, 0);
+        const list = all.filter(r => r.n >= 15).sort((a, b) => b.pct - a.pct || b.n - a.n);
+        res.json({ success: true, list, overall: { players: all.length, n: tot, pct: tot ? Math.round(low / tot * 100) : 0 } });
+    });
     route('get', '/api/admin/player/:name', async (req, res) => {
         const u = await PlayerModel.findOne({ username: req.params.name }, { password: 0 }).lean();
         if (!u) return res.status(404).json({ success: false, message: 'Nincs ilyen játékos.' });
         const events = await EventModel.find({ user: u.username }).sort({ t: -1 }).limit(150).lean();
+        const gps = (await gpsAgg(u.username).catch(() => []))[0] || null; // v0.1.226
         const reports = await ReportModel.find({ user: u.username }).sort({ t: -1 }).limit(20).lean();
         const p = u.playerData || {};
         const itemName = (k) => (ctx.itemDatabase[k] && ctx.itemDatabase[k].name) || k;
@@ -738,6 +755,7 @@ function setup(c) {
             equipment: Object.fromEntries(Object.entries(p.equipment || {}).map(([k, v]) => [k, v ? itemName(v) : null])),
             stats: p.stats || {}, tutorial: p.tutorial || null, daily: p.daily || null,
             position: activePlayers[u.username] ? { lat: activePlayers[u.username].lat, lng: activePlayers[u.username].lng } : null,
+            gps,
             where: (() => { // v0.1.225: utolsó ismert hely (élő pozíció, különben a menedéke, különben ahol a legtöbbet kutat)
                 const a = activePlayers[u.username]; if (a && Number.isFinite(a.lat)) return { lat: a.lat, lng: a.lng, src: 'most itt van' };
                 const sh = p.shelter; if (sh && Number.isFinite(sh.lat)) return { lat: sh.lat, lng: sh.lng, src: 'a menedéke' };
