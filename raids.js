@@ -8,7 +8,7 @@ const raidTime = (t) => !!process.env.SG_RAID_ALWAYS || Raid.isRaidTime(t); // t
 function setup(ctx) {
     const { io, activePlayers, withPlayer, sendPlayerState, itemDatabase, Shelter, shelterIndex, updateShelterIndex, distanceToBuilding,
         canAddItem, pushItem, isStackable, removeItem, countItem, addFatigue, wearEquipment, myTeamId, isStaff, inFight, notifyPush, queueNotice,
-        logEvent, positionMaxAgeMs, pvpStart } = ctx;
+        logEvent, positionMaxAgeMs, pvpStart, computeStats, weaponInfo, Guard, stashPut } = ctx;
     const now = () => Date.now();
     const lastHit = new Map();          // betörő -> utolsó ütés ideje
     const sieges = new Map();           // tulajdonos -> { raiders: Set, startedAt, alerted, trapped: Set }
@@ -70,11 +70,199 @@ function setup(ctx) {
         return out;
     }
 
+    // ---------- v0.1.228: A MENEDÉK ŐRE ----------
+    const glog = (g, text) => { g.log = [...(g.log || []), { t: now(), text }].slice(-12); };
+    function putBack(p, sl) { // tárgy a tulajdonos raktárába (ha tele, akkor is: az őrhelynél hagyta)
+        if (!p.shelter) return;
+        p.shelter.stash = p.shelter.stash || [];
+        if (!(stashPut && stashPut(p.shelter, { ...sl, count: 1 }))) p.shelter.stash.push({ ...sl, count: 1 });
+        if (p.markModified) p.markModified('shelter');
+    }
+    // napi elszámolás; ha éhen maradt 3 napig, elmegy (a felszerelését a raktárban hagyja). true, ha változott valami
+    function guardSettle(p, who) {
+        if (!Guard || !p.guard || !Guard.active(p.guard)) return false;
+        const st = Guard.settle(p.guard, now());
+        if (st.left) {
+            const g = p.guard;
+            Object.values(g.gear || {}).forEach(sl => putBack(p, sl));
+            const text = `${g.name} elhagyta a menedéket, mert napok óta nem kapott enni és inni. A felszerelését a raktárban hagyta.`;
+            p.guard = { recruit: 0, gear: {}, food: 0, water: 0, log: [...(g.log || []), { t: now(), text }].slice(-12) };
+            if (queueNotice && who) queueNotice(who, text);
+            return true;
+        }
+        if (p.markModified && st.days) p.markModified('guard');
+        return st.days > 0;
+    }
+    // offline betörés: előbb az őrrel kell megküzdeni. null = nincs (aktív) őr, mehet a bontás
+    async function guardGate(owner, me) {
+        if (!Guard || activePlayers[owner]) return null; // a tulajdonos a játékban van: ő véd
+        let g = null;
+        await withPlayer(owner, (p) => {
+            if (!p.guard) return { save: false };
+            const ch = guardSettle(p, owner);
+            g = p.guard ? JSON.parse(JSON.stringify(p.guard)) : null;
+            return ch ? {} : { save: false };
+        });
+        if (!Guard.active(g) || Guard.wounded(g, now())) return null;
+        const wk = Raid.weekendKey(now());
+        if (g.repelled && g.repelled.wk === wk && g.repelled.users.includes(me)) return { error: `A menedék őre (${g.name}) ezen a hétvégén már elkergetett innen.` };
+        const gs = Guard.stats(g, itemDatabase);
+        let f = null;
+        const r = await withPlayer(me, (p) => {
+            if (p.dead) return { save: false, error: 'Előbb kelj újra életre.' };
+            const st = computeStats ? computeStats(p) : { defense: 0 };
+            const w = weaponInfo ? weaponInfo(p) : { dmg: 5 };
+            f = Guard.fight({ hp: Math.max(1, Math.round(p.hp)), dmg: Math.max(1, Math.round(w.dmg || 5)), def: st.defense || 0 }, gs);
+            p.hp = Math.max(1, Math.round(p.hp - f.taken));
+            return {};
+        });
+        if (!r || (r.result && r.result.error) || !f) return { error: (r && r.result && r.result.error) || 'Hiba történt.' };
+        if (r.p) sendPlayerState(me, r.p);
+        lastHit.set(me, now());
+        const notifyOwner = (text) => { if (queueNotice) queueNotice(owner, text); if (notifyPush) notifyPush(owner, '🛡 Az őröd harcolt', text); };
+        if (!f.raiderWon) {
+            await withPlayer(owner, (p) => {
+                if (!p.guard) return { save: false };
+                const rp = p.guard.repelled && p.guard.repelled.wk === wk ? p.guard.repelled : { wk, users: [] };
+                rp.users = [...rp.users, me].slice(-30); p.guard.repelled = rp;
+                glog(p.guard, `Elkergetett egy betörőt (${f.rounds} kör).`);
+                if (p.markModified) p.markModified('guard');
+                return {};
+            });
+            notifyOwner(`${g.name}, a menedéked őre elkergetett egy betörőt.`);
+            if (logEvent) logEvent('guard_win', me, { owner, rounds: f.rounds, taken: f.taken });
+            return { message: `${g.name}, a menedék őre rád támadt. ${f.rounds} kör után elkergetett: -${f.taken} élet. Ezen a hétvégén ide már nem jöhetsz vissza.`, state: publicState(owner, me) };
+        }
+        // a betörő nyert: az őr megsebesül, a felszerelését elhagyja
+        let gear = [];
+        await withPlayer(owner, (p) => {
+            if (!p.guard) return { save: false };
+            gear = Object.values(p.guard.gear || {}); p.guard.gear = {};
+            p.guard.woundUntil = now() + Guard.WOUND_MS;
+            glog(p.guard, `Egy betörő legyőzte (${f.rounds} kör), és elvitte a felszerelését.`);
+            if (p.markModified) p.markModified('guard');
+            return {};
+        });
+        const got = [], left = [];
+        if (gear.length) {
+            const gr = await withPlayer(me, (p) => {
+                gear.forEach(sl => { const c = canAddItem(p, sl.key, 1, sl.kg); if (c && c.ok) { p.inventory.push({ ...sl, count: 1 }); got.push(sl); } else left.push(sl); });
+                return got.length ? {} : { save: false };
+            });
+            if (gr && gr.p && got.length) sendPlayerState(me, gr.p);
+            if (left.length) await withPlayer(owner, (p) => { left.forEach(sl => putBack(p, sl)); return {}; });
+        }
+        notifyOwner(`${g.name}, a menedéked őre megsebesült egy betöréskor, és elvesztette a felszerelését.`);
+        if (logEvent) logEvent('guard_lost', me, { owner, rounds: f.rounds, taken: f.taken, items: got.map(s => s.key).join(',') });
+        return { message: `Legyőzted a menedék őrét (${g.name}), ${f.rounds} kör alatt (-${f.taken} élet).${got.length ? ` Elvetted a felszerelését: ${got.map(s => name(s.key)).join(', ')}.` : ''}${left.length ? ' Ami nem fért el nálad, ott maradt a menedékben.' : ''} Most már bonthatod a falat.`, state: publicState(owner, me) };
+    }
+
+    // a tulajdonos kezeli az őrt (a menedéknél)
+    function guardView(p) {
+        const g = p.guard || { recruit: 0, gear: {}, food: 0, water: 0, log: [] };
+        return { post: (p.shelter && p.shelter.levels && p.shelter.levels.guardpost) || 0, guard: g, now: now() };
+    }
+    async function guardAction(me, atShelter, d, fn) {
+        let view = null;
+        const r = await withPlayer(me, (p) => {
+            if (!p.shelter) return { save: false, error: 'Nincs menedéked.' };
+            if (!(p.shelter.levels && p.shelter.levels.guardpost >= 1)) return { save: false, error: 'Előbb építsd meg az Őrhelyet.' };
+            if (fn) { const at = atShelter(activePlayers[me], p.shelter); if (at.error) return { save: false, error: at.error }; }
+            p.guard = Guard.normalize(p.guard) || { recruit: 0, gear: {}, food: 0, water: 0, lastMeal: 0, hungry: 0, woundUntil: 0, repelled: null, log: [] };
+            const ch = guardSettle(p, me);
+            const out = fn ? fn(p, p.guard) : {};
+            if (out && out.error) { view = guardView(p); return ch ? { error: out.error } : { save: false, error: out.error }; }
+            if (p.markModified) p.markModified('guard');
+            view = guardView(p);
+            return { message: out && out.message };
+        });
+        if (r && r.p) sendPlayerState(me, r.p);
+        if (view) emitTo(me, 'guard_state', view);
+        const res = r && r.result;
+        return res && (res.error || res.message) ? res : null;
+    }
+    const takeWhere = (p, test, n) => { // n darab a táskából, ami megfelel (a legkisebb értékűek előbb)
+        let left = n;
+        const slots = p.inventory.filter(s => s.count > 0 && test(itemDatabase[s.key], s.key)).sort((a, b) => ((itemDatabase[a.key].sellValue || 0) - (itemDatabase[b.key].sellValue || 0)));
+        for (const s of slots) { if (left <= 0) break; const t = Math.min(left, s.count); removeItem(p, s.key, t); left -= t; }
+        return n - left;
+    };
+    const countWhere = (p, test) => p.inventory.filter(s => test(itemDatabase[s.key], s.key)).reduce((a, s) => a + (s.count || 1), 0);
+    function recruitStep(p, g, me) {
+        if (Guard.active(g)) return { error: 'Már van őröd.' };
+        const st = Guard.RECRUIT[g.recruit]; if (!st) return { error: 'Hiba a toborzásban.' };
+        if (st.food) {
+            const f = countWhere(p, Guard.isFood), w = countWhere(p, Guard.isWater);
+            if (f < st.food || w < st.water) return { error: `Kardos őrmester: „Még nincs meg: ${st.food} étel (nálad ${f}) és ${st.water} ital (nálad ${w}).”` };
+            takeWhere(p, Guard.isFood, st.food); takeWhere(p, Guard.isWater, st.water);
+        }
+        if (st.gun) {
+            const gi = p.inventory.findIndex(s => itemDatabase[s.key] && itemDatabase[s.key].reqAmmo);
+            const vi = p.inventory.findIndex(s => { const it = itemDatabase[s.key]; return it && Guard.gearSlotOf(it) === 'armor' && (Number(it.def) || 0) >= st.vest; });
+            if (gi < 0 || vi < 0) return { error: `Kardos őrmester: „Kell egy lőfegyver és egy legalább ${st.vest} védelmű mellény. A táskádban hozd!”` };
+            const gk = p.inventory[gi].key, vk = p.inventory[vi].key;
+            removeItem(p, gk, 1); removeItem(p, vk, 1);
+        }
+        if (st.money) {
+            if (Math.floor(p.money || 0) < st.money) return { error: 'Kardos őrmester: „50 000 Ft előleg nélkül nincs üzlet.”' };
+            p.money -= st.money;
+        }
+        g.recruit++;
+        if (g.recruit >= Guard.RECRUIT.length) {
+            g.name = Guard.NAMES[Math.floor(Math.random() * Guard.NAMES.length)];
+            g.lastMeal = now(); g.hungry = 0; g.woundUntil = 0; g.food = Math.min(Guard.SUPPLY_MAX, g.food); g.water = Math.min(Guard.SUPPLY_MAX, g.water);
+            glog(g, `${g.name} szolgálatba állt Kardos őrmester ajánlására.`);
+            if (logEvent) logEvent('guard_hired', me, {});
+            return { message: `Kardos őrmester: „Megállapodtunk. ${g.name} mostantól a te embered. Szereld fel, és ne hagyd éhezni!”` };
+        }
+        return { message: `Kardos őrmester: „Rendben. Jöhet a következő: ${Guard.RECRUIT[g.recruit].title.toLowerCase()}.”` };
+    }
+    function supply(p, g, d) {
+        if (!Guard.active(g)) return { error: 'Még nincs őröd.' };
+        const kind = d.kind === 'water' ? 'water' : 'food', key = String(d.key || ''), it = itemDatabase[key];
+        const ok = kind === 'food' ? Guard.isFood(it) : Guard.isWater(it, key);
+        if (!ok) return { error: kind === 'food' ? 'Ez nem jó ételnek.' : 'Ez nem jó italnak (szesz nem lehet).' };
+        const room = Guard.SUPPLY_MAX - g[kind]; if (room <= 0) return { error: 'Ebből már 2 hétre elég van.' };
+        const n = Math.min(room, Math.max(1, Math.floor(Number(d.n) || 1)), countItem(p, key));
+        if (n <= 0) return { error: 'Nincs nálad.' };
+        removeItem(p, key, n); g[kind] += n;
+        return { message: `Bekészítettél ${n} ${kind === 'food' ? 'adag ételt' : 'italt'}.` };
+    }
+    function equip(p, g, d) {
+        if (!Guard.active(g)) return { error: 'Még nincs őröd.' };
+        const slot = String(d.slot || ''); if (!Guard.SLOTS.includes(slot)) return { error: 'Hibás hely.' };
+        const idx = p.inventory.findIndex(s => s.key === d.key && Guard.gearSlotOf(itemDatabase[s.key]) === slot && !(s.dur !== undefined && s.dur <= 0));
+        if (idx < 0) return { error: 'Nincs nálad ilyen tárgy.' };
+        const sl = p.inventory[idx];
+        if (g.gear[slot]) { const old = g.gear[slot]; const c = canAddItem(p, old.key, 1, old.kg); if (!c || !c.ok) return { error: 'A régi felszerelése nem fér el nálad.' }; }
+        if (sl.count > 1) { sl.count -= 1; } else p.inventory.splice(idx, 1);
+        const give = { ...sl, count: 1 };
+        if (g.gear[slot]) p.inventory.push({ ...g.gear[slot], count: 1 });
+        g.gear[slot] = give;
+        return { message: `${g.name} megkapta: ${name(give.key)}.` };
+    }
+    function unequip(p, g, d) {
+        const slot = String(d.slot || ''); const sl = g.gear && g.gear[slot]; if (!sl) return { error: 'Ott nincs semmi.' };
+        const c = canAddItem(p, sl.key, 1, sl.kg); if (!c || !c.ok) return { error: 'Nem fér el nálad.' };
+        p.inventory.push({ ...sl, count: 1 }); delete g.gear[slot];
+        return { message: `Visszavetted: ${name(sl.key)}.` };
+    }
+    function heal(p, g, d) {
+        if (!Guard.wounded(g, now())) return { error: 'Az őröd nem sebesült.' };
+        const key = String(d.key || ''), h = Guard.healHours(itemDatabase[key]);
+        if (!h) return { error: 'Ezzel nem lehet ellátni.' };
+        if (countItem(p, key) < 1) return { error: 'Nincs nálad.' };
+        removeItem(p, key, 1); g.woundUntil = Math.max(now(), g.woundUntil - h * 3600000);
+        if (g.woundUntil <= now()) { g.woundUntil = 0; return { message: `Ellátod ${g.name} sebeit. Újra szolgálatba állt.` }; }
+        return { message: `Ellátod ${g.name} sebeit: ${h} órával hamarabb felépül.` };
+    }
+
     async function onHit(me, d, blastKey) {
         const owner = String(d.owner || '');
         const why = await blocker(me, owner); if (why) return { error: why };
         const b = breaches.get(owner);
         if (b && b.until > now()) { b.raiders.add(me); return { message: 'A menedék már nyitva áll: bemehetsz!', state: publicState(owner, me) }; }
+        { const gg = await guardGate(owner, me); if (gg) return gg; } // v0.1.228: offline betörésnél előbb az őr
         if (!blastKey && now() - (lastHit.get(me) || 0) < Raid.HIT_MS - 300) return { error: 'Lassan, még nem tudsz újra ütni.' };
         // a betörő oldala: szint, szerszám / robbanóanyag, fáradtság, kopás, csapda
         let dmg = 0, used = '', trapHit = 0;
@@ -250,8 +438,17 @@ function setup(ctx) {
         socket.on('raid_view', guard((d) => onView(me, d)));
         socket.on('raid_take', guard((d) => onTake(me, d)));
         socket.on('raid_repair', guard(() => onRepair(me, atShelter)));
+        // v0.1.228: az őr kezelése
+        const gres = (r) => { if (!r) return; socket.emit('guard_result', r.error ? { success: false, message: r.error } : { success: true, message: r.message }); };
+        const gw = (fn) => async (d) => { try { gres(await fn(d || {})); } catch (e) { console.error('Őr hiba:', e.message); gres({ error: 'Hiba történt.' }); } };
+        socket.on('guard_open', gw(() => guardAction(me, atShelter, {}, null)));
+        socket.on('guard_recruit', gw((d) => guardAction(me, atShelter, d, (p, g) => recruitStep(p, g, me))));
+        socket.on('guard_supply', gw((d) => guardAction(me, atShelter, d, (p, g) => supply(p, g, d))));
+        socket.on('guard_equip', gw((d) => guardAction(me, atShelter, d, (p, g) => equip(p, g, d))));
+        socket.on('guard_unequip', gw((d) => guardAction(me, atShelter, d, (p, g) => unequip(p, g, d))));
+        socket.on('guard_heal', gw((d) => guardAction(me, atShelter, d, (p, g) => heal(p, g, d))));
         socket.on('raid_defend', guard(async () => { const r = await onDefend(me, atShelter); if (r && r.pvp) { socket.emit('pvp_result', { success: true }); return null; } return r; }));
     }
-    return { attach, publicState, hpOf, siegeFor: activeSiegeFor, _breaches: breaches, _index: shelterIndex, _sieges: sieges };
+    return { attach, publicState, hpOf, siegeFor: activeSiegeFor, guardGate, guardSettle, _breaches: breaches, _index: shelterIndex, _sieges: sieges };
 }
 module.exports = { setup };

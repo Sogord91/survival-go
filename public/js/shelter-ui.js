@@ -17,7 +17,7 @@ const SH_ROOMS = [
     { k: 'garage', n: 'GARÁZS', spots: { bench: [38, 86], workbench: [30, 46], lab: [58, 31], smelter: [83, 44], generator: [62, 68], toolchest: [17, 62] } },
     { k: 'cellar', n: 'PINCE', spots: { stash: [36, 50], gunlocker: [72, 40] } },
     { k: 'garden', n: 'KERT', spots: { rain: [16, 44], garden: [42, 52], greenhouse: [74, 36], compost: [22, 69] } },
-    { k: 'outside', n: 'HÁZ KÖRÜL', spots: { wall: [30, 38], barricade: [32, 70], trap: [76, 72], shed: [70, 31], container: [84, 49], woodshed: [53, 56], alarm: [12, 20] } }
+    { k: 'outside', n: 'HÁZ KÖRÜL', spots: { wall: [30, 38], barricade: [32, 70], trap: [76, 72], shed: [70, 31], container: [84, 49], woodshed: [53, 56], alarm: [12, 20], guardpost: [50, 18] } }
 ];
 const SH_FURN = { living: ['storage_sofa', 'bookshelf'], kitchen: ['sideboard', 'pantry_shelf'], bedroom: ['dresser', 'nightstand'], garage: ['pegboard', 'metal_rack'], cellar: ['jar_shelf', 'storage_barrels'], outside: ['tarp_shelter'] }; // v0.1.163: bútorok
 function shRoomSet(k) { shelterRoom = k; shSheet = null; try { localStorage.setItem('sgShRoom', k); } catch (e) { } renderShelterModal(); }
@@ -352,6 +352,7 @@ function shelterStructureCard(key, sh, near) {
     // v0.1.48: a saját műhely / olvasztó megnyitása (a Barkács fülön csak a kézi receptek vannak)
     const homeSt = { workbench: 'workshop', bench: 'bench', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }[key];
     const canUse = near && shCan(sh, 'craft'); // v0.1.142
+    if (key === 'guardpost' && lvl >= 1 && !building && !sh.shared && typeof openGuard === 'function') action = `<button class="sg-sh-btn" onclick="openGuard()">ŐR</button>`; // v0.1.228
     if (homeSt && lvl >= 1 && !building) action = `<button class="sg-sh-btn${canUse ? '' : ' dim'}" ${canUse ? '' : 'disabled'} onclick="openHomeStation('${homeSt}')">HASZNÁL</button>`;
     const title = lvl > 0 ? cur.name : def.name;
     const nextInfo = next
@@ -572,7 +573,7 @@ function renderShelterModal() {
             <div class="sg-tip sg-sh-hint">Az alapanyag a hátizsákodból fogy, ha ott nincs elég, a raktárból. Egyszerre egy építkezés futhat, valódi időben.</div>`;
     } else {
         html += `<div class="sg-sh-sect"><span>VÉDELEM</span><span class="mono">${window.SurvivalRaid ? SurvivalRaid.curHp(sh, SurvivalShelter) : SurvivalShelter.structureHp(sh)} / ${SurvivalShelter.structureHp(sh)} PONT</span></div>
-            ${shelterStructureCard('wall', sh, near)}${shelterStructureCard('barricade', sh, near)}${shelterStructureCard('trap', sh, near)}${shelterStructureCard('alarm', sh, near)}
+            ${shelterStructureCard('wall', sh, near)}${shelterStructureCard('barricade', sh, near)}${shelterStructureCard('trap', sh, near)}${shelterStructureCard('alarm', sh, near)}${shelterStructureCard('guardpost', sh, near)}
             ${typeof raidOwnHtml === 'function' ? raidOwnHtml(sh, near) : ''}`;
     }
     if (!sh.shared && typeof openRelics === 'function') html += `<button class="sg-sh-btn" style="width:100%;margin:8px 0" onclick="openRelics('wall')">TRÓFEAFAL ÉS ERŐSÍTÉS</button>`; // v0.1.152

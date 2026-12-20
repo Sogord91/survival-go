@@ -298,7 +298,7 @@ function setup(ctx) {
     function onWalk(username, meters) { bump(username, 'walk', meters); }
     // a server.js questEvent-jéből: loot / win / craft / új terület / teljesített egyéni küldetés
     function onEvent(username, kind, n) {
-        const map = { loot: 'loot', win: 'win', craft: 'craft', cell: 'cells', quest: 'quests' };
+        const map = { loot: 'loot', win: 'win', craft: 'craft', cell: 'cells', quest: 'quests', hunt: 'hunt', fish: 'fish', herb: 'herb', chop: 'tree', cook: 'cook' };
         if (map[kind]) bump(username, map[kind], n || 1);
     }
     async function flush() {

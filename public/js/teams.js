@@ -18,20 +18,28 @@
     // Heti csapatküldetések: mindig van közös séta + 2 a többi közül (csapatonként és hetente más).
     // A cél a tagok számával nő (legalább 2 főre számolva, legfeljebb 10 főig).
     const QUESTS = {
-        walk: { icon: '🚶', title: 'Közös séta', unit: 'km', per: 25000, div: 1000, reward: { money: 150, xp: 250 }, desc: 'Gyalogoljatok együtt' },
+        walk: { icon: '🚶', title: 'Közös séta', unit: 'km', per: 18000, div: 1000, reward: { money: 150, xp: 250 }, desc: 'Gyalogoljatok együtt' },
         loot: { icon: '🏚️', title: 'Közös kutatás', unit: 'épület', per: 50, reward: { money: 100, xp: 150 }, desc: 'Kutassatok át épületeket' },
-        win: { icon: '⚔️', title: 'Közös harc', unit: 'győzelem', per: 15, reward: { money: 100, xp: 150 }, desc: 'Győzzetek le ellenségeket' },
+        win: { icon: '⚔️', title: 'Közös harc', unit: 'győzelem', per: 40, reward: { money: 100, xp: 150 }, desc: 'Győzzetek le ellenségeket' },
         cells: { icon: '🗺️', title: 'Közös felfedezés', unit: 'új terület', per: 30, reward: { money: 100, xp: 150 }, desc: 'Fedezzetek fel új területeket' },
         craft: { icon: '🔨', title: 'Közös műhely', unit: 'barkácsolás', per: 15, reward: { money: 100, xp: 150 }, desc: 'Barkácsoljatok tárgyakat' },
-        quests: { icon: '📜', title: 'Szorgos csapat', unit: 'küldetés', per: 15, reward: { money: 100, xp: 150 }, desc: 'Teljesítsetek egyéni küldetéseket' }
+        quests: { icon: '📜', title: 'Szorgos csapat', unit: 'küldetés', per: 15, reward: { money: 100, xp: 150 }, desc: 'Teljesítsetek egyéni küldetéseket' },
+        // v0.1.226: új csapatküldetések (2026.12.21-i héttől)
+        hunt: { icon: '🦌', title: 'Közös vadászat', unit: 'vad', per: 4, reward: { money: 100, xp: 150 }, desc: 'Ejtsetek el vadat' },
+        fish: { icon: '🐟', title: 'Halászverseny', unit: 'hal', per: 5, reward: { money: 100, xp: 150 }, desc: 'Fogjatok halat' },
+        herb: { icon: '🌿', title: 'Gyűjtögetők', unit: 'növény', per: 12, reward: { money: 100, xp: 150 }, desc: 'Gyűjtsetek gyógynövényt' },
+        tree: { icon: '🪓', title: 'Favágók', unit: 'fa', per: 6, reward: { money: 100, xp: 150 }, desc: 'Vágjatok ki fákat' },
+        cook: { icon: '🍲', title: 'Közös konyha', unit: 'étel', per: 6, reward: { money: 100, xp: 150 }, desc: 'Főzzetek ételt a konyhában' }
     };
-    const POOL = ['loot', 'win', 'cells', 'craft', 'quests'];
+    const POOL_OLD = ['loot', 'win', 'cells', 'craft', 'quests'];
+    const POOL = ['loot', 'win', 'cells', 'craft', 'quests', 'hunt', 'fish', 'herb', 'tree', 'cook'];
+    const NEW_FROM = '2026-12-21'; // az új küldetések ettől a héttől sorsolódnak (a futó hét nem változik)
     const ALL_BONUS = { money: 200, xp: 300 };
     const BANK_QUEST = 50, BANK_ALL = 100; // ennyi kerül a csapatkasszába egy kész csapatküldetésért / mind a háromért
 
     function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
     function questKinds(teamId, week) {
-        const pool = POOL.slice(); let h = hash(String(teamId) + '|' + String(week));
+        const pool = (String(week) >= NEW_FROM ? POOL : POOL_OLD).slice(); let h = hash(String(teamId) + '|' + String(week));
         const out = ['walk'];
         for (let i = 0; i < 2; i++) { const j = h % pool.length; out.push(pool.splice(j, 1)[0]); h = Math.floor(h / 7) + 13; }
         return out;

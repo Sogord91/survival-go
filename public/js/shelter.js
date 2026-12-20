@@ -82,6 +82,14 @@
                 { name: 'Riasztórendszer', desc: 'Ha betörnek a menedékedbe, azonnal értesítést kapsz a telefonodra (a lakótársaid is)', req: { radio_parts: 3, copper_wire: 2, aa_batteries: 2, car_battery: 1 }, minutes: 60, img: 'new/field_radio', requires: { wall: 1 } }
             ]
         },
+        // v0.1.228: ŐRHELY – ide lehet őrt felvenni Kardos őrmestertől; offline betöréskor az őr véd (public/js/guard.js)
+        guardpost: {
+            name: 'Őrhely', tab: 'defense', icon: '🛡',
+            levels: [
+                { name: 'Nincs őrhely' },
+                { name: 'Őrhely', desc: 'Egy felvett őr vigyáz a menedékre, amíg nem vagy a játékban. Fel kell szerelni, és etetni kell', req: { wall_planks: 4, rusty_bolts: 6, iron_sheet: 2, hemp_rope: 2 }, minutes: 90, img: 'drawn_tactical_helmet', requires: { wall: 1 } }
+            ]
+        },
         rain: {
             name: 'Esővízgyűjtő', tab: 'stations', icon: '💧',
             levels: [

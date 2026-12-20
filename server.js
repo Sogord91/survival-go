@@ -58,6 +58,7 @@ async function driveTop() {
     return driveState.top;
 }
 const SurvivalAvatars = require('./public/js/avatars');
+const SurvivalGuard = require('./public/js/guard'); // v0.1.228: a menedék őre
 const SurvivalHerbs = require('./public/js/herbs'); // gyűjtés (v0.1.93)
 const SurvivalTrees = require('./public/js/trees'); // favágás (v0.1.153)
 const SurvivalGarden = require('./public/js/garden'); // kert (v0.1.94)
@@ -283,6 +284,7 @@ const userSchema = new mongoose.Schema({
         feedbackR: { type: Number, default: 0 },                           // v0.1.214: az utolsó értékelés (1–5)
         feedbackAt: { type: Number, default: 0 },                         // mikor válaszolt a "mennyire tetszik" kérdésre (v0.1.98)     // könyvek: { read, sp, mag, reading } (v0.1.97; halálkor elvész)
         drugDay: { type: mongoose.Schema.Types.Mixed, default: null },   // harci szerek aznap: { day, n } (v0.1.96)
+        guard: { type: mongoose.Schema.Types.Mixed, default: null },     // v0.1.228: a menedék őre (public/js/guard.js)
         herbQuest: { type: mongoose.Schema.Types.Mixed, default: null }, // Az első gyűjtés küldetéssor (v0.1.93)  // ételhatás: { key, name, until, maxHp, regen, fatigue, needs, dmg, night } (v0.1.92)                     // hányszor cserélt avatart (az első ingyenes, v0.1.91)                             // vésztároló: [{ key, count, until, from }] legfeljebb 5, 12 óráig (v0.1.91)
         quests: { type: mongoose.Schema.Types.Mixed, default: null },
         skills: { type: mongoose.Schema.Types.Mixed, default: null },
@@ -772,6 +774,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         comebackAt: Math.max(0, num(p.comebackAt, 0)),
         drugDay: p.drugDay && typeof p.drugDay === 'object' && typeof p.drugDay.day === 'string' ? { day: p.drugDay.day, n: clamp(Math.floor(num(p.drugDay.n, 0)), 0, 20) } : null,
         herbQuest: normalizeChainState(p.herbQuest),
+        guard: SurvivalGuard.normalize(p.guard), // v0.1.228
         npc: npcHooks ? npcHooks.normalize(p.npc) : (p.npc && typeof p.npc === 'object' ? p.npc : null),
         daily: normalizeDaily(p.daily),
         quests: normalizeQuests(p.quests),
@@ -949,6 +952,7 @@ function publicPlayerData(p) {
 // v0.1.129: egy elfelejtett hibakezelés ne állítsa le az egész szervert (502 mindenkinek) – naplózzuk és megy tovább
 process.on('unhandledRejection', (err) => { console.error('Kezeletlen hiba (unhandledRejection):', err && err.stack || err); try { if (adminHooks && adminHooks.logError) adminHooks.logError('unhandled', String(err && err.message || err)); } catch (e) { /* */ } });
 const playerQueues = new Map();
+const lastKnownPos = new Map(); // v0.1.228: játékos -> utolsó valódi GPS-hely (a kilépés után is megmarad, a kilépéses ugráshoz)
 // v0.1.119: válaszidő-mérés (admin → Szerver): az utolsó 300 mérés fajtánként
 const perfLog = { load: [], save: [], wait: [], total: [], size: [], tap: [], lag: [], phone: [], phoneMax: [] };
 // v0.1.124: eseményhurok-késés (ha a szerver valami nehéz munkával van elfoglalva, minden kérés vár) – 500 ms-onként mérve
@@ -1260,6 +1264,8 @@ function questEvent(p, username, kind, data, winter) {
         if (kind === 'loot' || kind === 'win') socialHooks.onTeamEvent(username, kind, 1);
         if (kind === 'craft') socialHooks.onTeamEvent(username, 'craft', (data && data.count) || 1);
         if (r.newCell) socialHooks.onTeamEvent(username, 'cell', 1);
+        if (kind === 'hunt' || kind === 'cook') socialHooks.onTeamEvent(username, kind, 1); // v0.1.226
+        if (kind === 'fish' || kind === 'herb') socialHooks.onTeamEvent(username, kind, Math.max(1, Math.round(Number(data && data.count) || 1)));
         if (r.completed.length) socialHooks.onTeamEvent(username, 'quest', r.completed.length);
     }
     const fx = skillFx(p);
@@ -4231,6 +4237,20 @@ io.on('connection', (socket) => {
         let jumped = false;
         // v0.1.148: újracsatlakozás után 90 mp-ig, és amikor az oldal épp most került előtérbe (lezárt telefon), nem figyeljük az ugrást
         const grace = now < num(entry.jumpGraceUntil, 0) || data.resumed === true;
+        // v0.1.228: KILÉPÉSES UGRÁS – a kilépés / újracsatlakozás nem takarhatja el a valószerűtlen helyváltást
+        // (pl. 2 perc alatt 25 km). Az utolsó ismert helyhez mérünk, akkor is, ha közben bontott a kapcsolat.
+        if (!staleFix && (!previousPosition || grace || afterStale)) {
+            const lk = lastKnownPos.get(username);
+            if (lk && now - lk.t < 6 * 3600000) {
+                const jump = distanceMeters(lk, data), seconds = Math.max(1, (now - lk.t) / 1000), kmh = (jump / seconds) * 3.6;
+                if (jump >= 3000 && kmh >= config.JUMP_MIN_SPEED_KMH && !(entry.relogJumpAt && now - entry.relogJumpAt < 60000)) {
+                    entry.relogJumpAt = now;
+                    Admin.logEvent('gps_jump', username, { m: Math.round(jump), kmh: Math.round(kmh), relog: true });
+                    entry.lootBlockedUntil = now + config.JUMP_LOOT_BLOCK_SECONDS * 1000;
+                    io.to(socket.id).emit('player_notice', { message: `⚠️ A GPS-pozíciód hirtelen nagyot ugrott. ${Math.round(config.JUMP_LOOT_BLOCK_SECONDS / 60)} percig nem kutathatsz át épületet.` });
+                }
+            }
+        }
         if (previousPosition && previousAt && !afterStale && !grace) {
             const jump = distanceMeters(previousPosition, data);
             const seconds = Math.max(1, (now - previousAt) / 1000);
@@ -4245,6 +4265,7 @@ io.on('connection', (socket) => {
             }
         }
 
+        if (!staleFix) lastKnownPos.set(username, { lat: data.lat, lng: data.lng, t: now }); // v0.1.228
         entry.lat = data.lat;
         entry.lng = data.lng;
         entry.positionAt = now;
@@ -6310,7 +6331,7 @@ io.on('connection', (socket) => {
             }
             addFatigue(p, config.FATIGUE_LOOT * 2);
             st.list = st.list.filter(x => x !== t);
-            bumpStat(p, 'treesChopped');
+            bumpStat(p, 'treesChopped'); if (socialHooks && !process.env.SG_NO_TEAMQ) socialHooks.onTeamEvent(username, 'chop', 1); // v0.1.226: csapatküldetés
             const levels = grantXp(p, T.XP + logs);
             Admin.logEvent('tree_chop', username, { logs, oak });
             return { leveledUp: levels > 0, message: `Feldaraboltad a kidőlt fát: ${got.join(', ')}.${oak ? ' Szép tölgy volt!' : ''}${note}`, payload: { id } };
@@ -7924,6 +7945,7 @@ raidHooks = require('./raids').setup({
     notifyPush: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'raid' }).catch(() => { }); },
     queueNotice, positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000,
     pvpStart: (a, d, o) => (pvpHooks ? pvpHooks.start(a, d, o) : { error: 'Most nem lehet.' }),
+    computeStats: (p) => SurvivalStats.computeStats(p, itemDatabase), weaponInfo: (p) => Combat.weaponInfo(p, itemDatabase, 'weapon'), Guard: SurvivalGuard, stashPut: (sh, slot) => stashPut(sh, slot),
     logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } }
 });
 if (process.env.SG_TEST) global.__raidHooks = raidHooks;
