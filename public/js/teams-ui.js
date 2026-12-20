@@ -472,7 +472,16 @@ socket.on('team_chat_older', (d) => {
     c.scrollTop = c.scrollHeight - fromBottom;
 });
 function teamSay() { const i = document.getElementById('tm-say'); const v = i && i.value.trim(); if (!v) return; socket.emit('team_chat_send', { text: v }); i.value = ''; }
-function teamChatScroll() { requestAnimationFrame(() => { const c = document.getElementById('tm-chat'); if (c) c.scrollTop = c.scrollHeight; }); }
+// v0.1.226: a csevegés doboza akkora, hogy alatta mindig látsszon a beíró mező (kis kijelzőn és nyitott billentyűzetnél is)
+function teamChatFit() {
+    const c = document.getElementById('tm-chat'), b = document.getElementById('social-body'); if (!c || !b) return;
+    c.style.height = '';
+    const over = b.scrollHeight - b.clientHeight;
+    if (over > 0) c.style.height = Math.max(150, c.clientHeight - over - 2) + 'px';
+    if (b.scrollHeight > b.clientHeight) b.scrollTop = b.scrollHeight; // ha így sem fér ki, a beíró mező legyen látható
+}
+function teamChatScroll() { requestAnimationFrame(() => { teamChatFit(); const c = document.getElementById('tm-chat'); if (c) c.scrollTop = c.scrollHeight; }); }
+window.addEventListener('resize', () => { if (teamSub === 'chat' && document.getElementById('tm-chat')) teamChatScroll(); });
 
 // --- meghívás (sima tagnak) ---
 function teamInviteHtml(st) {

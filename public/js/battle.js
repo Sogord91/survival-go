@@ -42,7 +42,7 @@
 
     // ---------- fegyver- és ellenféltípusok ----------
     const DB = () => (typeof itemDatabase !== 'undefined' ? itemDatabase : {});
-    function weaponItem(name) { const d = DB(); if (d[name]) return d[name]; return Object.values(d).find(it => it && it.name === name) || null; }
+    function weaponItem(name) { const d = DB(); if (d[name]) return d[name]; const n = String(name || '').replace(/ \+\d+%$/, ''); return Object.values(d).find(it => it && it.name === n) || null; } // v0.1.226: a finomított fegyver neve „+15%”-kal jön
     // pistol | rifle | shotgun | sniper | blade | blunt | fist | throw
     function weaponCat(name) {
         const it = weaponItem(name); const key = it ? (Object.keys(DB()).find(k => DB()[k] === it) || '') : '';

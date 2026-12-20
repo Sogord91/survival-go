@@ -581,7 +581,7 @@ const GUIDES = [
     <div class="box tip">💡 Mindig legyen nálad víz, étel és kötszer, és ne menj sérülten veszélyes épületbe!</div>` },
   { slug: 'szintek-es-rangok', title: 'Szintek és rangok', group: 'Útmutatók', render: () => `
     <h1>Szintek és rangok</h1>
-    <p>XP-t kapsz gyaloglásért, átkutatásért, harcért, barkácsolásért és küldetésekért. A következő szinthez <b>szint × 100 XP</b> kell (pl. 3. szintről 4.-re 300 XP). Szintlépéskor teljesen meggyógyulsz, +${R().hpPerLevel} max életet és <b>képességpontot</b> kapsz (szintenként 1, minden 10. szinten +1). Lásd: <a href="#/oldal/kepessegek">Képességek</a>.</p>
+    <p>XP-t kapsz gyaloglásért, átkutatásért, harcért és küldetésekért. Barkácsolásért csak a Mester ág képességeivel (Mesterremek, Gyakorlat) vagy a Barkácsújság hatása alatt jár XP. A következő szinthez <b>szint × 100 XP</b> kell (pl. 3. szintről 4.-re 300 XP). Szintlépéskor teljesen meggyógyulsz, +${R().hpPerLevel} max életet és <b>képességpontot</b> kapsz (szintenként 1, minden 10. szinten +1). Lásd: <a href="#/oldal/kepessegek">Képességek</a>.</p>
     <h2>Rangok</h2><p>Öt szintenként új rangot és új felvarrót kapsz, amit a többi játékos is lát a térképen.</p>
     <div class="tbl"><table><tr><th>Rang</th><th>Szinttől</th></tr>${RANKS.map(([n, l]) => `<tr><td>${n}</td><td class="n">${l}.</td></tr>`).join('')}</table></div>` },
   { slug: 'elso-lepesek', title: 'Első lépések (küldetés)', group: 'Útmutatók', render: () => `
