@@ -733,12 +733,35 @@ function setup(c) {
         const rows = await EventModel.aggregate([{ $match: match }, { $group: { _id: '$user', n: { $sum: 1 }, low: { $sum: { $cond: [{ $lte: ['$data.acc', 1] }, 1, 0] } }, avg: { $avg: '$data.acc' }, max: { $max: '$data.acc' } } }]);
         const jm = { type: 'gps_jump', t: match.t }; if (user) jm.user = user;
         const jumps = new Map((await EventModel.aggregate([{ $match: jm }, { $group: { _id: '$user', j: { $sum: 1 } } }])).map(r => [r._id, r.j]));
-        return rows.map(r => ({ name: r._id, n: r.n, low: r.low, pct: Math.round(r.low / r.n * 100), avg: Math.round(r.avg || 0), max: Math.round(r.max || 0), jumps: jumps.get(r._id) || 0 }));
+        // v0.1.229: nyers GPS-jelek (gps_stat), kapcsolódó fiókok (alt_flag)
+        const sm = { type: 'gps_stat', t: match.t }; if (user) sm.user = user;
+        const stat = new Map((await EventModel.aggregate([{ $match: sm }, { $group: { _id: '$user', n: { $sum: '$data.n' }, a1: { $sum: '$data.a1' }, x: { $sum: '$data.x' }, na: { $sum: '$data.na' }, st: { $sum: '$data.st' }, sm: { $sum: '$data.sm' } } }])).map(r => [r._id, r]));
+        const am = { type: 'alt_flag', t: match.t }; if (user) am.user = user;
+        const alts = new Map((await EventModel.aggregate([{ $match: am }, { $group: { _id: '$user', k: { $sum: 1 } } }])).map(r => [r._id, r.k]));
+        const names = new Set([...rows.map(r => r._id), ...stat.keys()]);
+        const byName = new Map(rows.map(r => [r._id, r]));
+        return [...names].filter(Boolean).map(name => {
+            const r = byName.get(name) || { n: 0, low: 0, avg: 0, max: 0 }, g = stat.get(name) || { n: 0, a1: 0, x: 0, na: 0, st: 0, sm: 0 };
+            const pct = r.n ? Math.round(r.low / r.n * 100) : (g.n ? Math.round(g.a1 / g.n * 100) : 0);
+            const raw = g.n ? Math.round(g.a1 / g.n * 100) : null;            // nyers jelek: hány % volt ≤ 1 m
+            const noAlt = g.x >= 20 ? Math.round(g.na / g.x * 100) : null;      // hány %-ban hiányzott a magasság
+            const frozen = g.st >= 20 ? Math.round(g.sm / g.st * 100) : null;   // állva hány %-ban volt pontosan ugyanaz a koordináta
+            const jumpsN = jumps.get(name) || 0, altN = alts.get(name) || 0;
+            // gyanú pontszám (0–100): csak jelzés, nem bizonyíték
+            let score = 0;
+            const acc1 = raw !== null && g.n >= 30 ? raw : (r.n >= 15 ? pct : 0);
+            if (acc1 >= 80) score += 35; else if (acc1 >= 50) score += 15;
+            if (noAlt !== null && noAlt >= 80) score += 25;
+            if (frozen !== null && frozen >= 70) score += 20;
+            score += Math.min(30, jumpsN * 10);
+            if (altN) score += 10;
+            return { name, n: r.n, low: r.low, pct, avg: Math.round(r.avg || 0), max: Math.round(r.max || 0), jumps: jumpsN, fixes: g.n, raw, noAlt, frozen, alts: altN, score: Math.min(100, score) };
+        });
     };
     route('get', '/api/admin/gps-check', async (req, res) => {
         const all = await gpsAgg(null);
         const tot = all.reduce((a, r) => a + r.n, 0), low = all.reduce((a, r) => a + r.low, 0);
-        const list = all.filter(r => r.n >= 15).sort((a, b) => b.pct - a.pct || b.n - a.n);
+        const list = all.filter(r => r.n >= 15 || r.fixes >= 30 || r.jumps).sort((a, b) => b.score - a.score || b.pct - a.pct || b.n - a.n);
         res.json({ success: true, list, overall: { players: all.length, n: tot, pct: tot ? Math.round(low / tot * 100) : 0 } });
     });
     route('get', '/api/admin/player/:name', async (req, res) => {

@@ -233,6 +233,7 @@ function startTracking() {
             const lng = position.coords.longitude;
             const accuracy = position.coords.accuracy;
             lastGpsAccuracy = accuracy;
+            { const c = position.coords; window._gpsX = { alt: typeof c.altitude === 'number' ? Math.round(c.altitude) : null, aa: typeof c.altitudeAccuracy === 'number' ? Math.round(c.altitudeAccuracy) : null, spd: typeof c.speed === 'number' ? Math.round(c.speed * 10) / 10 : null }; } // v0.1.229
             lastFixAge = typeof position.timestamp === 'number' ? Math.max(0, Date.now() - position.timestamp) : null;
             if (typeof position.coords.heading === 'number' && isFinite(position.coords.heading) && (position.coords.speed || 0) > 0.7) setHeading(position.coords.heading, 'gps'); // v0.1.151
 
@@ -920,7 +921,8 @@ function sendMyPosition(lat, lng, accuracy, stale) {
             accuracy: typeof accuracy === 'number' ? accuracy : null,
             stale: !!stale, // v0.1.146: újracsatlakozáskor a régi (utolsó ismert) hely: nem számít GPS-ugrásnak
             age: stale ? null : lastFixAge,                     // v0.1.148: a GPS-jel kora (ms)
-            resumed: !!resumedAt && Date.now() - resumedAt < 30000 // v0.1.148: épp most került előtérbe az oldal
+            resumed: !!resumedAt && Date.now() - resumedAt < 30000, // v0.1.148: épp most került előtérbe az oldal
+            x: stale ? null : (window._gpsX || null) // v0.1.229: magasság, sebesség (a csalásfigyelőhöz)
         });
         lastFixAge = null;
     }

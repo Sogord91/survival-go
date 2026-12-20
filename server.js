@@ -952,6 +952,30 @@ function publicPlayerData(p) {
 // v0.1.129: egy elfelejtett hibakezelés ne állítsa le az egész szervert (502 mindenkinek) – naplózzuk és megy tovább
 process.on('unhandledRejection', (err) => { console.error('Kezeletlen hiba (unhandledRejection):', err && err.stack || err); try { if (adminHooks && adminHooks.logError) adminHooks.logError('unhandled', String(err && err.message || err)); } catch (e) { /* */ } });
 const playerQueues = new Map();
+// v0.1.229: GPS-CSALÁSFIGYELŐ – játékosonként gyűjtjük a nyers GPS-jelek jellemzőit, és 15 percenként (vagy kilépéskor)
+// egy 'gps_stat' eseményként naplózzuk. A valódi telefon jele állva is remeg pár métert, a pontossága ingadozik, és küld
+// tengerszint feletti magasságot; a helyutánzó alkalmazások jellemzően fix pontosságot, mozdulatlan (azonos) koordinátát és üres magasságot adnak.
+const gpsStats = new Map();
+function gpsStatNote(username, d, now) {
+    let g = gpsStats.get(username);
+    if (!g) { g = { t0: now, n: 0, a1: 0, accs: new Set(), x: 0, na: 0, ns: 0, st: 0, sm: 0, prev: null }; gpsStats.set(username, g); }
+    g.n++;
+    const acc = Number(d.accuracy);
+    if (Number.isFinite(acc)) { if (acc <= 1) g.a1++; if (g.accs.size < 50) g.accs.add(Math.round(acc * 10)); }
+    const x = d.x && typeof d.x === 'object' ? d.x : null;
+    if (x) { g.x++; if (!Number.isFinite(Number(x.alt)) || x.alt === null) g.na++; if (x.spd === null || x.spd === undefined) g.ns++; }
+    if (g.prev && now - g.prev.t < 15000) {
+        const dm = distanceMeters(g.prev, d);
+        if (dm < 10) { g.st++; if (dm < 0.05) g.sm++; } // állás közben: pontosan ugyanaz a koordináta
+    }
+    g.prev = { lat: d.lat, lng: d.lng, t: now };
+    if (g.n >= 200 || now - g.t0 > 15 * 60000) gpsStatFlush(username);
+}
+function gpsStatFlush(username) {
+    const g = gpsStats.get(username); gpsStats.delete(username);
+    if (!g || g.n < 5) return;
+    Admin.logEvent('gps_stat', username, { n: g.n, a1: g.a1, av: g.accs.size, x: g.x, na: g.na, ns: g.ns, st: g.st, sm: g.sm });
+}
 const lastKnownPos = new Map(); // v0.1.228: játékos -> utolsó valódi GPS-hely (a kilépés után is megmarad, a kilépéses ugráshoz)
 // v0.1.119: válaszidő-mérés (admin → Szerver): az utolsó 300 mérés fajtánként
 const perfLog = { load: [], save: [], wait: [], total: [], size: [], tap: [], lag: [], phone: [], phoneMax: [] };
@@ -4229,6 +4253,7 @@ io.on('connection', (socket) => {
         // Ha a szerver már tud egy helyet, ezt figyelmen kívül hagyjuk; ha nem, átvesszük, de a következő valódi jel nem számít ugrásnak.
         const staleFix = data.stale === true || (typeof data.age === 'number' && data.age > 15000); // v0.1.148: a 15 mp-nél régebbi GPS-jel is régi
         if (staleFix && previousPosition) return;
+        if (!staleFix) gpsStatNote(username, data, now); // v0.1.229: csalásfigyelő (pontosság, magasság, remegés)
         const afterStale = !!entry.staleFix;
         entry.staleFix = staleFix;
         if (staleFix || afterStale) entry.anchor = null; // a mozgás a valódi jeltől számít
@@ -7787,6 +7812,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('disconnect', () => {
+        try { gpsStatFlush(username); } catch (e) { /* */ } // v0.1.229
         console.log(`🔌 Kliens levált: ${socket.id}`);
         try { const au = socket.handshake.auth || {}; const xff = String(socket.handshake.headers['x-forwarded-for'] || '').split(',')[0].trim(); Admin.noteLeave(username, xff || socket.handshake.address, au.dev, typeof au.hw === 'string' ? au.hw : ''); } catch (e) { /* csak jelzés */ }
         const ff = fishFights.get(username); // a félbehagyott fárasztás elvész (v0.1.45)

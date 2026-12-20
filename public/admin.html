@@ -370,7 +370,7 @@ main { max-width: 1500px; }
       <select id="pl-f" onchange="renderPlayers()"><option value="">mindenki</option><option value="online">online</option><option value="dead">halott</option><option value="banned">tiltott</option><option value="early">korai túlélő</option><option value="staff">stáb</option><option value="never">még nem játszott</option></select>
       <span class="muted" id="pl-count"></span>
       <span class="sp" style="flex:1"></span>
-      <button class="btn ghost" onclick="gpsCheck()">GPS-FIGYELŐ</button>
+      <button class="btn ghost" onclick="gpsCheck()">CSALÁSFIGYELŐ</button>
       <button class="btn gold" data-perm="gift_all" onclick="openGift(null)">🎁 AJÁNDÉK MINDENKINEK</button>
     </div>
     <div id="gps-box" class="card hidden" style="margin-bottom:10px"></div>
@@ -1214,12 +1214,17 @@ async function gpsCheck() {
   const box = $('gps-box');
   if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
   const d = await api('/api/admin/gps-check');
-  const rows = d.list.map(r => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td>${esc(r.name)}</td><td class="n" style="${r.pct >= 80 ? 'color:var(--red,#e5534b);font-weight:700' : r.pct >= 50 ? 'color:var(--gold)' : ''}">${r.pct}%</td><td class="n">${r.avg} m</td><td class="n">${r.max} m</td><td class="n">${r.n}</td><td class="n" style="${r.jumps ? 'color:var(--gold)' : ''}">${r.jumps}</td></tr>`).join('');
-  box.innerHTML = `<h3>GPS-figyelő (utolsó 7 nap kutatásai)</h3>
-    <div class="muted" style="margin-bottom:6px">Valódi telefonon a pontosság ingadozik (jellemzően 3–50 m). Ha valakinél szinte mindig pontosan 1 m, az hamis helyadat-alkalmazásra utalhat. Ez csak jelzés, nem bizonyíték. Összes játékos átlaga: ${d.overall.pct}% (${d.overall.players} játékos, ${d.overall.n} kutatás). Csak a legalább 15 kutatással rendelkezők látszanak.</div>
-    <div class="tblwrap"><table><thead><tr><th>Játékos</th><th class="n">≤ 1 m</th><th class="n">átlag</th><th class="n">legrosszabb</th><th class="n">kutatás</th><th class="n" title="Valószerűtlenül gyors helyváltás (a kutatás ilyenkor tiltva)">GPS-ugrás</th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted">Még nincs elég adat.</td></tr>'}</tbody></table></div>`;
+  const col = (v, warn, bad) => v === null || v === undefined ? '<td class="n muted">–</td>' : `<td class="n" style="${v >= bad ? 'color:var(--red,#e5534b);font-weight:700' : v >= warn ? 'color:var(--gold)' : ''}">${v}%</td>`;
+  const rows = d.list.map(r => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td>${esc(r.name)}</td>
+    <td class="n" style="${r.score >= 60 ? 'color:var(--red,#e5534b);font-weight:800' : r.score >= 30 ? 'color:var(--gold);font-weight:700' : ''}">${r.score}</td>
+    ${col(r.raw !== null && r.fixes >= 30 ? r.raw : r.pct, 50, 80)}${col(r.noAlt, 50, 80)}${col(r.frozen, 50, 70)}
+    <td class="n" style="${r.jumps ? 'color:var(--gold)' : ''}">${r.jumps}</td><td class="n" style="${r.alts ? 'color:var(--gold)' : ''}">${r.alts}</td><td class="n">${r.avg} m</td><td class="n">${r.n} / ${r.fixes}</td></tr>`).join('');
+  box.innerHTML = `<h3>Csalásfigyelő · GPS (utolsó 7 nap)</h3>
+    <div class="muted" style="margin-bottom:6px">Valódi telefonon a pontosság ingadozik (3–50 m), állva is remeg pár métert, és van tengerszint feletti magasság. A helyutánzó alkalmazások jellemzően fix 1 m-t, mozdulatlan koordinátát és üres magasságot adnak. <b>Gyanú</b>: 0–100 pont, csak jelzés, nem bizonyíték. Összes játékos ≤ 1 m aránya: ${d.overall.pct}%.</div>
+    <div class="tblwrap"><table><thead><tr><th>Játékos</th><th class="n">Gyanú</th><th class="n" title="A GPS-jelek hány %-a volt pontosan 1 m vagy kevesebb">≤ 1 m</th><th class="n" title="Hány %-ban hiányzott a tengerszint feletti magasság">nincs magasság</th><th class="n" title="Állva hány %-ban volt pontosan ugyanaz a koordináta (nincs remegés)">nem remeg</th><th class="n" title="Valószerűtlenül gyors helyváltás (kilépéssel is)">GPS-ugrás</th><th class="n" title="Kapcsolódó fiók jelzés">több fiók</th><th class="n">átlag pont.</th><th class="n" title="kutatás / GPS-jel">minta</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="muted">Még nincs elég adat.</td></tr>'}</tbody></table></div>`;
   box.classList.remove('hidden');
 }
+
 function sortPl(k) { plSort = { k, dir: plSort.k === k ? -plSort.dir : (k === 'name' ? 1 : -1) }; renderPlayers(); }
 
 // ---------- játékos adatlap ----------
@@ -1241,7 +1246,7 @@ async function openPlayer(name) {
       <div class="card kpi"><h3>Élet</h3><div class="v">${r.dead ? 'HALOTT' : r.hp + '/' + r.maxHp}</div><div class="s">étel ${r.hunger}% · víz ${r.thirst}% · fáradt ${r.fatigue}%</div></div>
       <div class="card kpi"><h3>Harc</h3><div class="v">${r.kills}</div><div class="s">ölés · ${r.deaths} halál · ${r.won} győzelem</div></div>
       <div class="card kpi"><h3>Felfedezés</h3><div class="v">${r.looted}</div><div class="s">épület · ${r.km} km · ${r.crafted} barkács</div></div>
-      ${d.gps ? `<div class="card kpi"><h3>GPS (7 nap)</h3><div class="v" style="font-size:16px;${d.gps.pct >= 80 && d.gps.n >= 15 ? 'color:var(--red,#e5534b)' : ''}">${d.gps.pct}% ≤ 1 m</div><div class="s">${d.gps.n} kutatás · átlag ${d.gps.avg} m · legrosszabb ${d.gps.max} m · ${d.gps.jumps} GPS-ugrás${d.gps.pct >= 80 && d.gps.n >= 15 ? ' · gyanús' : ''}</div></div>` : ''}
+      ${d.gps ? `<div class="card kpi"><h3>Csalásfigyelő (7 nap)</h3><div class="v" style="font-size:16px;${d.gps.score >= 60 ? 'color:var(--red,#e5534b)' : d.gps.score >= 30 ? 'color:var(--gold)' : ''}">Gyanú: ${d.gps.score} / 100</div><div class="s">≤ 1 m: ${d.gps.raw !== null && d.gps.fixes >= 30 ? d.gps.raw : d.gps.pct}%${d.gps.noAlt !== null ? ` · nincs magasság: ${d.gps.noAlt}%` : ''}${d.gps.frozen !== null ? ` · nem remeg: ${d.gps.frozen}%` : ''} · ${d.gps.jumps} GPS-ugrás${d.gps.alts ? ` · ${d.gps.alts} több fiók jelzés` : ''} · átlag ${d.gps.avg} m · ${d.gps.n} kutatás, ${d.gps.fixes} GPS-jel</div></div>` : ''}
       ${d.where ? `<div class="card kpi"><h3>Hely</h3><div class="v" style="font-size:16px">${d.where.lat.toFixed(5)}, ${d.where.lng.toFixed(5)}</div><div class="s">${esc(d.where.src)} · <a href="https://www.google.com/maps?q=${d.where.lat},${d.where.lng}" target="_blank">térkép</a> · <a href="#" onclick="event.preventDefault();document.getElementById('area-ll').value='${d.where.lat.toFixed(5)}, ${d.where.lng.toFixed(5)}';closeDrawer();showTab('srv');setTimeout(()=>document.getElementById('area-ll').scrollIntoView({block:'center'}),300)">térképadatok itt</a></div>${d.home && d.where.src !== 'a menedéke' ? `<div class="s" style="margin-top:4px">Menedéke: ${d.home.lat.toFixed(5)}, ${d.home.lng.toFixed(5)} · <a href="https://www.google.com/maps?q=${d.home.lat},${d.home.lng}" target="_blank">térkép</a></div>` : ''}</div>` : ''}
       <div class="card kpi"><h3>Leghosszabb élet</h3><div class="v">${r.longestH} ó</div><div class="s">Első lépések ${r.tutorial}/6 · napi ${r.dailyStreak}</div></div>
     </div>
