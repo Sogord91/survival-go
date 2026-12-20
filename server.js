@@ -1226,7 +1226,8 @@ function questsFresh(p, username, flags) {
         });
         if (xp || money) queueNotice(username, `Az át nem vett küldetésjutalmakat jóváírtuk: +${xp} XP, +${ftx(money)}.`);
     }
-    p.quests = SurvivalQuests.refresh(p.quests, username, p.level, Date.now(), flags && typeof flags === 'object' ? flags : questFlags(Date.now(), false));
+    const qf = { ...(flags && typeof flags === 'object' ? flags : questFlags(Date.now(), false)), home: !!homeShelterOf(p, username) }; // v0.1.225
+    p.quests = SurvivalQuests.refresh(p.quests, username, p.level, Date.now(), qf);
     // v0.1.162: ha cserével kapta meg az adventi küldetést, de a mai ablakot már kinyitotta, az számítson teljesítettnek (különben ma már nem lehetne)
     try {
         const adv = p.advent, t = SurvivalAdvent.todayNumber(now);
@@ -1237,7 +1238,15 @@ function questsFresh(p, username, flags) {
 function questEvent(p, username, kind, data, winter) {
     const q = questsFresh(p, username, winter);
     const d = { ...(data || {}) };
-    if (kind === 'loot' || kind === 'tree') d.home = SurvivalQuests.homeOf(q, p.shelter);
+    if (kind === 'loot' || kind === 'tree') {
+        // v0.1.225: a lakótársnak a közös menedék az otthona; menedék nélkül a hét elején rögzítjük (ne vándoroljon a távoli kutatással)
+        const hs = homeShelterOf(p, username);
+        if (hs && typeof hs.lat === 'number') d.home = SurvivalQuests.homeOf(q, hs);
+        else {
+            if (!q.homeFix || q.homeFix.w !== q.week) { const h0 = SurvivalQuests.homeOf(q, null); q.homeFix = h0 ? { w: q.week, lat: h0.lat, lng: h0.lng } : null; }
+            d.home = q.homeFix ? { lat: q.homeFix.lat, lng: q.homeFix.lng } : null;
+        }
+    }
     const r = SurvivalQuests.event(q, kind, d, Date.now());
     try { if (npcHooks) npcHooks.onEvent(p, username, kind, data); } catch (err) { console.error('NPC esemény hiba:', err); } // NPC-megbízások (v0.1.110)
     let levels = 0;
@@ -2787,7 +2796,7 @@ async function overpassQuery(query, timeoutMs) {
     finally { overpassRunning--; const next = overpassQueue.shift(); if (next) next(); }
 }
 async function overpassQueryRun(query, timeoutMs) {
-    const fails = [];
+    const fails = []; let localEmpty = null;
     for (const url of (overpassLocalOk ? [config.OVERPASS_LOCAL_URL, ...config.OVERPASS_URLS] : config.OVERPASS_URLS)) {
         const host = url.replace(/^https?:\/\/([^/]+).*$/, '$1');
         const controller = new AbortController();
@@ -2805,6 +2814,9 @@ async function overpassQueryRun(query, timeoutMs) {
             try { json = JSON.parse(txt); } catch (e) { const plain = txt.replace(/<head[\s\S]*?<\/head>/i, ' ').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim(); const m = /(error|remark)[:\s]+(.{0,180})/i.exec(plain); fails.push(`${host} nem JSON: ${(m ? m[0] : plain.slice(0, 160))}`); continue; }
             if (!json || !Array.isArray(json.elements)) { fails.push(`${host} rossz válasz`); continue; }
             if (typeof json.remark === 'string' && /error|timed out|out of memory/i.test(json.remark)) { fails.push(`${host} ${json.remark.slice(0, 60)}`); continue; }
+            // v0.1.225: ha a SAJÁT térképszerver üres választ ad (pl. határ mentén / külföldön, mert csak Magyarország van rajta,
+            // vagy hiányos adatbázis), a nyilvánosokat is megkérdezzük – az üres választ csak végső esetben használjuk
+            if (url === config.OVERPASS_LOCAL_URL && json.elements.length === 0) { localEmpty = json; osmStat.localEmpty = (osmStat.localEmpty || 0) + 1; continue; }
             osmStat.ok++; osmStat.lastOkAt = Date.now();
             return json;
         } catch (err) {
@@ -2814,6 +2826,7 @@ async function overpassQueryRun(query, timeoutMs) {
             clearTimeout(timer);
         }
     }
+    if (localEmpty) { osmStat.ok++; osmStat.lastOkAt = Date.now(); return localEmpty; }
     overpassLastFail = fails.join('; ');
     osmStat.fail++; osmStat.lastFailAt = Date.now();
     throw osmError('OSM_UNAVAILABLE');
@@ -4202,6 +4215,7 @@ io.on('connection', (socket) => {
             const seconds = Math.max(1, (now - previousAt) / 1000);
             if (jump >= config.JUMP_MIN_METERS && (jump / seconds) * 3.6 >= config.JUMP_MIN_SPEED_KMH) {
                 jumped = true;
+                Admin.logEvent('gps_jump', username, { m: Math.round(jump), kmh: Math.round((jump / seconds) * 3.6) }); // v0.1.225
                 entry.lootBlockedUntil = now + config.JUMP_LOOT_BLOCK_SECONDS * 1000;
                 entry.anchor = null; // a mozgás az új helytől számít tovább
                 io.to(socket.id).emit('player_notice', {
@@ -4519,6 +4533,18 @@ io.on('connection', (socket) => {
     //  3. atomi művelettel lezárja az épületet mindenki számára (ha már zárva van, elutasít),
     //  4. sorsol: találkozás (az épülettípus veszélyessége szerint), majd a loot-tábla alapján 1-3 tárgy.
     let lastLootRequestAt = 0;
+    // v0.1.225: GPS-ellenőrzés az adminnak – minden kutatásnál: milyen messze állt az épülettől, mennyire pontos a GPS,
+    // és mennyit mozgott / mennyi idő telt el az előző kutatás óta (ebből látszik a valószínűtlen sebesség)
+    let lastSearchPos = null;
+    const gpsInfo = (building) => {
+        const e = activePlayers[username]; if (!e || !Number.isFinite(e.lat)) return {};
+        const o = { acc: Math.round(num(e.acc, 0)) };
+        if (building && Number.isFinite(building.lat)) o.d = Math.round(distanceMeters(e, building));
+        const t = Date.now();
+        if (lastSearchPos) { o.mv = Math.round(distanceMeters(lastSearchPos, e)); o.sec = Math.round((t - lastSearchPos.t) / 1000); if (o.sec > 0 && o.mv > 0) o.kmh = Math.round(o.mv / o.sec * 3.6); }
+        lastSearchPos = { lat: e.lat, lng: e.lng, t };
+        return o;
+    };
     const SEARCH_WALK_SLACK_M = 40; // v0.1.86
     let activeSearch = null; // folyamatban lévő átkutatás ezen a kapcsolaton: { buildingId, readyAt }
 
@@ -4723,7 +4749,7 @@ io.on('connection', (socket) => {
                 if (rzFx) { p.combat.enemy = redzoneHooks.zoneEnemy(p, rzFx); p.combat.zone = rzFx.zone; } // v0.1.178: a zóna szörnye
                 p.combat.lockedUntil = lockedUntil;
                 if (partyHooks) partyHooks.fightAlert(username, `${p.combat.enemy.name} (${building.name})`); // v0.1.177
-                Admin.logEvent('search', username, { bt: building.type, enc: true }); // elemzés (v0.1.98)
+                Admin.logEvent('search', username, { bt: building.type, enc: true, ...gpsInfo(building) }); // elemzés (v0.1.98)
                 return {
                     lockedUntil,
                     message: `Veszély! ${p.combat.enemy.avatar} ${p.combat.enemy.name} támadt rád az épületben!`,
@@ -4773,7 +4799,7 @@ io.on('connection', (socket) => {
             bumpStat(p, 'buildingsLooted');
             const repN = partner ? 0 : lootRepeat(p, building.id); // v0.1.166: kifosztottság
             if (!partner) noteLootHist(p, building.id);
-            Admin.logEvent('search', username, { bt: building.type, n: found.length, it: found.slice(0, 6).map(f => [f.key, f.count]) }); // elemzés (v0.1.98); v0.1.165: mit talált (zsákmány-statisztika)
+            Admin.logEvent('search', username, { ...gpsInfo(building), bt: building.type, n: found.length, it: found.slice(0, 6).map(f => [f.key, f.count]) }); // elemzés (v0.1.98); v0.1.165: mit talált (zsákmány-statisztika)
             markTutorial(p, 'loot');
             questEvent(p, username, 'loot', { lat: building.lat, lng: building.lng, type: building.type }, qFlags());
             const pickNote = fenceNote + (helpers.length ? ` Közös kutatás (${helpers.join(', ')}): több holmi, kevesebb fáradtság.` : '') + (pick.broke ? ` Eltört: ${itemDatabase.lockpick.name}.` : '') + couponNote
@@ -5260,10 +5286,11 @@ io.on('connection', (socket) => {
         if (kind === 'plant') {
             const i = Math.floor(num(data && data.bed, -1)), seed = data && typeof data.seed === 'string' ? data.seed : '', crop = G.BY_SEED[seed];
             let fert = false, speed = 1;
+            const shT = await ownerSh().catch(() => null); // v0.1.225: a közös raktár szerszáma is jó
             const a = await withPlayer(username, freeOnly((p) => {
                 const at = residentAt(username, h); if (at.error) return { save: false, error: at.error };
                 if (!crop || countItem(p, seed) < 1) return { save: false, error: 'Nincs ilyen magod.' };
-                if (!G.PLANT_TOOLS.some(k => countTool(p, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
+                if (!G.PLANT_TOOLS.some(k => countTool(p, k) > 0 || (shT && stashCount(shT, k) > 0))) return { save: false, error: 'Ásó kell az ültetéshez.' };
                 removeItem(p, seed, 1);
                 fert = !!(data && data.fert) && countItem(p, 'compost') > 0; if (fert) removeItem(p, 'compost', 1);
                 speed = Math.round(Math.max(0.6, 1 - (skillFx(p).growFast || 0)) * 100) / 100;
@@ -5318,7 +5345,7 @@ io.on('connection', (socket) => {
         }));
         if (!pre || pre.result.error) return gEmit(false, pre ? pre.result.error : 'Hiba.');
         const sh0 = await ownerSh(); const b0 = sh0 && sh0.beds && sh0.beds[i];
-        if (b0 && G.bedState(sh0, i, Date.now()).state === 'ready' && !G.HARVEST_TOOLS.some(k => countTool(pre.p, k) > 0)) return gEmit(false, 'Metszőolló vagy ásó kell a betakarításhoz.');
+        if (b0 && G.bedState(sh0, i, Date.now()).state === 'ready' && !G.HARVEST_TOOLS.some(k => countTool(pre.p, k) > 0 || stashCount(sh0, k) > 0)) return gEmit(false, 'Metszőolló vagy ásó kell a betakarításhoz.');
         let got = null;
         const b = await ownerStep((sh) => {
             const bed = sh.beds[i]; if (!bed) return { save: false, error: 'Ez az ágyás üres.' };
@@ -5363,7 +5390,7 @@ io.on('connection', (socket) => {
             if (sh.beds[i]) return { save: false, error: 'Ebben az ágyásban már nő valami.' };
             if (!crop || countItem(p, seed) < 1) return { save: false, error: 'Nincs ilyen magod.' };
             if (G.CROPS[crop].gh && !G.isGreenhouseBed(sh, i)) return { save: false, error: `${G.CROPS[crop].name} csak az üvegházban nő.` };
-            if (!G.PLANT_TOOLS.some(k => countTool(p, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
+            if (!G.PLANT_TOOLS.some(k => countTool(p, k) > 0 || stashCount(sh, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
             removeItem(p, seed, 1);
             const fert = !!(data && data.fert) && countItem(p, 'compost') > 0;
             if (fert) removeItem(p, 'compost', 1);
@@ -5401,7 +5428,7 @@ io.on('connection', (socket) => {
             const st = G.bedState(sh, i, Date.now());
             if (st.state === 'withered') { sh.beds[i] = null; return { message: `A(z) ${G.CROPS[b.crop].name} elszáradt, kitakarítottad az ágyást.` }; }
             if (st.state !== 'ready') return { save: false, error: 'Még nem érett be.' };
-            if (!G.HARVEST_TOOLS.some(k => countTool(p, k) > 0)) return { save: false, error: 'Metszőolló vagy ásó kell a betakarításhoz.' };
+            if (!G.HARVEST_TOOLS.some(k => countTool(p, k) > 0 || stashCount(sh, k) > 0)) return { save: false, error: 'Metszőolló vagy ásó kell a betakarításhoz.' };
             const c = G.CROPS[b.crop];
             const hfx = skillFx(p);
             const cnt = c.count[0] + Math.floor(Math.random() * (c.count[1] - c.count[0] + 1)) + (b.fert ? 1 : 0) + (chance(hfx.harvestExtra) ? 1 : 0); // Bő termés (v0.1.96)
@@ -5594,7 +5621,7 @@ io.on('connection', (socket) => {
             const fromKind = q.daily && q.daily[index] ? q.daily[index].kind : null;
             const adv = p.advent || {}, today = SurvivalAdvent.todayNumber(Date.now());
             const skip = (Array.isArray(adv.opened) && today && adv.opened.includes(today)) ? ['d_advent'] : []; // v0.1.162: a mai ablak már nyitva
-            const r = SurvivalQuests.reroll(q, index, username, p.level, { ...qFlags(), skip });
+            const r = SurvivalQuests.reroll(q, index, username, p.level, { ...qFlags(), skip, home: !!homeShelterOf(p, username) });
             if (r.error) return { save: false, error: r.error };
             Admin.logEvent('quest_reroll', username, { index, from: fromKind, to: r.quest.kind });
             return { message: `Új küldetés: ${SurvivalQuests.describe(r.quest).title}` };
@@ -7611,7 +7638,9 @@ io.on('connection', (socket) => {
             return homeErr(b ? b.result.error : 'Hiba.');
         }
         Admin.logEvent('shelter_put', username, { key: moved.key, count: moved.count, owner: h.owner });
-        homeOk(`${putBin === 'stash' ? 'A közös raktárba tetted' : binName(putBin) + ': betetted'}: ${itemName(moved.key)}${moved.count > 1 ? ` (${moved.count} db)` : ''}.`, a.p);
+        // v0.1.225: a lakótársnak is számít a „Tegyél N tárgyat a menedéked raktárába” küldetés
+        const qd = await withPlayer(username, (p) => { questEvent(p, username, 'stash', { count: moved.count }, qFlags()); return {}; }).catch(() => null);
+        homeOk(`${putBin === 'stash' ? 'A közös raktárba tetted' : binName(putBin) + ': betetted'}: ${itemName(moved.key)}${moved.count > 1 ? ` (${moved.count} db)` : ''}.`, (qd && qd.p) || a.p);
     };
     const residentWithdraw = async (h, data) => {
         const pre = await withPlayer(username, freeOnly(() => { const at = residentAt(username, h); return at.error ? { save: false, error: at.error } : { save: false }; }));

@@ -738,6 +738,11 @@ function setup(c) {
             equipment: Object.fromEntries(Object.entries(p.equipment || {}).map(([k, v]) => [k, v ? itemName(v) : null])),
             stats: p.stats || {}, tutorial: p.tutorial || null, daily: p.daily || null,
             position: activePlayers[u.username] ? { lat: activePlayers[u.username].lat, lng: activePlayers[u.username].lng } : null,
+            where: (() => { // v0.1.225: utolsó ismert hely (élő pozíció, különben a menedéke, különben ahol a legtöbbet kutat)
+                const a = activePlayers[u.username]; if (a && Number.isFinite(a.lat)) return { lat: a.lat, lng: a.lng, src: 'most itt van' };
+                const sh = p.shelter; if (sh && Number.isFinite(sh.lat)) return { lat: sh.lat, lng: sh.lng, src: 'a menedéke' };
+                try { const h = require('./public/js/quests').homeOf(p.quests || {}, null); if (h && Number.isFinite(h.lat)) return { lat: h.lat, lng: h.lng, src: 'ahol a legtöbbet kutat' }; } catch (e) { }
+                return null; })(),
             seenNotices: u.seenNotices || [], bugHunter: u.bugHunter || 0, bugHunterMin: BUG_HUNTER_MIN,
             lastLife: await LifeModel.findOne({ u: u.username }, { t: 1, bag: 1 }).sort({ t: -1 }).lean().then(x => (x ? { t: x.t } : null)).catch(() => null) // v0.1.180
         });

@@ -493,6 +493,27 @@ function itemStatLines(item) {
     if (fx.thirst) lines.push(`${signed(fx.thirst)} Víz`);
     if (fx.fatigue) lines.push(`${signed(-fx.fatigue)} Energia`); // a fáradtság csökkenése = energia nő
     if (item.light) lines.push('Fényforrás');
+    // v0.1.225: a szerek időzített hatása (eddig csak a leírásban volt)
+    const pc = v => Math.round(Math.abs(v) * 100) + '%';
+    const herbTxt = h => {
+        const t = [];
+        if (h.regen) t.push(`${pc(h.regen)}-kal ${h.regen > 0 ? 'gyorsabb' : 'lassabb'} gyógyulás`);
+        if (h.maxHp) t.push(`${h.maxHp > 0 ? '+' : '-'}${pc(h.maxHp)} max élet`);
+        if (h.dmg) t.push(`${h.dmg > 0 ? '+' : '-'}${pc(h.dmg)} sebzés`);
+        if (h.dodge) t.push(`+${pc(h.dodge)} kitérés`);
+        if (h.calm) t.push(`${pc(h.calm)}-kal ritkább támadás`);
+        if (h.night) t.push(`${h.night > 0 ? '+' : ''}${h.night} m éjjeli látás`);
+        if (h.nofatigue) t.push('a fáradtság nem gyengít harcban');
+        if (h.needs) t.push(`${pc(h.needs)}-kal ${h.needs < 0 ? 'gyorsabb' : 'lassabb'} éhezés, szomjazás`);
+        if (h.fatigue) t.push(`${pc(h.fatigue)}-kal ${h.fatigue < 0 ? 'gyorsabb' : 'lassabb'} fáradás`);
+        if (h.rest) t.push(`${pc(h.rest)}-kal ${h.rest < 0 ? 'lassabb' : 'gyorsabb'} pihenés`);
+        return t.join(', ');
+    };
+    if (item.herb) {
+        const main = herbTxt(item.herb);
+        if (main) lines.push(`${item.herb.min || 1} percig: ${main}`);
+        if (item.herb.after) { const af = herbTxt(item.herb.after); if (af) lines.push(`Utána ${item.herb.after.min} percig: ${af}`); }
+    }
     return lines;
 }
 

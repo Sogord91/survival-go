@@ -1080,7 +1080,7 @@ Object.keys(itemDatabase).forEach(key => {
     };
     const DRUG = (key, name, base, effects, herb, extra) => {
         let desc = base;
-        if (herb && herb.min) desc += ` Hatás ${herb.min} percig: ${fxText(herb)}.`;
+        if (herb && herb.min && fxText(herb)) desc += ` Hatás ${herb.min} percig: ${fxText(herb)}.`;
         if (herb && herb.after) desc += ` Utána ${herb.after.min} percig: ${fxText(herb.after)}.`;
         add(key, Object.assign({ name, type: 'drink', icon: '🍵', img: 'new/' + key, desc, effects, herb: herb || undefined, herbal: true, weight: 0.3, stackable: true }, extra || {}));
     };

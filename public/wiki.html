@@ -184,7 +184,8 @@ function recipeHtml(r) {
   const req = Object.entries(r.req || {}).map(([k, n]) => itemLink(k, n)).join('');
   const tools = toolList(r).map(opts => opts.map(k => itemLink(k)).join('<span class="muted"> vagy </span>')).join(' ');
   const fire = r.fire ? `<span class="pill y">🔥 tűz kell (1 gyufa vagy a tűzgyújtó rúd kopik)</span>` : '';
-  const station = r.station ? `<span class="pill r">csak ${r.station === 'workshop' ? 'műhelyben' : 'olvasztóban'}</span>` : '';
+  const STN = { workshop: 'műhelyben', smelter: 'olvasztóban', compost: 'a komposztálóban', distiller: 'a lepárlóban', dryer: 'a szárítóban', lab: 'a laborban', bench: 'a munkapadon' }; // v0.1.225
+  const station = r.station ? `<span class="pill r">csak ${STN[r.station] || 'a menedékben'}</span>` : '';
   const bpKey = r.bp ? Object.keys(ITEMS).find(k => ITEMS[k] && ITEMS[k].learn === r.bp) : null; // v0.1.137: a tervrajz is látszódjon
   const bp = r.bp ? `<span class="pill y">tervrajz kell${bpKey ? ': ' : ''}</span>${bpKey ? itemLink(bpKey) : ''}` : '';
   return `<div class="recipe" id="r-${r.key}"><b>${esc(r.name)}</b> <span class="muted">· ${esc(r.cat || '')}</span><div class="muted" style="font-size:15px">${esc(r.desc || '')}</div>
@@ -1139,6 +1140,7 @@ function itemPage(key) {
     ${drops.length ? `<p>Ellenfeleknél: ${drops.map(e => `<a class="pill" href="#/ellenfel/${e.key}">${e.avatar} ${esc(e.name)}</a>`).join('')}</p>` : ''}
     ${daily.length ? `<p>Napi bónusz: ${daily.map(d => `<a class="pill y" href="#/oldal/napi-bonusz">${d}</a>`).join('')}</p>` : ''}
     ${by.length ? `<h2>Hogyan készíthető?</h2>${by.map(recipeHtml).join('')}` : ''}
+    ${(window.SurvivalHunting && (SurvivalHunting.BAITS || []).includes(key)) ? `<h2>Horgászcsali</h2><p>Ha nálad van, horgászáskor csaliként magától fogy belőle. Nem kell semmit készíteni.</p>` : ''}
     ${uses.length ? `<h2>Mire jó? (${uses.length} recept)</h2>${uses.map(recipeHtml).join('')}` : ''}`;
 }
 // ===== ÖSSZEHASONLÍTÁS (v0.1.173): a tárgylapokon bejelölt tárgyak egymás mellett (a böngésző megjegyzi) =====

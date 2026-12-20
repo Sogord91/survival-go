@@ -74,7 +74,7 @@
                      title: (q) => `Főzz ${q.target > 1 ? q.target + ' ételt' : 'egy ételt'}`, hint: 'Barkács → Konyha. A bográcsos ételhez állvány és tűzrakás is kell.' },
         repair:    { scope: 'daily', move: false, icon: '🔧', targets: [1, 1, 2], xp: 40, money: 25,
                      title: (q) => `Javíts meg ${q.target > 1 ? q.target + ' tárgyat' : 'egy tárgyat'}`, hint: 'Koppints egy kopott tárgyra → Javítás (szerszám és ragasztószalag kell hozzá).' },
-        stash:     { scope: 'daily', move: false, icon: '📦', targets: [3, 5, 8], xp: 40, money: 25,
+        stash:     { scope: 'daily', move: false, req: 'home', /* v0.1.225: csak akinek van (saját vagy közös) menedéke */ icon: '📦', targets: [3, 5, 8], xp: 40, money: 25,
                      title: (q) => `Tegyél ${q.target} tárgyat a menedéked raktárába`, hint: 'Ha még nincs menedéked: nyomd hosszan egy épületet a térképen.' },
         d_share:   { scope: 'daily', move: false, icon: '📸', targets: [1, 1, 1], xp: 40, money: 25,
                      title: () => 'Ossz meg egy képet a játékból', hint: 'Avatar → Barátok → Megosztás: Facebookra, Instagramra, TikTokra, Discordra vagy bárhova.' },
@@ -179,7 +179,7 @@
     // opts: { trees, advent, gifts, giftWeek } – melyik decemberi esemény zajlik (régi: { winter } = trees)
     const has = (opts, need) => !need || !!(opts && (opts[need] || (need === 'trees' && opts.winter)));
     function kindsFor(scope, move, opts, eventOnly) {
-        return Object.keys(DEFS).filter(k => DEFS[k].scope === scope && DEFS[k].move === move && has(opts, DEFS[k].need) && (eventOnly === undefined || !!DEFS[k].need === eventOnly));
+        return Object.keys(DEFS).filter(k => DEFS[k].scope === scope && DEFS[k].move === move && has(opts, DEFS[k].need) && (!DEFS[k].req || !!(opts && opts[DEFS[k].req])) && (eventOnly === undefined || !!DEFS[k].need === eventOnly));
     }
     // Esemény alatt: a mozgásosak közül 1 mindig eseményes (fa, ajándék), az otthoni fele eséllyel az (advent, dísz, kerék)
     function pickSlots(scope, moveN, homeN, opts, rand) {
@@ -208,7 +208,7 @@
             dailyBonusClaimed: q.dailyBonusClaimed === undefined ? !!q.dailyBonus : !!q.dailyBonusClaimed, // v0.1.91: a jutalmat kézzel kell átvenni
             weeklyBonusClaimed: q.weeklyBonusClaimed === undefined ? !!q.weeklyBonus : !!q.weeklyBonusClaimed,
             spread: Array.isArray(q.spread) ? q.spread : [], exploreXp: q.exploreXp || 0, types: Array.isArray(q.types) ? q.types : [], marks: Array.isArray(q.marks) ? q.marks : [],
-            week: q.week || null, weekly: Array.isArray(q.weekly) ? q.weekly : [], weeklyBonus: !!q.weeklyBonus, towns: Array.isArray(q.towns) ? q.towns : [],
+            week: q.week || null, homeFix: q.homeFix && typeof q.homeFix.lat === 'number' ? q.homeFix : null, weekly: Array.isArray(q.weekly) ? q.weekly : [], weeklyBonus: !!q.weeklyBonus, towns: Array.isArray(q.towns) ? q.towns : [],
             cells: Array.isArray(q.cells) ? q.cells : [], lootCells: q.lootCells && typeof q.lootCells === 'object' ? q.lootCells : {}
         };
         const day = dayKey(now), week = weekKey(now);

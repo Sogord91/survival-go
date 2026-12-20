@@ -2,6 +2,7 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.225', date: '2026-12-20', title: 'Javítások', items: ['A kert a raktárban lévő metszőollót és ásót is használja.', 'Jobban látszanak az értesítések számai.', 'A „messze otthonról” küldetés a lakótársaknál is a közös menedéktől számol.', 'A raktáras küldetés lakótársként is teljesíthető, és csak az kapja, akinek van menedéke.', 'A szerek tárgylapján látszik az időzített hatásuk is (pl. Csalánfőzet: gyorsabb gyógyulás).'] },
     { v: '0.1.224', date: '2026-12-19', title: 'Olvashatóbb füzet', items: ['A megbízások lépései és a hozandó tárgyak jól olvashatók a füzetben.'] },
     { v: '0.1.223', date: '2026-12-19', title: 'Rádió és navigáció', items: ['A tábori rádió és a navigáció is új külsőt kapott.', 'Jobban látszik a JELEK gomb.', 'A lakótárs is használhatja a közös menedék tárolóit (hűtő, szekrények…), és barkácsoláskor a közös raktár alapanyaga is számít.'] },
     { v: '0.1.222', date: '2026-12-19', title: 'Új kinézet', items: [
