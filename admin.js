@@ -756,6 +756,7 @@ function setup(c) {
             stats: p.stats || {}, tutorial: p.tutorial || null, daily: p.daily || null,
             position: activePlayers[u.username] ? { lat: activePlayers[u.username].lat, lng: activePlayers[u.username].lng } : null,
             gps,
+            home: p.shelter && Number.isFinite(p.shelter.lat) ? { lat: p.shelter.lat, lng: p.shelter.lng, name: p.shelter.name || 'Menedék' } : null, // v0.1.228
             where: (() => { // v0.1.225: utolsó ismert hely (élő pozíció, különben a menedéke, különben ahol a legtöbbet kutat)
                 const a = activePlayers[u.username]; if (a && Number.isFinite(a.lat)) return { lat: a.lat, lng: a.lng, src: 'most itt van' };
                 const sh = p.shelter; if (sh && Number.isFinite(sh.lat)) return { lat: sh.lat, lng: sh.lng, src: 'a menedéke' };
