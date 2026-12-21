@@ -1267,7 +1267,7 @@ async function openPlayer(name) {
     </div>
     <div id="p-extra"></div>${roleSel}<div id="p-prem"></div>
     <div class="grid two" style="margin-top:12px">
-      <div class="card"><h3>Felszerelés</h3>${Object.entries(d.equipment).map(([k, v]) => `<div><span class="muted">${SLOT_HU[k] || k}:</span> ${esc(v || '–')}</div>`).join('')}</div>
+      <div class="card"><h3>Felszerelés${emptyBtn('eq', 'mind elvesz', 'a teljes felszerelés')}</h3>${Object.entries(d.equipment).map(([k, v]) => `<div><span class="muted">${SLOT_HU[k] || k}:</span> ${esc(v || '–')}${v && can('edit_player') && SurvivalRoles.canActOn(ME.role, r.role) ? ` <a href="#" class="muted" style="font-size:12px" onclick="event.preventDefault();takeEq('${k}','${esc(v).replace(/'/g, '')}')">elvesz</a>` : ''}</div>`).join('')}</div>
       ${d.shelterBox ? `<div class="card"><h3>Menedék: ${esc(d.shelterBox.name)}</h3><div class="muted" style="margin-bottom:6px">${d.shelterBox.residents.length ? 'Lakótársak: ' + d.shelterBox.residents.map(esc).join(', ') + ' · ' : ''}kassza: ${ftx(d.shelterBox.cash)}</div>${emptyBtn('shelter', 'A TELJES MENEDÉK ÜRÍTÉSE')}${d.shelterBox.bins.map(b => `<div style="margin:6px 0 2px;color:var(--gold);font-weight:700">${esc(b.label)} (${b.items.length})${emptyBtn(b.k, 'ürítés', b.label)}</div>` + b.items.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span>${takeBtn(b.k, i)}</div>`).join('')).join('') || '<div class="muted">Üres.</div>'}</div>` : ''}
       <div class="card"><h3>Hátizsák (${d.inventory.length} hely)${emptyBtn('inv', 'ürítés', 'hátizsák')}</h3>${d.inventory.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span>${takeBtn('inv', i)}</div>`).join('') || '–'}</div>
     </div>
@@ -1290,6 +1290,12 @@ async function emptyBox(where, nm) {
   if (!confirm(`Biztosan kiüríted: ${nm}? Minden tárgy véglegesen eltűnik, ez nem vonható vissza.`)) return;
   const name = curPlayer.row.name;
   const d = await api('/api/admin/player/' + encodeURIComponent(name) + '/empty', { method: 'POST', body: { where } });
+  if (d && d.success) { toast(d.message); openPlayer(name); }
+}
+async function takeEq(slot, nm) {
+  if (!confirm(`Elveszed a felszerelésből: ${nm}?`)) return;
+  const name = curPlayer.row.name;
+  const d = await api('/api/admin/player/' + encodeURIComponent(name) + '/take', { method: 'POST', body: { where: 'eq', slot } });
   if (d && d.success) { toast(d.message); openPlayer(name); }
 }
 async function takeItem(where, index, key, have, nm) {

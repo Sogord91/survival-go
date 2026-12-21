@@ -948,6 +948,13 @@ function setup(c) {
                 p.dead = false; p.combat = null; p.hp = st.maxHp; p.hunger = 100; p.thirst = 100; p.fatigue = 0;
                 return { message: '❤️ Az adminisztrátor meggyógyított.' };
             }
+            if (action === 'empty' && String(body.where) === 'eq') { // v0.1.229: a teljes felszerelés levétele
+                const n = Object.values(p.equipment || {}).filter(Boolean).length;
+                if (!n) return { save: false, error: 'Nincs rajta felszerelés.' };
+                Object.keys(p.equipment).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {};
+                if (p.markModified) { p.markModified('equipment'); p.markModified('equipmentDur'); }
+                return { message: `Az adminisztrátor elvette a teljes felszerelést (${n} tárgy).`, quiet: true };
+            }
             if (action === 'empty') { // v0.1.229: egy tároló (vagy az egész menedék / hátizsák) kiürítése
                 const where = String(body.where || '');
                 const lists = where === 'inv' ? [['inv', p.inventory]] : where === 'shelter' ? (p.shelter ? [['stash', p.shelter.stash], ...Object.entries(p.shelter.bins || {})] : [])
@@ -957,6 +964,14 @@ function setup(c) {
                 if (!n) return { save: false, error: 'Ez már üres.' };
                 if (p.markModified) { p.markModified('shelter'); p.markModified('inventory'); }
                 return { message: `Az adminisztrátor kiürítette: ${where === 'inv' ? 'hátizsák' : where === 'shelter' ? 'a teljes menedék' : where} (${n} tétel).`, quiet: true };
+            }
+            if (action === 'take' && String(body.where) === 'eq') { // v0.1.229: felszerelt tárgy elvétele
+                const slot = String(body.slot || ''), k = p.equipment && p.equipment[slot];
+                if (!k) return { save: false, error: 'Ezen a helyen nincs semmi.' };
+                p.equipment[slot] = null;
+                if (p.equipmentDur) delete p.equipmentDur[slot];
+                if (p.markModified) { p.markModified('equipment'); p.markModified('equipmentDur'); }
+                return { message: `Az adminisztrátor elvette a felszerelésedből: ${(ctx.itemDatabase[k] || {}).name || k}.`, quiet: true };
             }
             if (action === 'take') { // v0.1.229: tárgy elvétele a hátizsákból vagy a menedékből (pl. csalással szerzett holmi)
                 const where = String(body.where || 'inv'), idx = Math.floor(num(body.index, -1));
