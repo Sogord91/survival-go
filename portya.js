@@ -10,7 +10,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const WINDOW = 5 * MIN, GRACE = 2 * MIN;
 const STEP_M = 40;            // ennyit kell sétálni két tevékenység között, hogy számítson
 const BOX_EVERY = 30 * MIN, BOX_DAY = 3;
-const EV_NEAR = 30;           // ennyi méterre kell odaérni egy lelethez
+const EV_NEAR = 60;           // ennyi méterre kell odaérni egy lelethez (v0.1.233: 30 → 60, mert sokszor udvarba, épületbe esett)
 const EV_TYPES = {
     pack: { title: 'Elejtett hátizsák', img: '/images/items/SURV-1305_leather_trail_backpack.webp', life: 4 * MIN, btn: 'FELVESZEM' },
     hurt: { title: 'Sebesült túlélő', img: '/images/items/SURV-0301_rolled_gauze_bandage.webp', life: 3 * MIN, btn: 'SEGÍTEK', note: 'kötszert kér' }
@@ -57,7 +57,7 @@ function setup(ctx) {
         const s = S.get(u); if (!s) return { on: false };
         const now = Date.now(), el = now - s.start, t = tierOf(el);
         const left = BOX_DAY - boxesToday(u);
-        const ev = s.ev ? { id: s.ev.id, type: s.ev.type, title: EV_TYPES[s.ev.type].title, img: EV_TYPES[s.ev.type].img, note: EV_TYPES[s.ev.type].note || '', btn: EV_TYPES[s.ev.type].btn, lat: s.ev.lat, lng: s.ev.lng, until: s.ev.until } : null;
+        const ev = s.ev ? { id: s.ev.id, type: s.ev.type, title: EV_TYPES[s.ev.type].title, img: EV_TYPES[s.ev.type].img, note: EV_TYPES[s.ev.type].note || '', btn: EV_TYPES[s.ev.type].btn, lat: s.ev.lat, lng: s.ev.lng, until: s.ev.until, r: EV_NEAR } : null;
         return {
             on: true, now, start: s.start, tier: t, roman: ROMAN[t], xp: t ? TIERS[t - 1].xp : 0, nextTierAt: t < TIERS.length ? s.start + TIERS[t].m * MIN : null, nextXp: t < TIERS.length ? TIERS[t].xp : null,
             actUntil: s.lastAct + WINDOW, endAt: s.lastAct + WINDOW + GRACE, boxAt: left > 0 ? s.start + (s.boxes + 1) * BOX_EVERY : null, ev
@@ -125,7 +125,7 @@ function setup(ctx) {
     function spawnEvent(u, s, now) {
         const here = pos(u); if (!here) return;
         const type = Math.random() < 0.55 ? 'pack' : 'hurt';
-        const dist = 60 + Math.random() * 90, br = Math.random() * 2 * Math.PI;
+        const dist = 90 + Math.random() * 90, br = Math.random() * 2 * Math.PI;
         const lat = here.lat + (dist * Math.cos(br)) / 111320, lng = here.lng + (dist * Math.sin(br)) / (111320 * Math.cos(here.lat * Math.PI / 180));
         s.ev = { id: Math.random().toString(36).slice(2, 9), type, lat, lng, until: now + EV_TYPES[type].life, near: false };
         s.evTotal++; push(u);

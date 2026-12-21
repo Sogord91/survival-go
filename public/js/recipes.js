@@ -597,6 +597,13 @@ const craftingRecipes = [
     A('nagant_carbine', 'gun:nagant_carbine', { gun_barrel_long: 1, gun_bolt: 1, gun_receiver: 1, gun_trigger: 1, gun_stock: 1 }, 'Ismétlő karabély');
     A('amd65', 'gun:amd65', { gun_barrel_long: 1, gun_bolt: 1, gun_receiver: 1, gun_mag: 2, gun_trigger: 1, gun_spring: 2, gun_stock: 1, pure_metal_bar: 2 }, 'Gépkarabély, minden alkatrész kell hozzá');
     A('ak47', 'gun:ak47', { gun_barrel_long: 1, gun_bolt: 1, gun_receiver: 1, gun_mag: 2, gun_trigger: 1, gun_spring: 2, gun_stock: 1, pure_metal_bar: 2 }, 'Gépkarabély, minden alkatrész kell hozzá');
+    // v0.1.233: a fegyverkiegészítők szétszedése (játékosötlet): az alapanyagaik egy része visszajön
+    [['silencer', 'pipe', 1, { metal_scrap: 1 }], ['suppressor_factory', 'pipe', 1, { metal_scrap: 2 }], ['rifle_scope', 'scope_lens', 1, { rusty_bolts: 1 }],
+     ['acog_scope', 'scope_lens', 2, { rusty_bolts: 1 }], ['red_dot', 'scope_lens', 1, { radio_parts: 1 }], ['holo_sight', 'scope_lens', 1, { radio_parts: 1 }],
+     ['laser_sight', 'radio_parts', 1, { glass_shards: 1 }], ['weapon_light', 'flashlight', 1, {}], ['ext_mag', 'coil_spring', 1, { metal_scrap: 1 }],
+     ['drum_mag', 'gun_spring', 1, { iron_sheet: 1 }], ['compensator', 'metal_scrap', 2, {}], ['shotgun_choke', 'metal_scrap', 2, {}],
+     ['speed_loader', 'metal_scrap', 2, {}], ['foregrip', 'stick', 1, { rusty_bolts: 1 }], ['angled_grip', 'metal_scrap', 1, { rusty_bolts: 1 }], ['bipod', 'pipe', 1, { coil_spring: 1 }]
+    ].forEach(([k, res, n, extra]) => { if (D && !D[k]) return; craftingRecipes.push({ key: 'att_strip_' + k, cat: 'Szétszerelés', result: res, count: n, extra, name: ((D && D[k]) ? D[k].name : k) + ' Szétszedése', desc: 'Szétbontva hasznos anyagokra', req: { [k]: 1 }, tools: [SCREW] }); });
     // szétszedés: a talált lőfegyverből kopott alkatrészek
     if (D && G) Object.keys(D).forEach(k => {
         const parts = G.stripParts(k, D[k]);

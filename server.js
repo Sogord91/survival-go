@@ -5425,14 +5425,15 @@ io.on('connection', (socket) => {
         });
         if (kind === 'plant') {
             const i = Math.floor(num(data && data.bed, -1)), seed = data && typeof data.seed === 'string' ? data.seed : '', crop = G.BY_SEED[seed];
-            let fert = false, speed = 1;
+            let fert = false, speed = 1, seedFromStash = false, fertFromStash = false;
             const shT = await ownerSh().catch(() => null); // v0.1.225: a közös raktár szerszáma is jó
             const a = await withPlayer(username, freeOnly((p) => {
                 const at = residentAt(username, h); if (at.error) return { save: false, error: at.error };
-                if (!crop || countItem(p, seed) < 1) return { save: false, error: 'Nincs ilyen magod.' };
+                if (!crop || countItem(p, seed) + (shT ? stashCount(shT, seed) : 0) < 1) return { save: false, error: 'Nincs ilyen magod (se nálad, se a menedék raktárában).' };
                 if (!G.PLANT_TOOLS.some(k => countTool(p, k) > 0 || (shT && stashCount(shT, k) > 0))) return { save: false, error: 'Ásó kell az ültetéshez.' };
-                removeItem(p, seed, 1);
-                fert = !!(data && data.fert) && countItem(p, 'compost') > 0; if (fert) removeItem(p, 'compost', 1);
+                if (countItem(p, seed) > 0) removeItem(p, seed, 1); else seedFromStash = true; // v0.1.233: a közös raktárból is
+                fert = !!(data && data.fert) && countItem(p, 'compost') + (shT ? stashCount(shT, 'compost') : 0) > 0;
+                if (fert) { if (countItem(p, 'compost') > 0) removeItem(p, 'compost', 1); else fertFromStash = true; }
                 speed = Math.round(Math.max(0.6, 1 - (skillFx(p).growFast || 0)) * 100) / 100;
                 return {};
             }));
@@ -5441,11 +5442,14 @@ io.on('connection', (socket) => {
                 if (i < 0 || i >= n) return { save: false, error: 'Nincs ilyen ágyás.' };
                 if (sh.beds[i]) return { save: false, error: 'Ebben az ágyásban már nő valami.' };
                 if (G.CROPS[crop].gh && !G.isGreenhouseBed(sh, i)) return { save: false, error: `${G.CROPS[crop].name} csak az üvegházban nő.` };
+                if (seedFromStash && stashCount(sh, seed) < 1) return { save: false, error: 'Közben elfogyott a mag a raktárból.' };
+                if (seedFromStash) takeFromStash(sh, seed, 1);
+                if (fertFromStash) { if (stashCount(sh, 'compost') > 0) takeFromStash(sh, 'compost', 1); else fert = false; }
                 sh.beds[i] = { crop, plantedAt: Date.now(), wateredAt: 0, fert, ...(speed < 1 ? { speed } : {}) };
                 shelterLog(sh, username, 'plant', crop);
                 return { message: `Elültetted: ${G.CROPS[crop].name}${fert ? ' (trágyával)' : ''}. Ne felejtsd el megöntözni! Érés: ${Math.round(G.growMs(sh, i, crop, speed) / 3600000 * 10) / 10} óra.` };
             });
-            if (!b || b.result.error) { const x = await withPlayer(username, (p) => { pushItem(p, seed, 1); if (fert) pushItem(p, 'compost', 1); return {}; }); return gEmit(false, b ? b.result.error : 'Hiba.', x && x.p); }
+            if (!b || b.result.error) { const x = await withPlayer(username, (p) => { if (!seedFromStash) pushItem(p, seed, 1); if (fert && !fertFromStash) pushItem(p, 'compost', 1); return {}; }); return gEmit(false, b ? b.result.error : 'Hiba.', x && x.p); }
             Admin.logEvent('garden', username, { a: 'plant', c: crop, owner: h.owner });
             return gEmit(true, b.result.message, a.p);
         }
@@ -5528,12 +5532,13 @@ io.on('connection', (socket) => {
             const G = SurvivalGarden, crop = G.BY_SEED[seed];
             if (i < 0 || i >= n) return { save: false, error: 'Nincs ilyen ágyás.' };
             if (sh.beds[i]) return { save: false, error: 'Ebben az ágyásban már nő valami.' };
-            if (!crop || countItem(p, seed) < 1) return { save: false, error: 'Nincs ilyen magod.' };
+            // v0.1.233: a mag és a trágya a menedék raktárából (és tárolóiból) is jó, nem csak a hátizsákból
+            if (!crop || countItem(p, seed) + stashCount(sh, seed) < 1) return { save: false, error: 'Nincs ilyen magod (se nálad, se a menedék raktárában).' };
             if (G.CROPS[crop].gh && !G.isGreenhouseBed(sh, i)) return { save: false, error: `${G.CROPS[crop].name} csak az üvegházban nő.` };
             if (!G.PLANT_TOOLS.some(k => countTool(p, k) > 0 || stashCount(sh, k) > 0)) return { save: false, error: 'Ásó kell az ültetéshez.' };
-            removeItem(p, seed, 1);
-            const fert = !!(data && data.fert) && countItem(p, 'compost') > 0;
-            if (fert) removeItem(p, 'compost', 1);
+            if (countItem(p, seed) > 0) removeItem(p, seed, 1); else takeFromStash(sh, seed, 1);
+            const fert = !!(data && data.fert) && countItem(p, 'compost') + stashCount(sh, 'compost') > 0;
+            if (fert) { if (countItem(p, 'compost') > 0) removeItem(p, 'compost', 1); else takeFromStash(sh, 'compost', 1); }
             const speed = Math.round(Math.max(0.6, 1 - (skillFx(p).growFast || 0)) * 100) / 100; // Zöld kéz (v0.1.96)
             sh.beds[i] = { crop, plantedAt: Date.now(), wateredAt: 0, fert, ...(speed < 1 ? { speed } : {}) };
             Admin.logEvent('garden', username, { a: 'plant', c: crop });

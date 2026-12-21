@@ -2,6 +2,7 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.233', date: '2026-12-21', title: 'Kert és kiegészítők', items: ['Kert: a magot és a trágyát a menedék raktárából is elveszi, nem kell a hátizsákban lennie.', 'A fegyverkiegészítőket szét lehet szedni (Szétszerelés).', 'Portya: a felbukkanó leleteket messzebbről is fel lehet venni, a sárga kör mutatja, meddig kell odamenni.'] },
     { v: '0.1.232', date: '2026-12-21', title: 'Portya', items: ['Új: Portya! Ha sétálva, egymás után kutatsz, harcolsz, gyűjtesz, egyre több XP jár, félóránként portyaláda, útközben felbukkanó leletek.', 'Betörni csak legalább egy hetes fiókkal, a menedékhez odasétálva lehet.'] },
     { v: '0.1.231', date: '2026-12-21', title: 'Szabályok', items: ['Új oldal a wikiben: Szabályok. Kérünk, olvasd el!', 'Szerencsekerék: ha olyat nyersz, ami már megvan, a naplóban is látszik, mennyi pénzt kaptál helyette.'] },
     { v: '0.1.228', date: '2026-12-21', title: 'A menedék őre', items: ['Új építmény: Őrhely. Kardos őrmestertől őrt vehetsz fel, aki megvédi a menedéket, amíg nem vagy a játékban.', 'Az őrt fel kell szerelni, és etetni-itatni kell. Ha veszít, a betörő elviheti a felszerelését.', 'Kereső a ranglistán: név szerint megkeresheted a játékosokat és a csapatokat. (Azurit ötlete)'] },

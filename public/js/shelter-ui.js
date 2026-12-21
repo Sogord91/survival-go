@@ -423,12 +423,15 @@ function gardenHtml(sh, near) {
     let pick = '';
     if (gardenPick !== null && gardenPick < n && !(sh.beds && sh.beds[gardenPick])) {
         const gh = G.isGreenhouseBed(sh, gardenPick);
-        const seeds = Object.entries(G.CROPS).filter(([, c]) => (player.inventory || []).some(s => s.key === c.seed));
-        const hasCompost = (player.inventory || []).some(s => s.key === 'compost');
+        // v0.1.233: a menedék raktárában (és tárolóiban) lévő mag és trágya is választható
+        const stashLists = [sh.stash].concat(Object.values(sh.bins || {})).filter(Array.isArray);
+        const has = (k) => (player.inventory || []).some(s => s && s.key === k) || stashLists.some(l => l.some(s => s && s.key === k));
+        const seeds = Object.entries(G.CROPS).filter(([, c]) => has(c.seed));
+        const hasCompost = has('compost');
         pick = `<div class="gd-pick"><div class="sg-q-head"><span>MIT ÜLTETSZ? (${gardenPick + 1}. ágyás)</span><button class="sg-claim" style="margin:0" onclick="gardenPick=null;renderShelterModal()">Mégse</button></div>
             ${hasCompost ? '<label class="gd-fert"><input type="checkbox" id="gd-fert" checked> Trágyával (+1 termés)</label>' : ''}
             ${seeds.length ? seeds.map(([k, c]) => { const bad = c.gh && !gh; return `<button class="gd-seed${bad ? ' off' : ''}" ${bad ? 'disabled' : ''} onclick="gardenPlant(${gardenPick},'${c.seed}')">${tileIconHtml(itemDatabase[c.seed])}<b>${escapeAttr(c.name)}</b><small>${bad ? 'csak üvegházban' : `${c.hours} óra`}</small></button>`; }).join('')
-                : '<div class="sg-sh-hint">Nincs nálad mag. Növényszedéskor, tanyákon, barkácsboltokban és betakarításkor akad.</div>'}</div>`;
+                : '<div class="sg-sh-hint">Nincs magod (se nálad, se a raktárban). Növényszedéskor, tanyákon, barkácsboltokban és betakarításkor akad.</div>'}</div>`;
     }
     return `<div class="gd-yard"><div class="gd-head">ÁGYÁSOK${near ? '' : ' · csak a menedéknél kezelheted'}</div><div class="gd-grid">${beds}</div></div>${water}${pick}
         <div class="sg-tip sg-sh-hint">Ültetéshez ásó, öntözéshez locsolókanna kell. Öntözés nélkül félidőben megáll a növekedés. Ha 2 napig nem takarítod be, elszárad.</div>`;

@@ -87,10 +87,12 @@
             clearEv(); evId = ev.id;
             try {
                 const icon = L.divIcon({ className: '', html: `<div class="pt-evpin" style="background-image:url('${ev.img}')"></div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
-                evMarker = L.marker([ev.lat, ev.lng], { icon, zIndexOffset: 900 }).addTo(map);
+                evMarker = L.layerGroup([
+                    L.circle([ev.lat, ev.lng], { radius: ev.r || 60, color: '#d6b04a', weight: 1.5, dashArray: '5 6', fillColor: '#d6b04a', fillOpacity: 0.08, interactive: false }), // v0.1.233: eddig kell odaérni
+                    L.marker([ev.lat, ev.lng], { icon, zIndexOffset: 900 })]).addTo(map);
             } catch (e) { /* */ }
         }
-        const me = myPos(), d = me ? Math.round(distM(me, ev)) : null, near = d !== null && d <= 30;
+        const me = myPos(), d = me ? Math.round(distM(me, ev)) : null, near = d !== null && d <= (ev.r || 60) - 3;
         const box = el('pt-ev', 'pt-frame');
         const where = d === null ? '' : near ? 'itt van melletted' : `${d} m-re ${dirOf(me, ev)}`;
         const old = box.querySelector('.pt-btn');
