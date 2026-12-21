@@ -820,6 +820,21 @@ Object.assign(itemDatabase, {
     add('fish_trap', { name: 'Varsa', type: 'tool', trap: 'fish', icon: '🐟', img: 'new/fish_trap', desc: 'Víz mellé helyezd ki. 3 óra múlva nézd meg: hal lehet benne. 5-ször használható.', weight: 1, stackable: true, loot: { farm: 0.6, sport: 0.4 } });
 })();
 
+// --- BÁNYÁSZAT (v0.1.235): csákányok (közelharci fegyverként is, fejleszthetők) és a bányászott anyagok ---
+// mine: a csákány ereje (1–5): gyorsabb bányászás, több érc, és a nagyobbakkal a ritkább ércek is.
+(function () {
+    const add = (key, def) => { itemDatabase[key] = def; };
+    add('rusty_pickaxe', { name: 'Rozsdás Csákány', type: 'weapon', slot: 'melee', tier: 1, mine: 1, icon: '⛏', img: 'new/rusty_pickaxe', desc: 'Tier 1 - Bányászathoz (kő, vasérc, szén). Harcban is jó (+12 Sebzés)', dmg: 12, durability: 60, weight: 2.4, stackable: false });
+    if (itemDatabase.pickaxe) Object.assign(itemDatabase.pickaxe, { mine: 2, desc: 'Tier 2 - Bányászathoz (rézérc is). Harcban is jó (+18 Sebzés)' });
+    add('forged_pickaxe', { name: 'Kovácsolt Csákány', type: 'weapon', slot: 'melee', tier: 3, mine: 3, icon: '⛏', img: 'new/forged_pickaxe', desc: 'Tier 3 - Edzett acélhegy: ólomérc és kvarc is (+26 Sebzés)', dmg: 26, durability: 135, weight: 2.6, stackable: false });
+    add('military_pickaxe', { name: 'Katonai Feszítőcsákány', type: 'weapon', slot: 'melee', tier: 4, mine: 4, icon: '⛏', img: 'new/military_pickaxe', desc: 'Tier 4 - Utászcsákány: drágakő és Hullámkő is akadhat (+32 Sebzés)', dmg: 32, durability: 180, weight: 2.9, stackable: false, loot: { military: 0.15, industrial: 0.05 } });
+    add('pneumatic_breaker', { name: 'Pneumatikus Fejtőkalapács', type: 'weapon', slot: 'melee', tier: 5, mine: 5, icon: '⛏', img: 'new/pneumatic_breaker', desc: 'Tier 5 - A leggyorsabb és legbőkezűbb bányászeszköz (+38 Sebzés)', dmg: 38, durability: 220, weight: 8.5, stackable: false, loot: { industrial: 0.04, military: 0.03 } });
+    add('coal', { name: 'Kőszén', type: 'material', icon: '⚫', img: 'new/coal', desc: 'Bányászott szén: az olvasztóban érccel acél-, réz- és ólomtömb lesz belőle', weight: 0.6, stackable: true, sellValue: 3 });
+    add('lead_ore', { name: 'Ólomérc', type: 'material', icon: '🪨', img: 'new/lead_ore', desc: 'Nehéz, szürke érc: ólomtömb lesz belőle (lőszerhez)', weight: 1.6, stackable: true, sellValue: 4 });
+    add('quartz', { name: 'Kvarckristály', type: 'material', icon: '💎', img: 'new/quartz', desc: 'Áttetsző kristály: a kereskedők szívesen megveszik, az olvasztóban üveg lesz belőle', weight: 0.4, stackable: true, sellValue: 18 });
+    add('uncut_gem', { name: 'Nyers Drágakő', type: 'valuable', icon: '💎', img: 'new/uncut_gem', desc: 'Csiszolatlan drágakő a mélyből. Jó pénzt ér.', weight: 0.1, stackable: true, sellValue: 120 });
+})();
+
 // --- TÁROLÓK ÉS REJTEKHELY (v0.1.60) ---
 // A tárolót a menedékbe lehet beépíteni (a raktár nagyobb lesz), a rejtekhely ládát bárhol el lehet ásni.
 (function () {
@@ -1421,9 +1436,11 @@ Object.keys(itemDatabase).forEach(k => {
         delete v.loot; delete v.eventLoot; delete v._pendingLoot; delete v._pendingEvent; delete v.crateOnly; delete v.shopPrice;
         Object.assign(v, { name: `${b.name} +${n}`, plus: n, plusOf: k, baseKey: b.baseKey || k, stackable: false,
             desc: `${b.desc || ''} Fejlesztve: +${n}.` });
-        if (b.type === 'weapon') { if (Number(b.dmg) > 0) v.dmg = Math.max(Number(b.dmg) + n, Math.round(Number(b.dmg) * (1 + 0.08 * n))); }
-        else if (b.type === 'backpack') { v.bonusSlots = Number(b.bonusSlots || 0) + n; v.maxWeightBonus = Number(b.maxWeightBonus || 0) + 2 * n; }
-        else v.def = Number(b.def || 0) + n;
+        if (b.type === 'weapon') { if (Number(b.dmg) > 0) v.dmg = Math.max(Number(b.dmg) + n, Math.round(Number(b.dmg) * (1 + 0.10 * n))); }
+        else if (b.type === 'backpack') { // v0.1.234: arányos – szintenként +10% hely és teherbírás (legalább +1 hely és +2 kg), +5-ön +50%
+            const bs = Number(b.bonusSlots || 0), bw = Number(b.maxWeightBonus || 0);
+            v.bonusSlots = bs + Math.max(n, Math.round(bs * 0.10 * n)); v.maxWeightBonus = bw + Math.max(2 * n, Math.round(bw * 0.10 * n)); }
+        else { const d = Number(b.def || 0); v.def = d + Math.max(n, Math.round(d * 0.10 * n)); } // v0.1.234: ruha is arányos, +10% védelem / szint (legalább +1); a fegyver +10% sebzés / szint
         itemDatabase[`${k}__p${n}`] = v;
     }
 });

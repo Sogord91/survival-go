@@ -237,6 +237,11 @@ const GUIDES = [
     <h2>10. A moderátorok döntése végleges</h2><p>Ha vitás a helyzet, írj nekik privátban, nyugodt hangon.</p>
     <p>A szabályok nem ismerete nem mentesít a következmények alól. A szabályzat változhat és bővülhet, a változásokat a Discordon és itt, a wikiben tesszük közzé, ezért érdemes időnként átnézni.</p>
     <div class="box tip">Végül: a Zóna attól jó, hogy együtt játsszuk. Légy tekintettel a többiekre, játssz tisztességesen, és segíts, ha valaki elakad. Mindenki a saját lábával járja be a világot, ettől lesz értéke minden megszerzett holminak. Vigyázzunk egymásra, kint és a Zónában is!</div>` },
+  { slug: 'banyaszat', title: 'Bányászat', group: 'Útmutatók', render: () => `
+    <h1>Bányászat</h1>
+    <p>A Hullám felszakította a földet: kőzetkibúvások és érctelérek bukkantak elő. A <b>30. szinttől</b> megjelennek a térképen a közeledben, csak neked. Az érctelér ritkább, de több és értékesebb ércet ad.</p>
+    <h2>Csákány</h2><p>Menj oda, koppints rá, és csákánnyal kibányászod. Az első csákányt, a Rozsdás Csákányt a Barkács → Fegyverek alatt készítheted el. Az erősebb csákányok gyorsabbak, több ércet adnak, és a ritkább ércekhez is hozzáférnek. A csákányt fejlesztheted is, és harcban is használhatod.</p>
+    <h2>Mi lesz az ércből?</h2><p>Az olvasztóban kőszénnel acél-, réz- és ólomtömb lesz belőle, a kvarcból üveg. A kvarcot és a nyers drágakövet a kereskedők jó pénzért megveszik. Nagyon ritkán Hullámkő is előkerül: minél jobb a csákány és minél magasabb a fejlesztése, annál nagyobb az esély.</p>` },
   { slug: 'portya', title: 'Portya', group: 'Útmutatók', render: () => `
     <h1>Portya</h1>
     <p>Ha sétálva, egymás után kutatsz át épületeket, harcolsz, vadászol, horgászol vagy gyűjtesz, portyára indulsz. A portya a térkép tetején látszik.</p>
@@ -900,7 +905,7 @@ const GUIDES = [
       <li>Magot növényszedéskor, tanyákon, barkácsboltokban és betakarításkor találsz.</li></ul>
     <div class="tbl"><table><tr><th>Növény</th><th>Mag</th><th>Érés</th></tr>${Object.values(window.SurvivalGarden.CROPS).map(c => `<tr><td>${I(c.item)}</td><td>${I(c.seed)}</td><td>${c.hours} óra${c.gh ? ' (csak üvegházban)' : ''}</td></tr>`).join('')}</table></div>
     <h2>Lepárló és labor</h2>
-    <p>Az erősebb szerek a <b>lepárlón</b> (kivonatok, Keserű elixír) és a <b>laborasztalon</b> (cseppek, tabletták, injekciók) készülnek. Mindkettő akad a térképen is: lepárló egyes kocsmákban, géptelepeken és gyárakban, labor egyes kórházakban, gyógyszertárakban és vegyvédelmi központokban (kis jel mutatja a jelölőn). Tervrajzzal a menedékedbe is megépítheted őket. A ritka ${I('mist_flower')} és ${I('wave_lily')} a laborban válik szerré, a ${I('wave_mushroom')} a lepárlóban.</p>
+    <p>Az erősebb szerek a <b>lepárlón</b> (kivonatok, Keserű elixír) és a <b>laborasztalon</b> (cseppek, tabletták, injekciók, 30. szinttől) készülnek. Mindkettő akad a térképen is: lepárló egyes kocsmákban, géptelepeken és gyárakban, labor egyes kórházakban, gyógyszertárakban és vegyvédelmi központokban (kis jel mutatja a jelölőn). Tervrajzzal a menedékedbe is megépítheted őket. A ritka ${I('mist_flower')} és ${I('wave_lily')} a laborban válik szerré, a ${I('wave_mushroom')} a lepárlóban.</p>
     <p>A két legerősebb szer receptjét tervrajzból tanulod meg, ezek ritkán esnek kórházakban, vegyvédelmi és katonai helyeken.</p>
     <h2>Harci szerek és függőség</h2>
     <ul><li><b>Harci szerből naponta legfeljebb ${window.SurvivalStats.ADDICT.COMBAT_PER_DAY}</b> használható (Hullámkivonat, Rozsdapor, Vasakarat, K-7). Éjfélkor újraindul.</li>
@@ -925,7 +930,7 @@ const GUIDES = [
     <ul>${Object.entries(R.RELICS).map(([k, r]) => `<li>${I(k)}: ${esc(r.plus)}, de ${esc(r.minus)}</li>`).join('')}</ul>
     <h2>Erősítés</h2>
     <p>A fegyvert, ruhát és táskát a barkácsasztalnál vagy műhelyben fejlesztheted, legfeljebb +${R.REINF_MAX}-ig. Részletek: <a href="#/oldal/erosites">Fejlesztés és kiegészítők</a>.</p>
-    <ul><li>Fegyver: +8% sebzés szintenként</li><li>Ruha: +1 védelem szintenként</li><li>Táska: +1 hely és +2 kg szintenként</li></ul>
+    <ul><li>Fegyver: +10% sebzés szintenként</li><li>Ruha: +10% védelem szintenként</li><li>Táska: +10% hely és teherbírás szintenként</li></ul><p>A +4 és +5 fejlesztés a 60. szinttől érhető el.</p>
     <h2>A Gyűjtő</h2>
     <p>A kereskedőknél (körmenü → Gyűjtő) minden héten 3 kérése van: trófea, értéktárgy, ritkaság vagy bőr. Legalább kétszer annyit fizet, mint a kereskedő, és ha mindhármat teljesíted, egy ládát is ad. A kérések hétfőnként változnak, és mindenkinek ugyanazok.</p>`;
   } },
@@ -939,7 +944,7 @@ const GUIDES = [
     <ul><li>Az ikon sarkában az arany <b>+szám</b> a fejlesztés szintje.</li><li>Alul a kis ikonok a felszerelt kiegészítők.</li><li>A tárgyra koppintva látod, mennyit ad a fejlesztés és egy-egy kiegészítő, és mennyi az összesen.</li></ul>
     <h2>Fejlesztés</h2>
     <p>A menedéked <b>barkácsasztalánál</b> vagy egy városi <b>műhelyben</b> (Barkács → Műhely → FEJLESZTÉS, vagy a tárgy lapján a Fejlesztés gomb). Bármelyik fegyver (a balta, kés, macséta is), ruha vagy táska jó, ami rajtad vagy a hátizsákodban van. A fejlesztett szerszám ugyanúgy szerszám marad.</p>
-    <ul><li>Fegyver: +8% sebzés szintenként</li><li>Ruha: +1 védelem szintenként</li><li>Táska: +1 hely és +2 kg szintenként</li></ul>
+    <ul><li>Fegyver: +10% sebzés szintenként</li><li>Ruha: +10% védelem szintenként</li><li>Táska: +10% hely és teherbírás szintenként</li></ul>
     <p>A fejlesztésnek <b>esélye</b> van. Ha nem sikerül, az anyag és a pénz elvész, de a tárgy marad a szintjén, nem romlik vissza. A magasabb szint több anyagot és pénzt kér (a +4 és +5 fegyverhez ${I('gun_spring')} is kell).</p>
     <div class="tbl"><table><tr><th>Szint</th><th>Alap esély</th><th>Mindennel együtt</th></tr>${ch}</table></div>
     <p>Ami növeli az esélyt:</p>

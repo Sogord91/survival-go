@@ -61,6 +61,7 @@ const SurvivalAvatars = require('./public/js/avatars');
 const SurvivalGuard = require('./public/js/guard'); // v0.1.228: a menedék őre
 const SurvivalHerbs = require('./public/js/herbs'); // gyűjtés (v0.1.93)
 const SurvivalTrees = require('./public/js/trees'); // favágás (v0.1.153)
+const SurvivalMining = require('./public/js/mining'); // bányászat (v0.1.235)
 const SurvivalGarden = require('./public/js/garden'); // kert (v0.1.94)
 const SurvivalHerbQuest = require('./public/js/herbquest'); // Az első gyűjtés (v0.1.93) // választható avatarok, csere ára (v0.1.91) // Saját menedék küldetéssor (v0.1.91)
 const SurvivalDaily = require('./public/js/daily'); // napi bónusz (v0.1.11)
@@ -1069,6 +1070,9 @@ function deliverCourier(p, username) {
     });
     return true;
 }
+// v0.1.234: SZINTHEZ KÖTÖTT RENDSZEREK – hogy a magas szintnek is legyen értelme (a meglévő tárgyakat nem veszi el senkitől)
+const LEVEL_GATES = { lab: 30, militaryCraft: 40, reinfHigh: 60 };
+const lvlOf = (p) => Math.floor(num(p && p.level, 1));
 // v0.1.232: TÁRGYNAPLÓ – minden mentésnél összevetjük, mi jött és mi ment (táska, öv, felszerelés, menedék, vésztároló).
 // Az áthelyezés (pl. táska → menedék) nem változtat az összesen, így csak a valódi szerzés és elvesztés kerül a naplóba, a művelet nevével.
 function itemTally(p) {
@@ -1147,7 +1151,7 @@ function normalizeQuickbar(raw) {
 
 // ===================== STATISZTIKA (v0.1.10) =====================
 // Egyelőre csak gyűjtjük (nincs kijelezve): később ebből lesznek az eredmények és a profil statisztikája.
-const STAT_NUMBERS = ['keepsakeGiven', 'keepsakeYear', 'treesChopped', 'booksRead', 'herbsGathered', 'herbsDried', 'herbBrews', 'herbUses', 'walkedMeters', 'buildingsLooted', 'itemsCrafted', 'combatsWon', 'killsTotal', 'deaths', 'longestLifeMs', 'xpTotal', 'pvpWins', 'pvpDeaths',
+const STAT_NUMBERS = ['oresMined', 'keepsakeGiven', 'keepsakeYear', 'treesChopped', 'booksRead', 'herbsGathered', 'herbsDried', 'herbBrews', 'herbUses', 'walkedMeters', 'buildingsLooted', 'itemsCrafted', 'combatsWon', 'killsTotal', 'deaths', 'longestLifeMs', 'xpTotal', 'pvpWins', 'pvpDeaths',
     'animalsHunted', 'carcassesSkinned', 'fishCaught', 'fishBestG']; // v0.1.45: a vadászat és a horgászat számlálói is megmaradnak
 function normalizeStrength(raw) {
     const t = raw && typeof raw === 'object' ? raw : {};
@@ -2835,6 +2839,8 @@ function corpseItems(p, wear) {
     return items.filter(s => itemDatabase[s.key] && s.count > 0 && !itemDatabase[s.key].bound); // v0.1.153: az emléktárgy nem kerül a zsákba
 }
 const treeSpots = new Map(); // favágás (v0.1.153): játékos -> { list: [{ id, lat, lng, expiresAt }], next }
+const mineSpots = new Map(); // bányászat (v0.1.235): játékos -> { list: [{ id, kind, lat, lng, expiresAt }], next }
+let mineSeq = 0;
 let treeSeq = 0;
 const herbSpots = new Map(); // játékos -> { list: [{ id, kind, lat, lng, expiresAt }], next } (v0.1.93)
 let herbSeq = 0;
@@ -3511,6 +3517,7 @@ function landOf(b) {
     return v;
 }
 
+const HIGH_LVL_WEAPON = { level: 50, places: ['Rendőrség', 'Katonai bázis', 'Kormányzati Bunker / Óvóhely', 'Elhagyatott Katonai Ellenőrzőpont / Blokád', 'Katasztrófavédelmi / Vegyvédelmi Központ', 'Bunker'] };
 function rollBuildingLoot(building, emptyFactor, fx) {
     fx = fx || {};
     // event: zsákmány szorzó – v0.1.223: csak az esélyt növeli (kevesebb az üres épület), a darabszámot nem duplázza
@@ -3522,6 +3529,10 @@ function rollBuildingLoot(building, emptyFactor, fx) {
     let found = roll();
     if (rep && found.length && Math.random() < 0.15 * rep) found = []; // ismétlésenként +15% esély, hogy már nem maradt semmi
     found = found.filter(f => !rep || !isGoodLoot(itemDatabase[f.key]) || Math.random() < 1 / (1 + 0.4 * rep)); // a jó holmi egyre ritkább
+    // v0.1.234: 50. szint fölött a hétköznapi épületekből már csak gyengébb fegyver esik (Tier 1–2), és az is ritkábban.
+    // A jó fegyvert el kell készíteni, vagy veszélyes helyről (katonai, rendőrségi, bunker, vegyvédelmi, vörös zóna) szerezni.
+    if ((fx.level || 0) >= HIGH_LVL_WEAPON.level && !fx.rz && !HIGH_LVL_WEAPON.places.includes(building.type))
+        found = found.filter(f => { const it = itemDatabase[f.key]; return !it || it.type !== 'weapon' || ((it.tier || 1) <= 2 && Math.random() < 0.5); });
     // v0.1.41: a képességek legfeljebb 2 féle tárgyig visznek fel; 3 féle csak a ritka alapdobásból jöhet (az események külön)
     const MAX_KINDS = 2;
     if (chance(fx.extraLoot) && found.length < MAX_KINDS) { // Kincsvadász: +1 tárgy, ha van még hely
@@ -4513,6 +4524,8 @@ io.on('connection', (socket) => {
         async function craftCore(p) {
             const recipe = craftingRecipes.find(r => r.key === data.recipeKey);
             if (!recipe) return { save: false, error: 'Ismeretlen recept!' };
+            if (recipe.station === 'lab' && lvlOf(p) < LEVEL_GATES.lab) return { save: false, error: `A laborhoz és a Zóna-szerekhez ${LEVEL_GATES.lab}. szint kell.` }; // v0.1.234
+            if (recipe.gunBuild && ((itemDatabase[recipe.result] || {}).tier || 1) >= 4 && lvlOf(p) < LEVEL_GATES.militaryCraft) return { save: false, error: `Katonai fegyvert ${LEVEL_GATES.militaryCraft}. szinttől tudsz összerakni.` };
             if (recipe.station) { const se = await stationError(p, recipe.station, data.buildingId); if (se) return { save: false, error: se }; }
             if (recipe.event === 'newyear' && !SurvivalNewYear.active(Date.now(), winterTest())) return { save: false, error: 'Ezt csak szilveszterkor (dec. 31. – jan. 1.) lehet barkácsolni.' };
             if (recipe.bp && !(p.blueprints || []).includes(recipe.bp)) return { save: false, error: recipe.bp.startsWith('cook:') ? 'Ezt a receptet még nem ismered: egy szakácskönyv-lapból tanulhatod meg.' : 'Ehhez előbb el kell olvasnod a tervrajzát.' };
@@ -4898,7 +4911,7 @@ io.on('connection', (socket) => {
             }
 
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
-            const lootOpts = { ...skillFx(p), lucky: !!rzFx || check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) };
+            const lootOpts = { ...skillFx(p), lucky: !!rzFx || check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id), level: lvlOf(p), rz: !!rzFx };
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
                 : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), lootOpts);
             // v0.1.177: KÖZÖS KUTATÁS – ha egy jogosult partytárs is ott áll, több a zsákmány (egy második sorsolás fele) és fele a fáradtság
@@ -5345,7 +5358,7 @@ io.on('connection', (socket) => {
                 // Győzelem után átkutatod az épületet (kisebb eséllyel üres); az ellenfélnél lévő tárgy is a zsákmányba kerül.
                 // Minden a Zsákmány ablakba megy, amit nem teszel el, az LOOT_CACHE_MINUTES percig az épületben marad.
                 const pick = useLockpick(p);
-                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: !!combat.zone || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id) });
+                const found = rollBuildingLoot(building, config.COMBAT_WIN_EMPTY_FACTOR * pick.factor, { ...skillFx(p), lucky: !!combat.zone || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id), level: lvlOf(p), rz: !!combat.zone });
                 if (combat.zone && Math.random() < 0.6) rollBuildingLoot(building, pick.factor, { ...skillFx(p), lucky: true }).forEach(it => { const prev = found.find(f => f.key === it.key); if (prev) prev.count += it.count; else if (found.length < 4) found.push(it); }); // v0.1.178: vörös zóna
                 noteLootHist(p, building.id); // v0.1.166: kifosztottság
                 if (pick.broke) messages.push(`Eltört: ${itemDatabase.lockpick.name}.`);
@@ -6364,6 +6377,66 @@ io.on('connection', (socket) => {
             return { leveledUp: levels > 0, message: `Leszedted: ${n} ${itemName(h.kind)}.${note}`, payload: { id } };
         })).then(r => { if (r && r.result && r.result.error) return fail(r.result.error); reply('herb_result')(r); }).catch(logError('Hiba a növényszedésnél:'));
     });
+    // ===== BÁNYÁSZAT (v0.1.235): kőzetkibúvások és érctelérek a térképen, csak neked, 30. szinttől =====
+    // Az utcák mentén jelennek meg (ld. portya-lelet: a telkek közepére esőt nem lehetett elérni).
+    socket.on('mine_near', async () => {
+        const e = freshPos(); if (!e) return;
+        const M = SurvivalMining.T, now = Date.now(), here = { lat: e.lat, lng: e.lng };
+        if (num(e.level, 1) < M.MIN_LEVEL) return socket.emit('mine_data', { spots: [] });
+        const st = mineSpots.get(username) || { list: [], next: 0 };
+        st.list = st.list.filter(t => t.expiresAt > now && distanceMeters(here, t) <= M.NEAR_METERS + 200);
+        if (st.list.length < M.PER_PLAYER && now >= st.next) {
+            let streets = [];
+            try { streets = (await streetPointsAround(e.lat, e.lng)).filter(pt => { const d = distanceMeters(here, { lat: pt[0], lng: pt[1] }); return d >= M.MIN_SPAWN_METERS && d <= M.NEAR_METERS - 50; }); } catch (err) { /* nincs utcaadat */ }
+            while (st.list.length < M.PER_PLAYER) {
+                let lat, lng;
+                if (streets.length) { const g = streets[Math.floor(Math.random() * streets.length)]; [lat, lng] = offsetPoint(g[0], g[1], Math.random() * 8, Math.random() * Math.PI * 2); }
+                else [lat, lng] = offsetPoint(e.lat, e.lng, M.MIN_SPAWN_METERS + Math.random() * 300, Math.random() * Math.PI * 2);
+                st.list.push({ id: 'm' + (++mineSeq) + '_' + Math.floor(Math.random() * 1e6).toString(36), kind: Math.random() < M.VEIN_CHANCE ? 'vein' : 'rock', lat, lng, expiresAt: now + M.LIFETIME_MIN * 60000 });
+                if (st.next) break; // az első alkalommal feltöltjük, utána egyesével jönnek
+            }
+            st.next = now + M.RESPAWN_MIN * 60000;
+        }
+        mineSpots.set(username, st);
+        socket.emit('mine_data', { spots: st.list.filter(t => distanceMeters(here, t) <= M.NEAR_METERS).map(t => ({ id: t.id, kind: t.kind, lat: t.lat, lng: t.lng })) });
+    });
+    socket.on('mine_dig', (data) => {
+        const id = data && typeof data.id === 'string' ? data.id : '';
+        const M = SurvivalMining.T, st = mineSpots.get(username);
+        const fail = (message, gone) => socket.emit('mine_result', { success: false, message, gone: gone || null });
+        const t = st && st.list.find(x => x.id === id && x.expiresAt > Date.now());
+        if (!t) return fail('Ez a lelőhely már kimerült.', id);
+        const e = freshPos(); if (!e) return fail('Várd meg a friss GPS pozíciót!');
+        const dist = distanceMeters(e, t);
+        if (dist > M.RANGE + 10) return fail(`Menj közelebb! (${Math.round(dist)} m – ${M.RANGE} m-en belül)`);
+        withPlayer(username, freeOnly((p) => {
+            if (p.combat) return { save: false, error: 'Épp harcolsz.' };
+            if (lvlOf(p) < M.MIN_LEVEL) return { save: false, error: `Bányászni ${M.MIN_LEVEL}. szinttől tudsz.` };
+            // a legerősebb csákány (a hátizsákban vagy a kézben)
+            let tool = null;
+            const powerOf = (k) => Number((itemDatabase[k] || {}).mine) || 0;
+            p.inventory.forEach(x => { const pw = powerOf(x.key); if (pw && (!tool || pw > tool.power || (pw === tool.power && wornness(x) < wornness(tool.slot || {})))) tool = { slot: x, key: x.key, power: pw }; });
+            Object.keys(p.equipment || {}).forEach(sl => { const k = p.equipment[sl], pw = powerOf(k); if (pw && (!tool || pw > tool.power)) tool = { eq: sl, key: k, power: pw }; });
+            if (!tool) return { save: false, error: 'Csákány kell a bányászáshoz (pl. Rozsdás Csákány, Barkács → Fegyverek).' };
+            if (num(p.fatigue, 0) >= 100) return { save: false, error: 'Túl fáradt vagy a bányászáshoz. Pihenj egy kicsit!' };
+            const plus = Number((itemDatabase[tool.key] || {}).plus) || 0;
+            const drops = SurvivalMining.roll(t.kind, tool.power, plus, Math.random);
+            if (chance(skillFx(p).gatherExtra) && drops.length) drops[0][1] += 1; // Gyűjtögető
+            const got = []; let total = 0;
+            drops.forEach(([k, n]) => { const w = giveItem(p, k, n, 'Bányászat', username); total += n; got.push(`${n} ${itemName(k)}${w === 'rescue' ? ' (vésztárolóba)' : w ? '' : ' (nem fért el)'}`); });
+            let note = '';
+            const max = Number((itemDatabase[tool.key] || {}).durability) || 0;
+            if (tool.slot) { if (max) { tool.slot.dur = (tool.slot.dur === undefined ? max : tool.slot.dur) - 1; if (tool.slot.dur <= 0) { p.inventory = p.inventory.filter(x => x !== tool.slot); note = ` Eltört: ${itemName(tool.key)}.`; } } }
+            else if (tool.eq && max) { p.equipmentDur = p.equipmentDur || {}; const cur = num(p.equipmentDur[tool.eq], max); p.equipmentDur[tool.eq] = Math.max(0, cur - 1); p.markModified && p.markModified('equipmentDur'); if (p.equipmentDur[tool.eq] <= 0) note = ` Kicsorbult: ${itemName(tool.key)} (javítsd).`; }
+            addFatigue(p, config.FATIGUE_LOOT * 2);
+            st.list = st.list.filter(x => x !== t);
+            bumpStat(p, 'oresMined', total);
+            const levels = grantXp(p, M.XP + Math.min(12, total) + (drops.some(d => ['uncut_gem', 'diamond_gem', 'wave_stone'].includes(d[0])) ? 15 : 0));
+            Admin.logEvent('mine', username, { kind: t.kind, tool: tool.key, got: drops });
+            const rare = drops.find(d => ['wave_stone', 'diamond_gem', 'uncut_gem'].includes(d[0]));
+            return { leveledUp: levels > 0, message: `${SurvivalMining.KINDS[t.kind].name}: ${got.join(', ') || 'csak törmelék'}.${rare ? ` Szerencséd volt: ${itemName(rare[0])}!` : ''}${note}`, payload: { id } };
+        })).then(r => { if (r && r.result && r.result.error) return fail(r.result.error); reply('mine_result')(r); }).catch(logError('Hiba a bányászatnál:'));
+    });
     // ===== FAVÁGÁS (v0.1.153): kidőlt fák a térképen, csak neked =====
     socket.on('logs_near', async () => {
         const e = freshPos();
@@ -6782,6 +6855,7 @@ io.on('connection', (socket) => {
             if (!(await atWorkbench(p, data.buildingId))) return { save: false, error: 'Fejleszteni a menedéked barkácsasztalánál vagy egy városi műhelyben lehet.' };
             const lvl = it.plus || 0;
             if (lvl >= R.REINF_MAX) return { save: false, error: 'Ez már a legmagasabb szint.' };
+            if (lvl + 1 >= 4 && lvlOf(p) < LEVEL_GATES.reinfHigh) return { save: false, error: `A +4 és +5 fejlesztéshez ${LEVEL_GATES.reinfHigh}. szint kell.` }; // v0.1.234
             const nk = R.nextKey(itemDatabase, key);
             if (!nk || !itemDatabase[nk]) return { save: false, error: 'Ezt a tárgyat nem lehet fejleszteni.' };
             const cost = R.reinfCostFor(it, lvl + 1);
@@ -7510,6 +7584,7 @@ io.on('connection', (socket) => {
             withPlayer(h.owner, (p) => {
                 if (!p.shelter || !p.shelter.residents.some(r => r.u === username && r.perms.build)) return { save: false, error: 'Ehhez nincs jogod.' };
                 const now = Date.now();
+                if (data.key === 'lab' && SurvivalShelter.level(p.shelter, 'lab') < 1) { const me = activePlayers[username]; if (num(me && me.level, 1) < LEVEL_GATES.lab) return { save: false, error: `A laborasztalhoz ${LEVEL_GATES.lab}. szint kell.` }; } // v0.1.234
                 const blocker = SurvivalShelter.buildBlocker(p.shelter, data.key, now, p.blueprints);
                 if (blocker) return { save: false, error: blocker };
                 const nextLevel = SurvivalShelter.level(p.shelter, data.key) + 1;
@@ -7540,6 +7615,7 @@ io.on('connection', (socket) => {
             const at = atShelter(activePlayers[username], p.shelter);
             if (at.error) return { save: false, error: at.error };
             const now = Date.now();
+            if (data.key === 'lab' && SurvivalShelter.level(p.shelter, 'lab') < 1 && lvlOf(p) < LEVEL_GATES.lab) return { save: false, error: `A laborasztalhoz ${LEVEL_GATES.lab}. szint kell.` }; // v0.1.234
             const blocker = SurvivalShelter.buildBlocker(p.shelter, data.key, now, p.blueprints);
             if (blocker) return { save: false, error: blocker };
             const nextLevel = SurvivalShelter.level(p.shelter, data.key) + 1;

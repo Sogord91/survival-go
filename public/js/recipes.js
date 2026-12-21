@@ -435,6 +435,13 @@ const craftingRecipes = [
     { key: 'pure_metal_bar', name: 'Tiszta Fémtömb', desc: 'Fémhulladék beolvasztása', req: { metal_scrap: 5 }, station: 'smelter' },
     { key: 'smelt_nails', result: 'pure_metal_bar', name: 'Szögek Beolvasztása', desc: 'Edzett acélszögekből fémtömb', req: { heavy_nails: 5 }, station: 'smelter' },
     { key: 'smelt_iron_ore', result: 'iron_sheet', name: 'Vasérc Olvasztása', desc: 'Nyers vasércből vaslemez', req: { raw_iron_ore: 2 }, station: 'smelter' },
+    // v0.1.235: bányászat – érc + kőszén az olvasztóban
+    { key: 'smelt_steel_coal', result: 'steel_ingot', name: 'Acél Olvasztása Szénnel', desc: 'Vasérc kőszénnel: acéltömb', req: { raw_iron_ore: 3, coal: 2 }, station: 'smelter' },
+    { key: 'smelt_copper_ingot', result: 'copper_ingot', name: 'Réztömb Olvasztása', desc: 'Rézérc kőszénnel: réztömb', req: { raw_copper_ore: 2, coal: 1 }, station: 'smelter' },
+    { key: 'smelt_lead_ingot', result: 'lead_ingot', name: 'Ólomtömb Olvasztása', desc: 'Ólomérc kőszénnel: ólomtömb (lőszerhez)', req: { lead_ore: 2, coal: 1 }, station: 'smelter' },
+    { key: 'smelt_quartz', result: 'glass_shards', count: 4, name: 'Kvarc Olvasztása', desc: 'Kvarcból üveg', req: { quartz: 1, coal: 1 }, station: 'smelter' },
+    { key: 'rusty_pickaxe', cat: 'Fegyverek', name: 'Rozsdás Csákány', desc: 'Fémhulladékból kalapált csákányfej nyélen (bányászathoz, 30. szinttől)', req: { metal_scrap: 3, stick: 1, duct_tape: 1 }, tools: [['claw_hammer', 'sledgehammer', 'demo_hammer']] },
+    { key: 'forged_pickaxe', cat: 'Fegyverek', name: 'Kovácsolt Csákány', desc: 'Edzett acélhegy gerendából faragott nyélen', req: { steel_ingot: 2, timber_beam: 1 }, tools: ['claw_hammer'], station: 'workshop' },
     { key: 'smelt_copper_ore', result: 'copper_wire', count: 2, name: 'Rézérc Olvasztása', desc: 'Nyers rézércből rézdrót', req: { raw_copper_ore: 1 }, station: 'smelter' },
     { key: 'smelt_glass', result: 'empty_jar', name: 'Üvegolvasztás', desc: 'Üvegszilánkokból befőttesüveg', req: { glass_shards: 3 }, station: 'smelter' },
     { key: 'forge_sheet', result: 'steel_plate', name: 'Lemez Kovácsolása', desc: 'Két vaslemez összekovácsolva', req: { iron_sheet: 2 }, tools: ['claw_hammer'], station: 'workshop' },

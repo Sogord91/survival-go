@@ -32,18 +32,18 @@
     const MONSTER_TROPHY = ['baby_rattle', 'ghoul_skull', 'beast_fang', 'shade_mask', 'bonecrusher_jaw', 'alpha_pelt', 'nest_eye', 'tuner_crown', 'pheasant_plume', 'colossus_skull', 'choir_tongue', 'bog_heart', 'commander_insignia', 'blood_bell'];
     // Erősítés
     const REINF_MAX = 5;
-    // v0.1.152: a TÁRGY kap szintet (+1..+5). Fegyver: +8% sebzés/szint, ruha: +1 védelem/szint, táska: +1 hely és +2 kg/szint.
+    // v0.1.152: a TÁRGY kap szintet (+1..+5). v0.1.234: mindenre egységesen +10% / szint (sebzés, védelem, hely és teherbírás).
     const REINF_SLOTS = {
-        weapon:    { name: 'Fegyver', group: 'weapon', label: '+8% sebzés / szint' },
-        secondary: { name: 'Pisztoly', group: 'weapon', label: '+8% sebzés / szint' },
-        melee:     { name: 'Közelharc', group: 'weapon', label: '+8% sebzés / szint' },
-        helmet:    { name: 'Sisak', group: 'wear', label: '+1 védelem / szint' },
-        torso:     { name: 'Felső', group: 'wear', label: '+1 védelem / szint' },
-        armor:     { name: 'Mellény', group: 'wear', label: '+1 védelem / szint' },
-        legs:      { name: 'Nadrág', group: 'wear', label: '+1 védelem / szint' },
-        gloves:    { name: 'Kesztyű', group: 'wear', label: '+1 védelem / szint' },
-        shoes:     { name: 'Cipő', group: 'wear', label: '+1 védelem / szint' },
-        backpack:  { name: 'Táska', group: 'pack', label: '+1 hely és +2 kg / szint' }
+        weapon:    { name: 'Fegyver', group: 'weapon', label: '+10% sebzés / szint' },
+        secondary: { name: 'Pisztoly', group: 'weapon', label: '+10% sebzés / szint' },
+        melee:     { name: 'Közelharc', group: 'weapon', label: '+10% sebzés / szint' },
+        helmet:    { name: 'Sisak', group: 'wear', label: '+10% védelem / szint' },
+        torso:     { name: 'Felső', group: 'wear', label: '+10% védelem / szint' },
+        armor:     { name: 'Mellény', group: 'wear', label: '+10% védelem / szint' },
+        legs:      { name: 'Nadrág', group: 'wear', label: '+10% védelem / szint' },
+        gloves:    { name: 'Kesztyű', group: 'wear', label: '+10% védelem / szint' },
+        shoes:     { name: 'Cipő', group: 'wear', label: '+10% védelem / szint' },
+        backpack:  { name: 'Táska', group: 'pack', label: '+10% hely és teherbírás / szint' }
     };
     // ár: n = a következő szint, tier = a tárgy szintje (1–5)
     // v0.1.155: erősítés a barkácsasztalnál (menedék) vagy városi műhelyben, bármelyik fegyverre, ruhára, táskára

@@ -2,6 +2,8 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.235', date: '2026-12-21', title: 'Bányászat', items: ['Új: bányászat a 30. szinttől. Kőzetkibúvások és érctelérek a térképen, csákányokkal.', 'Új csákányok, új ércek, és új olvasztóreceptek kőszénnel.'] },
+    { v: '0.1.234', date: '2026-12-21', title: 'Fejlesztés', items: ['A fejlesztés mostantól minden tárgynál egyformán, arányosan erősít: fegyver, ruha és táska is.', 'Új: szinthez kötött dolgok. Labor és Zóna-szerek 30., katonai fegyver összerakása 40., +4 és +5 fejlesztés 60. szinttől.', '50. szint fölött a házakban ritkábban és csak gyengébb fegyver akad: a jókat készítsd el, vagy keresd veszélyes helyeken.'] },
     { v: '0.1.233', date: '2026-12-21', title: 'Kert és kiegészítők', items: ['Kert: a magot és a trágyát a menedék raktárából is elveszi, nem kell a hátizsákban lennie.', 'A fegyverkiegészítőket szét lehet szedni (Szétszerelés).', 'Portya: a felbukkanó leleteket messzebbről is fel lehet venni, a sárga kör mutatja, meddig kell odamenni.'] },
     { v: '0.1.232', date: '2026-12-21', title: 'Portya', items: ['Új: Portya! Ha sétálva, egymás után kutatsz, harcolsz, gyűjtesz, egyre több XP jár, félóránként portyaláda, útközben felbukkanó leletek.', 'Betörni csak legalább egy hetes fiókkal, a menedékhez odasétálva lehet.'] },
     { v: '0.1.231', date: '2026-12-21', title: 'Szabályok', items: ['Új oldal a wikiben: Szabályok. Kérünk, olvasd el!', 'Szerencsekerék: ha olyat nyersz, ami már megvan, a naplóban is látszik, mennyi pénzt kaptál helyette.'] },
