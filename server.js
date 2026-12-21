@@ -7500,6 +7500,35 @@ io.on('connection', (socket) => {
         io.to(socket.id).emit('home_shelter', { home, invites });
     };
     socket.on('home_request', () => { homeSend().catch(logError('Közös menedék hiba:')); });
+    // v0.1.229: ADMIN BETEKINTÉS – a stáb (játékos-szerkesztési joggal) a játékban úgy látja egy játékos táskáját, felszerelését,
+    // menedékét, küldetéseit, mintha a sajátja lenne. Csak nézés: a kliens ilyenkor nem küld műveletet, és a szerver sem változtat semmit.
+    socket.on('admin_peek', async (data) => {
+        try {
+            const role = socket.data.role;
+            if (!role || !require('./public/js/roles').can(role, 'edit_player')) return io.to(socket.id).emit('admin_peek_state', { error: 'Ehhez nincs jogod.' });
+            const name = await findPlayerName(data && data.name);
+            if (!name) return io.to(socket.id).emit('admin_peek_state', { error: 'Nincs ilyen játékos.' });
+            const u = await PlayerModel.findOne({ username: name }, { playerData: 1 }).lean();
+            if (!u || !u.playerData) return io.to(socket.id).emit('admin_peek_state', { error: 'Ennek a játékosnak még nincs karaktere.' });
+            const p = normalizePlayer(u.playerData);
+            const pub = publicPlayerData(p);
+            try { pub.quests = SurvivalQuests.publicView(SurvivalQuests.refresh(p.quests, name, p.level, Date.now(), questFlags(Date.now(), false))); } catch (e) { /* */ }
+            let home = null;
+            const owner = homeOwnerOf(name);
+            if (owner && owner !== name) {
+                const o = await PlayerModel.findOne({ username: owner }, { 'playerData.shelter': 1 }).lean();
+                const sh = o && o.playerData && normalizeShelter(o.playerData.shelter);
+                if (sh && sh.residents.some(r => r.u === name)) home = homeView(owner, sh, name);
+            }
+            Admin.logEvent('admin_peek', username, { who: name });
+            io.to(socket.id).emit('admin_peek_state', { name, player: { ...pub, username: name }, stats: playerStats(p), home });
+        } catch (err) { console.error('Betekintés hiba:', err); io.to(socket.id).emit('admin_peek_state', { error: 'Hiba történt.' }); }
+    });
+    socket.on('admin_peek_end', async () => {
+        const r = await withPlayer(username, () => ({ save: false })).catch(() => null);
+        if (r && r.p) sendPlayerState(username, r.p);
+        homeSend().catch(() => { });
+    });
     const homeErr = (msg) => io.to(socket.id).emit('shelter_result', { success: false, message: msg });
     const homeOk = (msg, p) => { if (p) sendPlayerState(username, p); io.to(socket.id).emit('shelter_result', { success: true, message: msg }); homeSend().catch(() => { }); };
     const findPlayerName = async (name) => {

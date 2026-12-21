@@ -641,6 +641,7 @@ socket.on('shelter_result', (data) => {
 // ===================== KÖZÖS MENEDÉK (v0.1.142) =====================
 let homeInvites = [];
 socket.on('home_shelter', (d) => {
+    if (window.sgPeek) return; // v0.1.229
     sgHomeShelter = (d && d.home) || null;
     if (d && Array.isArray(d.invites)) homeInvites = d.invites;
     try { if (shelterList.length) renderShelterMarkers(player && player.username); } catch (e) { } // v0.1.190: a jelölő is 'MENEDÉKED' legyen

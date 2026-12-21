@@ -13,6 +13,7 @@ function initAudio() {
 // A kliens semmit nem számol és nem ment, csak lecseréli a saját másolatát és kirajzolja.
 socket.on('player_state', (data) => {
     if (!data || !data.player) return;
+    if (window.sgPeek) return; // v0.1.229: admin betekintés közben a saját állapot nem írja felül a nézetet
     Object.assign(player, data.player);
     if (data.stats) applyStats(data.stats);
 
