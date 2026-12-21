@@ -1295,7 +1295,7 @@ async function emptyBox(where, nm) {
 function peekInGame() { // v0.1.229: betekintés a játékban (csak a játékba ágyazott admin panelből)
   const name = curPlayer.row.name;
   try { if (window.top !== window && typeof window.top.adminPeek === 'function') { window.top.adminPeek(name); return; } } catch (e) { }
-  toast('A betekintés a játékon belül megnyitott admin panelből működik (Menü → Admin panel).', true);
+  window.open('/?peek=' + encodeURIComponent(name), '_blank'); // külön lapon: a játék új lapon nyílik, és rögtön betekint
 }
 async function killPlayer() {
   const name = curPlayer.row.name;

@@ -46,6 +46,18 @@
         if (typeof updateUI === 'function') updateUI();
     };
 
+    // külön lapon megnyitott admin panelből: /?peek=Név – az első állapot után indul a betekintés
+    let peekParam = null;
+    try { peekParam = new URLSearchParams(location.search).get('peek'); } catch (e) { peekParam = null; }
+    if (peekParam) {
+        socket.on('player_state', function once() {
+            if (!peekParam) return;
+            const n = peekParam; peekParam = null;
+            try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* */ }
+            setTimeout(() => rawEmit('admin_peek', { name: n }), 800);
+        });
+    }
+
     socket.on('admin_peek_state', (d) => {
         if (!d) return;
         if (d.error) { if (typeof showToast === 'function') showToast(d.error); return; }
