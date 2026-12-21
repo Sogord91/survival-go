@@ -221,6 +221,22 @@ const GUIDES = [
     <h1>Újdonságok</h1>
     <p>Minden frissítés, a legújabb elöl. A játékban is megtalálod: Menü → Újdonságok.</p>
     ${(window.SurvivalChangelog ? SurvivalChangelog.CHANGELOG : []).map(e => `<h2>v${esc(e.v)} – ${esc(e.title)}${e.date ? ` <small style="font-weight:400">(${esc(e.date.replace(/-/g, '. '))}.)</small>` : ''}</h2><ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}` },
+  { slug: 'szabalyok', title: 'Szabályok', group: '', render: () => `
+    <h1>A Zóna szabályai</h1>
+    <h2>1. Tisztelet</h2><p>Sértegetés, gyűlölködés, zaklatás nem fér bele, se a Discordon, se a játékban (üzenetek, csapatcsevegés, nevek).</p>
+    <h2>2. Helyadatok</h2><p>Soha ne oszd meg más valódi tartózkodási helyét vagy lakcímét. A saját képeiden is figyelj, hogy ne látsszon, hol laksz.</p>
+    <h2>3. Tiszta játék</h2><p>A Survival GO a valódi mozgásról szól. Tilos a GPS-hamisítás, a helyutánzó (Fake GPS) alkalmazás és az emulátor, a csalóprogramok, az automatizálás, a játék módosítása és a hibák szándékos kihasználása. A játék figyeli a gyanús GPS-jeleket. Ha hibát találsz, jelentsd a játékban vagy a Discord #hibajelentés csatornájában, ezt meg is köszönjük.</p>
+    <h2>4. Egy ember, egy fiók</h2><p>Saját magadnak csak egy fiókot használhatsz. Tilos a holmit, pénzt, érmet egyik saját fiókodról a másikra mozgatni (ajándék, csere, közös menedék, csapatbolt útján). A fiókodat ne add oda másnak, és ne játssz más helyett.</p>
+    <div class="box tip">Ha egy családban vagy egy lakásban többen játszotok ugyanazon a wifin vagy akár ugyanazon a telefonon felváltva, az rendben van: mindenkinek lehet saját fiókja. A szabály arra vonatkozik, ha valaki <b>saját magának</b> tart több fiókot.</div>
+    <h2>5. Nincs valódi pénzes kereskedés</h2><p>Játékbeli tárgyat, pénzt vagy fiókot valódi pénzért eladni vagy venni tilos.</p>
+    <h2>6. A büntetés kijátszása</h2><p>Ha büntetést kapsz, ne próbáld kijátszani (holmi átmentése más fiókra, csapatboltba, lakótárshoz, új fiók nyitása). Ez a büntetés szigorítását vonja maga után.</p>
+    <h2>7. Biztonság</h2><p>Játék közben figyelj a forgalomra és a környezetedre. Magánterületre, lezárt vagy katonai területre ne menj be. A zsákmány nem ér ennyit.</p>
+    <h2>8. Reklám és spam tilos.</h2>
+    <h2>9. Csak megfelelő tartalom</h2><p>Felnőtt tartalom és erőszakos képek nem megengedettek.</p>
+    <h2>Büntetések</h2><p>A súlyosságtól függően: figyelmeztetés; a csalással szerzett holmi elvétele, a karakter nullázása; ideiglenes felfüggesztés; végleges kitiltás. Ismétlődő vagy súlyos csalás azonnali kitiltással járhat. A csalással szerzett holmit mindig visszavesszük, akkor is, ha más fiókra került.</p>
+    <h2>10. A moderátorok döntése végleges</h2><p>Ha vitás a helyzet, írj nekik privátban, nyugodt hangon.</p>
+    <p>A szabályok nem ismerete nem mentesít a következmények alól. A szabályzat változhat és bővülhet, a változásokat a Discordon és itt, a wikiben tesszük közzé, ezért érdemes időnként átnézni.</p>
+    <div class="box tip">Végül: a Zóna attól jó, hogy együtt játsszuk. Légy tekintettel a többiekre, játssz tisztességesen, és segíts, ha valaki elakad. Mindenki a saját lábával járja be a világot, ettől lesz értéke minden megszerzett holminak. Vigyázzunk egymásra, kint és a Zónában is!</div>` },
   { slug: 'hogyan-kezdj', title: 'Hogyan kezdj hozzá?', group: 'Útmutatók', render: () => `
     <h1>Hogyan kezdj hozzá?</h1><p class="lead">Az első fél órád a Zónában, lépésről lépésre.</p>
     <ol>

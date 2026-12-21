@@ -956,6 +956,7 @@ const playerQueues = new Map();
 // egy 'gps_stat' eseményként naplózzuk. A valódi telefon jele állva is remeg pár métert, a pontossága ingadozik, és küld
 // tengerszint feletti magasságot; a helyutánzó alkalmazások jellemzően fix pontosságot, mozdulatlan (azonos) koordinátát és üres magasságot adnak.
 const gpsStats = new Map();
+const gpsFakeAlerted = new Map(); // v0.1.231: játékos -> utolsó riasztás ideje
 function gpsStatNote(username, d, now) {
     let g = gpsStats.get(username);
     if (!g) { g = { t0: now, n: 0, a1: 0, accs: new Set(), x: 0, na: 0, ns: 0, st: 0, sm: 0, prev: null }; gpsStats.set(username, g); }
@@ -975,6 +976,20 @@ function gpsStatFlush(username) {
     const g = gpsStats.get(username); gpsStats.delete(username);
     if (!g || g.n < 5) return;
     Admin.logEvent('gps_stat', username, { n: g.n, a1: g.a1, av: g.accs.size, x: g.x, na: g.na, ns: g.ns, st: g.st, sm: g.sm });
+    // v0.1.231: CSALÁS-RIASZTÁS (csak jelzés): szinte minden jel ≤ 1 m-es, és állva szinte mindig pontosan ugyanaz a koordináta
+    // = helyutánzó alkalmazás jellegzetes mintája. Naplóba kerül, és a stáb (játékos-szerkesztési joggal) értesítést kap, játékosonként 2 óránként legfeljebb egyszer.
+    if (g.n >= 10 && g.a1 / g.n >= 0.9 && g.st >= 8 && g.sm / g.st >= 0.9) {
+        Admin.logEvent('gps_fake', username, { n: g.n, a1: g.a1, st: g.st, sm: g.sm });
+        const last = gpsFakeAlerted.get(username) || 0;
+        if (Date.now() - last > 2 * 3600000) {
+            gpsFakeAlerted.set(username, Date.now());
+            const body = `${username}: helyutánzó minta (${g.a1}/${g.n} jel ≤ 1 m, ${g.sm}/${g.st} mozdulatlan). Nézd meg a Csalásfigyelőben.`;
+            (Admin.staffWith ? Admin.staffWith('edit_player') : []).forEach(n => {
+                if (pushHooks) pushHooks.notifyUser(n, { title: '⚠️ Csalásgyanú', body, url: '/', tag: 'cheat-' + username }).catch(() => { });
+                if (activePlayers[n] && activePlayers[n].socketId) io.to(activePlayers[n].socketId).emit('player_notice', { message: '⚠️ Csalásgyanú: ' + body });
+            });
+        }
+    }
 }
 const lastKnownPos = new Map(); // v0.1.228: játékos -> utolsó valódi GPS-hely (a kilépés után is megmarad, a kilépéses ugráshoz)
 // v0.1.119: válaszidő-mérés (admin → Szerver): az utolsó 300 mérés fajtánként
@@ -7068,7 +7083,7 @@ io.on('connection', (socket) => {
             }
         } catch (err) { logError('Hiba a kerék nyereményénél:')(err); }
         Admin.logEvent('wheel_spin', username, { prize: prizeKey, credits: prize.kind === 'credits' ? prize.amount : 0, dup });
-        if (dup) r.result.payload.dup = SurvivalWheel.DUP_MONEY;
+        if (dup) { r.result.payload.dup = SurvivalWheel.DUP_MONEY; r.result.message += ` Ez már megvolt, ezért helyette +${String(SurvivalWheel.DUP_MONEY * 100).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} Ft-ot kaptál.`; } // v0.1.231: a naplóban is látszódjon
         reply('wheel_result')(r);
     });
 

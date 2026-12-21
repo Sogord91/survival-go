@@ -304,15 +304,19 @@ function roleOf(user) {
 
 // A stáb nevei (a nyilvános toplistákból kimaradnak). 5 percenként frissül.
 let staffSet = new Set();
+let staffRoles = new Map(); // v0.1.231: név -> rang (a riasztásokhoz)
 async function refreshStaff() {
     try {
         const users = await ctx.PlayerModel.find({}, { username: 1, role: 1 }).lean(); // v0.1.180: csak a név és a rang kell (5 percenként fut, ne töltse be az egész adatbázist)
         staffSet = new Set(users.filter(u => roleOf(u)).map(u => String(u.username)));
+        staffRoles = new Map(users.filter(u => roleOf(u)).map(u => [String(u.username), roleOf(u)])); // v0.1.231
     } catch (e) { /* marad a régi */ }
 }
 // v0.1.154: ki van épp bent az admin panelben (az utolsó admin kérés ideje). Amíg bent van, a karaktere nem éhezik / szomjazik.
 const adminSeen = new Map();
 function inAdminPanel(name) { const t = adminSeen.get(String(name)); return !!t && Date.now() - t < 3 * 60000; }
+// v0.1.231: azok a stábtagok, akiknek megvan az adott joguk (pl. a csalás-riasztáshoz)
+function staffWith(perm) { return [...staffRoles.entries()].filter(([, r]) => Roles.can(r, perm)).map(([n]) => n); }
 function isStaffName(name) { return !!name && (staffSet.has(String(name)) || isAdminName(name)); }
 
 function setup(c) {
@@ -736,6 +740,8 @@ function setup(c) {
         // v0.1.229: nyers GPS-jelek (gps_stat), kapcsolódó fiókok (alt_flag)
         const sm = { type: 'gps_stat', t: match.t }; if (user) sm.user = user;
         const stat = new Map((await EventModel.aggregate([{ $match: sm }, { $group: { _id: '$user', n: { $sum: '$data.n' }, a1: { $sum: '$data.a1' }, x: { $sum: '$data.x' }, na: { $sum: '$data.na' }, st: { $sum: '$data.st' }, sm: { $sum: '$data.sm' } } }])).map(r => [r._id, r]));
+        const fm = { type: 'gps_fake', t: match.t }; if (user) fm.user = user;
+        const fakes = new Map((await EventModel.aggregate([{ $match: fm }, { $group: { _id: '$user', k: { $sum: 1 } } }])).map(r => [r._id, r.k]));
         const am = { type: 'alt_flag', t: match.t }; if (user) am.user = user;
         const alts = new Map((await EventModel.aggregate([{ $match: am }, { $group: { _id: '$user', k: { $sum: 1 } } }])).map(r => [r._id, r.k]));
         const names = new Set([...rows.map(r => r._id), ...stat.keys()]);
@@ -755,13 +761,14 @@ function setup(c) {
             if (frozen !== null && frozen >= 70) score += 20;
             score += Math.min(30, jumpsN * 10);
             if (altN) score += 10;
-            return { name, n: r.n, low: r.low, pct, avg: Math.round(r.avg || 0), max: Math.round(r.max || 0), jumps: jumpsN, fixes: g.n, raw, noAlt, frozen, alts: altN, score: Math.min(100, score) };
+            const fakeN = fakes.get(name) || 0; if (fakeN) score += 30; // v0.1.231: élő riasztás (helyutánzó minta)
+            return { name, n: r.n, low: r.low, pct, avg: Math.round(r.avg || 0), max: Math.round(r.max || 0), jumps: jumpsN, fixes: g.n, raw, noAlt, frozen, alts: altN, fakes: fakeN, score: Math.min(100, score) };
         });
     };
     route('get', '/api/admin/gps-check', async (req, res) => {
         const all = await gpsAgg(null);
         const tot = all.reduce((a, r) => a + r.n, 0), low = all.reduce((a, r) => a + r.low, 0);
-        const list = all.filter(r => r.n >= 15 || r.fixes >= 30 || r.jumps).sort((a, b) => b.score - a.score || b.pct - a.pct || b.n - a.n);
+        const list = all.filter(r => r.n >= 15 || r.fixes >= 30 || r.jumps || r.fakes).sort((a, b) => b.score - a.score || b.pct - a.pct || b.n - a.n);
         res.json({ success: true, list, overall: { players: all.length, n: tot, pct: tot ? Math.round(low / tot * 100) : 0 } });
     });
     route('get', '/api/admin/player/:name', async (req, res) => {
@@ -774,6 +781,7 @@ function setup(c) {
         const itemName = (k) => (ctx.itemDatabase[k] && ctx.itemDatabase[k].name) || k;
         res.json({
             success: true, row: Roles.can(req.role, 'emails') ? playerRow(u) : { ...playerRow(u), email: '' }, events, reports,
+            belt: (Array.isArray(p.belt) ? p.belt : []).filter(x => x && x.key).map(x => itemName(x.key)), // v0.1.230: övtáska
             inventory: (p.inventory || []).map((s, i) => ({ i, key: s.key, name: itemName(s.key), count: s.count || 1, dur: s.dur })),
             // v0.1.229: a menedék tartalma (raktár + külön tárolók), lakótársak, kassza
             shelterBox: p.shelter ? {
@@ -951,7 +959,7 @@ function setup(c) {
             if (action === 'empty' && String(body.where) === 'eq') { // v0.1.229: a teljes felszerelés levétele
                 const n = Object.values(p.equipment || {}).filter(Boolean).length;
                 if (!n) return { save: false, error: 'Nincs rajta felszerelés.' };
-                Object.keys(p.equipment).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {};
+                Object.keys(p.equipment).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {}; p.mods = {};
                 if (p.markModified) { p.markModified('equipment'); p.markModified('equipmentDur'); }
                 return { message: `Az adminisztrátor elvette a teljes felszerelést (${n} tárgy).`, quiet: true };
             }
@@ -970,6 +978,7 @@ function setup(c) {
                 if (body.wipe) {
                     p.inventory = []; Object.keys(p.equipment || {}).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {};
                     p.money = 0; p.walletMoney = 0; p.insuredKeep = null; p.insuredUntil = 0;
+                    p.belt = []; p.relic = null; p.mods = {}; // v0.1.230: az övtáska, a relikvia és a fegyverkiegészítők is (ezek is a hullazsákba kerülnének)
                     if (p.markModified) { p.markModified('inventory'); p.markModified('equipment'); }
                 }
                 p.combat = null; p.hp = 0;
@@ -1785,7 +1794,7 @@ function setup(c) {
 }
 
 module.exports = {
-    isStaffName, refreshStaff, inAdminPanel,
+    isStaffName, staffWith, refreshStaff, inAdminPanel,
     setup, logEvent, noteAccess, noteLeave, noteSpots, noteMoney, saveLife, linkBetween, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
     models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel, MissingModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }
