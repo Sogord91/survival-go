@@ -818,7 +818,7 @@ function setup(c) {
         const targetRole = roleOf(u);
         if (!Roles.canActOn(req.role, targetRole)) return deny(res, `${name} rangja (${Roles.info(targetRole).name}) nem alacsonyabb a tiédnél, nem módosíthatod.`);
         const need = { ban: (num(body.hours, 0) > 0 && num(body.hours, 0) <= Roles.BAN_TEMP_MAX_HOURS) ? 'ban_temp' : 'ban_perm', unban: 'ban_temp', kick: 'kick',
-            password: 'edit_player', email: 'emails', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player', take: 'edit_player', empty: 'edit_player' }[action];
+            password: 'edit_player', email: 'emails', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player', take: 'edit_player', empty: 'edit_player', kill: 'edit_player' }[action];
         if (need && !Roles.can(req.role, need)) return deny(res, need === 'ban_perm' ? `Legfeljebb ${Roles.BAN_TEMP_MAX_HOURS / 24} napra tilthatsz.` : 'Ehhez a művelethez nincs jogod.');
         if (action === 'hunt') { // v0.1.146: Hibavadász pont kézzel (pl. chatben vagy Discordon jelzett hibáért)
             const d = num(body.delta, 1) < 0 ? -1 : 1;
@@ -913,7 +913,7 @@ function setup(c) {
             audit(req, 'restore', name, { reason, snapAt: snap.t });
             return res.json({ success: true, message: `${name} visszaállítva a ${new Date(snap.t).toLocaleString('hu-HU')} előtti állapotra.${bagNote}` });
         }
-        if (action === 'gift' || action === 'heal' || action === 'set' || action === 'take' || action === 'empty') {
+        if (action === 'gift' || action === 'heal' || action === 'set' || action === 'take' || action === 'empty' || action === 'kill') {
             const r = await applyToPlayer(name, action, body);
             if (r.error) return res.status(400).json({ success: false, message: r.error });
             audit(req, action, name, body);
@@ -964,6 +964,16 @@ function setup(c) {
                 if (!n) return { save: false, error: 'Ez már üres.' };
                 if (p.markModified) { p.markModified('shelter'); p.markModified('inventory'); }
                 return { message: `Az adminisztrátor kiürítette: ${where === 'inv' ? 'hátizsák' : where === 'shelter' ? 'a teljes menedék' : where} (${n} tétel).`, quiet: true };
+            }
+            if (action === 'kill') { // v0.1.229: a karakter megölése (csalás miatt). wipe: a hullazsákba se kerüljön semmi
+                if (p.dead) return { save: false, error: 'Már halott.' };
+                if (body.wipe) {
+                    p.inventory = []; Object.keys(p.equipment || {}).forEach(k => { p.equipment[k] = null; }); p.equipmentDur = {};
+                    p.money = 0; p.walletMoney = 0; p.insuredKeep = null; p.insuredUntil = 0;
+                    if (p.markModified) { p.markModified('inventory'); p.markModified('equipment'); }
+                }
+                p.combat = null; p.hp = 0;
+                return { message: 'Az adminisztrátor csalás miatt megölte a karakteredet.' };
             }
             if (action === 'take' && String(body.where) === 'eq') { // v0.1.229: felszerelt tárgy elvétele
                 const slot = String(body.slot || ''), k = p.equipment && p.equipment[slot];
