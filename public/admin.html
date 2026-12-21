@@ -1268,8 +1268,8 @@ async function openPlayer(name) {
     <div id="p-extra"></div>${roleSel}<div id="p-prem"></div>
     <div class="grid two" style="margin-top:12px">
       <div class="card"><h3>Felszerelés</h3>${Object.entries(d.equipment).map(([k, v]) => `<div><span class="muted">${SLOT_HU[k] || k}:</span> ${esc(v || '–')}</div>`).join('')}</div>
-      ${d.shelterBox ? `<div class="card"><h3>Menedék: ${esc(d.shelterBox.name)}</h3><div class="muted" style="margin-bottom:6px">${d.shelterBox.residents.length ? 'Lakótársak: ' + d.shelterBox.residents.map(esc).join(', ') + ' · ' : ''}kassza: ${ftx(d.shelterBox.cash)}</div>${d.shelterBox.bins.map(b => `<div style="margin:6px 0 2px;color:var(--gold);font-weight:700">${esc(b.label)} (${b.items.length})</div>` + b.items.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span></div>`).join('')).join('') || '<div class="muted">Üres.</div>'}</div>` : ''}
-      <div class="card"><h3>Hátizsák (${d.inventory.length} hely)</h3>${d.inventory.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span></div>`).join('') || '–'}</div>
+      ${d.shelterBox ? `<div class="card"><h3>Menedék: ${esc(d.shelterBox.name)}</h3><div class="muted" style="margin-bottom:6px">${d.shelterBox.residents.length ? 'Lakótársak: ' + d.shelterBox.residents.map(esc).join(', ') + ' · ' : ''}kassza: ${ftx(d.shelterBox.cash)}</div>${emptyBtn('shelter', 'A TELJES MENEDÉK ÜRÍTÉSE')}${d.shelterBox.bins.map(b => `<div style="margin:6px 0 2px;color:var(--gold);font-weight:700">${esc(b.label)} (${b.items.length})${emptyBtn(b.k, 'ürítés', b.label)}</div>` + b.items.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span>${takeBtn(b.k, i)}</div>`).join('')).join('') || '<div class="muted">Üres.</div>'}</div>` : ''}
+      <div class="card"><h3>Hátizsák (${d.inventory.length} hely)${emptyBtn('inv', 'ürítés', 'hátizsák')}</h3>${d.inventory.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span>${takeBtn('inv', i)}</div>`).join('') || '–'}</div>
     </div>
     <div class="card" style="margin-top:12px"><h3>Ölések ellenfelenként</h3>${esc(kills)}</div>
     ${d.reports.length ? `<div class="card" style="margin-top:12px"><h3>Hibajelentései</h3>${d.reports.map(x => `<div class="ev">${dt(x.t)} · ${esc(x.text)}</div>`).join('')}</div>` : ''}
@@ -1278,6 +1278,27 @@ async function openPlayer(name) {
   $('drawer').classList.remove('hidden');
   premPlayerBox(r.name).then(h => { const el = $('p-prem'); if (el) el.innerHTML = h; });
   api('/api/admin/ledger/' + encodeURIComponent(r.name), { quiet: true }).then(L => { const el = $('p-ledger'); if (el && L && L.success) el.outerHTML = ledgerHtml(L); });
+}
+// v0.1.229: tárgy elvétele (hátizsák vagy menedék) az adatlapról
+function takeBtn(where, i) { return can('edit_player') && curPlayer && SurvivalRoles.canActOn(ME.role, curPlayer.row.role) ? ` <a href="#" class="muted" style="font-size:12px" onclick="event.preventDefault();takeItem('${where}',${i.i},'${esc(i.key)}',${i.count},'${esc(i.name).replace(/'/g, '')}')">elvesz</a>` : ''; }
+function emptyBtn(where, label, nm) {
+  if (!(can('edit_player') && curPlayer && SurvivalRoles.canActOn(ME.role, curPlayer.row.role))) return '';
+  return where === 'shelter' ? `<div><button class="btn ghost" style="margin:4px 0 8px;color:var(--red,#e5534b)" onclick="emptyBox('shelter','a teljes menedék (raktár és minden tároló)')">${label}</button></div>`
+    : ` <a href="#" style="font-size:12px;font-weight:400;color:var(--red,#e5534b)" onclick="event.preventDefault();emptyBox('${where}','${esc(nm || where).replace(/'/g, '')}')">${label}</a>`;
+}
+async function emptyBox(where, nm) {
+  if (!confirm(`Biztosan kiüríted: ${nm}? Minden tárgy véglegesen eltűnik, ez nem vonható vissza.`)) return;
+  const name = curPlayer.row.name;
+  const d = await api('/api/admin/player/' + encodeURIComponent(name) + '/empty', { method: 'POST', body: { where } });
+  if (d && d.success) { toast(d.message); openPlayer(name); }
+}
+async function takeItem(where, index, key, have, nm) {
+  let count = have;
+  if (have > 1) { const v = prompt(`${nm}: hány darabot veszel el? (1–${have})`, String(have)); if (v === null) return; count = Math.max(1, Math.min(have, parseInt(v, 10) || 0)); if (!count) return; }
+  else if (!confirm(`Elveszed: ${nm}?`)) return;
+  const name = curPlayer.row.name;
+  const d = await api('/api/admin/player/' + encodeURIComponent(name) + '/take', { method: 'POST', body: { where, index, key, count } });
+  if (d && d.success) { toast(d.message); openPlayer(name); }
 }
 function closeDrawer() { $('drawer').classList.add('hidden'); }
 async function pAct(action, body) {

@@ -774,13 +774,13 @@ function setup(c) {
         const itemName = (k) => (ctx.itemDatabase[k] && ctx.itemDatabase[k].name) || k;
         res.json({
             success: true, row: Roles.can(req.role, 'emails') ? playerRow(u) : { ...playerRow(u), email: '' }, events, reports,
-            inventory: (p.inventory || []).map(s => ({ key: s.key, name: itemName(s.key), count: s.count || 1, dur: s.dur })),
+            inventory: (p.inventory || []).map((s, i) => ({ i, key: s.key, name: itemName(s.key), count: s.count || 1, dur: s.dur })),
             // v0.1.229: a menedék tartalma (raktár + külön tárolók), lakótársak, kassza
             shelterBox: p.shelter ? {
                 name: p.shelter.name || 'Menedék', cash: p.shelter.cash || 0,
                 residents: (p.shelter.residents || []).map(r => r.u),
                 bins: Object.entries({ stash: p.shelter.stash || [], ...(p.shelter.bins || {}) }).filter(([, l]) => Array.isArray(l) && l.length)
-                    .map(([k, l]) => ({ k, label: k === 'stash' ? 'Raktár' : ((require('./public/js/shelter.js').STRUCTURES[k] || {}).name || k), items: l.map(s => ({ name: itemName(s.key), count: s.count || 1, dur: s.dur })) }))
+                    .map(([k, l]) => ({ k, label: k === 'stash' ? 'Raktár' : ((require('./public/js/shelter.js').STRUCTURES[k] || {}).name || k), items: l.map((s, i) => ({ i, key: s.key, name: itemName(s.key), count: s.count || 1, dur: s.dur })) }))
             } : null,
             equipment: Object.fromEntries(Object.entries(p.equipment || {}).map(([k, v]) => [k, v ? itemName(v) : null])),
             stats: p.stats || {}, tutorial: p.tutorial || null, daily: p.daily || null,
@@ -818,7 +818,7 @@ function setup(c) {
         const targetRole = roleOf(u);
         if (!Roles.canActOn(req.role, targetRole)) return deny(res, `${name} rangja (${Roles.info(targetRole).name}) nem alacsonyabb a tiédnél, nem módosíthatod.`);
         const need = { ban: (num(body.hours, 0) > 0 && num(body.hours, 0) <= Roles.BAN_TEMP_MAX_HOURS) ? 'ban_temp' : 'ban_perm', unban: 'ban_temp', kick: 'kick',
-            password: 'edit_player', email: 'emails', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player' }[action];
+            password: 'edit_player', email: 'emails', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player', take: 'edit_player', empty: 'edit_player' }[action];
         if (need && !Roles.can(req.role, need)) return deny(res, need === 'ban_perm' ? `Legfeljebb ${Roles.BAN_TEMP_MAX_HOURS / 24} napra tilthatsz.` : 'Ehhez a művelethez nincs jogod.');
         if (action === 'hunt') { // v0.1.146: Hibavadász pont kézzel (pl. chatben vagy Discordon jelzett hibáért)
             const d = num(body.delta, 1) < 0 ? -1 : 1;
@@ -913,7 +913,7 @@ function setup(c) {
             audit(req, 'restore', name, { reason, snapAt: snap.t });
             return res.json({ success: true, message: `${name} visszaállítva a ${new Date(snap.t).toLocaleString('hu-HU')} előtti állapotra.${bagNote}` });
         }
-        if (action === 'gift' || action === 'heal' || action === 'set') {
+        if (action === 'gift' || action === 'heal' || action === 'set' || action === 'take' || action === 'empty') {
             const r = await applyToPlayer(name, action, body);
             if (r.error) return res.status(400).json({ success: false, message: r.error });
             audit(req, action, name, body);
@@ -947,6 +947,26 @@ function setup(c) {
                 }
                 p.dead = false; p.combat = null; p.hp = st.maxHp; p.hunger = 100; p.thirst = 100; p.fatigue = 0;
                 return { message: '❤️ Az adminisztrátor meggyógyított.' };
+            }
+            if (action === 'empty') { // v0.1.229: egy tároló (vagy az egész menedék / hátizsák) kiürítése
+                const where = String(body.where || '');
+                const lists = where === 'inv' ? [['inv', p.inventory]] : where === 'shelter' ? (p.shelter ? [['stash', p.shelter.stash], ...Object.entries(p.shelter.bins || {})] : [])
+                    : where === 'stash' ? [['stash', p.shelter && p.shelter.stash]] : [[where, p.shelter && p.shelter.bins && p.shelter.bins[where]]];
+                let n = 0;
+                lists.forEach(([k, l]) => { if (!Array.isArray(l) || !l.length) return; n += l.length; if (k === 'inv') p.inventory = []; else if (k === 'stash') p.shelter.stash = []; else p.shelter.bins[k] = []; });
+                if (!n) return { save: false, error: 'Ez már üres.' };
+                if (p.markModified) { p.markModified('shelter'); p.markModified('inventory'); }
+                return { message: `Az adminisztrátor kiürítette: ${where === 'inv' ? 'hátizsák' : where === 'shelter' ? 'a teljes menedék' : where} (${n} tétel).`, quiet: true };
+            }
+            if (action === 'take') { // v0.1.229: tárgy elvétele a hátizsákból vagy a menedékből (pl. csalással szerzett holmi)
+                const where = String(body.where || 'inv'), idx = Math.floor(num(body.index, -1));
+                const list = where === 'inv' ? p.inventory : where === 'stash' ? (p.shelter && p.shelter.stash) : (p.shelter && p.shelter.bins && p.shelter.bins[where]);
+                const sl = Array.isArray(list) && idx >= 0 ? list[idx] : null;
+                if (!sl || (body.key && sl.key !== body.key)) return { save: false, error: 'Ez a tárgy már nincs ott. Frissítsd az adatlapot.' };
+                const have = sl.count || 1, n = body.count === 'all' ? have : Math.max(1, Math.min(have, Math.floor(num(body.count, have))));
+                if (n >= have) list.splice(idx, 1); else sl.count = have - n;
+                if (p.markModified) p.markModified(where === 'inv' ? 'inventory' : 'shelter');
+                return { message: `Az adminisztrátor elvett: ${(ctx.itemDatabase[sl.key] || {}).name || sl.key} ×${n}${where === 'inv' ? '' : ' (a menedékből)'}.`, quiet: true, took: { key: sl.key, n, where } };
             }
             if (action === 'set') {
                 const fields = ['level', 'xp', 'money', 'bank', 'hp', 'hunger', 'thirst', 'fatigue']; // bank: v0.1.63
