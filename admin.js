@@ -775,6 +775,13 @@ function setup(c) {
         res.json({
             success: true, row: Roles.can(req.role, 'emails') ? playerRow(u) : { ...playerRow(u), email: '' }, events, reports,
             inventory: (p.inventory || []).map(s => ({ key: s.key, name: itemName(s.key), count: s.count || 1, dur: s.dur })),
+            // v0.1.229: a menedék tartalma (raktár + külön tárolók), lakótársak, kassza
+            shelterBox: p.shelter ? {
+                name: p.shelter.name || 'Menedék', cash: p.shelter.cash || 0,
+                residents: (p.shelter.residents || []).map(r => r.u),
+                bins: Object.entries({ stash: p.shelter.stash || [], ...(p.shelter.bins || {}) }).filter(([, l]) => Array.isArray(l) && l.length)
+                    .map(([k, l]) => ({ k, label: k === 'stash' ? 'Raktár' : ((require('./public/js/shelter.js').STRUCTURES[k] || {}).name || k), items: l.map(s => ({ name: itemName(s.key), count: s.count || 1, dur: s.dur })) }))
+            } : null,
             equipment: Object.fromEntries(Object.entries(p.equipment || {}).map(([k, v]) => [k, v ? itemName(v) : null])),
             stats: p.stats || {}, tutorial: p.tutorial || null, daily: p.daily || null,
             position: activePlayers[u.username] ? { lat: activePlayers[u.username].lat, lng: activePlayers[u.username].lng } : null,

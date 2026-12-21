@@ -1268,6 +1268,7 @@ async function openPlayer(name) {
     <div id="p-extra"></div>${roleSel}<div id="p-prem"></div>
     <div class="grid two" style="margin-top:12px">
       <div class="card"><h3>Felszerelés</h3>${Object.entries(d.equipment).map(([k, v]) => `<div><span class="muted">${SLOT_HU[k] || k}:</span> ${esc(v || '–')}</div>`).join('')}</div>
+      ${d.shelterBox ? `<div class="card"><h3>Menedék: ${esc(d.shelterBox.name)}</h3><div class="muted" style="margin-bottom:6px">${d.shelterBox.residents.length ? 'Lakótársak: ' + d.shelterBox.residents.map(esc).join(', ') + ' · ' : ''}kassza: ${ftx(d.shelterBox.cash)}</div>${d.shelterBox.bins.map(b => `<div style="margin:6px 0 2px;color:var(--gold);font-weight:700">${esc(b.label)} (${b.items.length})</div>` + b.items.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span></div>`).join('')).join('') || '<div class="muted">Üres.</div>'}</div>` : ''}
       <div class="card"><h3>Hátizsák (${d.inventory.length} hely)</h3>${d.inventory.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span></div>`).join('') || '–'}</div>
     </div>
     <div class="card" style="margin-top:12px"><h3>Ölések ellenfelenként</h3>${esc(kills)}</div>
