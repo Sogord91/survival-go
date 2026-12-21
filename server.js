@@ -8165,7 +8165,7 @@ if (process.env.SG_TEST) global.__raidHooks = raidHooks;
 // v0.1.232: PORTYA
 const gpsSuspect = (u) => { const now = Date.now(); return now - (gpsFakeAt.get(u) || 0) < 30 * 60000 || now - (gpsJumpAt.get(u) || 0) < 30 * 60000 || fakeLike(gpsStats.get(u)); };
 portyaHooks = require('./portya').setup({
-    io, activePlayers, withPlayer: (u, fn) => actionCtx.run({ act: 'portya' }, () => withPlayer(u, fn)), sendPlayerState, itemDatabase, giveItem, removeItem, countItem, grantXp, queueNotice, suspect: gpsSuspect, distance: distanceMeters,
+    io, activePlayers, withPlayer: (u, fn) => actionCtx.run({ act: 'portya' }, () => withPlayer(u, fn)), sendPlayerState, itemDatabase, giveItem, removeItem, countItem, grantXp, queueNotice, suspect: gpsSuspect, distance: distanceMeters, SettingModel: Admin.models && Admin.models.SettingModel,
     logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } }
 });
 if (process.env.SG_TEST) global.__portyaHooks = portyaHooks;

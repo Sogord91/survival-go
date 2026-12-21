@@ -57,6 +57,9 @@ function syncCombatUI() {
     const enemy = combat.enemy || {};
     const key = `${combat.buildingId}:${combat.startedAt}`;
     const hpMe = { hp: player.hp ?? 100, max: player.maxHp || 100 }, hpFoe = { hp: Math.max(0, enemy.hp), max: enemy.maxHp || enemy.hp || 1 };
+    // v0.1.236: „vakharc” – ha a harc még tart, de a jelenet már lezárult (elmosott, sötét kép a menekülés/vég után) vagy be van zárva,
+    // a harcot tisztán újranyitjuk
+    if (shownCombatKey === key && (!B.isOpen() || (B.ended && B.ended())) && B.busyMs() === 0 && !combatAwaiting) shownCombatKey = null;
     if (shownCombatKey !== key) {
         shownCombatKey = key;
         if (typeof closeItemSheet === 'function') try { closeItemSheet(); } catch (e) { /* */ } // v0.1.179: a harc előtt nyitva hagyott tárgylap ne zavarjon
@@ -265,3 +268,6 @@ if (typeof socket !== 'undefined' && socket) {
         // A harcablak és a játékos állapota a player_state üzenettel frissül
     });
 }
+
+// v0.1.236: őrszem – ha a harc tart, de a jelenet beragadt lezárt állapotban, rendbe tesszük
+setInterval(() => { try { if (typeof player !== 'undefined' && player && player.combat && !player.dead && !document.hidden) { const B = combatBattle(); if (B && B.ended && (!B.isOpen() || B.ended()) && B.busyMs() === 0 && !combatAwaiting) syncCombatUI(); } } catch (e) { /* */ } }, 3000);

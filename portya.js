@@ -18,7 +18,7 @@ const EV_TYPES = {
 const BANDAGES = ['rag_bandage', 'bandage', 'gauze_pad', 'band_aid', 'compression_bandage', 'hemostatic_gauze'];
 
 function setup(ctx) {
-    const { io, activePlayers, withPlayer, sendPlayerState, itemDatabase, giveItem, removeItem, countItem, grantXp, queueNotice, suspect, distance, logEvent } = ctx;
+    const { io, activePlayers, withPlayer, sendPlayerState, itemDatabase, giveItem, removeItem, countItem, grantXp, queueNotice, suspect, distance, logEvent, SettingModel } = ctx;
     const S = new Map();          // játékos -> futó portya
     const pending = new Map();    // játékos -> összesítő, ha épp nem volt online a végén
     const daily = new Map();      // játékos -> { day, n } megszerzett ládák ma
@@ -153,7 +153,44 @@ function setup(ctx) {
             if (changed) push(u);
         }
     }
-    if (!process.env.SG_NO_TIMERS) setInterval(tick, 5000).unref();
+    // v0.1.236: a futó portyák túlélik a szerver újraindítását (éjféli frissítés). 15 mp-enként és leálláskor mentjük,
+    // induláskor visszatöltjük; a leállás ideje nem számít bele sem a portya hosszába, sem az 5+2 perces ablakba.
+    const KEY = 'portya_state';
+    let lastSaved = '';
+    async function save(force) {
+        if (!SettingModel) return;
+        const value = { at: Date.now(), S: [...S], daily: [...daily], pending: [...pending] };
+        const str = JSON.stringify([value.S, value.daily, value.pending]);
+        if (!force && str === lastSaved) return;
+        lastSaved = str;
+        try { await SettingModel.updateOne({ _id: KEY }, { $set: { value } }, { upsert: true }); } catch (e) { /* */ }
+    }
+    async function load() {
+        if (!SettingModel) return;
+        try {
+            const d = await SettingModel.findById(KEY).lean(); const v = d && d.value; if (!v) return;
+            const off = Math.max(0, Date.now() - (Number(v.at) || Date.now()));
+            const sh = (x) => Number.isFinite(x) ? x + off : x;
+            (v.S || []).forEach(([u, s]) => {
+                if (!u || !s || S.has(u)) return;
+                s.start = sh(s.start); s.lastAct = sh(s.lastAct); s.nextEv = sh(s.nextEv);
+                if (s.ev) s.ev.until = sh(s.ev.until);
+                S.set(u, s);
+            });
+            (v.daily || []).forEach(([u, x]) => { if (u && x && !daily.has(u)) daily.set(u, x); });
+            (v.pending || []).forEach(([u, x]) => { if (u && x && !pending.has(u)) pending.set(u, x); });
+            if (S.size) console.log(`🥾 Portyák visszatöltve: ${S.size}`);
+        } catch (e) { /* */ }
+    }
+    if (!process.env.SG_NO_TIMERS) {
+        load().then(() => {
+            setInterval(tick, 5000).unref();
+            setInterval(() => save(false), 15000).unref();
+        });
+        let quitting = false;
+        const quit = (sig) => { if (quitting) return; quitting = true; save(true).finally(() => process.kill(process.pid, sig)); setTimeout(() => process.kill(process.pid, sig), 3000).unref(); };
+        ['SIGTERM', 'SIGINT'].forEach(sig => process.once(sig, () => quit(sig)));
+    }
 
     async function onEvent(u, id) {
         const s = S.get(u); if (!s || !s.ev || s.ev.id !== id) return { error: 'Ez a lelet már eltűnt.' };
@@ -192,7 +229,7 @@ function setup(ctx) {
         });
     }
 
-    return { attach, onSaved, onPosition, xpMult, noteBonus, tick, finish, stateOf, act, _S: S, _daily: daily, TIERS, WINDOW, GRACE };
+    return { attach, save, load, onSaved, onPosition, xpMult, noteBonus, tick, finish, stateOf, act, _S: S, _daily: daily, TIERS, WINDOW, GRACE };
 }
 
 module.exports = { setup };

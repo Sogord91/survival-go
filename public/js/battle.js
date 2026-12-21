@@ -580,6 +580,7 @@
                 if (o.intro) { T(() => banner(o.intro, '', o.introCls || 'bad'), 180); T(bannerOff, 1300); sfx(o.introSfx || 'crit', 100); buzz([80, 60, 80]); }
             },
             isOpen() { return S.open && !root.classList.contains('hidden'); },
+            ended() { return !!S.ended; }, // v0.1.236
             foeKey() { return S.foe && S.foe.key; },
             setHp(me, foe) {
                 if (S.awaiting || Date.now() < S.busyUntil) { S.target = { me: me || (S.target && S.target.me), foe: foe || (S.target && S.target.foe) }; return; }
