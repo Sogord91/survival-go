@@ -134,7 +134,8 @@ function setup(ctx) {
     function tick() {
         const now = Date.now();
         for (const [u, s] of S) {
-            if (now > s.lastAct + WINDOW + GRACE || !activePlayers[u]) { finish(u); continue; }
+            if (now > s.lastAct + WINDOW + GRACE) { finish(u); continue; } // v0.1.236: újraindítás / rövid kiesés nem szakítja meg, csak az idő
+            if (!activePlayers[u]) continue;
             const t = tierOf(now - s.start);
             let changed = false;
             if (t > s.tierMax) { s.tierMax = t; changed = true; }

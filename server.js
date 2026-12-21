@@ -250,6 +250,7 @@ const userSchema = new mongoose.Schema({
         ownHouse: { type: String, default: null },
         relic: { type: String, default: null },
         keepsakeName: { type: String, default: null },                    // v0.1.153: az emléktárgy saját neve (a játékos adja)                           // v0.1.152: viselt relikvia (halálkor a hullazsákba kerül)
+        trapWear: { type: mongoose.Schema.Types.Mixed, default: null },   // v0.1.236: felszedett, már használt csapdák hátralévő fogásai { fish_trap: [3, 1], ... }
         reinforce: { type: mongoose.Schema.Types.Mixed, default: null },  // v0.1.152: felszerelés-helyek erősítése { weapon: 0-5, ... } (halálkor megmarad)
         collector: { type: mongoose.Schema.Types.Mixed, default: null },  // v0.1.152: a Gyűjtő heti kérései { week, done: [..], bonus }                        // v0.1.146: a lerakott Saját ház azonosítója (fiókonként egy)
         aidClaimed: { type: Number, default: 0 },                         // v0.1.147: a legmagasabb átvett szintjutalom (városházi segély); halál után megmarad
@@ -801,6 +802,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         relic: typeof p.relic === 'string' && SurvivalRelics.RELICS[p.relic] ? p.relic : null,
         keepsakeName: typeof p.keepsakeName === 'string' ? p.keepsakeName.slice(0, 24) : null,
         reinforce: normReinforce(p.reinforce),
+        trapWear: p.trapWear && typeof p.trapWear === 'object' ? Object.fromEntries(['fish_trap', 'rabbit_snare'].filter(k => Array.isArray(p.trapWear[k])).map(k => [k, p.trapWear[k].map(n => Math.max(1, Math.min(5, Math.floor(Number(n) || 0)))).filter(Boolean).slice(0, 20)])) : null,
         collector: p.collector && typeof p.collector === 'object' && typeof p.collector.week === 'string' ? { week: p.collector.week, done: (Array.isArray(p.collector.done) ? p.collector.done : []).slice(0, 3).map(Boolean), bonus: !!p.collector.bonus } : null,
         aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))),
         walletGift: num(p.walletGift, 0),
@@ -8221,6 +8223,7 @@ marketHooks = require('./market').setup({
 if (process.env.SG_TEST) global.__marketHooks = marketHooks;
 servicesHooks = require('./services').setup({
     queueNotice, // v0.1.174: lottóeredmény a játékban is
+    countItem: (p, k) => countItem(p, k), // v0.1.236: csapdák kopása
     io, activePlayers, itemDatabase, withPlayer, sendPlayerState, getBuilding, SurvivalBuildings, canAddItem, pushItem, removeItem,
     sortInventory: (inv, mode) => sortInventory(inv, mode), isStackable: (k) => isStackable(k), sortModes: SORT_MODES, // v0.1.159
     cellBuildings: (id) => { const c = cellCache.get(id); return c ? c.buildings : null; },

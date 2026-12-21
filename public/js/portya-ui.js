@@ -83,7 +83,7 @@
     function renderEv(t) {
         const ev = st.ev;
         if (!ev || t > ev.until) { drop('pt-ev'); clearEv(); return; }
-        if (evId !== ev.id) {
+        if (evId !== ev.id || !evMarker) { // v0.1.236: ha a térkép még nem állt készen, a következő másodpercben újra próbálja
             clearEv(); evId = ev.id;
             try {
                 const icon = L.divIcon({ className: '', html: `<div class="pt-evpin" style="background-image:url('${ev.img}')"></div>`, iconSize: [38, 38], iconAnchor: [19, 19] });

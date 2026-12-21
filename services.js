@@ -466,9 +466,18 @@ function setup(ctx) {
                 if (!w || w.dist > S.TRAPS.fish.water) return res({ error: `A varsát víz mellé kell tenni! ${w ? `(${Math.round(w.dist)} m)` : ''}` });
             }
             let ok = false;
-            await act((p) => { if (!ctx.removeItem(p, d.key, 1)) return { save: false, error: 'Nincs nálad ilyen csapda.' }; ok = true; return { message: `🪤 Kihelyezted: ${name(d.key)}. ${kind === 'fish' ? '3' : '2'} óra múlva nézd meg (a térképen csak te látod).` }; });
+            // v0.1.236: a felszedett, már használt csapda megtartja a hátralévő fogásait (nem lehet felszedéssel "újratölteni")
+            let uses = S.TRAP_USES;
+            await act((p) => {
+                if (!ctx.removeItem(p, d.key, 1)) return { save: false, error: 'Nincs nálad ilyen csapda.' };
+                const left = ctx.countItem ? ctx.countItem(p, d.key) : 0;
+                const w = (p.trapWear && Array.isArray(p.trapWear[d.key])) ? p.trapWear[d.key].slice(0, left + 1).sort((a, b) => a - b) : [];
+                if (w.length) { uses = w.shift(); p.trapWear = { ...(p.trapWear || {}), [d.key]: w }; p.markModified && p.markModified('trapWear'); }
+                ok = true;
+                return { message: `🪤 Kihelyezted: ${name(d.key)}${uses < S.TRAP_USES ? ` (még ${uses} fogásra jó)` : ''}. ${kind === 'fish' ? '3' : '2'} óra múlva nézd meg (a térképen csak te látod).` };
+            });
             if (!ok) return;
-            await TrapModel.create({ _id: 't' + crypto.randomBytes(5).toString('hex'), owner: username, kind, lat: e.lat, lng: e.lng, t: now(), uses: S.TRAP_USES });
+            await TrapModel.create({ _id: 't' + crypto.randomBytes(5).toString('hex'), owner: username, kind, lat: e.lat, lng: e.lng, t: now(), uses });
             await trapsSend();
         }));
         const trapNear = async (id) => {
@@ -509,7 +518,13 @@ function setup(ctx) {
             const v = await trapNear(d.id); if (v.error) return res(v);
             const key = S.TRAPS[v.t.kind].item;
             let ok = false;
-            await act((p) => { if (!canAddItem(p, key, 1).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' }; pushItem(p, key, 1); ok = true; return { message: `Felszedted: ${name(key)}.` }; });
+            const usesLeft = Math.max(1, Math.min(S.TRAP_USES, Math.floor(Number(v.t.uses) || S.TRAP_USES)));
+            await act((p) => {
+                if (!canAddItem(p, key, 1).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
+                pushItem(p, key, 1); ok = true;
+                if (usesLeft < S.TRAP_USES) { const w = (p.trapWear && Array.isArray(p.trapWear[key])) ? p.trapWear[key].slice() : []; w.push(usesLeft); p.trapWear = { ...(p.trapWear || {}), [key]: w.slice(-20) }; p.markModified && p.markModified('trapWear'); }
+                return { message: `Felszedted: ${name(key)}${usesLeft < S.TRAP_USES ? ` (még ${usesLeft} fogásra jó)` : ''}.` };
+            });
             if (ok) { await TrapModel.deleteOne({ _id: v.t._id }); await trapsSend(); }
         })));
 
