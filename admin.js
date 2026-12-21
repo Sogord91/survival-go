@@ -648,7 +648,9 @@ function setup(c) {
         const online = Object.values(activePlayers).map(a => {
             const u = users.find(x => x.username === a.username);
             const p = (u && u.playerData) || {};
-            return { name: a.username, lat: a.lat, lng: a.lng, level: p.level || a.level || 1, hp: Math.round(num(p.hp)), maxHp: Math.round(num(p.maxHp)), combat: !!p.combat, dead: !!p.dead, early: !!a.earlySurvivor, role: roleOf(u) };
+            let portya = 0, sus = false; try { portya = ctx.portyaTier ? ctx.portyaTier(a.username) : 0; sus = ctx.gpsSuspect ? !!ctx.gpsSuspect(a.username) : false; } catch (e) { /* */ }
+            return { name: a.username, lat: a.lat, lng: a.lng, level: p.level || a.level || 1, hp: Math.round(num(p.hp)), maxHp: Math.round(num(p.maxHp)), combat: !!p.combat, dead: !!p.dead, early: !!a.earlySurvivor, role: roleOf(u),
+                hunger: Math.round(num(p.hunger)), thirst: Math.round(num(p.thirst)), money: num(p.money), since: a.since || null, team: (u && u.team) || null, portya, sus, avatar: (u && u.avatar) || a.avatar || null }; // v0.1.232
         });
 
         // szerver
@@ -734,17 +736,22 @@ function setup(c) {
     const gpsAgg = async (user) => {
         const match = { type: 'search', t: { $gte: Date.now() - 7 * 86400000 }, 'data.acc': { $exists: true } };
         if (user) match.user = user;
-        const rows = await EventModel.aggregate([{ $match: match }, { $group: { _id: '$user', n: { $sum: 1 }, low: { $sum: { $cond: [{ $lte: ['$data.acc', 1] }, 1, 0] } }, avg: { $avg: '$data.acc' }, max: { $max: '$data.acc' } } }]);
+        // v0.1.232: nullázás – a 'gps_reset' előtti adatokat nem számoljuk (új mérés indul)
+        const rm = { type: 'gps_reset' }; if (user) rm.user = user;
+        const resets = new Map((await EventModel.aggregate([{ $match: rm }, { $group: { _id: '$user', t: { $max: '$t' } } }])).map(r => [r._id, r.t]));
+        const cut = (m) => resets.size ? { ...m, $nor: [...resets].map(([u, t]) => ({ user: u, t: { $lt: t } })) } : m;
+        const rows = await EventModel.aggregate([{ $match: cut(match) }, { $group: { _id: '$user', n: { $sum: 1 }, low: { $sum: { $cond: [{ $lte: ['$data.acc', 1] }, 1, 0] } }, avg: { $avg: '$data.acc' }, max: { $max: '$data.acc' } } }]);
         const jm = { type: 'gps_jump', t: match.t }; if (user) jm.user = user;
-        const jumps = new Map((await EventModel.aggregate([{ $match: jm }, { $group: { _id: '$user', j: { $sum: 1 } } }])).map(r => [r._id, r.j]));
+        const jumps = new Map((await EventModel.aggregate([{ $match: cut(jm) }, { $group: { _id: '$user', j: { $sum: 1 } } }])).map(r => [r._id, r.j]));
         // v0.1.229: nyers GPS-jelek (gps_stat), kapcsolódó fiókok (alt_flag)
         const sm = { type: 'gps_stat', t: match.t }; if (user) sm.user = user;
-        const stat = new Map((await EventModel.aggregate([{ $match: sm }, { $group: { _id: '$user', n: { $sum: '$data.n' }, a1: { $sum: '$data.a1' }, x: { $sum: '$data.x' }, na: { $sum: '$data.na' }, st: { $sum: '$data.st' }, sm: { $sum: '$data.sm' } } }])).map(r => [r._id, r]));
+        const stat = new Map((await EventModel.aggregate([{ $match: cut(sm) }, { $group: { _id: '$user', n: { $sum: '$data.n' }, a1: { $sum: '$data.a1' }, x: { $sum: '$data.x' }, na: { $sum: '$data.na' }, st: { $sum: '$data.st' }, sm: { $sum: '$data.sm' } } }])).map(r => [r._id, r]));
         const fm = { type: 'gps_fake', t: match.t }; if (user) fm.user = user;
-        const fakes = new Map((await EventModel.aggregate([{ $match: fm }, { $group: { _id: '$user', k: { $sum: 1 } } }])).map(r => [r._id, r.k]));
+        const fakes = new Map((await EventModel.aggregate([{ $match: cut(fm) }, { $group: { _id: '$user', k: { $sum: 1 } } }])).map(r => [r._id, r.k]));
         const am = { type: 'alt_flag', t: match.t }; if (user) am.user = user;
-        const alts = new Map((await EventModel.aggregate([{ $match: am }, { $group: { _id: '$user', k: { $sum: 1 } } }])).map(r => [r._id, r.k]));
+        const alts = new Map((await EventModel.aggregate([{ $match: cut(am) }, { $group: { _id: '$user', k: { $sum: 1 } } }])).map(r => [r._id, r.k]));
         const names = new Set([...rows.map(r => r._id), ...stat.keys()]);
+        if (user && resets.has(user)) names.add(user); // nullázás után is látszódjon a kártya
         const byName = new Map(rows.map(r => [r._id, r]));
         return [...names].filter(Boolean).map(name => {
             const r = byName.get(name) || { n: 0, low: 0, avg: 0, max: 0 }, g = stat.get(name) || { n: 0, a1: 0, x: 0, na: 0, st: 0, sm: 0 };
@@ -762,9 +769,21 @@ function setup(c) {
             score += Math.min(30, jumpsN * 10);
             if (altN) score += 10;
             const fakeN = fakes.get(name) || 0; if (fakeN) score += 30; // v0.1.231: élő riasztás (helyutánzó minta)
-            return { name, n: r.n, low: r.low, pct, avg: Math.round(r.avg || 0), max: Math.round(r.max || 0), jumps: jumpsN, fixes: g.n, raw, noAlt, frozen, alts: altN, fakes: fakeN, score: Math.min(100, score) };
+            return { name, n: r.n, low: r.low, pct, avg: Math.round(r.avg || 0), max: Math.round(r.max || 0), jumps: jumpsN, fixes: g.n, raw, noAlt, frozen, alts: altN, fakes: fakeN, resetAt: resets.get(name) || null, score: Math.min(100, score) };
         });
     };
+    route('post', '/api/admin/gps-reset/:name', async (req, res) => { // v0.1.232: csalásfigyelő nullázása egy játékosnál
+        if (!Roles.can(req.role, 'edit_player')) return deny(res, 'Ehhez a művelethez nincs jogod.');
+        const u = await PlayerModel.findOne({ username: req.params.name }, { username: 1 }).lean();
+        if (!u) return res.status(404).json({ success: false, message: 'Nincs ilyen játékos.' });
+        const t = Date.now(); await EventModel.create({ t, type: 'gps_reset', user: u.username, data: { by: req.admin }, at: new Date(t) });
+        audit(req, 'gps_reset', u.username);
+        res.json({ success: true });
+    });
+    route('get', '/api/admin/cheat-feed', async (req, res) => { // v0.1.232: Csalás – élő riasztások egy helyen
+        const ev = await EventModel.find({ type: { $in: ['gps_fake', 'raid_block', 'gps_jump', 'alt_flag', 'gps_reset'] }, t: { $gte: Date.now() - 3 * 86400000 } }).sort({ t: -1 }).limit(150).lean();
+        res.json({ success: true, events: ev.map(e => ({ t: e.t, type: e.type, user: e.user, data: e.data || {} })) });
+    });
     route('get', '/api/admin/gps-check', async (req, res) => {
         const all = await gpsAgg(null);
         const tot = all.reduce((a, r) => a + r.n, 0), low = all.reduce((a, r) => a + r.low, 0);
@@ -774,26 +793,33 @@ function setup(c) {
     route('get', '/api/admin/player/:name', async (req, res) => {
         const u = await PlayerModel.findOne({ username: req.params.name }, { password: 0 }).lean();
         if (!u) return res.status(404).json({ success: false, message: 'Nincs ilyen játékos.' });
-        const events = await EventModel.find({ user: u.username }).sort({ t: -1 }).limit(150).lean();
+        const events = await EventModel.find({ user: u.username, type: { $nin: ['items', 'gps_stat'] } }).sort({ t: -1 }).limit(150).lean();
         const gps = (await gpsAgg(u.username).catch(() => []))[0] || null; // v0.1.226
         const reports = await ReportModel.find({ user: u.username }).sort({ t: -1 }).limit(20).lean();
         const p = u.playerData || {};
         const itemName = (k) => (ctx.itemDatabase[k] && ctx.itemDatabase[k].name) || k;
+        // v0.1.232: képek és tartósság a rácsos (raktárszerű) nézethez
+        const itemImg = (k) => { const it = ctx.itemDatabase[k]; return it && it.img ? '/images/items/' + it.img + '.webp' : '/images/icons/cardboard-box.webp'; };
+        const cell = (s, i) => ({ i, key: s.key, name: itemName(s.key), count: s.count || 1, dur: s.dur, img: itemImg(s.key), maxDur: (ctx.itemDatabase[s.key] && ctx.itemDatabase[s.key].durability) || null });
         res.json({
             success: true, row: Roles.can(req.role, 'emails') ? playerRow(u) : { ...playerRow(u), email: '' }, events, reports,
             belt: (Array.isArray(p.belt) ? p.belt : []).filter(x => x && x.key).map(x => itemName(x.key)), // v0.1.230: övtáska
-            inventory: (p.inventory || []).map((s, i) => ({ i, key: s.key, name: itemName(s.key), count: s.count || 1, dur: s.dur })),
+            beltItems: (Array.isArray(p.belt) ? p.belt : []).filter(x => x && x.key).map((x, i) => cell(x, i)),
+            inventory: (p.inventory || []).map((s, i) => cell(s, i)),
             // v0.1.229: a menedék tartalma (raktár + külön tárolók), lakótársak, kassza
             shelterBox: p.shelter ? {
                 name: p.shelter.name || 'Menedék', cash: p.shelter.cash || 0,
                 residents: (p.shelter.residents || []).map(r => r.u),
                 bins: Object.entries({ stash: p.shelter.stash || [], ...(p.shelter.bins || {}) }).filter(([, l]) => Array.isArray(l) && l.length)
-                    .map(([k, l]) => ({ k, label: k === 'stash' ? 'Raktár' : ((require('./public/js/shelter.js').STRUCTURES[k] || {}).name || k), items: l.map((s, i) => ({ i, key: s.key, name: itemName(s.key), count: s.count || 1, dur: s.dur })) }))
+                    .map(([k, l]) => ({ k, label: k === 'stash' ? 'Raktár' : ((require('./public/js/shelter.js').STRUCTURES[k] || {}).name || k), items: l.map((s, i) => cell(s, i)) }))
             } : null,
             equipment: Object.fromEntries(Object.entries(p.equipment || {}).map(([k, v]) => [k, v ? itemName(v) : null])),
+            eqItems: Object.fromEntries(Object.entries(p.equipment || {}).map(([k, v]) => [k, v ? { key: v, name: itemName(v), img: itemImg(v), dur: p.equipmentDur ? p.equipmentDur[k] : undefined, maxDur: (ctx.itemDatabase[v] && ctx.itemDatabase[v].durability) || null } : null])),
             stats: p.stats || {}, tutorial: p.tutorial || null, daily: p.daily || null,
             position: activePlayers[u.username] ? { lat: activePlayers[u.username].lat, lng: activePlayers[u.username].lng } : null,
             gps,
+            itemLog: await EventModel.find({ user: u.username, type: 'items' }).sort({ t: -1 }).limit(120).lean().catch(() => []), // v0.1.232: tárgymozgások
+            ref: { by: u.refBy || null, invited: (await PlayerModel.find({ refBy: u.username }, { username: 1, 'playerData.level': 1 }).limit(100).lean().catch(() => [])).map(x => ({ name: x.username, level: (x.playerData && x.playerData.level) || 1 })) }, // v0.1.232
             home: p.shelter && Number.isFinite(p.shelter.lat) ? { lat: p.shelter.lat, lng: p.shelter.lng, name: p.shelter.name || 'Menedék' } : null, // v0.1.228
             where: (() => { // v0.1.225: utolsó ismert hely (élő pozíció, különben a menedéke, különben ahol a legtöbbet kutat)
                 const a = activePlayers[u.username]; if (a && Number.isFinite(a.lat)) return { lat: a.lat, lng: a.lng, src: 'most itt van' };
@@ -1475,7 +1501,7 @@ function setup(c) {
     // ---- napló ----
     route('get', '/api/admin/events', async (req, res) => {
         const q = {};
-        if (req.query.type) q.type = String(req.query.type);
+        if (req.query.type) { const ts = String(req.query.type).split(',').filter(Boolean).slice(0, 30); q.type = ts.length > 1 ? { $in: ts } : ts[0]; } // v0.1.232: több fajta egyszerre
         if (req.query.user) { const u = String(req.query.user); q.$or = [{ user: u }, { type: 'trade', 'data.with': u }]; } // a cserénél a másik fél is (v0.1.115)
         const limit = Math.min(1000, Math.max(10, num(req.query.limit, 200)));
         res.json({ success: true, events: await EventModel.find(q).sort({ t: -1 }).limit(limit).lean() });

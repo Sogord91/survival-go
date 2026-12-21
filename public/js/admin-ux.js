@@ -271,7 +271,7 @@
     }
 
     // ---------- ÚJ ELRENDEZÉS: oldalsáv (gépen), oldalcím, alcím ----------
-    const NICE = { ov: 'Áttekintés', map: 'Térkép', pl: 'Játékosok', chat: 'Csevegés', msg: 'Üzenetek', prem: 'Prémium', rep: 'Hibajelentések', evt: 'Eventek', win: 'Fagyos csend', prog: 'Fejlődés', ref: 'Meghívások', teams: 'Csapatok', alt: 'Gyanús fiókok', miss: 'Hiányzó épületek', qr: 'QR-matricák', part: 'Partnerek', pvp: 'PvP', ana: 'Elemzés', eco: 'Gazdaság', lotto: 'Lottó', log: 'Napló', srv: 'Szerver', staff: 'Stáb' };
+    const NICE = { cheat: 'Csalás', ov: 'Áttekintés', map: 'Térkép', pl: 'Játékosok', chat: 'Beszélgetések', msg: 'Üzenet mindenkinek', prem: 'Prémium', rep: 'Hibajelentések', evt: 'Eventek', win: 'Fagyos csend', prog: 'Fejlődés', ref: 'Meghívások', teams: 'Csapatok', alt: 'Több fiók', miss: 'Hiányzó épületek', qr: 'QR-matricák', part: 'Partnerek', pvp: 'PvP', ana: 'Elemzés', eco: 'Gazdaság', lotto: 'Lottó', log: 'Napló', srv: 'Szerver', staff: 'Stáb' };
     const SUB = {}; // v0.1.156: magyarázó szöveg nincs, csak az időszak és a frissítés ideje
     function shell() {
         const groups = $('groups'), tabs = $('tabs'), main = document.querySelector('main'); if (!groups || !tabs || !main || $('sgx-shell')) return;
@@ -496,14 +496,34 @@
     window.sgxArrange = function () { arrange = !arrange; const b = $('sgx-arrange'); if (b) b.textContent = arrange ? '✓ KÉSZ' : '⇅ ÁTRENDEZÉS'; arrangeUi(); };
 
     // ---------- TELEFON: alsó menüsor (a fő csoportok, mint egy alkalmazásban) ----------
+    // v0.1.232: alsó menüsor – Áttekintés, Térkép, Játékosok, Üzenetek, Csalás + Több (a többi egy felcsúszó lapon)
+    const PRIMARY = ['ov', 'map', 'pl', 'msg', 'cheat'];
     function bottomNav() {
-        const groups = document.querySelectorAll('#groups button'); if (!groups.length) return;
+        const groups = [...document.querySelectorAll('#groups button')]; if (!groups.length) return;
         let bn = $('sgx-bottom');
         if (!bn) { bn = document.createElement('div'); bn.id = 'sgx-bottom'; document.body.appendChild(bn); }
-        const ICON = { ma: '⌂', pl: '👥', msg: '✉', game: '🎮', num: '📊', srv: '⚙' };
-        const html = [...groups].map((g, i) => { if (g.classList.contains('hidden') || g.style.display === 'none') return ''; const badge = g.querySelector('.badge'); const n = badge && !badge.classList.contains('hidden') ? badge.textContent : '';
-            return `<button data-i="${i}" class="${g.classList.contains('on') ? 'on' : ''}"><i>${ICON[g.dataset.g] || '•'}</i><span>${E(g.childNodes[0] ? g.childNodes[0].textContent : g.textContent)}</span>${n ? `<b>${E(n)}</b>` : ''}</button>`; }).join('');
-        if (bn._h !== html) { bn._h = html; bn.innerHTML = html; bn.querySelectorAll('button').forEach(b => b.onclick = () => { const g = document.querySelectorAll('#groups button')[Number(b.dataset.i)]; if (g) { g.click(); window.scrollTo(0, 0); } }); }
+        const vis = groups.filter(g => !g.classList.contains('hidden') && g.style.display !== 'none');
+        const info = (g) => { const b = g.querySelector('.badge'); return { k: g.dataset.g, nm: (g.querySelector('.g-nm') || g).textContent.trim(), n: b && !b.classList.contains('hidden') ? b.textContent : '', on: g.classList.contains('on') }; };
+        const prim = vis.filter(g => PRIMARY.includes(g.dataset.g)).map(info), rest = vis.filter(g => !PRIMARY.includes(g.dataset.g)).map(info);
+        const ic = (k) => (typeof gIcon === 'function' ? gIcon(k) : '');
+        const restN = rest.reduce((a, r) => a + (Number(r.n) || 0), 0), restOn = rest.some(r => r.on);
+        const btn = (r) => `<button data-g="${r.k}" class="${r.on ? 'on' : ''}">${ic(r.k)}<span>${E(r.nm)}</span>${r.n ? `<b>${E(r.n)}</b>` : ''}</button>`;
+        const html = prim.map(btn).join('') + (rest.length ? `<button data-g="__more" class="${restOn ? 'on' : ''}">${ic('more')}<span>Több</span>${restN ? `<b>${restN}</b>` : ''}</button>` : '');
+        if (bn._h !== html) {
+            bn._h = html; bn.innerHTML = html;
+            bn.querySelectorAll('button').forEach(b => b.onclick = () => {
+                if (b.dataset.g === '__more') return moreSheet(rest);
+                const g = document.querySelector(`#groups button[data-g="${b.dataset.g}"]`); if (g) { g.click(); window.scrollTo(0, 0); }
+            });
+        }
+    }
+    function moreSheet(rest) {
+        let el = $('sgx-more-sheet'); if (!el) { el = document.createElement('div'); el.id = 'sgx-more-sheet'; document.body.appendChild(el); }
+        const ic = (k) => (typeof gIcon === 'function' ? gIcon(k) : '');
+        el.innerHTML = `<div class="ms-bg"></div><div class="ms-card"><div class="ms-grab"></div><div class="ms-grid">${rest.map(r => `<button data-g="${r.k}" class="${r.on ? 'on' : ''}">${ic(r.k)}<span>${E(r.nm)}</span>${r.n ? `<b>${E(r.n)}</b>` : ''}</button>`).join('')}</div></div>`;
+        el.style.display = 'block';
+        el.querySelector('.ms-bg').onclick = () => { el.style.display = 'none'; };
+        el.querySelectorAll('.ms-grid button').forEach(b => b.onclick = () => { el.style.display = 'none'; const g = document.querySelector(`#groups button[data-g="${b.dataset.g}"]`); if (g) { g.click(); window.scrollTo(0, 0); } });
     }
 
     // a díszítés mindenre kiterjed (a meglévő decorate után)

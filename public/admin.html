@@ -60,7 +60,46 @@ tr.click:hover td { background: #2a2f20; cursor: pointer; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .msg { position: fixed; right: 16px; bottom: 16px; z-index: 5000; max-width: 420px; padding: 12px 14px; background: #2f3a1c; border: 1px solid var(--green); box-shadow: 0 8px 24px rgba(0,0,0,.6); }
 .msg.err { background: #3a1c18; border-color: var(--red); }
-#map { height: 72vh; border: 1px solid var(--line); background: #0b0c09; }
+#map-wrap { position: relative; }
+#map { height: calc(100vh - 190px); min-height: 460px; border: 1px solid var(--line); border-radius: 14px; background: #0b0c09; }
+.mx-glass { background: rgba(23,26,20,.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+#mx-top { position: absolute; z-index: 500; top: 10px; left: 10px; width: min(calc(100% - 20px), 420px); padding: 10px 12px; }
+.mx-cnt { display: flex; align-items: center; gap: 9px; } .mx-cnt b { font-size: 21px; font-weight: 800; }
+.mx-live { width: 10px; height: 10px; border-radius: 50%; background: #9cc45a; box-shadow: 0 0 0 4px rgba(156,196,90,.18); animation: mxlive 2s infinite; }
+@keyframes mxlive { 50% { box-shadow: 0 0 0 7px rgba(156,196,90,.05); } }
+.mx-st { display: flex; gap: 6px; margin-top: 8px; } .mx-st div { flex: 1; background: rgba(255,255,255,.04); border-radius: 10px; padding: 5px 8px; font-size: 11.5px; color: var(--muted); }
+.mx-st b { display: block; font-size: 16px; color: var(--text); } .mx-st .red, .mx-st .red b { color: #f09a8a; }
+.mx-strip { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.mx-strip > div { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 50px; flex: none; cursor: pointer; font-size: 10.5px; color: var(--muted); }
+.mx-strip > div span { max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mx-strip > div.on span { color: var(--gold); }
+.mx-av { position: relative; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; flex: none; border: 2px solid rgba(0,0,0,.55); }
+.mx-av b { font: 800 12px var(--font); color: #10120d; } .mx-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .mx-av img + b { display: none; }
+.mx-av.big { width: 52px; height: 52px; } .mx-av.big b { font-size: 18px; }
+#mx-top input { width: 100%; margin-top: 8px; border-radius: 10px; background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.08); }
+#mx-tools { position: absolute; z-index: 500; right: 10px; bottom: 24px; display: flex; flex-direction: column; gap: 6px; }
+#mx-tools button { width: 42px; height: 42px; color: var(--text); font: 800 15px var(--font); cursor: pointer; border-radius: 12px; }
+#mx-tools button.on { color: #1a150a; background: linear-gradient(145deg, #e8cc7a, #b8923e); }
+.mx-pin { display: flex; align-items: center; gap: 5px; white-space: nowrap; } .mx-pin .mx-av { width: 30px; height: 30px; box-shadow: 0 2px 8px rgba(0,0,0,.6); border-color: #0f110d; }
+.mx-pin.sel .mx-av { box-shadow: 0 0 0 4px rgba(227,196,110,.55), 0 2px 8px rgba(0,0,0,.6); } .mx-pin.sus .mx-av { border-color: #e2604c; }
+.mx-lb { background: rgba(15,17,13,.86); color: var(--text); padding: 2px 7px; border-radius: 8px; font: 700 12px var(--font); }
+.mx-home { display: inline-block; width: max-content; background: #e3c46e; color: #1a150a; padding: 3px 8px; border-radius: 8px; font: 800 12px var(--font); white-space: nowrap; transform: translate(-50%, -50%); box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+#mx-sheet { position: absolute; z-index: 600; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; background: var(--panel); border: 1px solid rgba(255,255,255,.08); border-radius: 22px 22px 14px 14px; padding: 8px 14px 14px; box-shadow: 0 -12px 36px rgba(0,0,0,.6); animation: mxup .22s ease-out; }
+@media (min-width: 900px) { #mx-sheet { left: auto; right: 64px; top: 10px; bottom: auto; width: 380px; max-height: calc(100% - 20px); overflow-y: auto; border-radius: 18px; } #mx-tools { top: 10px; bottom: auto; } }
+@media (max-width: 899px) { #map { height: calc(100dvh - 320px); min-height: 380px; } }
+@media (max-width: 899px) { #mx-sheet { position: fixed; z-index: 1500; border-radius: 22px 22px 0 0; } }
+@keyframes mxup { from { transform: translateY(40px); opacity: 0; } }
+.mx-grab { width: 40px; height: 4px; border-radius: 3px; background: #4a5040; margin: 0 auto 10px; cursor: pointer; }
+.mx-hd { display: flex; align-items: center; gap: 12px; } .mx-nm { font-size: 21px; font-weight: 800; }
+.mx-x { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; align-self: flex-start; }
+.mx-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 20px; margin-right: 4px; }
+.mx-tag.g { background: rgba(156,196,90,.14); color: #b8d98a; } .mx-tag.r { background: rgba(226,96,76,.16); color: #f09a8a; } .mx-tag.y { background: rgba(227,196,110,.14); color: var(--gold); }
+.mx-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 12px 0; } .mx-tiles > div { background: var(--panel2); border-radius: 12px; padding: 7px 9px; }
+.mx-tiles small { display: block; color: var(--muted); font-size: 11px; } .mx-tiles b { font-size: 16px; }
+.mx-bar { height: 4px; border-radius: 3px; background: rgba(255,255,255,.08); margin-top: 5px; overflow: hidden; } .mx-bar i { display: block; height: 100%; border-radius: 3px; }
+.mx-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
+.mx-act { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; color: #cfd0c6; cursor: pointer; text-align: center; }
+.mx-act div { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: var(--panel2); font-size: 22px; transition: transform .1s; }
+.mx-act:active div { transform: scale(.92); } .mx-act.p div { background: linear-gradient(145deg, #e8cc7a, #b8923e); color: #1a150a; } .mx-act.d div { background: rgba(226,96,76,.18); color: #f09a8a; }
 .bar { fill: var(--green); } .bar2 { fill: var(--gold); } svg text { fill: var(--muted); font: 11px var(--mono); }
 .funnel div { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .funnel i { display: block; height: 16px; background: var(--green); }
@@ -292,6 +331,75 @@ main { max-width: 1500px; }
 .dep-f em { font-style: normal; font-family: var(--font); font-weight: 700; } .dep-f.uj em { color: #9fd36a; } .dep-f.valt em { color: #e8b03c; } .dep-f.az { opacity: .5; }
 .dep-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .dep-btns .btn { padding: 11px 16px; font-size: 14px; }
 #dep-msg { width: 100%; margin-top: 12px; }
+.pq { display: flex; gap: 6px; margin: 6px 0 10px; } .pq .mx-act { flex: 1; } .pq .mx-act div { width: 100%; height: 48px; border-radius: 14px; font-size: 20px; }
+.pseg { position: sticky; top: -1px; z-index: 5; display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none; background: var(--panel2); border-radius: 12px; padding: 3px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.pseg span { flex: 1 0 auto; text-align: center; padding: 7px 10px; border-radius: 9px; font-size: 13px; color: var(--muted); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.pseg span:hover, .pseg span:active { background: rgba(255,255,255,.07); color: var(--text); }
+.ig { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; margin-bottom: 6px; }
+.ig-c { position: relative; aspect-ratio: 1; background: radial-gradient(circle at 50% 40%, #2f3526, #1a1d14); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ig-c:hover { border-color: var(--gold); }
+.ig-c img { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.ig-c s { position: absolute; right: 3px; top: 1px; text-decoration: none; font: 800 12px var(--mono); color: #f0d68a; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.ig-c .ig-d { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: rgba(0,0,0,.6); border-radius: 2px; }
+.ig-c .ig-d i { display: block; height: 100%; border-radius: 2px; }
+.ig-c span { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 600 9.5px/1 var(--font); color: var(--muted); letter-spacing: .02em; }
+.ig-c img + span, .ig-c .ig-d + span { bottom: 7px; background: rgba(0,0,0,.45); padding: 1px 0; color: #cfc9b2; }
+.ig-e { border-style: dashed; background: rgba(0,0,0,.2); cursor: default; }
+.ig-e span { position: static; padding: 0 3px; }
+.ig-add { cursor: pointer; border-color: var(--gold); } .ig-add span { color: var(--gold); font-weight: 800; }
+.ig-eq { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+.ig-h { margin: 10px 0 5px; color: var(--gold); font-weight: 700; letter-spacing: .04em; }
+#ig-pop { display: none; position: fixed; inset: 0; z-index: 5000; }
+#ig-pop .ig-pb { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+#ig-pop .ig-pc { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(94vw, 420px); background: var(--panel); border: 1px solid var(--gold); border-radius: 12px; padding: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.7); }
+#ig-pop .ig-pc img { width: 64px; height: 64px; object-fit: contain; background: #1a1d14; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+
+main { max-width: none !important; }
+@media (min-width: 1000px) { #sgx-content { padding: 0 26px 30px; } }
+/* ===== v0.1.232: ÚJ KERET – oldalsáv ikonokkal, alsó menüsor, szegmentált fülek ===== */
+.g-ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#groups .g-sec { display: none; }
+header { position: sticky; top: 0; z-index: 1000; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); background: rgba(18,19,16,.88) !important; }
+@media (min-width: 1000px) {
+  #sgx-side { padding: 18px 12px !important; }
+  #sgx-side #groups { gap: 2px !important; }
+  #sgx-side #groups .g-sec { display: block; font: 800 10.5px var(--font); letter-spacing: .14em; color: #77735f; margin: 16px 12px 6px; }
+  #sgx-side #groups button { position: relative; background: transparent !important; padding: 9px 12px !important; font: 600 14.5px var(--font) !important; border-left: 0 !important; border-radius: 11px !important; color: #c4c2b4 !important; gap: 11px !important; }
+  #sgx-side #groups button::before { content: none !important; display: none !important; }
+  #sgx-side #groups button:hover { background: rgba(255,255,255,.04) !important; }
+  #sgx-side #groups button.on { background: rgba(232,176,60,.12) !important; color: var(--gold) !important; }
+  #sgx-side #groups button .badge { position: static; margin-left: auto; background: #e2604c; border-radius: 9px; font-size: 11px; padding: 0 6px; }
+}
+#sgx-content > nav#tabs { display: flex; gap: 4px; background: #1b1d16 !important; border: 1px solid #2c2f25 !important; border-radius: 12px; padding: 4px !important; margin: 14px 0 4px; overflow-x: auto; scrollbar-width: none; width: fit-content; max-width: 100%; }
+#sgx-content > nav#tabs.solo { display: none; }
+#sgx-content > nav#tabs button { border: 0 !important; border-radius: 9px; padding: 7px 14px !important; font: 700 13px var(--font) !important; letter-spacing: .01em !important; text-transform: none; color: #9a957f; white-space: nowrap; }
+#sgx-content > nav#tabs button.on { background: #2b2f23; color: var(--text) !important; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.lchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; } .lchips button { border: 1px solid #34382c; background: #1b1d16; color: #c4c2b4; border-radius: 20px; padding: 6px 12px; font: 700 13px var(--font); cursor: pointer; } .lchips button.on { background: rgba(232,176,60,.14); border-color: var(--gold); color: var(--gold); }
+.cf-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid rgba(255,255,255,.05); cursor: pointer; border-radius: 8px; }
+.cf-row:first-child { border-top: 0; } .cf-row:hover { background: rgba(255,255,255,.03); }
+.cf-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; flex: none; }
+.cf-ic.r { background: rgba(226,96,76,.16); color: #f09a8a; } .cf-ic.y { background: rgba(227,196,110,.14); color: var(--gold); } .cf-ic.g { background: rgba(156,196,90,.14); color: #b8d98a; }
+#sgx-more-sheet { display: none; position: fixed; inset: 0; z-index: 3000; }
+#sgx-more-sheet .ms-bg { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+#sgx-more-sheet .ms-card { position: absolute; left: 0; right: 0; bottom: 0; background: #1b1d16; border-radius: 22px 22px 0 0; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 36px rgba(0,0,0,.6); animation: mxup .22s ease-out; }
+#sgx-more-sheet .ms-grab { width: 40px; height: 4px; border-radius: 3px; background: #4a5040; margin: 0 auto 14px; }
+#sgx-more-sheet .ms-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#sgx-more-sheet .ms-grid button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px 4px; background: #24271d; border: 0; border-radius: 16px; color: #d6d3c4; font: 700 13px var(--font); cursor: pointer; }
+#sgx-more-sheet .ms-grid button.on { color: var(--gold); background: rgba(232,176,60,.12); }
+#sgx-more-sheet .ms-grid .g-ic { width: 24px; height: 24px; }
+#sgx-more-sheet .ms-grid b { position: absolute; top: 6px; right: 10px; background: #e2604c; color: #fff; border-radius: 9px; font: 800 10.5px/17px var(--font); padding: 0 5px; }
+@media (max-width: 700px) {
+  #sgx-bottom { background: rgba(18,19,16,.94) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid rgba(255,255,255,.07) !important; padding: 6px 2px calc(6px + env(safe-area-inset-bottom)) !important; overflow: visible !important; }
+  #sgx-bottom button { flex: 1 1 0 !important; gap: 3px !important; font: 600 10.5px var(--font) !important; color: #8e9384 !important; }
+  #sgx-bottom button .g-ic { width: 22px; height: 22px; }
+  #sgx-bottom button.on { color: var(--gold) !important; }
+  #sgx-bottom button.on::before { display: none; }
+  #sgx-bottom button b { top: -2px !important; right: calc(50% - 20px) !important; }
+  body { padding-bottom: 76px !important; }
+  #sgx-content > nav#tabs { width: auto; margin: 10px 0 2px; }
+  header { padding: 10px 14px !important; }
+  header h1 { font-size: 15px !important; }
+}
 </style>
 </head>
 <body>
@@ -320,8 +428,8 @@ main { max-width: 1500px; }
   <button data-t="ov" class="on">ÁTTEKINTÉS</button>
   <button data-t="map">TÉRKÉP</button>
   <button data-t="pl">JÁTÉKOSOK</button>
-  <button data-t="chat" data-perm="support">CSEVEGÉS <span id="chat-badge" class="badge hidden"></span></button>
-  <button data-t="msg" data-perm="announce">ÜZENETEK</button>
+  <button data-t="chat" data-perm="support">BESZÉLGETÉSEK <span id="chat-badge" class="badge hidden"></span></button>
+  <button data-t="msg" data-perm="announce">MINDENKINEK</button>
   <button data-t="prem" data-perm="premium">PRÉMIUM <span id="prem-badge" class="badge hidden"></span></button>
   <button data-t="rep">HIBAJELENTÉSEK <span id="rep-badge" class="badge hidden"></span></button>
   <button data-t="evt" data-perm="events">EVENTEK</button>
@@ -329,7 +437,8 @@ main { max-width: 1500px; }
   <button data-t="prog" data-perm="events">⭐ FEJLŐDÉS</button>
   <button data-t="ref" data-perm="events">🤝 MEGHÍVÁSOK</button>
   <button data-t="teams">🏕 CSAPATOK</button>
-  <button data-t="alt">GYANÚS FIÓKOK <span id="alt-badge" class="badge hidden"></span></button>
+  <button data-t="cheat">RIASZTÁSOK <span id="cheat-badge" class="badge hidden"></span></button>
+  <button data-t="alt">TÖBB FIÓK <span id="alt-badge" class="badge hidden"></span></button>
   <button data-t="miss" data-perm="reports">HIÁNYZÓ ÉPÜLETEK <span id="miss-badge" class="badge hidden"></span></button>
   <button data-t="qr" data-perm="events">📮 QR</button>
   <button data-t="part" data-perm="partners">PARTNEREK</button>
@@ -358,9 +467,11 @@ main { max-width: 1500px; }
 
   <!-- TÉRKÉP -->
   <section class="tab" id="t-map">
-    <div class="row" style="margin-bottom:8px"><span class="pill on">● online</span><span class="pill red">● harcban</span><span class="muted">Csak az épp online játékosok látszanak; a helyeket nem mentjük el.</span>
-      <button class="btn ghost" onclick="fitMap()">MINDENKI MUTATÁSA</button></div>
-    <div id="map"></div>
+    <div id="map-wrap"><div id="map"></div>
+      <div id="mx-top" class="mx-glass"></div>
+      <div id="mx-tools"><button class="mx-glass" onclick="fitMap()" title="Mindenki mutatása">⤢</button><button class="mx-glass" id="mx-names" onclick="mxToggle('names')" title="Nevek ki/be">Aa</button><button class="mx-glass" id="mx-sus" onclick="mxToggle('sus')" title="Csak a gyanúsak">!</button></div>
+      <div id="mx-sheet" class="hidden"></div>
+    </div>
   </section>
 
   <!-- JÁTÉKOSOK -->
@@ -467,6 +578,11 @@ main { max-width: 1500px; }
   </section>
 
   <!-- KAPCSOLÓDÓ FIÓKOK (v0.1.145) -->
+  <section class="tab" id="t-cheat">
+    <div class="grid two"><div class="card"><h3>Élő riasztások (3 nap)</h3><div id="cheat-feed" class="muted">Betöltés…</div></div>
+    <div class="card"><h3>Mit figyelünk?</h3><div class="muted" style="font-size:13.5px;line-height:1.55"><b style="color:var(--text)">Helyutánzó-riasztás</b>: szinte minden GPS-jel 1 m-es, és állva sem remeg (Fake GPS mintája).<br><b style="color:var(--text)">GPS-ugrás</b>: valószerűtlenül gyors helyváltás, kilépéssel is.<br><b style="color:var(--text)">Megakadályozott betörés</b>: gyanús GPS-szel próbált betörni, a játék nem engedte.<br>A játékosok ebből semmit nem látnak. A játékos adatlapján nullázhatod a mérést.</div></div></div>
+    <div id="gps-box2" class="card" style="margin-top:16px"></div>
+  </section>
   <section class="tab" id="t-alt">
     <p class="muted" style="margin:0 0 10px">Fiókok, amelyek az utóbbi 30 napban ugyanarról a hálózatról (wifi, IP) vagy ugyanabból a böngészőből léptek be. Ez csak gyanú: egy család, lakótársak vagy egy mobilszolgáltató közös IP-je is lehet mögötte. Ami igazán számít: ha ezek a fiókok pénzt vagy tárgyat mozgatnak egymás között (átutalás, csere, Zsibárus, hullazsák). A játék senkit nem büntet magától, csak jelez.</p>
     <h3 style="margin:14px 0 6px">Jelzések: pénz- és tárgymozgás kapcsolódó fiókok között</h3>
@@ -747,6 +863,7 @@ main { max-width: 1500px; }
       <select id="log-type" onchange="loadLog()"><option value="">minden esemény</option><option value="register">regisztráció</option><option value="login">belépés</option><option value="level_up">szintlépés</option><option value="death">halál</option><option value="combat_won">győzelem</option><option value="loot">átkutatás</option><option value="craft">barkács</option><option value="respawn">újrakezdés</option><option value="admin">admin műveletek</option><option value="trade">csere játékosok között</option><option value="transfer">utalás</option><option value="crate">láda nyitás</option><option value="team_stash_take">kivétel a közös raktárból</option><option value="team_stash_put">berakás a közös raktárba</option><option value="collect">gyűjtőlap</option><option value="search">kutatás</option></select>
       <input id="log-user" placeholder="játékos neve" oninput="clearTimeout(window._lt); window._lt = setTimeout(loadLog, 500)">
     </div>
+    <div class="lchips" id="log-chips"></div>
     <div class="card" id="log-list"></div>
   </section>
 
@@ -820,7 +937,7 @@ function applyPerms() {
 const SLOT_HU = { weapon: 'Elsődleges fegyver', secondary: 'Másodlagos fegyver', melee: 'Közelharci', helmet: 'Sisak', torso: 'Felső', armor: 'Mellény', legs: 'Nadrág', shoes: 'Cipő', backpack: 'Hátizsák' };
 const EV_NAMES = { trader_sell: '💰 eladott a kereskedőnek', trader_buy: '🛒 vett a kereskedőtől', bank_in: '🏦 befizetett a bankba', bank_out: '🏦 felvett a bankból', register: '🆕 regisztrált', login: '🔌 belépett', level_up: '⬆️ szintet lépett', death: '💀 meghalt', combat_won: '⚔️ harcot nyert', loot: '🏚 átkutatott egy épületet', craft: '🔧 barkácsolt', respawn: '♻️ újrakezdte', admin: '🛠️ admin', transfer: '🏦 utalt', transfer_in: '🏦 utalást kapott', trade: '🤝 cserélt', crate: '📦 ládát nyitott'};
 // v0.1.119: minden eseménytípus magyarul (az ismeretlen a belső nevén marad)
-Object.assign(EV_NAMES, { gps_fake: '⚠️ HELYUTÁNZÓ-RIASZTÁS', gps_stat: 'GPS-mérés', collect: 'gyűjtőlapra tett egy tárgyat', team_stash_put: 'betett a közös raktárba', team_stash_take: 'kivett a közös raktárból', use: 'használt egy tárgyat', skill_learn: 'képességet tanult', skill_respec: 'újraosztotta a képességeit',
+Object.assign(EV_NAMES, { gps_fake: '⚠️ HELYUTÁNZÓ-RIASZTÁS', items: 'tárgymozgás', portya: 'portya', gps_reset: 'csalásfigyelő nullázva', raid_block: '⚠️ GYANÚS BETÖRÉS (nem engedtem)', gps_stat: 'GPS-mérés', collect: 'gyűjtőlapra tett egy tárgyat', team_stash_put: 'betett a közös raktárba', team_stash_take: 'kivett a közös raktárból', use: 'használt egy tárgyat', skill_learn: 'képességet tanult', skill_respec: 'újraosztotta a képességeit',
   team_deposit: 'pénzt tett a csapatkasszába', team_create: 'csapatot alapított', team_join: 'belépett egy csapatba', team_leave: 'kilépett a csapatból', team_disband: 'feloszlatta a csapatot', team_apply: 'jelentkezett egy csapatba', team_quest: 'csapatküldetés',
   quest_done: 'küldetést teljesített', quest_bonus: 'küldetés-bónuszt kapott', quest_reroll: 'küldetést cserélt', daily_claim: 'átvette a napi jutalmat', advent_open: 'kinyitott egy adventi ablakot', feedback: 'hibát jelentett / ötletet küldött',
   nl_on: 'feliratkozott a hírlevélre', nl_off: 'leiratkozott a hírlevélről', newsletter: 'hírlevél kiküldve', search: 'átkutatott (részletek)', gps_jump: 'GPS-ugrás (kutatás tiltva)', fight: 'harcba keveredett', roam: 'kóborló támadta meg', money: 'pénzmozgás',
@@ -882,6 +999,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'msg') { loadAnn(); loadNl(); }
   if (curTab === 'rep') loadReports();
   if (curTab === 'alt') loadAlt();
+  if (curTab === 'cheat') loadCheat();
   if (curTab === 'miss') loadMissing();
   if (curTab === 'log') loadLog();
   if (curTab === 'pl') loadPlayers();
@@ -902,21 +1020,29 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
 function showTab(t) { const b = document.querySelector(`#tabs button[data-t="${t}"]`); if (b && !b.classList.contains('hidden')) b.click(); }
 
 // ---------- csoportok (v0.1.121): felül 6 nagy gomb, alatta csak a csoport fülei ----------
-const GROUPS = [
-  { key: 'ma', name: 'Ma', tabs: ['ov', 'map'] },
-  { key: 'pl', name: 'Játékosok', tabs: ['pl', 'chat', 'rep', 'miss', 'alt', 'teams', 'ref'] },
-  { key: 'msg', name: 'Üzenetek', tabs: ['msg'] },
-  { key: 'game', name: 'Játékmenet', tabs: ['evt', 'win', 'prog', 'pvp', 'qr', 'part'] },
-  { key: 'num', name: 'Számok', tabs: ['ana', 'eco', 'lotto', 'prem', 'log'] },
-  { key: 'srv', name: 'Szerver', tabs: ['srv', 'staff'] }
+const GROUPS = [ // v0.1.232: új menü – minden a helyén
+  { key: 'ov', name: 'Áttekintés', tabs: ['ov'] },
+  { key: 'map', name: 'Térkép', tabs: ['map'] },
+  { key: 'pl', name: 'Játékosok', tabs: ['pl', 'teams'] },
+  { key: 'msg', name: 'Üzenetek', tabs: ['chat', 'rep', 'msg'] },
+  { key: 'cheat', name: 'Csalás', tabs: ['cheat', 'alt', 'pvp'] },
+  { key: 'game', name: 'Játék', sec: 'JÁTÉK', tabs: ['evt', 'win', 'prog', 'part', 'prem', 'qr', 'miss'] },
+  { key: 'num', name: 'Számok', tabs: ['ana', 'ref', 'eco', 'lotto', 'log'] },
+  { key: 'srv', name: 'Szerver', sec: 'RENDSZER', tabs: ['srv', 'staff'] }
 ];
+const G_ICON = { ov: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+  map: '<path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4zM8 2v16M16 6v16"/>', pl: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', cheat: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  game: '<path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>', num: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+  srv: '<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/>', more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>' };
+const gIcon = (k) => `<svg class="g-ic" viewBox="0 0 24 24">${G_ICON[k] || ''}</svg>`;
 const groupOf = (t) => GROUPS.find(g => g.tabs.includes(t)) || GROUPS[0];
 const tabBtn = (t) => document.querySelector(`#tabs button[data-t="${t}"]`);
 const tabOk = (t) => { const b = tabBtn(t); return b && !b.classList.contains('hidden'); };
 const groupLast = {};
 function buildGroups() {
   GROUPS.forEach(g => g.tabs.forEach(t => { const b = tabBtn(t); if (b) $('tabs').appendChild(b); })); // a fülek a csoportok sorrendjében
-  $('groups').innerHTML = GROUPS.map(g => `<button data-g="${g.key}">${g.name}<span class="badge hidden"></span></button>`).join('');
+  $('groups').innerHTML = GROUPS.map(g => `${g.sec ? `<div class="g-sec">${g.sec}</div>` : ''}<button data-g="${g.key}">${gIcon(g.key)}<span class="g-nm">${g.name}</span><span class="badge hidden"></span></button>`).join('');
   document.querySelectorAll('#groups button').forEach(b => b.onclick = () => {
     const g = GROUPS.find(x => x.key === b.dataset.g);
     const t = groupLast[g.key] && tabOk(groupLast[g.key]) ? groupLast[g.key] : g.tabs.find(tabOk);
@@ -1172,28 +1298,100 @@ async function loadWeekly() {
 let map = null, layer = null;
 function initMap() {
   if (map || !window.L) return;
-  map = L.map('map').setView([47.2, 19.4], 7);
+  map = L.map('map', { zoomControl: false }).setView([47.2, 19.4], 7); L.control.zoom({ position: 'bottomleft' }).addTo(map);
   L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '&copy; Stadia Maps &copy; OpenMapTiles &copy; OpenStreetMap' }).addTo(map);
   layer = L.layerGroup().addTo(map);
   updateMap(); setTimeout(fitMap, 200);
 }
+// v0.1.232: TÉRKÉP – felül létszám és gyors lista, a pöttyökön kép és név, koppintásra felcsúszó játékoslap
+let MX = { names: true, sus: false, sel: null, q: '' }, mxHome = null;
+try { MX.names = localStorage.getItem('sg_mx_names') !== '0'; } catch (e) { }
+const AV_COL = ['#9cc45a', '#6fa8dc', '#e3c46e', '#c08ad8', '#e2884c', '#5fc2b0', '#d86a8a'];
+function avCol(n) { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_COL[h % AV_COL.length]; }
+function avHtml(o, cls) { const img = o.avatar && /^[\w.-]+\.(png|webp|jpg)$/.test(o.avatar) ? `/images/avatars/${o.avatar}` : null;
+  return `<span class="mx-av ${cls || ''}" style="background:${o.combat ? '#e2604c' : avCol(o.name)}">${img ? `<img src="${img}" onerror="this.remove()" alt="">` : ''}<b>${esc(String(o.name).slice(0, 2).toUpperCase())}</b></span>`; }
 function markers() {
   const list = [];
   if (!OV) return list;
   OV.online.filter(o => o.lat !== null && o.lat !== undefined).forEach(o => list.push({ ...o, kind: o.combat ? 'combat' : 'on' }));
   return list;
 }
+function mxToggle(k) { MX[k] = !MX[k]; if (k === 'names') try { localStorage.setItem('sg_mx_names', MX.names ? '1' : '0'); } catch (e) { } updateMap(); }
+function mxMins(t) { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + ' perce' : Math.floor(m / 60) + ' ó ' + (m % 60) + ' p'; }
 function updateMap() {
+  if (!OV) return;
+  const on = OV.online || [];
+  const fights = on.filter(o => o.combat).length, port = on.filter(o => o.portya).length, sus = on.filter(o => o.sus).length;
+  const q = MX.q.toLowerCase();
+  const strip = on.slice().sort((a, b) => (b.combat - a.combat) || (b.sus - a.sus) || (b.level - a.level)).filter(o => !q || o.name.toLowerCase().includes(q));
+  const top = $('mx-top');
+  if (top) {
+    const keep = document.activeElement && document.activeElement.id === 'mx-q';
+    top.innerHTML = `<div class="mx-cnt"><i class="mx-live"></i><b>${on.length} online</b><span class="muted">most</span></div>
+      <div class="mx-st"><div><b>${fights}</b>harcban</div><div><b>${port}</b>portyán</div><div><b>${(OV.totals && OV.totals.today) || 0}</b>új ma</div><div class="${sus ? 'red' : ''}"><b>${sus}</b>gyanús</div></div>
+      <div class="mx-strip">${strip.slice(0, 30).map(o => `<div onclick="mxPick('${esc(o.name)}', true)" class="${MX.sel === o.name ? 'on' : ''}">${avHtml(o)}<span>${esc(o.name)}</span></div>`).join('') || '<span class="muted" style="padding:6px 2px">Senki.</span>'}</div>
+      <input id="mx-q" placeholder="Játékos keresése…" value="${esc(MX.q)}" oninput="MX.q=this.value;updateMap()" onkeydown="if(event.key==='Enter'){mxFind(this.value)}">`;
+    if (keep) { const i = $('mx-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  }
+  $('mx-names') && $('mx-names').classList.toggle('on', MX.names); $('mx-sus') && $('mx-sus').classList.toggle('on', MX.sus);
   if (!map || !layer) return;
   layer.clearLayers();
-  markers().forEach(m => {
-    const color = m.kind === 'on' ? '#8fa64a' : m.kind === 'combat' ? '#c9533f' : '#77736a';
-    L.circleMarker([m.lat, m.lng], { radius: m.kind === 'off' ? 5 : 8, color: '#000', weight: 1, fillColor: color, fillOpacity: .9 })
-      .bindTooltip(`${esc(m.name)}${m.level ? ' · ' + m.level + '. szint' : ''}`)
-      .on('click', () => openPlayer(m.name)).addTo(layer);
+  markers().filter(m => !MX.sus || m.sus).forEach(m => {
+    const label = MX.names || MX.sel === m.name ? `<span class="mx-lb">${esc(m.name)} · ${m.combat ? 'harcban' : m.level}</span>` : '';
+    const icon = L.divIcon({ className: '', html: `<div class="mx-pin ${MX.sel === m.name ? 'sel' : ''} ${m.sus ? 'sus' : ''}">${avHtml(m)}${label}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+    L.marker([m.lat, m.lng], { icon, zIndexOffset: MX.sel === m.name ? 1000 : 0 }).on('click', () => mxPick(m.name)).addTo(layer);
   });
+  if (mxHome) mxHome.addTo(layer);
+  if (MX.sel) mxSheet();
 }
-function fitMap() { const ms = markers(); if (map && ms.length) map.fitBounds(ms.map(m => [m.lat, m.lng]), { padding: [40, 40], maxZoom: 15 }); }
+function fitMap() { const ms = markers().filter(m => !MX.sus || m.sus); if (map && ms.length) map.fitBounds(ms.map(m => [m.lat, m.lng]), { padding: [60, 60], maxZoom: 15 }); }
+function mxFind(q) { q = String(q || '').toLowerCase(); const o = (OV.online || []).find(x => x.name.toLowerCase().includes(q)); if (o) mxPick(o.name, true); else if (q) openPlayer(q).catch(() => toast('Nincs ilyen online játékos.', true)); }
+function mxPick(name, fly) {
+  MX.sel = name; mxHome = null;
+  const o = (OV.online || []).find(x => x.name === name);
+  if (fly && o && map && o.lat !== null && o.lat !== undefined) map.flyTo([o.lat, o.lng], Math.max(map.getZoom(), 16), { duration: .6 });
+  updateMap();
+}
+function mxClose() { MX.sel = null; mxHome = null; $('mx-sheet').classList.add('hidden'); updateMap(); }
+function mxSheet() {
+  const o = (OV.online || []).find(x => x.name === MX.sel), el = $('mx-sheet');
+  if (!o) { el.classList.add('hidden'); return; }
+  const bar = (v, col) => `<div class="mx-bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></div>`;
+  const act = (ic, lb, fn, cls) => `<div class="mx-act ${cls || ''}" onclick="${fn}"><div>${ic}</div>${lb}</div>`;
+  const n = esc(o.name).replace(/'/g, '');
+  const acts = [
+    can('edit_player') ? act('👁', 'Játékban', `mxPeek('${n}')`, 'p') : '',
+    can('support') ? act('✉', 'Üzenet', `openChat('${n}')`) : '',
+    act('☰', 'Adatlap', `openPlayer('${n}')`),
+    act('⌂', 'Menedék', `mxShelter('${n}')`),
+    can('edit_player') ? act('🎁', 'Ajándék', `openGift('${n}')`) : '',
+    can('edit_player') ? act('♥', 'Gyógyít', `mxAct('${n}','heal')`) : '',
+    can('kick') ? act('⏏', 'Kiléptet', `mxAct('${n}','kick')`) : '',
+    can('ban_temp') ? act('⛔', 'Felfüggeszt', `openPlayer('${n}').then(banP)`, 'd') : ''
+  ].join('');
+  el.innerHTML = `<div class="mx-grab" onclick="mxClose()"></div>
+    <div class="mx-hd">${avHtml(o, 'big')}<div style="flex:1;min-width:0"><div class="mx-nm">${esc(o.name)}</div><div class="muted" style="font-size:13px">${o.level}. szint · ${mxMins(o.since) || 'online'}</div>
+      <div style="margin-top:4px">${o.combat ? '<span class="mx-tag r">harcban</span>' : ''}${o.portya ? `<span class="mx-tag y">Portya ${['', 'I', 'II', 'III', 'IV', 'V'][o.portya]}</span>` : ''}${o.sus ? '<span class="mx-tag r">gyanús GPS</span>' : '<span class="mx-tag g">tiszta GPS</span>'}${o.dead ? '<span class="mx-tag r">halott</span>' : ''}</div></div>
+      <button class="mx-x" onclick="mxClose()">✕</button></div>
+    <div class="mx-tiles"><div><small>Élet</small><b>${o.hp}</b>${bar(o.maxHp ? o.hp / o.maxHp * 100 : 0, '#e2604c')}</div><div><small>Étel</small><b>${o.hunger}%</b>${bar(o.hunger, '#e3a64e')}</div><div><small>Víz</small><b>${o.thirst}%</b>${bar(o.thirst, '#6fa8dc')}</div><div><small>Pénz</small><b>${o.money >= 10000 ? Math.round(o.money / 1000) + 'k' : o.money}</b>${bar(0, 'transparent')}</div></div>
+    <div class="mx-acts">${acts}</div>`;
+  el.classList.remove('hidden');
+  if (window.innerWidth < 900) { let off = 0; document.querySelectorAll('#groups, nav, #sgx-bottom, .sgx-bnav').forEach(n => { const cs = getComputedStyle(n); if (cs.position === 'fixed' && n.offsetHeight && n.getBoundingClientRect().bottom >= window.innerHeight - 2) off = Math.max(off, n.offsetHeight); }); el.style.bottom = off + 'px'; } else el.style.bottom = '';
+}
+function mxPeek(name) { try { if (window.top !== window && typeof window.top.adminPeek === 'function') { window.top.adminPeek(name); return; } } catch (e) { } window.open('/?peek=' + encodeURIComponent(name), '_blank'); }
+async function mxShelter(name) {
+  const d = await api('/api/admin/player/' + encodeURIComponent(name), { quiet: true }).catch(() => null);
+  if (!d || !d.home) { toast('Nincs menedéke.', true); return; }
+  mxHome = L.marker([d.home.lat, d.home.lng], { icon: L.divIcon({ className: '', html: `<div class="mx-home">⌂ ${esc(d.home.name)}</div>`, iconSize: [10, 10], iconAnchor: [5, 5] }) });
+  map.flyTo([d.home.lat, d.home.lng], 17, { duration: .6 }); updateMap();
+}
+async function mxAct(name, action) {
+  let body = {};
+  if (action === 'kick') { const m = prompt('Üzenet a játékosnak:', 'Az adminisztrátor kiléptetett. Lépj be újra.'); if (m === null) return; body = { message: m }; }
+  if (action === 'heal' && !confirm(name + ' gyógyítása (feltámasztása)?')) return;
+  const d = await api(`/api/admin/player/${encodeURIComponent(name)}/${action}`, { method: 'POST', body });
+  toast(d.message);
+}
 
 // ---------- játékosok ----------
 let PL = [], plSort = { k: 'level', dir: -1 };
@@ -1210,9 +1408,25 @@ function renderPlayers() {
     rows.map(r => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td>${r.early ? '<span title="Korai túlélő" style="color:var(--gold)">★</span>' : ''}${esc(r.name)}${roleTag(r.role)}</td><td class="n">${r.level}</td><td>${rank(r.level)}</td><td class="n">${fmt(r.xp)}</td><td class="n">${ftx(r.money)}</td><td class="n">${r.dead ? '—' : r.hp + '/' + r.maxHp}</td><td class="n">${r.kills}</td><td class="n">${r.deaths}</td><td class="n">${r.looted}</td><td class="n">${r.crafted}</td><td class="n">${r.km}</td><td class="n">${r.tutorial}/6</td><td class="n">${r.dailyStreak}</td><td class="n">${ago(r.lastSeen)}</td><td class="n">${dt(r.registered).slice(0, 13)}</td><td>${r.online ? '<span class="pill on">online</span>' : ''}${r.combat ? '<span class="pill red">harcban</span>' : ''}${r.dead ? '<span class="pill red">halott</span>' : ''}${r.banned ? '<span class="pill red">tiltva</span>' : ''}</td></tr>`).join('') + '</tbody>';
 }
 // v0.1.226: GPS-FIGYELŐ – akinél a kutatások nagy részében pontosan 1 m (vagy kevesebb) a GPS-pontosság, az gyanús (hamis helyadat)
-async function gpsCheck() {
-  const box = $('gps-box');
-  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+async function gpsReset() { // v0.1.232
+  const n = curPlayer && curPlayer.row && curPlayer.row.name; if (!n) return;
+  if (!confirm(n + ': a csalásfigyelő eddigi adatait nem számoljuk tovább, mostantól új mérés indul. Mehet?')) return;
+  await api(`/api/admin/gps-reset/${encodeURIComponent(n)}`, { method: 'POST' });
+  toast('Nullázva, új mérés indult.'); openPlayer(n);
+}
+// v0.1.232: CSALÁS – riasztások és a gyanús lista egy helyen
+async function loadCheat() {
+  gpsCheck('gps-box2').catch(() => { });
+  const d = await api('/api/admin/cheat-feed', { quiet: true }).catch(() => null); if (!d) return;
+  const T = { gps_fake: ['⚠', 'Helyutánzó-riasztás', 'r'], raid_block: ['⛔', 'Megakadályozott betörés', 'r'], gps_jump: ['↯', 'GPS-ugrás', 'y'], alt_flag: ['⧉', 'Több fiók gyanú', 'y'], gps_reset: ['↺', 'Mérés nullázva', 'g'] };
+  const det = (e) => e.type === 'gps_jump' ? `${e.data.m || '?'} m · ${e.data.kmh || '?'} km/h${e.data.relog ? ' · kilépéssel' : ''}` : e.type === 'gps_fake' ? `${e.data.a1}/${e.data.n} jel ≤ 1 m` : e.type === 'raid_block' ? `${esc(e.data.owner || '')} menedéke · ${esc(e.data.why || '')}` : e.type === 'gps_reset' ? 'új mérés indult' : '';
+  $('cheat-feed').innerHTML = d.events.length ? d.events.map(e => { const t = T[e.type] || ['•', e.type, 'g']; return `<div class="cf-row" onclick="openPlayer('${esc(e.user)}')"><span class="cf-ic ${t[2]}">${t[0]}</span><div style="flex:1;min-width:0"><b>${esc(e.user)}</b> <span class="muted">· ${t[1]}</span><div class="muted" style="font-size:12px">${det(e)}</div></div><span class="muted" style="font-size:12px;white-space:nowrap">${new Date(e.t).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></div>`; }).join('') : '<span style="color:#9fd36a">Nincs riasztás. Minden tiszta.</span>';
+  const n = d.events.filter(e => (e.type === 'gps_fake' || e.type === 'raid_block') && Date.now() - e.t < 86400000).length;
+  const bd = $('cheat-badge'); if (bd) { bd.textContent = n; bd.classList.toggle('hidden', !n); } try { groupBadges(); } catch (e) { }
+}
+async function gpsCheck(target) {
+  const box = $(target || 'gps-box');
+  if (!target && !box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
   const d = await api('/api/admin/gps-check');
   const col = (v, warn, bad) => v === null || v === undefined ? '<td class="n muted">–</td>' : `<td class="n" style="${v >= bad ? 'color:var(--red,#e5534b);font-weight:700' : v >= warn ? 'color:var(--gold)' : ''}">${v}%</td>`;
   const rows = d.list.map(r => `<tr class="click" onclick="openPlayer('${esc(r.name)}')"><td>${esc(r.name)}</td>
@@ -1231,7 +1445,7 @@ function sortPl(k) { plSort = { k, dir: plSort.k === k ? -plSort.dir : (k === 'n
 let curPlayer = null;
 async function openPlayer(name) {
   const d = await api('/api/admin/player/' + encodeURIComponent(name));
-  curPlayer = d; const r = d.row;
+  curPlayer = d; const r = d.row; IG = [];
   const enName = (k) => { const e = OV && OV.enemies.find(x => x.key === k); return e ? e.name : k; };
   const kills = Object.entries(d.stats.kills || {}).map(([k, v]) => `${enName(k)} ${v}`).join(', ') || '–';
   const canEdit = SurvivalRoles.canActOn(ME.role, r.role);
@@ -1240,17 +1454,20 @@ async function openPlayer(name) {
   $('drawer').innerHTML = `<div class="row"><h2>${r.early ? '★ ' : ''}${esc(r.name)}${roleTag(r.role)}</h2><span class="sp" style="flex:1"></span><button class="btn ghost" onclick="closeDrawer()">✕ BEZÁR</button></div>
     <div class="muted">${esc(r.email || '')} · regisztrált: ${dt(r.registered)} · utoljára: ${dt(r.lastSeen)} (${ago(r.lastSeen)})</div>
     <div style="margin:8px 0">${r.online ? '<span class="pill on">online</span>' : '<span class="pill">offline</span>'}${r.combat ? '<span class="pill red">harcban</span>' : ''}${r.dead ? '<span class="pill red">halott</span>' : ''}${r.banned ? `<span class="pill red">tiltva ${dt(r.bannedUntil)}-ig${r.banReason ? ': ' + esc(r.banReason) : ''}</span>` : ''}</div>
-    <div class="grid cards">
+    <div class="pq">${can('edit_player') ? `<div class="mx-act p" onclick="peekInGame()"><div>👁</div>Játékban</div>` : ''}${can('support') ? `<div class="mx-act" onclick="closeDrawer();openChat('${esc(r.name)}')"><div>✉</div>Üzenet</div>` : ''}${b('edit_player', `<div class="mx-act" onclick="openGift('${esc(r.name)}')"><div>🎁</div>Ajándék</div>`)}${b('edit_player', `<div class="mx-act" onclick="pAct('heal')"><div>♥</div>Gyógyít</div>`)}<div class="mx-act" onclick="psGo('ps-ops')"><div>⋯</div>Több</div></div>
+    <div class="pseg"><span onclick="psGo('ps-att')">Áttekintés</span><span onclick="psGo('ps-hol')">Hol van</span><span onclick="psGo('ps-holmi')">Holmi</span>${d.shelterBox ? `<span onclick="psGo('ps-men')">Menedék</span>` : ''}<span onclick="psGo('ps-csal')">Csalás</span><span onclick="psGo('ps-nap')">Napló</span></div>
+    <div class="card" id="ps-hol" style="margin-bottom:12px;padding:0;overflow:hidden;border-radius:14px"><div id="p-mini" style="height:230px"></div><div class="muted" style="padding:6px 12px;font-size:12.5px">${d.position ? '<span style="color:#9cc45a">●</span> most itt van' : (d.where ? '● ' + esc(d.where.src) : 'Nincs ismert hely.')}${d.home ? ` · <span style="color:var(--gold)">⌂</span> ${esc(d.home.name)}` : ''}${d.position && d.home ? ` · ${(Math.round(mxDist(d.position, d.home) / 100) / 10).toString().replace('.', ',')} km-re a menedékétől` : ''}</div></div>
+    <div class="grid cards" id="ps-att">
       <div class="card kpi"><h3>Szint</h3><div class="v">${r.level}</div><div class="s">${rank(r.level)} · ${fmt(r.xp)} XP</div></div>
       <div class="card kpi"><h3>Pénz</h3><div class="v">${ftx(r.money)}</div></div>
       <div class="card kpi"><h3>Élet</h3><div class="v">${r.dead ? 'HALOTT' : r.hp + '/' + r.maxHp}</div><div class="s">étel ${r.hunger}% · víz ${r.thirst}% · fáradt ${r.fatigue}%</div></div>
       <div class="card kpi"><h3>Harc</h3><div class="v">${r.kills}</div><div class="s">ölés · ${r.deaths} halál · ${r.won} győzelem</div></div>
       <div class="card kpi"><h3>Felfedezés</h3><div class="v">${r.looted}</div><div class="s">épület · ${r.km} km · ${r.crafted} barkács</div></div>
-      ${d.gps ? `<div class="card kpi"><h3>Csalásfigyelő (7 nap)</h3><div class="v" style="font-size:16px;${d.gps.score >= 60 ? 'color:var(--red,#e5534b)' : d.gps.score >= 30 ? 'color:var(--gold)' : ''}">Gyanú: ${d.gps.score} / 100</div><div class="s">≤ 1 m: ${d.gps.raw !== null && d.gps.fixes >= 30 ? d.gps.raw : d.gps.pct}%${d.gps.noAlt !== null ? ` · nincs magasság: ${d.gps.noAlt}%` : ''}${d.gps.frozen !== null ? ` · nem remeg: ${d.gps.frozen}%` : ''} · ${d.gps.jumps} GPS-ugrás${d.gps.alts ? ` · ${d.gps.alts} több fiók jelzés` : ''}${d.gps.fakes ? ` · <b style="color:var(--red,#e5534b)">${d.gps.fakes} helyutánzó-riasztás</b>` : ''} · átlag ${d.gps.avg} m · ${d.gps.n} kutatás, ${d.gps.fixes} GPS-jel</div></div>` : ''}
+      ${d.gps ? `<div class="card kpi" id="ps-csal"><h3>Csalásfigyelő (7 nap)</h3><div class="v" style="font-size:16px;${d.gps.score >= 60 ? 'color:var(--red,#e5534b)' : d.gps.score >= 30 ? 'color:var(--gold)' : ''}">Gyanú: ${d.gps.score} / 100</div><div class="s">≤ 1 m: ${d.gps.raw !== null && d.gps.fixes >= 30 ? d.gps.raw : d.gps.pct}%${d.gps.noAlt !== null ? ` · nincs magasság: ${d.gps.noAlt}%` : ''}${d.gps.frozen !== null ? ` · nem remeg: ${d.gps.frozen}%` : ''} · ${d.gps.jumps} GPS-ugrás${d.gps.alts ? ` · ${d.gps.alts} több fiók jelzés` : ''}${d.gps.fakes ? ` · <b style="color:var(--red,#e5534b)">${d.gps.fakes} helyutánzó-riasztás</b>` : ''} · átlag ${d.gps.avg} m · ${d.gps.n} kutatás, ${d.gps.fixes} GPS-jel${d.gps.resetAt ? `<br>Új mérés: ${new Date(d.gps.resetAt).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} óta` : ''}</div><button class="btn ghost" style="margin-top:6px" onclick="gpsReset()">NULLÁZÁS</button></div>` : ''}
       ${d.where ? `<div class="card kpi"><h3>Hely</h3><div class="v" style="font-size:16px">${d.where.lat.toFixed(5)}, ${d.where.lng.toFixed(5)}</div><div class="s">${esc(d.where.src)} · <a href="https://www.google.com/maps?q=${d.where.lat},${d.where.lng}" target="_blank">térkép</a> · <a href="#" onclick="event.preventDefault();document.getElementById('area-ll').value='${d.where.lat.toFixed(5)}, ${d.where.lng.toFixed(5)}';closeDrawer();showTab('srv');setTimeout(()=>document.getElementById('area-ll').scrollIntoView({block:'center'}),300)">térképadatok itt</a></div>${d.home && d.where.src !== 'a menedéke' ? `<div class="s" style="margin-top:4px">Menedéke: ${d.home.lat.toFixed(5)}, ${d.home.lng.toFixed(5)} · <a href="https://www.google.com/maps?q=${d.home.lat},${d.home.lng}" target="_blank">térkép</a></div>` : ''}</div>` : ''}
       <div class="card kpi"><h3>Leghosszabb élet</h3><div class="v">${r.longestH} ó</div><div class="s">Első lépések ${r.tutorial}/6 · napi ${r.dailyStreak}</div></div>
     </div>
-    <h3 class="muted" style="letter-spacing:.14em">MŰVELETEK</h3>
+    <h3 class="muted" style="letter-spacing:.14em" id="ps-ops">MŰVELETEK</h3>
     <div class="row">
       ${can('support') ? `<button class="btn" onclick="closeDrawer();openChat('${esc(r.name)}')">💬 ÜZENET</button>` : ''}
       ${b('edit_player', `<button class="btn gold" onclick="openGift('${esc(r.name)}')">🎁 AJÁNDÉK</button>`)}
@@ -1267,18 +1484,70 @@ async function openPlayer(name) {
     </div>
     <div id="p-extra"></div>${roleSel}<div id="p-prem"></div>
     <div class="grid two" style="margin-top:12px">
-      <div class="card"><h3>Felszerelés${emptyBtn('eq', 'mind elvesz', 'a teljes felszerelés')}</h3>${can('edit_player') ? `<button class="btn gold" style="margin:0 6px 8px 0" onclick="peekInGame()">MEGNÉZEM A JÁTÉKBAN</button>` : ''}${!r.dead && can('edit_player') && SurvivalRoles.canActOn(ME.role, r.role) ? `<button class="btn ghost" style="margin:0 0 8px;color:var(--red,#e5534b)" onclick="killPlayer()">KARAKTER MEGÖLÉSE</button>` : ''}${(d.belt || []).length ? `<div><span class="muted">Övtáska:</span> ${d.belt.map(esc).join(', ')}</div>` : ''}${Object.entries(d.equipment).map(([k, v]) => `<div><span class="muted">${SLOT_HU[k] || k}:</span> ${esc(v || '–')}${v && can('edit_player') && SurvivalRoles.canActOn(ME.role, r.role) ? ` <a href="#" class="muted" style="font-size:12px" onclick="event.preventDefault();takeEq('${k}','${esc(v).replace(/'/g, '')}')">elvesz</a>` : ''}</div>`).join('')}</div>
-      ${d.shelterBox ? `<div class="card"><h3>Menedék: ${esc(d.shelterBox.name)}</h3><div class="muted" style="margin-bottom:6px">${d.shelterBox.residents.length ? 'Lakótársak: ' + d.shelterBox.residents.map(esc).join(', ') + ' · ' : ''}kassza: ${ftx(d.shelterBox.cash)}</div>${emptyBtn('shelter', 'A TELJES MENEDÉK ÜRÍTÉSE')}${d.shelterBox.bins.map(b => `<div style="margin:6px 0 2px;color:var(--gold);font-weight:700">${esc(b.label)} (${b.items.length})${emptyBtn(b.k, 'ürítés', b.label)}</div>` + b.items.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span>${takeBtn(b.k, i)}</div>`).join('')).join('') || '<div class="muted">Üres.</div>'}</div>` : ''}
-      <div class="card"><h3>Hátizsák (${d.inventory.length} hely)${emptyBtn('inv', 'ürítés', 'hátizsák')}</h3>${d.inventory.map(i => `<div>${esc(i.name)} <span class="muted mono">×${i.count}${i.dur !== undefined ? ' · tartósság ' + i.dur : ''}</span>${takeBtn('inv', i)}</div>`).join('') || '–'}</div>
+      <div class="card" id="ps-holmi" style="grid-column:1/-1"><h3>Felszerelés${emptyBtn('eq', 'mind elvesz', 'a teljes felszerelés')}</h3>${can('edit_player') ? `<button class="btn gold" style="margin:0 6px 8px 0" onclick="peekInGame()">MEGNÉZEM A JÁTÉKBAN</button>` : ''}${!r.dead && can('edit_player') && SurvivalRoles.canActOn(ME.role, r.role) ? `<button class="btn ghost" style="margin:0 0 8px;color:var(--red,#e5534b)" onclick="killPlayer()">KARAKTER MEGÖLÉSE</button>` : ''}
+        <div class="ig ig-eq">${EQ_ORDER.map(k => eqCell(k, (d.eqItems || {})[k])).join('')}</div>
+        ${(d.beltItems || []).length ? `<div class="ig-h">Övtáska</div><div class="ig">${d.beltItems.map(i => igCell(null, i)).join('')}</div>` : ''}</div>
+      ${d.shelterBox ? `<div class="card" id="ps-men" style="grid-column:1/-1"><h3>Menedék: ${esc(d.shelterBox.name)}</h3><div class="muted" style="margin-bottom:6px">${d.shelterBox.residents.length ? 'Lakótársak: ' + d.shelterBox.residents.map(esc).join(', ') + ' · ' : ''}kassza: ${ftx(d.shelterBox.cash)}</div>${emptyBtn('shelter', 'A TELJES MENEDÉK ÜRÍTÉSE')}${d.shelterBox.bins.map(b => `<div class="ig-h">${esc(b.label)} <span class="muted">· ${b.items.length} hely</span>${emptyBtn(b.k, 'ürítés', b.label)}</div><div class="ig">${b.items.map(i => igCell(b.k, i)).join('')}</div>`).join('') || '<div class="muted">Üres.</div>'}</div>` : ''}
+      <div class="card" style="grid-column:1/-1"><h3>Hátizsák (${d.inventory.length} hely)${emptyBtn('inv', 'ürítés', 'hátizsák')}</h3><div class="ig">${d.inventory.map(i => igCell('inv', i)).join('')}${b('edit_player', `<div class="ig-c ig-e ig-add" onclick="openGift('${esc(r.name)}')" title="Tárgy adása"><span>+ ADOK</span></div>`)}</div></div>
     </div>
+    ${d.ref ? `<div class="card" style="margin-top:12px"><h3>Meghívások</h3>${d.ref.by ? `<div>Őt meghívta: <a href="#" onclick="openPlayer('${esc(d.ref.by)}');return false"><b>${esc(d.ref.by)}</b></a></div>` : '<div class="muted">Magától jött (nem meghívással).</div>'}
+      ${d.ref.invited.length ? `<div style="margin-top:8px">Ő hívta meg (${d.ref.invited.length}): ${d.ref.invited.map(x => `<a href="#" onclick="openPlayer('${esc(x.name)}');return false">${esc(x.name)}</a> <span class="muted">${x.level}.</span>`).join(' · ')}</div>` : '<div class="muted" style="margin-top:6px">Még senkit nem hívott meg.</div>'}</div>` : ''}
     <div class="card" style="margin-top:12px"><h3>Ölések ellenfelenként</h3>${esc(kills)}</div>
     ${d.reports.length ? `<div class="card" style="margin-top:12px"><h3>Hibajelentései</h3>${d.reports.map(x => `<div class="ev">${dt(x.t)} · ${esc(x.text)}</div>`).join('')}</div>` : ''}
     <div class="card" style="margin-top:12px"><h3>Honnan van a pénze? (30 nap)</h3><div id="p-ledger" class="muted">Betöltés…</div></div>
-    <div class="card" style="margin-top:12px"><h3>Utolsó események</h3>${d.events.map(evLine).join('') || '<span class="muted">Még nincs.</span>'}</div>`;
+    <div class="card" style="margin-top:12px"><h3>Tárgymozgások (mi jött, mi ment)</h3><div style="max-height:420px;overflow-y:auto">${(d.itemLog || []).map(evLine).join('') || '<span class="muted">Még nincs.</span>'}</div></div>
+    <div class="card" id="ps-nap" style="margin-top:12px"><h3>Utolsó események</h3>${d.events.map(evLine).join('') || '<span class="muted">Még nincs.</span>'}</div>`;
   $('drawer').classList.remove('hidden');
+  psMini(d);
   premPlayerBox(r.name).then(h => { const el = $('p-prem'); if (el) el.innerHTML = h; });
   api('/api/admin/ledger/' + encodeURIComponent(r.name), { quiet: true }).then(L => { const el = $('p-ledger'); if (el && L && L.success) el.outerHTML = ledgerHtml(L); });
 }
+// v0.1.232: adatlap – ugrás a részekre, kis térkép a játékossal és a menedékével
+function mxDist(a, b) { const R = 6371000, r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function psGo(id) { const e = document.getElementById(id) || document.getElementById('ps-att'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+let psMap = null;
+function psMini(d) {
+  try { if (psMap) { psMap.remove(); psMap = null; } } catch (e) { }
+  const el = $('p-mini'); if (!el || !window.L) return;
+  const pts = [], o = { name: d.row.name, avatar: d.row.avatar, combat: d.row.combat };
+  psMap = L.map(el, { zoomControl: false, attributionControl: false }).setView([47.2, 19.4], 7);
+  L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(psMap);
+  const here = d.position || (d.where && d.where.src !== 'a menedéke' ? d.where : null);
+  if (here) { pts.push([here.lat, here.lng]); L.marker([here.lat, here.lng], { icon: L.divIcon({ className: '', html: `<div class="mx-pin sel">${avHtml(o)}<span class="mx-lb">${d.position ? 'most itt' : 'utoljára'}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500 }).addTo(psMap); }
+  if (d.home) { pts.push([d.home.lat, d.home.lng]); L.marker([d.home.lat, d.home.lng], { icon: L.divIcon({ className: '', html: `<div class="mx-home">⌂ ${esc(d.home.name)}</div>`, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(psMap); }
+  if (pts.length === 2) { L.polyline(pts, { color: '#e3c46e', weight: 2, dashArray: '5 6', opacity: .7 }).addTo(psMap); psMap.fitBounds(pts, { padding: [40, 40], maxZoom: 17 }); }
+  else if (pts.length) psMap.setView(pts[0], 16);
+  setTimeout(() => { try { psMap.invalidateSize(); if (pts.length === 2) psMap.fitBounds(pts, { padding: [40, 40], maxZoom: 17 }); } catch (e) { } }, 250);
+}
+// v0.1.232: RÁCSOS NÉZET – a tárgyak képekkel, kis kockákban, mint a játékban; koppintásra részletek és elvétel
+const EQ_ORDER = ['helmet', 'torso', 'armor', 'gloves', 'legs', 'shoes', 'backpack', 'weapon', 'secondary', 'melee'];
+Object.assign(SLOT_HU, { gloves: 'Kesztyű' });
+let IG = [];
+function durBar(i) { if (i.dur === undefined || i.dur === null || !i.maxDur) return ''; const p = Math.max(0, Math.min(100, Math.round(i.dur / i.maxDur * 100))); return `<b class="ig-d"><i style="width:${p}%;background:${p < 25 ? '#c9533f' : p < 60 ? '#d9a53a' : '#8fa64a'}"></i></b>`; }
+function igCellT(team, i) { IG.push({ where: 'team', team, i }); const n = IG.length - 1;
+  return `<div class="ig-c" onclick="igOpen(${n})" title="${esc(i.name)}${i.by ? ' · ' + esc(i.by) : ''}"><img src="${esc(i.img)}" loading="lazy" onerror="this.src='/images/icons/cardboard-box.webp'" alt="">${i.count > 1 ? `<s>${i.count}</s>` : ''}${durBar(i)}</div>`; }
+function igCell(where, i) {
+  IG.push({ where, i }); const n = IG.length - 1;
+  return `<div class="ig-c" onclick="igOpen(${n})" title="${esc(i.name)}"><img src="${esc(i.img)}" loading="lazy" onerror="this.src='/images/icons/cardboard-box.webp'" alt="">${i.count > 1 ? `<s>${i.count > 999 ? Math.round(i.count / 1000) + 'k' : i.count}</s>` : ''}${durBar(i)}</div>`;
+}
+function eqCell(slot, i) {
+  if (!i) return `<div class="ig-c ig-e"><span>${SLOT_HU[slot] || slot}</span></div>`;
+  IG.push({ where: 'eq', slot, i }); const n = IG.length - 1;
+  return `<div class="ig-c" onclick="igOpen(${n})" title="${esc(i.name)}"><img src="${esc(i.img)}" loading="lazy" onerror="this.src='/images/icons/cardboard-box.webp'" alt="">${durBar(i)}<span>${SLOT_HU[slot] || slot}</span></div>`;
+}
+function igOpen(n) {
+  const x = IG[n]; if (!x) return; const i = x.i;
+  const canTake = x.where === 'team' ? can('kick') : (x.where && can('edit_player') && curPlayer && SurvivalRoles.canActOn(ME.role, curPlayer.row.role));
+  let el = document.getElementById('ig-pop'); if (!el) { el = document.createElement('div'); el.id = 'ig-pop'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="ig-pb" onclick="igClose()"></div><div class="ig-pc"><div style="display:flex;gap:12px;align-items:center"><img src="${esc(i.img)}" onerror="this.src='/images/icons/cardboard-box.webp'" alt=""><div style="flex:1;min-width:0"><b style="font-size:17px">${esc(i.name)}</b>
+    <div class="muted">${x.slot ? (SLOT_HU[x.slot] || x.slot) + ' · ' : ''}${i.count > 1 ? i.count + ' db · ' : ''}${i.dur !== undefined && i.dur !== null ? 'tartósság ' + i.dur + (i.maxDur ? ' / ' + i.maxDur : '') : ''}</div><div class="muted mono" style="font-size:11px">${esc(i.key)}</div>${i.by ? `<div class="muted" style="font-size:12px">felajánlotta: ${esc(i.by)}</div>` : ''}</div></div>
+    <div class="row" style="margin-top:12px">${canTake ? `<button class="btn red" onclick="igTake(${n})">ELVESZ${i.count > 1 ? '…' : ''}</button>` : ''}<button class="btn ghost" onclick="igClose()">BEZÁR</button></div></div>`;
+  el.style.display = 'block';
+}
+function igClose() { const el = document.getElementById('ig-pop'); if (el) el.style.display = 'none'; }
+function igTake(n) { const x = IG[n]; igClose(); if (!x) return;
+  if (x.where === 'team') { let c = x.i.count; if (c > 1) { const v = prompt(`${x.i.name}: hány darabot veszel el? (1–${c})`, String(c)); if (v === null) return; c = Math.max(1, Math.min(c, parseInt(v, 10) || 0)); } else if (!confirm(`Elveszed: ${x.i.name}?`)) return;
+    api('/api/admin/team/' + encodeURIComponent(x.team), { method: 'POST', body: { action: 'stash_take', index: x.i.i, key: x.i.key, count: c } }).then(d => { toast(d.message); openTeam(x.team, true); }).catch(() => { }); return; } if (x.where === 'eq') takeEq(x.slot, x.i.name.replace(/'/g, '')); else takeItem(x.where, x.i.i, x.i.key, x.i.count, x.i.name.replace(/'/g, '')); }
 // v0.1.229: tárgy elvétele (hátizsák vagy menedék) az adatlapról
 function takeBtn(where, i) { return can('edit_player') && curPlayer && SurvivalRoles.canActOn(ME.role, curPlayer.row.role) ? ` <a href="#" class="muted" style="font-size:12px" onclick="event.preventDefault();takeItem('${where}',${i.i},'${esc(i.key)}',${i.count},'${esc(i.name).replace(/'/g, '')}')">elvesz</a>` : ''; }
 function emptyBtn(where, label, nm) {
@@ -1614,9 +1883,18 @@ async function pRestore() {
   if (r && r.success) openPlayer(name);
 }
 // ---------- napló ----------
+// v0.1.232: tárgymozgás sor: + zölden, − pirosan, a tárgyak nevével
+const ACT_HU = { search_take: 'átkutatás', loot_take: 'zsákmány', search: 'átkutatás', combat_action: 'harc', combat_loot: 'harci zsákmány', craft: 'barkács', use_item: 'használat', eat: 'evés', drop_item: 'eldobás', trade_ready: 'csere',
+  trader_sell: 'eladás', trader_sell_many: 'eladás', trader_buy: 'vásárlás', bag_take: 'hullazsák', shelter_take: 'menedékből', shelter_put: 'menedékbe', team_stash_take: 'csapatraktárból', team_stash_put: 'csapatraktárba', gift_open: 'ajándék',
+  quest_claim: 'küldetés jutalom', wheel_spin: 'szerencsekerék', advent_open: 'adventi naptár', raid_take: 'betörés', guard_hire: 'őr felvétele', portya_ev: 'portya-lelet', portya: 'portyaláda', update_position: 'séta közben', 'háttér': 'háttér' };
+function actHu(a) { a = String(a || ''); if (ACT_HU[a]) return ACT_HU[a]; if (a.startsWith('web:/api/admin')) return 'admin'; return a.replace(/_/g, ' '); }
+function itemsTag(d) { const nm = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] && itemDatabase[k].name) || k;
+  const f = (l, sign, col) => (l || []).map(([k, n]) => `<span style="color:${col};white-space:nowrap">${sign}${n > 1 ? n + ' ' : ''}${esc(nm(k))}</span>`).join(', ');
+  return [f(d.plus, '+', '#9fd36a'), f(d.minus, '−', '#ef8a72')].filter(Boolean).join(' · '); }
 function evLine(e) {
   let extra = '';
   const d = e.data || {};
+  if (e.type === 'items') return `<div class="ev"><span class="muted">${dt(e.t)}</span> · <b>${esc(e.user || '')}</b> <span class="muted">${esc(actHu(d.act))}</span> ${itemsTag(d)}</div>`;
   if (e.type === 'level_up') extra = `${d.from} → ${d.to}`;
   else if (e.type === 'death') extra = d.by ? `(${d.by}${d.building ? ', ' + d.building : ''})` : '';
   else if (e.type === 'combat_won') extra = d.enemy ? `(${d.enemy})` : '';
@@ -1638,8 +1916,15 @@ function fillLogTypes() {
   sel.innerHTML = '<option value="">minden esemény</option>' + Object.keys(EV_NAMES).sort((a, b) => lab(a).localeCompare(lab(b), 'hu')).map(k => `<option value="${k}">${esc(lab(k))}</option>`).join('');
   sel.value = cur; sel.dataset.full = '1';
 }
+// v0.1.232: napló-kategóriák egy koppintással
+const LOG_CATS = [['', 'Minden'], ['items,item_drop,shelter_put,shelter_take,team_stash_put,team_stash_take,corpse_bag,pvp_loot,raid_take,gift_open', 'Tárgyak'],
+  ['money,bank_in,bank_out,transfer,transfer_in,atm,atm_crack,trader_buy,trader_sell,team_deposit', 'Pénz és bank'], ['trade,zsib_list,zsib_sold,zsib_swap,zsib_want', 'Csere és zsibvásár'],
+  ['lotto_buy,lotto_win,lotto_draw,lotto_refund,wheel_spin,crate', 'Lottó és szerencse'], ['gps_fake,gps_jump,raid_block,alt_flag,gps_reset,raid_hit,raid_breach', 'Csalás és betörés'],
+  ['pvp_attack,pvp_kill,pvp_loot,pvp_flee,pvp_surrender,death,respawn', 'Harc és halál'], ['admin,admin_peek', 'Stáb műveletei']];
+function logCat(v) { const sel = $('log-type'); if (!sel) return; if (v && ![...sel.options].some(o => o.value === v)) { const o = document.createElement('option'); o.value = v; o.textContent = (LOG_CATS.find(c => c[0] === v) || [0, v])[1]; sel.appendChild(o); } sel.value = v; loadLog(); }
 async function loadLog() {
   fillLogTypes();
+  const cv = $('log-type').value; $('log-chips').innerHTML = LOG_CATS.map(([v, n]) => `<button class="${cv === v ? 'on' : ''}" onclick="logCat('${v}')">${n}</button>`).join('');
   const p = new URLSearchParams({ limit: 300 }); if ($('log-type').value) p.set('type', $('log-type').value); if ($('log-user').value.trim()) p.set('user', $('log-user').value.trim());
   const d = await api('/api/admin/events?' + p, { quiet: true });
   $('log-list').innerHTML = d.events.map(evLine).join('') || '<span class="muted">Nincs esemény.</span>';
@@ -2323,7 +2608,7 @@ async function loadTeams() {
   if (TEAM_OPEN) openTeam(TEAM_OPEN, true);
 }
 async function openTeam(id, quiet) {
-  TEAM_OPEN = id;
+  TEAM_OPEN = id; if (!$('drawer') || $('drawer').classList.contains('hidden')) IG = [];
   let d; try { d = await api('/api/admin/team/' + encodeURIComponent(id), { quiet: true }); } catch (e) { $('team-detail').innerHTML = ''; TEAM_OPEN = null; return; }
   const t = d.team, mod = can('kick');
   const act = (action, extra, label, confirmText, cls) => mod ? `<button class="btn ${cls || 'ghost'}" style="padding:3px 8px" onclick='teamAct(${JSON.stringify(id)}, ${JSON.stringify({ action, ...(extra || {}) })}, ${JSON.stringify(confirmText || '')})'>${label}</button>` : '';
@@ -2346,6 +2631,8 @@ async function openTeam(id, quiet) {
       <div class="card"><h3>Csapatkassza: ${ftx(t.bank)}</h3>${mod ? `<div class="row" style="gap:6px;margin-bottom:6px"><input id="tb-amt" type="number" step="1000" placeholder="± összeg (Ft)" style="width:130px"><button class="btn ghost" style="padding:3px 8px" onclick="teamBank('${esc(id)}')">JÓVÁÍRÁS / LEVONÁS</button></div>` : ''}
         <div style="max-height:220px;overflow-y:auto">${(t.bankLog || []).length ? t.bankLog.map(l => `<div style="padding:2px 0"><span class="muted">${new Date(l.t).toLocaleString('hu-HU')}</span> <b style="color:${l.amount >= 0 ? 'var(--green)' : '#e3a27a'}">${l.amount >= 0 ? '+' : ''}${ftx(l.amount)}</b> ${esc(l.what)}${l.who ? ' · ' + esc(l.who) : ''}</div>`).join('') : '<p class="muted">Még nem volt mozgás.</p>'}</div>
         <p class="muted">Ingyenes első alkalmak felhasználva: ${Object.keys(t.free || {}).filter(k => t.free[k]).join(', ') || 'egyik sem'} · e heti küldetéscsere: ${t.rerolls || 0}</p></div>
+      <div class="card" style="grid-column:1/-1"><h3>Közös raktár (felajánlások) · ${(t.stash || []).length} / ${t.stashSlots || 0} hely</h3>${(t.stash || []).length ? `<div class="ig">${t.stash.map(i => igCellT(id, i)).join('')}</div>` : '<span class="muted">Üres.</span>'}
+        ${(t.shopItems || []).length ? `<div class="ig-h">Gyári csapatbolt · e heti készlet</div><div class="ig">${t.shopItems.map(i => igCell(null, i)).join('')}</div>` : ''}</div>
       <div class="card" style="grid-column:1/-1"><h3>Csevegés (összesen ${fmt(t.chatTotal || t.chat.length)} üzenet)</h3>
         <div class="row" style="gap:6px;margin-bottom:6px"><input id="tc-find" placeholder="Keresés a betöltött üzenetekben (név vagy szöveg)" oninput="teamChatRender()" style="flex:1;min-width:0"></div>
         <div id="tc-list" style="max-height:520px;overflow-y:auto"></div>

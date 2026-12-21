@@ -94,6 +94,7 @@ let pvpHooks = null;
 let partyHooks = null; // v0.1.177: party
 let redzoneHooks = null; // v0.1.178: vörös zónák
 let raidHooks = null; // v0.1.213: menedék-betörés
+let portyaHooks = null; // v0.1.232: portya
 let naviHooks = null; // v0.1.179: koordináták, nyomkövető-kódok
 let coopHooks = null; // v0.1.179: közös harc (partytárs besegít)
 const PARTY_EXTRA_CHANCE = 0.5, PARTY_MAX_STACKS = 4; // közös kutatás: a második sorsolás tárgyai fele eséllyel, legfeljebb 4 féle
@@ -957,10 +958,45 @@ const playerQueues = new Map();
 // tengerszint feletti magasságot; a helyutánzó alkalmazások jellemzően fix pontosságot, mozdulatlan (azonos) koordinátát és üres magasságot adnak.
 const gpsStats = new Map();
 const gpsFakeAlerted = new Map(); // v0.1.231: játékos -> utolsó riasztás ideje
+// v0.1.232: BETÖRÉS-VÉDELEM – betörni csak valódinak látszó GPS-szel, ténylegesen odasétálva, legalább 7 napos fiókkal lehet
+const gpsStreak = new Map();  // játékos -> folyamatos valódi GPS-jelsorozat { start, last, n } (3 perc kiesés = újrakezdődik)
+const gpsFakeAt = new Map();  // játékos -> utolsó helyutánzó-minta ideje
+const gpsJumpAt = new Map();  // játékos -> utolsó GPS-ugrás ideje
+const acctBorn = new Map();   // játékos -> fiók létrehozásának ideje (gyorsítótár)
+const raidBlockAlerted = new Map();
+if (process.env.SG_TEST) global.__raidTrust = { gpsStreak, gpsFakeAt, gpsJumpAt, acctBorn, check: (...a) => raidTrust(...a) };
+const fakeLike = (g) => g && g.n >= 10 && g.a1 / g.n >= 0.9 && g.st >= 5 && g.sm / g.st >= 0.9;
+async function raidTrust(username, owner) {
+    const now = Date.now();
+    let born = acctBorn.get(username);
+    if (born === undefined) {
+        const u = await PlayerModel.findOne({ username }, { _id: 1 }).lean().catch(() => null);
+        born = u && u._id && u._id.getTimestamp ? u._id.getTimestamp().getTime() : 0; acctBorn.set(username, born);
+    }
+    let why = null, msg = null;
+    if (born && now - born < 7 * 86400000) { why = 'új fiók'; msg = 'Betörni csak legalább 7 napos fiókkal lehet.'; }
+    else if (now - (gpsFakeAt.get(username) || 0) < 30 * 60000 || fakeLike(gpsStats.get(username))) why = 'helyutánzó minta';
+    else if (now - (gpsJumpAt.get(username) || 0) < 30 * 60000) why = 'GPS-ugrás az utolsó 30 percben';
+    else { const k = gpsStreak.get(username); if (!k || now - k.last > 60000 || now - k.start < 5 * 60000 || k.n < 20) { why = 'nem sétált oda'; msg = 'Betöréshez sétálj oda a menedékhez úgy, hogy közben nyitva van a játék.'; } }
+    if (!why) return null;
+    if (why !== 'nem sétált oda' && why !== 'új fiók') {
+        Admin.logEvent('raid_block', username, { why, owner });
+        if (now - (raidBlockAlerted.get(username) || 0) > 30 * 60000) {
+            raidBlockAlerted.set(username, now);
+            const body = `${username} betörni próbált (${owner}), de nem engedtem: ${why}.`;
+            (Admin.staffWith ? Admin.staffWith('edit_player') : []).forEach(n => {
+                if (pushHooks) pushHooks.notifyUser(n, { title: '⚠️ Gyanús betörés', body, url: '/', tag: 'raidblock-' + username }).catch(() => { });
+                if (activePlayers[n] && activePlayers[n].socketId) io.to(activePlayers[n].socketId).emit('player_notice', { message: '⚠️ ' + body });
+            });
+        }
+    }
+    return msg || 'Most nem tudsz betörni. Próbáld később.';
+}
 function gpsStatNote(username, d, now) {
     let g = gpsStats.get(username);
     if (!g) { g = { t0: now, n: 0, a1: 0, accs: new Set(), x: 0, na: 0, ns: 0, st: 0, sm: 0, prev: null }; gpsStats.set(username, g); }
     g.n++;
+    { const k = gpsStreak.get(username); if (!k || now - k.last > 3 * 60000) gpsStreak.set(username, { start: now, last: now, n: 1 }); else { k.last = now; k.n++; } } // v0.1.232
     const acc = Number(d.accuracy);
     if (Number.isFinite(acc)) { if (acc <= 1) g.a1++; if (g.accs.size < 50) g.accs.add(Math.round(acc * 10)); }
     const x = d.x && typeof d.x === 'object' ? d.x : null;
@@ -979,7 +1015,7 @@ function gpsStatFlush(username) {
     // v0.1.231: CSALÁS-RIASZTÁS (csak jelzés): szinte minden jel ≤ 1 m-es, és állva szinte mindig pontosan ugyanaz a koordináta
     // = helyutánzó alkalmazás jellegzetes mintája. Naplóba kerül, és a stáb (játékos-szerkesztési joggal) értesítést kap, játékosonként 2 óránként legfeljebb egyszer.
     if (g.n >= 10 && g.a1 / g.n >= 0.9 && g.st >= 8 && g.sm / g.st >= 0.9) {
-        Admin.logEvent('gps_fake', username, { n: g.n, a1: g.a1, st: g.st, sm: g.sm });
+        Admin.logEvent('gps_fake', username, { n: g.n, a1: g.a1, st: g.st, sm: g.sm }); gpsFakeAt.set(username, Date.now());
         const last = gpsFakeAlerted.get(username) || 0;
         if (Date.now() - last > 2 * 3600000) {
             gpsFakeAlerted.set(username, Date.now());
@@ -1033,6 +1069,20 @@ function deliverCourier(p, username) {
     });
     return true;
 }
+// v0.1.232: TÁRGYNAPLÓ – minden mentésnél összevetjük, mi jött és mi ment (táska, öv, felszerelés, menedék, vésztároló).
+// Az áthelyezés (pl. táska → menedék) nem változtat az összesen, így csak a valódi szerzés és elvesztés kerül a naplóba, a művelet nevével.
+function itemTally(p) {
+    const m = new Map(), add = (l) => { if (Array.isArray(l)) l.forEach(s => { if (s && s.key) m.set(s.key, (m.get(s.key) || 0) + Math.max(1, Math.floor(Number(s.count) || 1))); }); };
+    add(p.inventory); add(p.belt); add(p.rescue);
+    Object.values(p.equipment || {}).forEach(k => { if (typeof k === 'string' && k) m.set(k, (m.get(k) || 0) + 1); });
+    if (p.shelter) { add(p.shelter.stash); Object.values(p.shelter.bins || {}).forEach(add); }
+    return m;
+}
+function itemDiff(a, b) {
+    const plus = [], minus = [];
+    new Set([...a.keys(), ...b.keys()]).forEach(k => { const d = (b.get(k) || 0) - (a.get(k) || 0); if (d > 0) plus.push([k, d]); else if (d < 0) minus.push([k, -d]); });
+    return { plus: plus.slice(0, 40), minus: minus.slice(0, 40) };
+}
 function withPlayer(username, fn) {
     const prev = playerQueues.get(username) || Promise.resolve();
     const queuedAt = Date.now();
@@ -1049,6 +1099,7 @@ function withPlayer(username, fn) {
         Object.defineProperty(p, '__user', { value: username, enumerable: false, configurable: true }); // csapatbónuszokhoz (v0.1.69), nem mentődik
         const before = Admin.snapshotBefore(p);
         const cash0 = num(p.money, 0) + num(p.bank, 0); // v0.1.179: pénznapló
+        let tally0 = null; try { tally0 = itemTally(p); } catch (err) { /* */ }
         const spoiled = spoilCheck(p); // v0.1.52: a lejárt friss étel megromlik
         const courierDone = deliverCourier(p, username); // v0.1.142: megérkezett a csapatfutár
         if (spoiled.length) queueNotice(username, `🥩 Megromlott: ${spoiled.join(', ')}. Halcsalinak még jó!`);
@@ -1067,6 +1118,8 @@ function withPlayer(username, fn) {
             await PlayerModel.updateOne({ username }, update); // v0.1.123: updateOne, nem findOneAndUpdate (az a teljes régi dokumentumot is visszaküldte a hálózaton)
             perfNote('save', Date.now() - t2);
             Admin.onPlayerSaved(username, before, p);
+            if (tally0) try { const df = itemDiff(tally0, itemTally(p)); if (df.plus.length || df.minus.length) { const c = actionCtx.getStore(); Admin.logEvent('items', username, { act: (c && c.act) || 'háttér', ...df }); } } catch (err) { /* csak napló */ }
+            if (portyaHooks) { try { portyaHooks.onSaved(username, before, p); } catch (err) { /* */ } } // v0.1.232
             try { const dm = num(p.money, 0) + num(p.bank, 0) - cash0; if (dm) { const c = actionCtx.getStore(); Admin.noteMoney(username, (c && c.act) || 'háttér', dm); } } catch (err) { /* csak napló */ }
             if (p.shelter && p.shelter.residents && p.shelter.residents.length) pushHomeToResidents(username, p.shelter); // v0.1.142
             if (premiumHooks) premiumHooks.onPlayerSaved(username, before, p);
@@ -2170,6 +2223,7 @@ let xpGot = 0; // v0.1.220: a legutóbbi grantXp ténylegesen jóváírt XP-je (
 function grantXp(p, amount, raw) {
     // event (pl. dupla XP hétvége): az admin oldalon állítható szorzó; az admin ajándéka (raw) nem szorzódik
     if (!raw) amount = Math.round(amount * Admin.xpMultiplier() * (1 + (teamPerks(p).xp || 0) / 100)); // + csapat XP bónusz (v0.1.69)
+    if (!raw && portyaHooks && p.__user) { const m = portyaHooks.xpMult(p.__user); if (m > 1) { const extra = Math.round(amount * (m - 1)); amount += extra; portyaHooks.noteBonus(p.__user, extra); } } // v0.1.232: portya
     xpGot = amount;
     if (!raw && p.stats) { // összes valaha szerzett XP (v0.1.24); a régieknél a jelenlegi szintből indul
         p.stats.xpTotal = Math.max(p.stats.xpTotal || 0, SurvivalSeason.xpForLevel(p.level) + (p.xp || 0)) + amount;
@@ -3550,6 +3604,7 @@ io.on('connection', (socket) => {
     if (partyHooks) partyHooks.attach(socket); // v0.1.177: party
     if (redzoneHooks) redzoneHooks.attach(socket); // v0.1.178: vörös zónák
     if (raidHooks) raidHooks.attach(socket, atShelter); // v0.1.213: menedék-betörés
+    if (portyaHooks) portyaHooks.attach(socket); // v0.1.232: portya
     if (naviHooks) naviHooks.attach(socket); // v0.1.179: navigáció
     if (coopHooks) coopHooks.attach(socket); // v0.1.179: közös harc
     if (marketHooks) marketHooks.attach(socket, username); // bank, kereskedő, csere (v0.1.53)
@@ -3571,6 +3626,7 @@ io.on('connection', (socket) => {
         lat: null,
         lng: null,
         jumpGraceUntil: now + 90000, // v0.1.148: újracsatlakozás után az első jelek még ugrálhatnak
+        since: now,            // v0.1.232: mióta van bent (admin térkép)
         anchor: null,          // az utolsó "valódi" mozgás helye (GPS-szórás szűréséhez)
         lastMovedAt: now,      // pihenéshez: mikor mozdult utoljára
         lastTickAt: now,
@@ -4269,6 +4325,7 @@ io.on('connection', (socket) => {
         const staleFix = data.stale === true || (typeof data.age === 'number' && data.age > 15000); // v0.1.148: a 15 mp-nél régebbi GPS-jel is régi
         if (staleFix && previousPosition) return;
         if (!staleFix) gpsStatNote(username, data, now); // v0.1.229: csalásfigyelő (pontosság, magasság, remegés)
+        if (!staleFix && portyaHooks) portyaHooks.onPosition(username, data.lat, data.lng); // v0.1.232
         const afterStale = !!entry.staleFix;
         entry.staleFix = staleFix;
         if (staleFix || afterStale) entry.anchor = null; // a mozgás a valódi jeltől számít
@@ -4285,7 +4342,7 @@ io.on('connection', (socket) => {
                 const jump = distanceMeters(lk, data), seconds = Math.max(1, (now - lk.t) / 1000), kmh = (jump / seconds) * 3.6;
                 if (jump >= 3000 && kmh >= config.JUMP_MIN_SPEED_KMH && !(entry.relogJumpAt && now - entry.relogJumpAt < 60000)) {
                     entry.relogJumpAt = now;
-                    Admin.logEvent('gps_jump', username, { m: Math.round(jump), kmh: Math.round(kmh), relog: true });
+                    Admin.logEvent('gps_jump', username, { m: Math.round(jump), kmh: Math.round(kmh), relog: true }); gpsJumpAt.set(username, now);
                     entry.lootBlockedUntil = now + config.JUMP_LOOT_BLOCK_SECONDS * 1000;
                     io.to(socket.id).emit('player_notice', { message: `⚠️ A GPS-pozíciód hirtelen nagyot ugrott. ${Math.round(config.JUMP_LOOT_BLOCK_SECONDS / 60)} percig nem kutathatsz át épületet.` });
                 }
@@ -4297,6 +4354,7 @@ io.on('connection', (socket) => {
             if (jump >= config.JUMP_MIN_METERS && (jump / seconds) * 3.6 >= config.JUMP_MIN_SPEED_KMH) {
                 jumped = true;
                 Admin.logEvent('gps_jump', username, { m: Math.round(jump), kmh: Math.round((jump / seconds) * 3.6) }); // v0.1.225
+                gpsJumpAt.set(username, now); gpsStreak.delete(username);
                 entry.lootBlockedUntil = now + config.JUMP_LOOT_BLOCK_SECONDS * 1000;
                 entry.anchor = null; // a mozgás az új helytől számít tovább
                 io.to(socket.id).emit('player_notice', {
@@ -7884,6 +7942,7 @@ const pwHooks = require('./password').setup({ app, PlayerModel, config, bcrypt, 
 adminHooks = Admin.setup({
     app, io, PlayerModel, config, authToken, activePlayers, itemDatabase, bcrypt, enemies: Combat.ENEMIES,
     withPlayer, pushItem, grantXp, playerStats, sendPlayerState, adminAreaCells, newsletter: () => nlHooks, perfStats, queueNotice,
+    portyaTier: (u) => (portyaHooks ? (portyaHooks.stateOf(u).tier || 0) : 0), gpsSuspect: (u) => gpsSuspect(u), // v0.1.232: admin térkép
     // v0.1.146: saját házak (admin lista, törlés) és a környék frissítése a játékosoknál (hiányzó épület berajzolása után)
     ownHouses: () => [...customHouses.values()].map(b => ({ id: b.id, owner: b.owner, lat: b.lat, lng: b.lng, shelter: [...shelterIndex.values()].some(r => r.buildingId === b.id) })),
     ownHouseDelete: async (id) => {
@@ -8015,10 +8074,18 @@ raidHooks = require('./raids').setup({
     notifyPush: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'raid' }).catch(() => { }); },
     queueNotice, positionMaxAgeMs: config.POSITION_MAX_AGE_SECONDS * 1000,
     pvpStart: (a, d, o) => (pvpHooks ? pvpHooks.start(a, d, o) : { error: 'Most nem lehet.' }),
+    raidTrust: (me, owner) => raidTrust(me, owner), // v0.1.232
     computeStats: (p) => SurvivalStats.computeStats(p, itemDatabase), weaponInfo: (p) => Combat.weaponInfo(p, itemDatabase, 'weapon'), Guard: SurvivalGuard, stashPut: (sh, slot) => stashPut(sh, slot),
     logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } }
 });
 if (process.env.SG_TEST) global.__raidHooks = raidHooks;
+// v0.1.232: PORTYA
+const gpsSuspect = (u) => { const now = Date.now(); return now - (gpsFakeAt.get(u) || 0) < 30 * 60000 || now - (gpsJumpAt.get(u) || 0) < 30 * 60000 || fakeLike(gpsStats.get(u)); };
+portyaHooks = require('./portya').setup({
+    io, activePlayers, withPlayer: (u, fn) => actionCtx.run({ act: 'portya' }, () => withPlayer(u, fn)), sendPlayerState, itemDatabase, giveItem, removeItem, countItem, grantXp, queueNotice, suspect: gpsSuspect, distance: distanceMeters,
+    logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } }
+});
+if (process.env.SG_TEST) global.__portyaHooks = portyaHooks;
 // v0.1.178: VÖRÖS ZÓNÁK
 redzoneHooks = require('./redzone').setup({
     io, activePlayers, withPlayer, sendPlayerState, haversine: SurvivalBuildings.haversine, itemDatabase, Combat, SurvivalStats, grantXp, addFatigue, bumpStat,

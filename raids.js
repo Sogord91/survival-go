@@ -260,6 +260,7 @@ function setup(ctx) {
     async function onHit(me, d, blastKey) {
         const owner = String(d.owner || '');
         const why = await blocker(me, owner); if (why) return { error: why };
+        if (ctx.raidTrust && !(isStaff && isStaff(me))) { const t = await ctx.raidTrust(me, owner); if (t) return { error: t }; } // v0.1.232
         const b = breaches.get(owner);
         if (b && b.until > now()) { b.raiders.add(me); return { message: 'A menedék már nyitva áll: bemehetsz!', state: publicState(owner, me) }; }
         { const gg = await guardGate(owner, me); if (gg) return gg; } // v0.1.228: offline betörésnél előbb az őr

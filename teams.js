@@ -902,8 +902,12 @@ function setup(ctx) {
         const d = await TeamModel.findById(id).lean(); if (!d) return null;
         const t = normalize(d);
         return { ...brief(t), bank: t.bank, bankLog: t.bankLog.slice().reverse(), free: t.free, rerolls: t.rerolls, officers: t.officers, board: t.board, created: t.t, week: t.week, quests: questView(t), allDone: t.allDone, stats: t.stats,
-            members: (await memberRows(t)).map(m => ({ ...m, merit: meritOf(t, m.name).p, meritTotal: meritOf(t, m.name).total })), requests: t.requests, invites: t.invites, ...(await adminChat(id)), log: t.log.slice().reverse() };
+            members: (await memberRows(t)).map(m => ({ ...m, merit: meritOf(t, m.name).p, meritTotal: meritOf(t, m.name).total })), requests: t.requests, invites: t.invites, ...(await adminChat(id)), log: t.log.slice().reverse(),
+            // v0.1.232: a közös raktár (felajánlások) és a gyári bolt készlete képekkel, az admin rácsos nézetéhez
+            stashSlots: stashSlots(t), stash: t.stash.map((x, i) => ({ i, key: x.key, name: imgName(x.key).name, img: imgName(x.key).img, count: x.count || 1, dur: x.dur, by: Object.entries(t.merit || {}).filter(([, m]) => m && m.don && m.don[x.key] && m.don[x.key].n > 0).map(([n]) => n).join(', ') || null })),
+            shopItems: (() => { try { return shopView(t, '').items.map(x => ({ key: x.key, name: imgName(x.key).name, img: imgName(x.key).img, count: x.left, price: x.price })); } catch (e) { return []; } })() };
     }
+    const imgName = (k) => { const it = (ctx.itemDatabase || {})[k]; return { name: (it && it.name) || k, img: it && it.img ? '/images/items/' + it.img + '.webp' : '/images/icons/cardboard-box.webp' }; };
     async function adminChat(id, before) {
         const r = await history(id, before, HIST_PAGE_ADMIN);
         const total = await ChatModel.countDocuments({ team: id, del: { $ne: true } }).catch(() => r.list.length);
@@ -923,6 +927,13 @@ function setup(ctx) {
             if (act === 'chat_del') { t.chat = t.chat.filter(m => m.id !== a.msg); ChatModel.updateOne({ _id: String(a.msg) }, { $set: { del: true } }).catch(() => { }); addLog(t, '🛡️ A stáb törölt egy üzenetet'); return { message: 'Üzenet törölve.' }; }
             if (act === 'bank_add') { const v = Math.floor(Number(a.amount) || 0); if (!v || Math.abs(v) > 1000000) return nosave({ error: 'Érvénytelen összeg.' }); addBank(t, v, `stáb (${admin})`, v > 0 ? 'Stáb jóváírás' : 'Stáb levonás'); return { message: `Csapatkassza: ${v > 0 ? '+' : ''}${ftx(v)}` }; }
             if (act === 'board_clear') { t.board = null; return { message: 'Hirdetőtábla törölve.' }; }
+            if (act === 'stash_take') { // v0.1.232: tárgy elvétele a közös raktárból (stáb)
+                const i = Math.floor(Number(a.index)), x = t.stash[i]; if (!x || x.key !== a.key) return nosave({ error: 'Ez a tárgy már nincs ott.' });
+                const c = Math.max(1, Math.min(x.count || 1, Math.floor(Number(a.count) || (x.count || 1))));
+                if (c >= (x.count || 1)) t.stash.splice(i, 1); else x.count -= c;
+                addLog(t, `🛡️ A stáb elvett a közös raktárból: ${c > 1 ? c + ' ' : ''}${imgName(x.key).name}`);
+                return { message: `Elvéve: ${c > 1 ? c + ' db ' : ''}${imgName(x.key).name}.` };
+            }
             // v0.1.136: érdem jóváírása / levonása egy tagnak (a stábtól; nem számít a napi keretbe)
             if (act === 'merit_add') {
                 const v = Math.floor(Number(a.amount) || 0), name = String(a.name || '');
