@@ -42,7 +42,7 @@
     #pt-card.mini .pt-ev .pt-btn { padding: 4px 7px; font-size: 10px; }
     .pt-btn { display: block; width: 100%; padding: 8px 6px; border: 1px solid #3a2a0c; border-radius: 4px; background: linear-gradient(#e0c171, #a8823a 60%, #7a5a22); color: #2a1d08; font: 800 14px var(--sg-font, sans-serif); letter-spacing: .1em; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 5px rgba(0,0,0,.6); }
     .pt-btn:disabled { filter: grayscale(.8) brightness(.7); }
-    .pt-x { position: absolute; right: -6px; top: -12px; width: 30px; height: 30px; background: rgba(14,16,11,.85); border: 1px solid #a8844a; border-radius: 4px; color: #f0d68a; font: 700 16px var(--sg-font, sans-serif); }
+    .pt-x { position: absolute; right: 4px; top: 4px; z-index: 2; width: 32px; height: 32px; line-height: 30px; text-align: center; padding: 0; background: rgba(14,16,11,.85); border: 1px solid #a8844a; border-radius: 4px; color: #f0d68a; font: 700 16px var(--sg-font, sans-serif); }
     .pt-evpin { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #d6b04a; background: rgba(20,22,14,.9) center/78% no-repeat; box-shadow: 0 0 0 6px rgba(214,176,74,.25), 0 2px 6px rgba(0,0,0,.7); animation: ptpulse 1.6s infinite; }
     @keyframes ptpulse { 50% { box-shadow: 0 0 0 11px rgba(214,176,74,.08), 0 2px 6px rgba(0,0,0,.7); } }
     #pt-end { position: fixed; inset: 0; z-index: 5200; background: rgba(0,0,0,.66); display: flex; align-items: center; justify-content: center; padding: 14px; }

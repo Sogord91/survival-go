@@ -126,7 +126,7 @@ module.exports = {
     JUMP_MIN_METERS: 300,           // GPS-ugrás: legalább ekkora elmozdulás két jelentés között...
     JUMP_MIN_SPEED_KMH: 180,        // ...ennél nagyobb sebességgel (pl. GPS-hamisítás, rossz jel)
     JUMP_LOOT_BLOCK_SECONDS: 120,   // ugrás után ennyi ideig nem lehet lootolni
-    MOVE_XP_METERS: 100,            // ennyi megtett méterenként jár +1 XP
+    MOVE_XP_METERS: 60,             // v0.1.239: 100 → 60 (kb. 17 XP/km). Ennyi megtett méterenként jár +1 XP
 
     // --- ESZKÖZÖK PASSZÍV HATÁSA (ha a leltárban vannak) ---
     WALK_XP_BONUS_PER_ITEM: 0.10,   // zsebiránytű, topográfiai térkép: egyenként +10% gyaloglási XP

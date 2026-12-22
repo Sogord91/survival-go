@@ -46,7 +46,7 @@
         { key: 't_pack', branch: 'tulelo', tier: 5, col: 'b', req: R3('t_weight'), max: 2, per: 1, fx: 'slots', icon: '👜', name: 'Málhás', desc: (v) => `+${v} hátizsákhely` },
         { key: 't_master', branch: 'tulelo', tier: 6, col: 'c', reqAny: ['t_tough', 't_pack'], max: 1, per: 1, fx: 'survivor', cap: true, icon: '🏕️', name: 'Túlélőművész', desc: () => '+2 hátizsákhely és +20 max. élet' },
         // --- FELDERÍTŐ ---
-        { key: 'f_walk', branch: 'felderito', tier: 0, col: 'a', max: 5, per: 0.06, fx: 'walkXp', icon: '🚶', name: 'Gyors léptek', desc: (v) => `+${pct(v)} XP a sétáért` },
+        { key: 'f_walk', branch: 'felderito', tier: 0, col: 'a', max: 5, per: 0.08, fx: 'walkXp', icon: '🚶', name: 'Gyors léptek', desc: (v) => `+${pct(v)} XP a sétáért` },
         { key: 'f_search', branch: 'felderito', tier: 0, col: 'b', max: 5, per: 0.06, fx: 'searchFast', icon: '⏱️', name: 'Gyakorlott kutató', desc: (v) => `${pct(v)}-kal gyorsabb átkutatás` },
         { key: 'f_explore', branch: 'felderito', tier: 1, col: 'a', req: R3('f_walk'), max: 5, per: 0.2, fx: 'exploreXp', icon: '🗺️', name: 'Térképész', desc: (v) => `+${pct(v)} felfedező bónusz (új területek)` },
         { key: 'f_eye', branch: 'felderito', tier: 1, col: 'b', req: R3('f_search'), max: 5, per: 0.05, fx: 'emptySave', icon: '👁️', name: 'Éles szem', desc: (v) => `${pct(v)}-kal ritkábban üres az épület` },
@@ -55,7 +55,7 @@
         { key: 'f_ghost', branch: 'felderito', tier: 3, col: 'c', reqAny: ['f_quest', 'f_quiet'], max: 1, per: 1, fx: 'fleeAlways', cap: true, icon: '👤', name: 'Árnyékjáró', desc: () => 'A menekülés mindig sikerül' },
         { key: 'f_light', branch: 'felderito', tier: 4, col: 'a', req: R3('f_quest'), max: 5, per: 0.04, fx: 'fatigueSave', icon: '🪶', name: 'Könnyű léptek', desc: (v) => `${pct(v)}-kal lassabban fáradsz` },
         { key: 'f_range', branch: 'felderito', tier: 4, col: 'b', req: R3('f_quiet'), max: 5, per: 2, fx: 'lootRange', icon: '📏', name: 'Hosszú kar', desc: (v) => `+${v} m távolságból is kutathatsz` },
-        { key: 'f_march', branch: 'felderito', tier: 5, col: 'a', req: R3('f_light'), max: 5, per: 0.05, fx: 'walkXp', icon: '🥾', name: 'Vándor', desc: (v) => `további +${pct(v)} XP a sétáért` },
+        { key: 'f_march', branch: 'felderito', tier: 5, col: 'a', req: R3('f_light'), max: 5, per: 0.06, fx: 'walkXp', icon: '🥾', name: 'Vándor', desc: (v) => `további +${pct(v)} XP a sétáért` },
         { key: 'f_lucky', branch: 'felderito', tier: 5, col: 'b', req: R3('f_range'), max: 5, per: 0.03, fx: 'extraLoot', icon: '🍀', name: 'Szerencsés kéz', desc: (v) => `${pct(v)} eséllyel dupla zsákmány egy épületben` },
         { key: 'f_treasure', branch: 'felderito', tier: 6, col: 'c', reqAny: ['f_march', 'f_lucky'], max: 1, per: 0.25, fx: 'extraLoot', cap: true, icon: '💎', name: 'Kincsvadász', desc: () => '+25% esély dupla zsákmányra' },
         // --- MESTEREMBER ---
