@@ -82,7 +82,7 @@
         const pct = warn ? Math.max(0, (st.endAt - t) / (st.endAt - st.actUntil)) * 100 : Math.min(100, Math.max(0, (st.actUntil - t) / (5 * 60000)) * 100);
         const right = warn ? `<b>${fmt(st.endAt - t)} múlva megszakad!</b>` : (st.boxAt ? `láda ${fmt(st.boxAt - t)} múlva` : '');
         const mid = st.tier ? `${el_} perc · +${st.xp}% XP` : `${el_} perc · ${st.nextTierAt ? fmt(st.nextTierAt - t) + ' múlva +' + st.nextXp + '% XP' : ''}`;
-        const hint = warn ? 'Kutass át egy épületet, harcolj vagy gyűjts valamit, különben a portya véget ér.'
+        const hint = warn ? `Még folytathatod: sétálj legalább ${40} m-t, és kutass át egy épületet, harcolj vagy gyűjts valamit, különben a portya véget ér.`
             : `Tedd a következőt ${fmt(st.actUntil - t)}-en belül (kutatás, harc, gyűjtés), és sétálj tovább.`;
         card.innerHTML = `<div class="pt-h"><span class="pt-t">PORTYA${st.tier ? ' ' + st.roman : ''}</span>${mini ? `<span class="pt-tm">${warn ? fmt(st.endAt - t) + ' múlva vége' : (st.tier ? '+' + st.xp + '% XP · ' : '') + fmt(st.actUntil - t)}</span>` : ''}<span class="pt-bars">${bars}</span></div>
             <div class="pt-row"><span>${mid}</span><span>${right}</span></div>

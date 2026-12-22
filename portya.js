@@ -76,7 +76,11 @@ function setup(ctx) {
             s = { start: now, lastAct: now, actPos: here, prev: here, m: 0, acts: 1, tierMax: 0, boxes: 0, boxPending: 0, bonusXp: 0, evDone: 0, evTotal: 0, ev: null, nextEv: now + 4 * MIN + Math.random() * 2 * MIN };
             S.set(u, s); push(u); return;
         }
-        if (!force && distance(here, s.actPos) < STEP_M) return; // előbb sétálj tovább
+        if (!force && distance(here, s.actPos) < STEP_M) { // előbb sétálj tovább
+            // v0.1.238: szólunk is (eddig némán nem számított, és úgy tűnt, hogy a piros szakaszban már nem lehet folytatni)
+            if (queueNotice && now - (s.closeNote || 0) > 2 * MIN) { s.closeNote = now; queueNotice(u, `Portya: ez nem számított, mert túl közel volt az előzőhöz. Sétálj legalább ${STEP_M} métert, és utána kutass, harcolj vagy gyűjts.`); }
+            return;
+        }
         s.lastAct = now; s.actPos = here; s.acts++;
         push(u);
     }
