@@ -31,7 +31,7 @@ function skillNodeHtml(s, st, lvl) {
     const SK = SurvivalSkills;
     const rank = (st.ranks || {})[s.key] || 0;
     const open = SK.spent(st, s.branch) >= SK.TIERS[s.tier];
-    const can = open && rank < s.max && SK.available(st, lvl) > 0;
+    const can = open && rank < s.max && SK.available(st, lvl) > 0 && !!SK.canLearn(st, lvl, s.key).ok; // v0.1.237: az előfeltétel is kell, különben ne mutasson „+”-t
     const cls = ['sg-sk-node', s.cap ? 'cap' : '', rank > 0 ? 'has' : '', rank >= s.max ? 'max' : '', open ? '' : 'locked', can ? 'can' : '', skillSelected === s.key ? 'sel' : ''].filter(Boolean).join(' ');
     // kerek "érem": a gyűrű annyira telik, ahány rangod van belőle
     const p = Math.round(rank / s.max * 100);
@@ -141,7 +141,7 @@ function drawSkillLines() {
         const to = center(s.key), cls = state(s);
         if (s.tier === 0) edge(root, to, cls);
         (s.req || []).forEach(q => edge(center(q.key), to, cls));
-        (s.reqAny || []).forEach(k => edge(center(k), to, (r[k] || 0) > 0 && cls !== 'off' ? cls : cls === 'lit' ? 'lit' : 'off'));
+        (s.reqAny || []).forEach(k => edge(center(k), to, (r[k] || 0) > 0 ? cls : 'off')); // v0.1.237: csak a tanult oldalról világít a vonal
     });
     svg.innerHTML = paths.join('');
 }

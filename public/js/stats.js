@@ -156,9 +156,9 @@
     function walletParts(player, itemDatabase) { return parts(walletMoney(player, itemDatabase)); }
     function cashWeight(player, itemDatabase) { return cashParts(player, itemDatabase).concat(walletParts(player, itemDatabase)).reduce((w, [v, n]) => w + (CASH_KG[v] || 0.001) * n, 0); }
     // KIEGÉSZÍTŐK (v0.1.105): a karakterre csatolt, nálad lévő hasznos tárgyak. Csak innen hatnak, és nem foglalnak helyet a hátizsákban.
-    const BELT_SIZE = 6;
+    const BELT_SIZE = 9; // v0.1.238: 6 → 9
     const BELT_KEYS = ['field_radio', 'walkie_talkie', 'binoculars', 'pocket_compass', 'topo_map', 'rescue_whistle', 'sleeping_bag', 'thermos',
-        'ladle_spoon', 'cutlery_set', 'tin_mug', 'lockpick', 'chimney_sweep', 'rabbit_foot', 'zx_patko', 'gps_tracker', 'gps_device', 'zone_locator']; // v0.1.177: nyomkövető, v0.1.179: GPS
+        'ladle_spoon', 'cutlery_set', 'tin_mug', 'lockpick', 'chimney_sweep', 'rabbit_foot', 'zx_patko', 'gps_tracker', 'gps_device', 'zone_locator', 'metal_detector']; // v0.1.238: fémkereső; v0.1.177: nyomkövető, v0.1.179: GPS
     function isBeltItem(key, item) { return BELT_KEYS.includes(key) || !!(item && item.wallet); }
     function beltList(player) { return Array.isArray(player && player.belt) ? player.belt.filter(s => s && typeof s.key === 'string') : []; }
     function beltHas(player, key) { return beltList(player).some(s => s.key === key); }

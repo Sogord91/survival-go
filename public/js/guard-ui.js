@@ -20,8 +20,8 @@ function guardModal() {
         .gd-slots .inv-tile img{width:80%;height:80%}.gd-lab{font:600 12px var(--sg-font);color:var(--sg-thread);text-align:center;margin-top:3px;line-height:1.15}
         .gd-note{font:500 13px/1.35 var(--sg-font);color:#8f8a7a;margin:6px 2px}
         .gd-pill{display:inline-block;padding:2px 8px;font:800 11px var(--sg-font);letter-spacing:.12em;border:1px solid}
-        .gd-sup{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gd-sup .sg-tm-q{display:flex;gap:8px;align-items:center;margin:0}
-        .gd-sup img{width:38px;height:38px;object-fit:contain}.gd-sup b{font:800 18px var(--sg-font);color:var(--sg-thread)}
+        .gd-sup{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}.gd-sup .sg-tm-q{display:flex;gap:5px;align-items:center;margin:0;padding:6px 5px;min-width:0}.gd-sup span{min-width:0;font-size:12px;line-height:1.1}
+        .gd-sup img{width:32px;height:32px;object-fit:contain;flex:none}.gd-sup b{display:block;font:800 17px var(--sg-font);color:var(--sg-thread)}
         .gd-pick{display:flex;align-items:center;gap:8px;padding:6px;margin:4px 0;background:rgba(0,0,0,.28);border:1px solid rgba(21,23,15,.9)}
         .gd-pick img{width:36px;height:36px}.gd-pick span{flex:1;font:600 14px var(--sg-font);color:var(--sg-thread)}
         .gd-pick button{padding:6px 10px;border:2px solid #0b0c08;border-radius:6px;background:#59652f;color:#fff;font:800 12px var(--sg-font)}
@@ -39,6 +39,14 @@ const gInvCount = (test) => ((player && player.inventory) || []).filter(s => tes
 const gFmtH = (ms) => { const h = Math.max(0, Math.ceil(ms / 3600000)); return h >= 1 ? `${h} óra` : 'kevesebb mint 1 óra'; };
 const gBar = (pct, col, txt) => `<div class="sg-qs-bar"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></i><span>${txt}</span></div>`;
 
+// v0.1.238: lőszer az őrnek – a fegyveréhez illő lőszert adhatod oda (10-esével vagy mindet)
+function guardAmmoHtml(g) {
+    const gw = g.gear && g.gear.weapon && gItem(g.gear.weapon.key), ak = gw && gw.reqAmmo;
+    if (!ak) return '<div class="gd-note">Előbb adj az őrnek lőfegyvert, utána tudsz neki lőszert adni.</div>';
+    const have = gInvCount((it, key) => key === ak), name = gE((gItem(ak) || {}).name || ak);
+    if (!have) return `<div class="gd-note">Nincs nálad ${name}.</div>`;
+    return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button class="gd-btn" onclick="socket.emit('guard_ammo',{n:10})">+10 LŐSZER</button><button class="gd-btn" onclick="socket.emit('guard_ammo',{n:${have}})">MIND (${have})</button></div>`;
+}
 function guardRender() {
     const b = document.getElementById('guard-body'); if (!b || !guardView) return;
     const G = SurvivalGuard, g = guardView.guard || {}, now = Date.now();
@@ -65,10 +73,14 @@ function guardRender() {
     // ellátás
     h += `<div class="sg-so-h">ELLÁTÁS · NAPONTA ${G.FOOD_PER_DAY} ÉTEL ÉS ${G.WATER_PER_DAY} VÍZ</div>
         <div class="gd-sup"><div class="sg-tm-q"><img src="/images/items/SURV-0164_canned_beans.webp" alt=""><span><b>${g.food}</b> étel</span></div>
-        <div class="sg-tm-q"><img src="/images/items/SURV-0248_spring_water_bottle.webp" alt=""><span><b>${g.water}</b> ital</span></div></div>
-        <div class="gd-note" style="${days < 1 ? 'color:#e5534b' : ''}">${days < 1 ? 'Holnapra már nincs elég ellátmány!' : `${days} napra elég.`} 1 nap ellátás nélkül gyengébben harcol, ${G.LEAVE_DAYS} nap után elhagyja a menedéket.</div>`;
+        <div class="sg-tm-q"><img src="/images/items/SURV-0248_spring_water_bottle.webp" alt=""><span><b>${g.water}</b> ital</span></div>
+        ${(() => { const gw = g.gear && g.gear.weapon && gItem(g.gear.weapon.key), ak = gw && gw.reqAmmo, ai = ak && gItem(ak); // v0.1.238: lőszer
+            return `<div class="sg-tm-q"${ak ? '' : ' style="opacity:.5"'}>${ai ? itemIconHtml(ai, '') : '<img src="/images/items/drawn_ammo_9mm.webp" alt="">'}<span><b>${G.ammoOf(g, itemDatabase)}</b> lőszer</span></div>`; })()}</div>
+        <div class="gd-note" style="${days < 1 ? 'color:#e5534b' : ''}">${days < 1 ? 'Holnapra már nincs elég ellátmány!' : `${days} napra elég.`} 1 nap ellátás nélkül gyengébben harcol, ${G.LEAVE_DAYS} nap után elhagyja a menedéket.</div>
+        <div class="gd-note"${G.ammoOf(g, itemDatabase) < G.AMMO_PER_FIGHT ? ' style="color:#d9a53a"' : ''}>${(() => { const gw = g.gear && g.gear.weapon && gItem(g.gear.weapon.key); return gw && gw.reqAmmo ? `Lőszer: ${gE((gItem(gw.reqAmmo) || {}).name || gw.reqAmmo)}. Betörésenként legfeljebb ${G.AMMO_PER_FIGHT} lövés.` : 'Lőfegyver nélkül nem kell lőszer.'; })()} ${G.ammoOf(g, itemDatabase) < G.AMMO_PER_FIGHT ? 'Lőszer nélkül puskatussal, feleakkora sebzéssel harcol.' : ''}</div>`;
     if (guardPick && (guardPick.kind === 'food' || guardPick.kind === 'water')) h += guardPickHtml(guardPick.kind);
-    else h += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button class="gd-btn" onclick="guardPickOpen('food')">ÉTEL</button><button class="gd-btn" onclick="guardPickOpen('water')">ITAL</button></div>`;
+    else if (guardPick && guardPick.kind === 'ammo') h += guardAmmoHtml(g);
+    else h += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><button class="gd-btn" onclick="guardPickOpen('food')">ÉTEL</button><button class="gd-btn" onclick="guardPickOpen('water')">ITAL</button><button class="gd-btn" onclick="guardPickOpen('ammo')">LŐSZER</button></div>`;
     if ((g.log || []).length) h += '<div class="sg-so-h">NAPLÓ</div>' + g.log.slice(-5).reverse().map(x => `<div class="gd-log">${new Date(x.t).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${gE(x.text)}</div>`).join('');
     b.innerHTML = h;
 }

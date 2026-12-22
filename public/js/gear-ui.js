@@ -168,7 +168,7 @@
                 h += `<div class="sg-mt"><div class="ic"><img src="${img(a.k)}" alt=""></div><div class="tx"><small>${E(g.MOUNTS[m])}</small><span>${E(DB(a.k).name)}</span><em>${E(A.text || '')}</em><div class="dur">állapot ${a.d * 10}%</div></div>
                     <button class="sg-gbtn dim" onclick="socket.emit('mod_detach',{target:${tg},mount:'${m}'})">LE</button></div>`;
             } else {
-                const fits = player.inventory.map((s, i) => ({ s, i })).filter(x => { const A = g.ATTACH[x.s.key]; return A && A.mount === m && g.fits(x.s.key, gi.kind); });
+                const fits = player.inventory.map((s, i) => ({ s, i })).filter(x => { const A = g.ATTACH[x.s.key]; return A && A.mount === m && g.fits(x.s.key, gi.kind, key); });
                 h += `<div class="sg-mt empty"><div class="ic"></div><div class="tx"><small>${E(g.MOUNTS[m])}</small><span>üres</span>
                     ${fits.length ? `<div class="sg-pick">${fits.map(x => `<button onclick="socket.emit('mod_attach',{target:${tg},attIndex:${x.i}})"><img src="${img(x.s.key)}" alt=""><span>${E(DB(x.s.key).name)}<em>${E((g.ATTACH[x.s.key] || {}).text || '')}${x.s.dur !== undefined ? ` · ${Math.round(x.s.dur * 10)}%` : ''}</em></span></button>`).join('')}</div>` : ''}</div></div>`;
             }

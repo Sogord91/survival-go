@@ -15,13 +15,15 @@
     const WOUND_MS = 36 * 3600000;       // sebesülés után ennyi idő a felépülés
     const HEAL_HP_PER_HOUR = 8;          // az elsősegély-tárgy élet-értéke / 8 = ennyi órával rövidebb felépülés
     const UNARMED = 5;
+    const AMMO_PER_FIGHT = 10, AMMO_MAX = 300; // v0.1.238: lőszer – betörésenként legfeljebb ennyi lövés; lőszer nélkül puskatussal, feleakkora sebzéssel
+    const NO_AMMO_WEAK = 0.5;
     const SLOTS = ['weapon', 'armor', 'helmet'];
     const SLOT_NAMES = { weapon: 'fegyver', armor: 'páncél', helmet: 'sisak' };
     const NAMES = ['Bence', 'Gergő', 'Laci', 'Tibor', 'Zoli', 'Ádám', 'Csaba', 'Dénes', 'Feri', 'Gábor', 'Imre', 'Jóska', 'Kristóf', 'Máté', 'Norbi', 'Pista', 'Robi', 'Sanyi', 'Tomi', 'Vili'];
     // Kardos őrmester toborzása
     const RECRUIT = [
-        { title: 'Ellátmány', say: 'Az emberemnek ennie-innia kell. Hozz 15 adag ételt és 15 palack italt (víz, ásványvíz, üdítő – szesz nem).', food: 15, water: 15 },
-        { title: 'Felszerelés', say: 'Puszta kézzel senkit nem küldök őrségbe. Hozz egy lőfegyvert és egy golyóálló mellényt (legalább 10 védelem).', gun: 1, vest: 10 },
+        { title: 'Ellátmány', say: 'Bizonyítsd, hogy el tudod tartani az emberemet. Hozz 15 adag ételt és 15 palack italt (víz, ásványvíz, üdítő – szesz nem). Ez az én díjam; az őr ellátását utána neked kell adnod.', food: 15, water: 15 },
+        { title: 'Felszerelés', say: 'Bizonyítsd, hogy fel tudod szerelni. Hozz egy lőfegyvert és egy golyóálló mellényt (legalább 10 védelem). Ezt is én kapom; az őrt utána neked kell felszerelned.', gun: 1, vest: 10 },
         { title: 'Zsold', say: 'Az utolsó lépés: 50 000 Ft előleg. Utána már ott is áll a kapudnál.', money: 500 }
     ];
 
@@ -47,6 +49,7 @@
             gear: {},
             food: Math.max(0, Math.min(SUPPLY_MAX, Math.floor(num(raw.food, 0)))),
             water: Math.max(0, Math.min(SUPPLY_MAX, Math.floor(num(raw.water, 0)))),
+            ammo: Math.max(0, Math.min(AMMO_MAX, Math.floor(num(raw.ammo, 0)))), ammoKey: typeof raw.ammoKey === 'string' ? raw.ammoKey.slice(0, 40) : null,
             lastMeal: Math.max(0, num(raw.lastMeal, 0)),
             hungry: Math.max(0, Math.min(LEAVE_DAYS, Math.floor(num(raw.hungry, 0)))),
             woundUntil: Math.max(0, num(raw.woundUntil, 0)),
@@ -57,6 +60,8 @@
         SLOTS.forEach(s => { const x = raw.gear && raw.gear[s]; if (x && typeof x.key === 'string') g.gear[s] = { ...x, count: 1 }; });
         return g;
     }
+    function hasAmmo(g, w) { return !!(g && w && w.reqAmmo && g.ammoKey === w.reqAmmo && num(g.ammo) > 0); }
+    function ammoOf(g, db) { const w = g && g.gear && g.gear.weapon && db[g.gear.weapon.key]; return w && w.reqAmmo && g.ammoKey === w.reqAmmo ? num(g.ammo) : 0; }
     function active(g) { return !!(g && g.name); }
     function wounded(g, now) { return !!(g && g.woundUntil > (now || Date.now())); }
 
@@ -81,6 +86,7 @@
     function stats(g, db) {
         const w = g && g.gear.weapon && db[g.gear.weapon.key], a = g && g.gear.armor && db[g.gear.armor.key], h = g && g.gear.helmet && db[g.gear.helmet.key];
         let dmg = w && num(w.dmg) > 0 ? num(w.dmg) : UNARMED;
+        if (w && w.reqAmmo && !hasAmmo(g, w)) dmg = Math.max(UNARMED, Math.round(dmg * NO_AMMO_WEAK)); // v0.1.238
         if (g && g.hungry >= 1) dmg = Math.round(dmg * HUNGRY_WEAK);
         const def = num(a && (a.def || a.defense)) + num(h && (h.def || h.defense));
         return { hp: MAX_HP, dmg, def };
@@ -102,7 +108,7 @@
         return { raiderWon, rounds, dealt, taken: Math.min(taken, r.hp - 1), guardHpLeft: Math.max(0, gh) };
     }
 
-    const api = { MAX_HP, DAY, FOOD_PER_DAY, WATER_PER_DAY, SUPPLY_MAX, LEAVE_DAYS, WOUND_MS, HEAL_HP_PER_HOUR, SLOTS, SLOT_NAMES, NAMES, RECRUIT,
+    const api = { AMMO_PER_FIGHT, AMMO_MAX, hasAmmo, ammoOf, MAX_HP, DAY, FOOD_PER_DAY, WATER_PER_DAY, SUPPLY_MAX, LEAVE_DAYS, WOUND_MS, HEAL_HP_PER_HOUR, SLOTS, SLOT_NAMES, NAMES, RECRUIT,
         isFood, isWater, gearSlotOf, healHours, normalize, active, wounded, settle, daysLeft, stats, fight };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalGuard = api;

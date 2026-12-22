@@ -446,6 +446,12 @@ function escapeAttr(text) {
 }
 
 // Ikon a rácsba: kép az ikoncsomagból, ha nincs (vagy nem töltődik be), az emoji
+// v0.1.237: rögzített (lakatos) tárgyak – a BEPAKOL nem viszi el, nem adható el, nem dobható el
+const SG_LOCK_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="#d9c58a" stroke="#2a1d08" stroke-width="1"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="#d9c58a" stroke-width="1.8"/><circle cx="8" cy="10.8" r="1.1" fill="#2a1d08"/></svg>';
+function sgIsLocked(key) { return !!(typeof player !== 'undefined' && player && Array.isArray(player.invLocks) && player.invLocks.includes(key)); }
+function sgLockTag(key) { return sgIsLocked(key) ? `<span class="tile-lock" title="Rögzítve">${SG_LOCK_SVG}</span>` : ''; }
+socket.on('inv_lock_result', (d) => { if (d && d.message) { if (typeof showToast === 'function') showToast(d.message); else logMessage(d.message); } });
+
 function tileIconHtml(item) {
     const emoji = (item && item.icon) || '📦';
     if (item && item.img) {
@@ -771,7 +777,7 @@ function itemUses(key) {
         const weapons = Object.keys(itemDatabase).filter(k => itemDatabase[k].reqAmmo === key);
         if (weapons.length) add('🎯', 'Lőszer ehhez', list(weapons.map(name)));
     }
-    if (SurvivalStats.isBeltItem && SurvivalStats.isBeltItem(key, item)) add('🎒', 'Kiegészítő', 'a karakterre téve hat (6 hely)');
+    if (SurvivalStats.isBeltItem && SurvivalStats.isBeltItem(key, item)) add('🎒', 'Kiegészítő', `a karakterre téve hat (${SurvivalStats.BELT_SIZE || 9} hely)`);
     if (key === 'repair_kit') add('🔧', 'Javítás', 'bármilyen kopott felszerelést nagyot javít, terepen is (a tárgy lapján: Javítás)');
 
     if (['valuable', 'collectible', 'artifact'].includes(item.type)) add('💰', 'Értéktárgy', 'a kereskedőnél jó pénzt kapsz érte');
@@ -933,7 +939,7 @@ function renderItemSheet() {
         if (item.type === 'blueprint') actions += btn('Elolvasom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('learn_blueprint',{key:'${ref.key}'});closeItemSheet()`);
         if (item.attach && window.SurvivalGunsmith) { // kiegészítő: csak a hozzá illő felvett lőfegyverre (v0.1.100)
             const G = window.SurvivalGunsmith;
-            const guns = G.SLOTS.filter(sl => { const k = player.equipment && player.equipment[sl], w = k && itemDatabase[k]; return w && w.reqAmmo && G.fits(ref.key, G.kindOf(k, w)); });
+            const guns = G.SLOTS.filter(sl => { const k = player.equipment && player.equipment[sl], w = k && itemDatabase[k]; return w && w.reqAmmo && G.fits(ref.key, G.kindOf(k, w), k); });
             if (!guns.length) actions += btn('Nincs hozzá illő lőfegyvered', 'bg-slate-700 opacity-50', '');
             guns.forEach(sl => {
                 const w = itemDatabase[player.equipment[sl]];
@@ -959,12 +965,14 @@ function renderItemSheet() {
             actions += btn(`🔋 ${escapeAttr(fuelName)} be (${fuelCount})`, `bg-amber-700 hover:bg-amber-600${fuelCount ? '' : ' opacity-50'}`, `refuelLamp(${ref.index},'fuel')`);
             if (item.light.fuel === 'aa_batteries' && invCountClient('power_bank')) actions += btn('🔌 Powerbankkal', 'bg-sky-800 hover:bg-sky-700', `refuelLamp(${ref.index},'power_bank')`);
         }
-        scrapRecipesFor(ref.key).forEach(r => {
+        const locked = sgIsLocked(ref.key); // v0.1.237
+        actions += btn(locked ? 'Feloldás' : 'Rögzítés', locked ? 'bg-amber-700 hover:bg-amber-600' : 'bg-stone-700 hover:bg-stone-600', `socket.emit('inv_lock',{key:'${ref.key}'});closeItemSheet()`);
+        if (!locked) scrapRecipesFor(ref.key).forEach(r => {
             const st = scrapStatus(r);
             actions += btn('🔧 Szétszed', `bg-amber-900 hover:bg-amber-800${st.ok ? '' : ' opacity-50'}`, `scrapItem('${r.key}')`);
         });
         if (item.bound) actions += btn('✎ Elnevezem', 'bg-amber-700 hover:bg-amber-600', `keepsakeRename()`);
-        if (!item.bound) actions += btn(count > 1 ? 'Eldob 1 db' : 'Eldob', 'bg-red-900/80 hover:bg-red-800', `itemSheetAction('drop')`); // v0.1.153: az emléktárgy nem dobható el
+        if (!item.bound && !locked) actions += btn(count > 1 ? 'Eldob 1 db' : 'Eldob', 'bg-red-900/80 hover:bg-red-800', `itemSheetAction('drop')`); // v0.1.153: az emléktárgy nem dobható el
     } else if (ref.source === 'belt') { // kiegészítő (v0.1.105)
         if (item.wallet) actions += btn('💰 Megnyitom', 'bg-amber-700 hover:bg-amber-600', `closeItemSheet();openWallet()`);
         actions += btn('Leveszem a hátizsákba', 'bg-red-900/80 hover:bg-red-800', `socket.emit('belt_take',{index:${ref.index}});closeItemSheet()`);
@@ -1286,7 +1294,7 @@ function updateUI() {
         const brokenTile = item.wear && slot.dur !== undefined && slot.dur <= 0;
         const selected = dropMode && dropSelection.has(index);
         const click = dropMode ? `toggleDropSelect(${index})` : `openItemSheet('inv', ${index})`;
-        invHtml += `<button class="inv-tile${brokenTile ? ' broken' : ''}${selected ? ' selected' : ''}" data-src="inv" data-index="${index}" onclick="${click}" title="${escapeAttr(item.name)}${brokenTile ? ' (tönkrement)' : ''}">${tileIconHtml(item)}${count}${tileDurabilityHtml(slot, item)}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${sgFreshTag(slot, item)}${brokenTile ? '<span class="tile-broken">💥</span>' : ''}${selected ? '<span class="tile-check">❌</span>' : ''}</button>`;
+        invHtml += `<button class="inv-tile${brokenTile ? ' broken' : ''}${selected ? ' selected' : ''}" data-src="inv" data-index="${index}" onclick="${click}" title="${escapeAttr(item.name)}${brokenTile ? ' (tönkrement)' : ''}">${tileIconHtml(item)}${sgLockTag(slot.key)}${count}${tileDurabilityHtml(slot, item)}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${sgFreshTag(slot, item)}${brokenTile ? '<span class="tile-broken">💥</span>' : ''}${selected ? '<span class="tile-check">❌</span>' : ''}</button>`;
     }
     invGrid.innerHTML = invHtml;
     sgSearchApply();
@@ -1374,7 +1382,7 @@ function updateUI() {
 
 // ===== KIEGÉSZÍTŐK (v0.1.105) =====
 // A karakterre csatolt hasznos tárgyak (rádió, hálózsák, termosz, szerencsetárgyak, pénztárca…): legfeljebb 6.
-// Csak innen hatnak, és nem foglalnak helyet a hátizsákban. A figura mellett jobb oldalt 6 kis négyzet.
+// Csak innen hatnak, és nem foglalnak helyet a hátizsákban. A figura mellett jobb oldalt 6, bal oldalt felül 3 kis négyzet (v0.1.238: 9 hely).
 function renderPassives() {
     const doll = document.getElementById('eq-doll');
     if (!doll) return;
@@ -1385,8 +1393,8 @@ function renderPassives() {
         const s = belt[n], it = s && itemDatabase[s.key];
         const b = document.createElement('button');
         b.className = 'eq-pass' + (it ? '' : ' empty');
-        b.style.left = '86%';
-        b.style.top = (4 + n * 15.5) + '%'; // v0.1.217: nagyobb kiegészítő-helyek
+        b.style.left = n < 6 ? '86%' : '1.5%'; // v0.1.238: 9 hely – jobb oldalt 6, bal oldalt felül 3
+        b.style.top = (4 + (n % 6) * 15.5) + '%'; // v0.1.217: nagyobb kiegészítő-helyek
         if (it) { b.title = it.name; b.innerHTML = tileIconHtml(it) + (s.dur !== undefined && it.durability ? tileDurabilityHtml(s, it) : ''); b.onclick = () => openItemSheet('belt', n); }
         else { b.title = 'Üres kiegészítő hely'; b.onclick = () => showToast('Üres kiegészítő hely. Koppints a hátizsákban egy hasznos tárgyra (rádió, hálózsák, termosz, iránytű, szerencsetárgy, pénztárca…), és válaszd a „Kiegészítőnek” gombot.'); }
         doll.appendChild(b);

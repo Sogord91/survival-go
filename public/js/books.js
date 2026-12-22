@@ -40,6 +40,10 @@
         mag_diy:         { kind: 'mag', name: 'Barkácsújság',              fx: { craftXp: 3 },         text: '1 óráig +3 XP minden barkácsolásért',          min: 1,  loot: { hardware: 1, smallgoods: 0.5, household: 0.3 } },
         mag_outdoor:     { kind: 'mag', name: 'Vadász és Horgász Magazin', fx: { huntQuiet: 0.1, fishFast: 0.1 }, text: '1 óráig ritkábban neszel meg az állat, és hamarabb kap a hal', min: 1, loot: { sport: 0.8, smallgoods: 0.5, farm: 0.3 } },
         mag_treasure:    { kind: 'mag', name: 'Régiségvadász Magazin',     fx: { emptySave: 0.05 },    text: '1 óráig 5%-kal ritkábban üres az épület',     min: 1,  loot: { culture: 0.8, smallgoods: 0.4 } },
+        // v0.1.238: a lövészárok, a bányászat és a rejtett kincs esélyeit növelő magazinok
+        mag_wartime:     { kind: 'mag', name: 'Hadtörténeti Magazin',      fx: { trenchLuck: 0.5 },    text: '1 óráig másfélszer akkora esély ritka leletre és régi fegyverre a lövészárokban', min: 1, loot: { culture: 0.6, military: 0.4, smallgoods: 0.3 } },
+        mag_geology:     { kind: 'mag', name: 'Geológia Magazin',          fx: { oreLuck: 0.3 },       text: '1 óráig +30% esély a ritka ércekre, drágakőre és Hullámkőre', min: 1, loot: { school: 0.6, culture: 0.4, smallgoods: 0.3 } },
+        mag_detector:    { kind: 'mag', name: 'Kincskereső Magazin',       fx: { cacheLuck: 0.3 },     text: '1 óráig gyakrabban jelez a fémkereső a rejtett kincsekre', min: 1, loot: { hardware: 0.5, sport: 0.4, smallgoods: 0.3 } },
         mag_quiet:       { kind: 'mag', name: 'Túlélő Hírlevél',           fx: { encounterSave: 0.08 }, text: '1 óráig 8%-kal ritkábban támadnak rád',       min: 1,  loot: { household: 0.4, smallgoods: 0.5, culture: 0.3 } }
     };
     const SERIES = { zone: { name: 'Zóna-kalauz', books: ['book_zone1', 'book_zone2', 'book_zone3'], fx: { maxHp: 10, searchFast: 0.05 }, text: 'Mind a 3 kötet: +10 max élet és 5%-kal gyorsabb átkutatás' } };

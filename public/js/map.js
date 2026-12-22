@@ -204,17 +204,31 @@ function initMapFollow() {
     map.on('movestart', () => { if (!mapSelfMove && !mapZooming) setMapFollow(false); });
     setMapFollow(mapFollow);
 }
+// v0.1.237: a játékos ne a képernyő mértani közepére kerüljön, hanem a fenti és a lenti kezelőfelület közötti szabad sáv közepére
+// (eddig a lenti sávok – napló, gyorsgombok, állapotcsíkok – miatt a karakter túl lent, a napló környékén volt)
+function mapViewCenter(lat, lng, zoom) {
+    try {
+        const el = map.getContainer().getBoundingClientRect();
+        const vis = (e) => e && e.offsetParent !== null && e.getBoundingClientRect().height > 0;
+        const top = [...document.querySelectorAll('.sg-top')].filter(vis).reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom), el.top);
+        const bot = ['game-log', 'quickbar', 'hud-bottom'].map(id => document.getElementById(id)).filter(vis).reduce((m, e) => Math.min(m, e.getBoundingClientRect().top), el.bottom);
+        if (!(bot - top > 120)) return L.latLng(lat, lng);
+        const dy = Math.round((el.top + el.height / 2) - (top + bot) / 2); // ennyivel feljebb kell látszania
+        const z = zoom == null ? map.getZoom() : zoom;
+        return map.unproject(map.project(L.latLng(lat, lng), z).add([0, Math.max(-200, Math.min(200, dy))]), z);
+    } catch (e) { return L.latLng(lat, lng); }
+}
 function followPlayer(lat, lng) {
     if (!mapFollow || !map || mapZooming) return;
-    const c = map.getCenter(); if (Math.abs(c.lat - lat) < 1e-6 && Math.abs(c.lng - lng) < 1e-6) return;
-    mapMoveSelf(() => map.panTo([lat, lng], { animate: true, duration: 0.6 }));
+    const t = mapViewCenter(lat, lng), c = map.getCenter(); if (Math.abs(c.lat - t.lat) < 1e-6 && Math.abs(c.lng - t.lng) < 1e-6) return;
+    mapMoveSelf(() => map.panTo(t, { animate: true, duration: 0.6 }));
 }
 function recenterOnPlayer() {
     if (!map || !playerMarker) return;
     initMapFollow();
     const pos = playerMarker.getLatLng();
     const zoom = typeof map.getZoom === 'function' ? Math.max(map.getZoom(), 17) : 17;
-    mapMoveSelf(() => map.setView([pos.lat, pos.lng], zoom, { animate: true }));
+    mapMoveSelf(() => map.setView(mapViewCenter(pos.lat, pos.lng, zoom), zoom, { animate: true }));
     setMapFollow(true);
     try { if (!localStorage.getItem('sgFollowTip') && typeof showToast === 'function') { localStorage.setItem('sgFollowTip', '1'); showToast('Követés bekapcsolva. Ha elhúzod a térképet, kikapcsol.'); } } catch (e) { }
 }

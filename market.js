@@ -789,6 +789,7 @@ function setup(ctx) {
                 if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 const i = Number(d.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                if ((p.invLocks || []).includes(s.key)) return { save: false, error: 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' }; // v0.1.237
                 const price = valueOf(itemDatabase, s);
                 if (!price) return { save: false, error: 'Ezt a kereskedő nem veszi meg.' };
                 const left = traderLeft(p, n.b.id), treasure = isTreasure(itemDatabase, s.key); // a kincs nem számít a keretbe (v0.1.58)
@@ -833,6 +834,7 @@ function setup(ctx) {
                     .sort((a, b) => b.idx - a.idx).forEach(x => {
                         const s = p.inventory[x.idx];
                         if (!s || s.key !== x.key) { gone = true; return; }
+                        if ((p.invLocks || []).includes(s.key)) return; // v0.1.237: a rögzítettet nem adja el
                         const price = valueOf(itemDatabase, s); if (!price) return;
                         const treasure = isTreasure(itemDatabase, s.key);
                         let count = Math.max(1, Math.min(s.count, x.count));
@@ -910,6 +912,7 @@ function setup(ctx) {
                 if (!p.bankOpened) return { save: false, error: 'Kálmán: „Hová küldjem a pénzed? Előbb nyiss bankszámlát: menj el egy bankba, és nyisd meg a bank ablakát.”' };
                 const i = Number(d.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                if ((p.invLocks || []).includes(s.key)) return { save: false, error: 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' }; // v0.1.237
                 const count = Math.max(1, Math.min(s.count, Math.floor(num(d.count, 1))));
                 const v = zSellable({ ...s, count: 1 });
                 if (!v) return { save: false, error: 'Ezt Kálmán nem vállalja bizományba.' };
@@ -991,6 +994,7 @@ function setup(ctx) {
                 if (p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 const i = Number(d.idx), s = p.inventory[i];
                 if (!Number.isInteger(i) || !s || s.key !== d.key) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                if ((p.invLocks || []).includes(s.key)) return { save: false, error: 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' }; // v0.1.237
                 if (!zSellable({ ...s, count: 1 })) return { save: false, error: 'Ezt Kálmán nem vállalja.' };
                 if (s.key === wantKey) return { save: false, error: 'Ugyanazt nem cserélheted ugyanarra.' };
                 const count = Math.max(1, Math.min(s.count, Math.floor(num(d.count, 1))));

@@ -27,7 +27,7 @@
     const LIFETIME_MIN = 25;         // ennyi perc után továbbállnak
     const RANGE_MELEE = 25;          // közelharci fegyverrel ennyire kell odamenni
     const RANGE_RANGED = 70;         // íjjal, számszeríjjal, puskával innen is megy
-    const RANGED_AMMO = ['arrow', 'ammo_sniper', 'ammo_762', 'ammo_556', 'ammo_buckshot', 'ammo_9mm'];
+    const RANGED_AMMO = ['arrow', 'ammo_sniper', 'ammo_762', 'ammo_556', 'ammo_buckshot', 'ammo_9mm', 'ammo_792', 'ammo_145']; // v0.1.238: régi fegyverek lőszere is
 
     // HORGÁSZAT
     const WATER_RANGE = 45;          // ennyin belül kell lenni a vízparthoz

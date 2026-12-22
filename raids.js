@@ -118,6 +118,14 @@ function setup(ctx) {
         });
         if (!r || (r.result && r.result.error) || !f) return { error: (r && r.result && r.result.error) || 'Hiba történt.' };
         if (r.p) sendPlayerState(me, r.p);
+        // v0.1.238: az őr lőszert fogyaszt (betörésenként legfeljebb AMMO_PER_FIGHT lövés)
+        const gw0 = g.gear && g.gear.weapon && itemDatabase[g.gear.weapon.key];
+        if (Guard.hasAmmo(g, gw0)) await withPlayer(owner, (p) => {
+            if (!p.guard || !(p.guard.ammo > 0)) return { save: false };
+            p.guard.ammo = Math.max(0, p.guard.ammo - Math.min(Guard.AMMO_PER_FIGHT, f.rounds));
+            if (p.markModified) p.markModified('guard');
+            return {};
+        });
         lastHit.set(me, now());
         const notifyOwner = (text) => { if (queueNotice) queueNotice(owner, text); if (notifyPush) notifyPush(owner, '🛡 Az őröd harcolt', text); };
         if (!f.raiderWon) {
@@ -227,6 +235,24 @@ function setup(ctx) {
         if (n <= 0) return { error: 'Nincs nálad.' };
         removeItem(p, key, n); g[kind] += n;
         return { message: `Bekészítettél ${n} ${kind === 'food' ? 'adag ételt' : 'italt'}.` };
+    }
+    function ammo(p, g, d) { // v0.1.238: lőszer az őrnek
+        if (!Guard.active(g)) return { error: 'Még nincs őröd.' };
+        const w = g.gear && g.gear.weapon && itemDatabase[g.gear.weapon.key], ak = w && w.reqAmmo;
+        if (!ak) return { error: 'Előbb adj az őrnek lőfegyvert.' };
+        if (g.ammoKey && g.ammoKey !== ak && g.ammo > 0) { // másik fegyver: a régi lőszer a raktárba kerül
+            p.shelter.stash = p.shelter.stash || [];
+            const old = { key: g.ammoKey, count: g.ammo };
+            if (!(stashPut && stashPut(p.shelter, old))) p.shelter.stash.push(old);
+            if (p.markModified) p.markModified('shelter');
+            g.ammo = 0;
+        }
+        g.ammoKey = ak;
+        const room = Guard.AMMO_MAX - (g.ammo || 0); if (room <= 0) return { error: `Ennél több lőszert (${Guard.AMMO_MAX}) nem tud tárolni.` };
+        const n = Math.min(room, Math.max(1, Math.floor(Number(d.n) || 1)), countItem(p, ak));
+        if (n <= 0) return { error: 'Nincs nálad ilyen lőszer.' };
+        removeItem(p, ak, n); g.ammo = (g.ammo || 0) + n;
+        return { message: `${g.name} kapott ${n} db ${name(ak)} lőszert.` };
     }
     function equip(p, g, d) {
         if (!Guard.active(g)) return { error: 'Még nincs őröd.' };
@@ -446,6 +472,7 @@ function setup(ctx) {
         socket.on('guard_recruit', gw((d) => guardAction(me, atShelter, d, (p, g) => recruitStep(p, g, me))));
         socket.on('guard_supply', gw((d) => guardAction(me, atShelter, d, (p, g) => supply(p, g, d))));
         socket.on('guard_equip', gw((d) => guardAction(me, atShelter, d, (p, g) => equip(p, g, d))));
+        socket.on('guard_ammo', gw((d) => guardAction(me, atShelter, d, (p, g) => ammo(p, g, d))));
         socket.on('guard_unequip', gw((d) => guardAction(me, atShelter, d, (p, g) => unequip(p, g, d))));
         socket.on('guard_heal', gw((d) => guardAction(me, atShelter, d, (p, g) => heal(p, g, d))));
         socket.on('raid_defend', guard(async () => { const r = await onDefend(me, atShelter); if (r && r.pvp) { socket.emit('pvp_result', { success: true }); return null; } return r; }));

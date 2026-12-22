@@ -2131,6 +2131,13 @@
         .sg-sh-sort { font: 700 10px var(--sg-font); letter-spacing: .08em; color: var(--sg-thread); background: rgba(21,23,15,.55); border: 1px solid rgba(217,197,138,.45); padding: 2px 7px; margin-right: 6px; cursor: pointer; } /* v0.1.118 */
         .sg-sh-free { font: 600 10.5px var(--sg-font); color: #8f8a7a; margin-top: 4px; text-align: right; }
         .sg-sh-grid .inv-tile { aspect-ratio: 1; min-width: 0; }
+        /* v0.1.237: rögzített (lakatos) tárgyak */
+        .inv-tile .tile-lock { position: absolute; left: 3px; top: 3px; line-height: 0; pointer-events: none; filter: drop-shadow(0 1px 2px #000); z-index: 2; }
+        .sg-sh-grid.lockmode .inv-tile { outline: 1px dashed rgba(217,197,138,.6); outline-offset: -3px; }
+        .sg-sh-grid.lockmode .inv-tile:not(.locked) { opacity: .55; }
+        .sg-sh-sort.on { background: var(--sg-gold, #d9c58a); color: #2a1d08; }
+        .sg-sh-lockhint { margin: 6px 0 8px; font: 600 11px/1.35 var(--sg-font); color: var(--sg-muted, #b9b29a); }
+        .sg-sh-lockhint b { color: var(--sg-gold, #d9c58a); }
         .sg-sh-card { display: flex; gap: 9px; align-items: flex-start; margin-top: 8px; padding: 8px 9px; background: rgba(21,23,15,.42); border: 1px solid rgba(21,23,15,.85); }
         .sg-sh-ic { width: 40px; height: 40px; flex: none; border: 1.5px solid var(--sg-dark); background: var(--sg-pocket); display: flex; align-items: center; justify-content: center; font-size: 20px; }
         .sg-sh-ic img { width: 34px; height: 34px; object-fit: contain; }
@@ -3460,6 +3467,7 @@
     <script src="js/herbs.js"></script>
     <script src="js/trees.js"></script>
     <script src="js/mining.js"></script>
+    <script src="js/trenches.js"></script>
     <script src="js/herbquest.js"></script>
     <script src="js/garden.js"></script>
     <script src="js/tutorial.js"></script>
@@ -3491,6 +3499,7 @@
     <script src="js/herbs-ui.js"></script>
     <script src="js/trees-ui.js"></script>
     <script src="js/mining-ui.js"></script>
+    <script src="js/trench-ui.js"></script>
     <script src="js/skills-ui.js"></script>
     <script src="js/leaderboard-ui.js"></script>
     <script src="js/teams.js"></script>

@@ -835,6 +835,49 @@ Object.assign(itemDatabase, {
     add('uncut_gem', { name: 'Nyers Drágakő', type: 'valuable', icon: '💎', img: 'new/uncut_gem', desc: 'Csiszolatlan drágakő a mélyből. Jó pénzt ér.', weight: 0.1, stackable: true, sellValue: 120 });
 })();
 
+// --- LÖVÉSZÁRKOK (v0.1.238, benedek ötlete): fémkereső, a kiásott régi holmik és a második világháborús fegyverek ---
+// READY: ezeknek már megvan a saját képe (new/<kulcs>.webp); a többi addig egy hasonló meglévő képet mutat.
+(function () {
+    const READY = new Set(['metal_detector', 'trench', 'rusty_ammo', 'old_ordnance', 'tnt', 'army_spoon', 'war_badge', 'stahlhelm', 'ssh40', 'old_army_boots', 'old_greatcoat', 'ammo_792', 'ammo_145', 'mauser_98k', 'luger_p08', 'gewehr43', 'mp38', 'stg44', 'mg34', 'mp40', 'dp28', 'svt40', 'mg42', 'ptrd41']);
+    const PH = {
+        metal_detector: 'new/gps_device', trench: 'new/mine_rock', rusty_ammo: 'drawn_ammo_sniper', old_ordnance: 'new/frag_grenade', tnt: 'new/frag_grenade',
+        army_spoon: 'new/ladle_spoon', war_badge: 'drawn_soviet_badge', stahlhelm: 'new/forged_helmet', ssh40: 'new/forged_helmet',
+        old_army_boots: 'SURV-1138_protective_gaiter_boots', old_greatcoat: 'new/nordvarg_coat', ammo_792: 'drawn_ammo_762', ammo_145: 'drawn_ammo_sniper',
+        mauser_98k: 'new/nagant_carbine', luger_p08: 'weapon_makarov', gewehr43: 'weapon_sks_rifle', mp38: 'weapon_submachine_ppsh', mp40: 'weapon_submachine_ppsh',
+        stg44: 'weapon_ak47', mg34: 'weapon_rpk_machinegun', mg42: 'weapon_rpk_machinegun', dp28: 'weapon_rpk_machinegun', svt40: 'weapon_sks_rifle', ptrd41: 'new/gepard_rifle',
+        pu_scope: 'new/rifle_scope', field_bayonet: 'new/bayonet', flash_hider: 'new/compensator', saddle_drum: 'new/drum_mag'
+    };
+    const img = (k) => READY.has(k) ? 'new/' + k : PH[k];
+    const add = (key, def) => { itemDatabase[key] = Object.assign({ img: img(key) }, def); };
+    add('metal_detector', { name: 'Fémkereső', type: 'tool', passive: true, icon: '📡', desc: 'Kiegészítőként a karakteren: néha jelez, ha a városban valami fém van elásva. Ásóval áshatod ki: pénz, érmék, ékszer.', weight: 1.4, stackable: false, loot: { hardware: 0.3, sport: 0.15, military: 0.2, farm: 0.1 } });
+    // a kiásott holmik
+    add('rusty_ammo', { name: 'Rozsdás Éles Lőszer', type: 'material', icon: '🔸', desc: 'Évtizedekig a földben volt: fegyverbe már nem jó, de szétszedve lőpor és hüvely lesz belőle.', weight: 0.03, stackable: true, sellValue: 1 });
+    add('old_ordnance', { name: 'Rozsdás Puskagránát', type: 'material', icon: '💣', desc: 'Régi, fel nem robbant töltet. Óvatosan szétszedve trotil lesz belőle.', weight: 0.6, stackable: true, sellValue: 15 });
+    add('tnt', { name: 'Trotil', type: 'material', icon: '🧱', desc: 'Régi robbanóanyag. A műhelyben kézigránát készíthető belőle.', weight: 0.2, stackable: true, sellValue: 20, loot: { military: 0.05 } });
+    add('army_spoon', { name: 'Régi Katonai Kanál', type: 'material', icon: '🥄', desc: 'Horpadt alumínium kanál a lövészárokból. Szétszedve fém, vagy eladhatod.', weight: 0.05, stackable: true, sellValue: 4 });
+    add('war_badge', { name: 'Régi Katonai Kitüntetés', type: 'collectible', icon: '🎖', desc: 'Egy rég elfeledett katona érdemrendje. A gyűjtők jó pénzt adnak érte.', weight: 0.05, stackable: true, sellValue: 60 });
+    add('stahlhelm', { name: 'M35 Acélsisak', type: 'helmet', tier: 3, icon: '🪖', desc: 'Tier 3 - Régi német rohamsisak a lövészárokból (+9 Véd., +12 Max HP)', def: 9, hpBonus: 12, weight: 1.3, stackable: false });
+    add('ssh40', { name: 'SSh-40 Rohamsisak', type: 'helmet', tier: 3, icon: '🪖', desc: 'Tier 3 - Régi szovjet acélsisak a lövészárokból (+10 Véd., +10 Max HP)', def: 10, hpBonus: 10, weight: 1.35, stackable: false });
+    add('old_army_boots', { name: 'Régi Katonai Bakancs', type: 'shoes', tier: 2, icon: '🥾', desc: 'Tier 2 - Kemény, szögezett talpú bakancs (+4 Véd., +5 Max HP, -5% fáradtság)', def: 4, hpBonus: 5, fatigueRate: 0.95, weight: 1.3, stackable: false });
+    add('old_greatcoat', { name: 'Régi Katonaköpeny', type: 'torso', tier: 3, icon: '🧥', desc: 'Tier 3 - Vastag posztóköpeny (+12 Véd., +20 Max HP, +20 hely)', def: 12, hpBonus: 20, bonusSlots: 20, weight: 2.4, stackable: false });
+    // lőszerek
+    add('ammo_792', { name: '7.92x57mm Mauser', type: 'ammo', icon: '🔸', desc: 'Régi német puskalőszer (Mauser 98k, Gewehr 43, StG 44, MG 34, MG 42)', ammoType: 'ammo_792', weight: 0.03, stackable: true, lootCount: [5, 12], loot: { military: 0.6 } });
+    add('ammo_145', { name: '14.5x114mm Páncéltörő', type: 'ammo', icon: '🔸', desc: 'Óriási páncéltörő lőszer a PTRD-hez', ammoType: 'ammo_145', weight: 0.2, stackable: true, lootCount: [2, 4], loot: { military: 0.04 } });
+    // második világháborús fegyverek (a már meglévő PPSh-41 és Mosin-Nagant maradnak)
+    const GUN = (key, name, slot, tier, dmg, ammo, w, txt) => add(key, { name, type: 'weapon', slot, tier, icon: slot === 'secondary' ? '🔫' : '🎯', desc: `Tier ${tier} - ${txt} (+${dmg} Sebzés)`, dmg, reqAmmo: ammo, weight: w, stackable: false, old: true });
+    GUN('mauser_98k', 'Mauser 98k Puska', 'weapon', 3, 90, 'ammo_792', 4, 'Régi német ismétlőpuska');
+    GUN('luger_p08', 'Luger P08 Pisztoly', 'secondary', 3, 44, 'ammo_9mm', 0.9, 'Régi német pisztoly');
+    GUN('gewehr43', 'Gewehr 43 Félautomata', 'weapon', 3, 87, 'ammo_792', 4.3, 'Régi német félautomata puska');
+    GUN('mp38', 'MP38 Géppisztoly', 'weapon', 3, 68, 'ammo_9mm', 4.1, 'Régi német géppisztoly');
+    GUN('stg44', 'StG 44 Gépkarabély', 'weapon', 4, 110, 'ammo_792', 4.6, 'A világ első gépkarabélya');
+    GUN('mg34', 'MG 34 Géppuska', 'weapon', 4, 118, 'ammo_792', 8, 'Régi német géppuska, nehéz');
+    GUN('mp40', 'MP40 Géppisztoly', 'weapon', 4, 98, 'ammo_9mm', 4, 'A legismertebb régi géppisztoly');
+    GUN('dp28', 'DP-28 Golyószóró', 'weapon', 4, 115, 'ammo_sniper', 7.5, 'Régi szovjet tányértáras golyószóró');
+    GUN('svt40', 'SVT-40 Félautomata', 'weapon', 4, 108, 'ammo_sniper', 3.9, 'Régi szovjet félautomata puska');
+    GUN('mg42', 'MG 42 Géppuska', 'weapon', 5, 165, 'ammo_792', 8.5, 'Hitler fűrésze: iszonyú tűzgyorsaság');
+    GUN('ptrd41', 'PTRD-41 Páncéltörő Puska', 'weapon', 5, 200, 'ammo_145', 12, 'Óriási egylövetű páncéltörő puska');
+})();
+
 // --- TÁROLÓK ÉS REJTEKHELY (v0.1.60) ---
 // A tárolót a menedékbe lehet beépíteni (a raktár nagyobb lesz), a rejtekhely ládát bárhol el lehet ásni.
 (function () {
@@ -855,7 +898,7 @@ Object.assign(itemDatabase, {
         desc: 'Csillogó műcsali hüvelyből. Horgászatnál nem fogy el, mint a giliszta, csak kopik (20 dobás). A ragadozók, főleg a csuka, jobban szeretik.' });
     add('gps_tracker', { name: 'Nyomkövető', type: 'tool', passive: true, icon: '📍', img: 'new/gps_tracker', weight: 0.15, stackable: false, loot: { police: 0.5, auto: 0.4, smallgoods: 0.25, office: 0.15, military: 0.3 }, // v0.1.177
         desc: 'Kis GPS jeladó. Ha a partyban neked és a társadnak is van, a térképen bárhonnan látjátok egymást, az életerejével együtt. Van egy saját kódja is: akinek megadod, és GPS készüléke van, bárhonnan lát téged. Ha leveszed, senki nem lát. (Kiegészítőként a karakterre kell tenni.)' });
-    add('zone_locator', { name: 'Zóna-lokátor', type: 'tool', passive: true, icon: '📡', img: 'new/zone_locator', weight: 0.4, stackable: false, sellValue: 10000, shopPrice: 100000, // v0.1.221
+    add('zone_locator', { name: 'Zóna-lokátor', type: 'tool', passive: true, icon: '📡', img: 'new/zone_locator', weight: 0.4, stackable: false, sellValue: 1000, shopPrice: 10000, // v0.1.221; v0.1.238: 10 millió helyett 1 millió Ft
         desc: 'Kézi lokátor a kereskedőktől. Kiegészítőként a térkép szélén jelzi a legközelebbi kereskedő, bank, kórház és a menedéked irányát és távolságát.' });
     add('gps_device', { name: 'GPS Készülék', type: 'tool', passive: true, icon: '🛰', img: 'new/gps_device', weight: 0.3, stackable: false, loot: { military: 0.25, police: 0.15, auto: 0.15, sport: 0.1, office: 0.05 }, // v0.1.179
         desc: 'Kézi GPS. Koordinátát írhatsz be (pl. a rádióból), és a pont megjelenik a térképeden; ha vörös zónába esik, a zóna köre is. Mások nyomkövető-kódját is beírhatod: bárhonnan látod őket, amíg rajtuk van a nyomkövető. (Kiegészítőként a karakterre kell tenni.)' });
@@ -1268,6 +1311,13 @@ Object.keys(itemDatabase).forEach(key => {
     AT('weapon_light', 'Fegyverlámpa', '🔦', 0.15, { police: 0.06, military: 0.04, hardware: 0.02 });
     AT('drum_mag', 'Dobtár', '🥁', 1.2, { military: 0.015 });
     AT('speed_loader', 'Gyorstöltő', '🔸', 0.1, { police: 0.06, sport: 0.04, farm: 0.02 });
+    // v0.1.238: korabeli kiegészítők, csak a régi fegyverekre (a lövészárokból és a régi fegyvereket ismerő kereskedőtől)
+    const OLDIMG = { pu_scope: 'new/pu_scope', field_bayonet: 'new/field_bayonet', flash_hider: 'new/flash_hider', saddle_drum: 'new/saddle_drum' };
+    AT('pu_scope', 'PU Céltávcső', '🎯', 0.3, {}, { img: OLDIMG.pu_scope });
+    AT('field_bayonet', 'Feltűzhető Szurony', '🗡', 0.35, {}, { img: OLDIMG.field_bayonet });
+    AT('flash_hider', 'Régi Lángrejtő', '🔩', 0.2, {}, { img: OLDIMG.flash_hider });
+    AT('saddle_drum', 'Nyeregdobtár', '🥁', 1.3, {}, { img: OLDIMG.saddle_drum });
+    ['pu_scope', 'field_bayonet', 'flash_hider', 'saddle_drum'].forEach(k => { itemDatabase[k].desc = itemDatabase[k].desc.replace(/Ezekre jó: [^.]*\./, 'Csak a régi (második világháborús) fegyverekre jó.'); });
     // tervrajzok
     const BP = (key, learn, name, desc, loot) => add(key, { name: 'Tervrajz: ' + name, type: 'blueprint', learn, icon: '📜', img: 'new/blueprint', desc, weight: 0.05, stackable: true, loot });
     BP('bp_gun_fecske', 'gun:fecske_22', 'Fecske Kispuska', 'Elolvasva a műhelyben összeszerelheted a Fecske kispuskát.', { sport: 0.1, farm: 0.08, police: 0.05 });
@@ -1298,7 +1348,7 @@ if (typeof window !== 'undefined') {
     }
 }
 
-// KIEGÉSZÍTŐK (v0.1.105): ezek a tárgyak csak a karakterre téve hatnak (6 hely), a leírásuk is ezt mondja
+// KIEGÉSZÍTŐK (v0.1.105): ezek a tárgyak csak a karakterre téve hatnak (9 hely, v0.1.238), a leírásuk is ezt mondja
 ['field_radio', 'walkie_talkie', 'binoculars', 'pocket_compass', 'topo_map', 'rescue_whistle', 'sleeping_bag', 'thermos', 'ladle_spoon', 'cutlery_set', 'tin_mug',
     'lockpick', 'chimney_sweep', 'rabbit_foot', 'zx_patko', 'wallet_cloth', 'wallet_leather'].forEach(k => {
     const it = itemDatabase[k]; if (!it || !it.desc) return;

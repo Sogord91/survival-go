@@ -23,8 +23,8 @@
     };
     const RARE = ['quartz', 'uncut_gem', 'diamond_gem', 'wave_stone'];
     // a csákány: { power 1–5, plus 0–5 }; random: () => [0,1)
-    function roll(kind, power, plus, random) {
-        const out = [], mult = 1 + 0.1 * (plus || 0);
+    function roll(kind, power, plus, random, luck) { // luck: Geológia Magazin
+        const out = [], mult = (1 + 0.1 * (plus || 0)) * (1 + (Number(luck) || 0));
         (DROPS[kind] || []).forEach(([k, minP, ch, [a, b]]) => {
             if (power < minP) return;
             let c = ch * (RARE.includes(k) ? mult : 1);
@@ -34,7 +34,7 @@
             out.push([k, n]);
         });
         // Hullámkő: bármelyik csákányból, nagyon ritkán; a jobb csákány és a +4/+5 fejlesztés növeli, az érctelér is
-        if (random() < waveChance(kind, power, plus)) out.push(['wave_stone', 1]);
+        if (random() < waveChance(kind, power, plus) * (1 + (Number(luck) || 0))) out.push(['wave_stone', 1]);
         return out;
     }
     const WAVE = [0, 0.001, 0.0025, 0.005, 0.01, 0.02]; // csákányerő szerint, bányászásonként (T1: 0,1% … T5: 2%)

@@ -481,20 +481,23 @@
         show(`${head('📦', 'MI LEHET BENNE?', '', it.name)}${rows}
             <div class="flex gap-2 mt-3 mk-acts"><button class="flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold" onclick="mkClose()">Bezár</button></div>`);
     };
+    // v0.1.237: a láda színe a tárgy saját ritkasága szerint is (pl. a 6B43 Tier 5-ös, akkor is aranyban látszik, ha a „nagyon ritka” fiókból jött)
+    const CK_RANK = ['common', 'rare', 'epic', 'legend'];
+    const ckTier = (c) => { try { const it = itemDatabase[c.key]; const t = it && Number(it.tier); const byItem = t >= 5 ? 3 : t === 4 ? 2 : t === 3 ? 1 : 0; return CK_RANK[Math.max(CK_RANK.indexOf(c.tier), byItem)] || c.tier; } catch (e) { return c.tier; } };
     socket.on('crate_result', (d) => {
         crateBusy = false;
         if (!d) return;
         if (d.error) { toast(d.error); if (view && view.kind === 'crate') mkClose(); return; }
         const el = document.getElementById('ck-strip'), res = document.getElementById('ck-res');
         if (!el || !view || view.kind !== 'crate') { toast(d.message); return; }
-        el.innerHTML = d.strip.map(c => `<div class="ck-cell ${c.tier}"><img src="${imgOf(c.key)}" alt=""></div>`).join('');
+        el.innerHTML = d.strip.map(c => `<div class="ck-cell ${ckTier(c)}"><img src="${imgOf(c.key)}" alt=""></div>`).join('');
         const cell = 82, win = el.parentElement.clientWidth, at = 36;
         const target = at * cell + cell / 2 - win / 2 + (Math.random() * 40 - 20);
         el.style.transition = 'none'; el.style.transform = 'translateX(0)';
         requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'transform 4.2s cubic-bezier(.12,.75,.12,1)'; el.style.transform = `translateX(${-target}px)`; }));
         setTimeout(() => {
             if (!res) return;
-            res.className = 'ck-res ' + d.won.tier;
+            res.className = 'ck-res ' + ckTier(d.won);
             res.textContent = d.message;
             if (typeof playSound === 'function') try { playSound(d.won.tier === 'common' ? 'loot' : 'win'); } catch (e) { /* */ }
         }, 4300);

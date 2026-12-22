@@ -1,6 +1,6 @@
 // v0.1.232: PORTYA – kijelző a térkép tetején, felbukkanó leletek alul, összesítő a végén
 (function () {
-    let st = { on: false }, skew = 0, evMarker = null, evId = null, timer = null, mini = false;
+    let st = { on: false }, skew = 0, evMarker = null, evId = null, timer = null, mini = false; let evBusy = null;
     try { mini = localStorage.getItem('sg_portya_mini') !== '0'; } catch (e) { /* */ }
     const css = `
     .pt-frame { border-style: solid; border-color: transparent; border-width: 22px 18px 18px 18px; border-image: url(/images/ui/frame_canvas.webp) 66 55 50 55 fill stretch; color: #efe6c8; font-family: var(--sg-font, sans-serif); }
@@ -24,11 +24,22 @@
     #pt-card .pt-hint { margin-top: 4px; font: 500 11.5px/1.3 var(--sg-font, sans-serif); color: #b9b29a; }
     #pt-card.mini .pt-row, #pt-card.mini .pt-hint { display: none; }
     #pt-card.mini .pt-t { font-size: 12px; letter-spacing: .08em; }
-    #pt-ev { position: fixed; z-index: 1150; left: 50%; transform: translateX(-50%); bottom: calc(var(--sg-safe-b, 0px) + 178px); width: min(90vw, 340px); border-width: 14px 12px 12px 12px; padding: 2px 4px; display: flex; gap: 10px; align-items: center; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
-    #pt-ev img { width: 46px; height: 46px; object-fit: contain; flex: none; }
-    #pt-ev .pt-et { font: 800 14px Georgia, serif; color: #f2ecd6; }
-    #pt-ev .pt-es { font: 600 11.5px/1.3 var(--sg-font, sans-serif); color: #c9c2a8; margin: 0 0 4px; }
-    #pt-ev .pt-btn { padding: 5px 6px; font-size: 12.5px; }
+    /* v0.1.236: összecsukva bal oldalra húzódik, a fejléc alá, hogy az óra alatti jelzők (lámpa, olvasás, ételhatás) látsszanak */
+    #pt-card.mini { left: 10px; transform: none; width: calc(100vw - 184px); min-width: 168px; max-width: 260px; white-space: nowrap; }
+    #pt-card.mini .pt-tm { font-size: 11px; }
+    #pt-card.mini .pt-bars { display: none; }
+    #pt-card.mini .pt-h { justify-content: space-between; }
+    #pt-card.mini .pt-ev > div { display: none; }
+    #pt-card.mini .pt-ev .pt-btn { flex: 1; padding: 5px 4px; font-size: 10px; letter-spacing: .04em; }
+    /* v0.1.236: a lelet a portya kártyájába került (eddig lent takarta az iránytűt, a jelmagyarázatot és a gyorsgombokat) */
+    #pt-card .pt-ev { display: flex; gap: 8px; align-items: center; margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(240,214,138,.22); white-space: nowrap; }
+    #pt-card .pt-ev img { width: 34px; height: 34px; object-fit: contain; flex: none; }
+    #pt-card .pt-ev .pt-et { font: 800 13px Georgia, serif; color: #f2ecd6; overflow: hidden; text-overflow: ellipsis; }
+    #pt-card .pt-ev .pt-es { font: 600 10.5px/1.25 var(--sg-font, sans-serif); color: #c9c2a8; overflow: hidden; text-overflow: ellipsis; }
+    #pt-card .pt-ev .pt-btn { width: auto; flex: none; padding: 6px 9px; font-size: 11px; letter-spacing: .08em; }
+    #pt-card.mini .pt-ev { margin-top: 3px; padding-top: 3px; }
+    #pt-card.mini .pt-ev img { width: 26px; height: 26px; }
+    #pt-card.mini .pt-ev .pt-btn { padding: 4px 7px; font-size: 10px; }
     .pt-btn { display: block; width: 100%; padding: 8px 6px; border: 1px solid #3a2a0c; border-radius: 4px; background: linear-gradient(#e0c171, #a8823a 60%, #7a5a22); color: #2a1d08; font: 800 14px var(--sg-font, sans-serif); letter-spacing: .1em; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 5px rgba(0,0,0,.6); }
     .pt-btn:disabled { filter: grayscale(.8) brightness(.7); }
     .pt-x { position: absolute; right: -6px; top: -12px; width: 30px; height: 30px; background: rgba(14,16,11,.85); border: 1px solid #a8844a; border-radius: 4px; color: #f0d68a; font: 700 16px var(--sg-font, sans-serif); }
@@ -61,7 +72,7 @@
     function drop(id) { const e = document.getElementById(id); if (e) e.remove(); }
 
     function render() {
-        if (!st.on) { drop('pt-card'); drop('pt-ev'); clearEv(); if (timer) { clearInterval(timer); timer = null; } return; }
+        if (!st.on) { try { const ec = document.getElementById('event-chip'); if (ec) ec.style.top = ''; } catch (e) { /* */ } drop('pt-card'); clearEv(); if (timer) { clearInterval(timer); timer = null; } return; }
         const t = now(), card = el('pt-card', 'pt-frame');
         card.onclick = () => { mini = !mini; try { localStorage.setItem('sg_portya_mini', mini ? '1' : '0'); } catch (e) { /* */ } render(); };
         const warn = t > st.actUntil;
@@ -77,12 +88,15 @@
             <div class="pt-row"><span>${mid}</span><span>${right}</span></div>
             <div class="pt-bar"><i style="width:${pct}%"></i></div><div class="pt-hint">${hint}</div>`;
         renderEv(t);
+        // v0.1.236: a 2× XP-hez hasonló eseménycímke a kártya alá kerül, ne takarja el
+        try { const ec = document.getElementById('event-chip'); if (ec) ec.style.top = mini ? Math.round(card.getBoundingClientRect().bottom + 6) + 'px' : ''; } catch (e) { /* */ }
     }
 
     function clearEv() { if (evMarker) { try { evMarker.remove(); } catch (e) { /* */ } evMarker = null; } evId = null; }
     function renderEv(t) {
         const ev = st.ev;
-        if (!ev || t > ev.until) { drop('pt-ev'); clearEv(); return; }
+        const card = document.getElementById('pt-card'); if (!card) return;
+        if (!ev || t > ev.until) { clearEv(); return; }
         if (evId !== ev.id || !evMarker) { // v0.1.236: ha a térkép még nem állt készen, a következő másodpercben újra próbálja
             clearEv(); evId = ev.id;
             try {
@@ -93,16 +107,16 @@
             } catch (e) { /* */ }
         }
         const me = myPos(), d = me ? Math.round(distM(me, ev)) : null, near = d !== null && d <= (ev.r || 60) - 3;
-        const box = el('pt-ev', 'pt-frame');
         const where = d === null ? '' : near ? 'itt van melletted' : `${d} m-re ${dirOf(me, ev)}`;
-        const old = box.querySelector('.pt-btn');
-        const busy = old && old.disabled;
+        const busy = evBusy === ev.id;
+        const box = document.createElement('div'); box.className = 'pt-ev';
         box.innerHTML = `<img src="${ev.img}" alt=""><div style="flex:1;min-width:0"><div class="pt-et">${esc(ev.title)}</div>
-            <div class="pt-es">${[where, ev.note ? esc(ev.note) : '', 'még ' + fmt(ev.until - t)].filter(Boolean).join(' · ')}</div>
-            <button class="pt-btn" ${busy ? 'disabled' : ''}>${near ? esc(ev.btn) : 'ODAMEGYEK'}</button></div>`;
+            <div class="pt-es">${[where, ev.note ? esc(ev.note) : '', 'még ' + fmt(ev.until - t)].filter(Boolean).join(' · ')}</div></div>
+            <button class="pt-btn" ${busy ? 'disabled' : ''}>${near ? esc(ev.btn) : 'ODAMEGYEK' + (mini && d !== null ? ` (${d} m)` : '')}</button>`;
+        card.appendChild(box);
         box.querySelector('.pt-btn').onclick = (e) => {
             e.stopPropagation();
-            if (near) { e.target.disabled = true; socket.emit('portya_ev', { id: ev.id }); }
+            if (near) { e.target.disabled = true; evBusy = ev.id; socket.emit('portya_ev', { id: ev.id }); }
             else { try { map.setView([ev.lat, ev.lng], Math.max(map.getZoom(), 17)); } catch (err) { /* */ } }
         };
     }
@@ -143,7 +157,7 @@
         });
         socket.on('portya_end', showEnd);
         socket.on('portya_ev_result', (r) => {
-            const b = document.querySelector('#pt-ev .pt-btn'); if (b) b.disabled = false;
+            evBusy = null; const b = document.querySelector('#pt-card .pt-ev .pt-btn'); if (b) b.disabled = false;
             if (typeof showToast === 'function') showToast(r.message, !r.success);
             else if (typeof logMessage === 'function') logMessage(r.message);
         });
