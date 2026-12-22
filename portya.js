@@ -19,6 +19,7 @@ const BANDAGES = ['rag_bandage', 'bandage', 'gauze_pad', 'band_aid', 'compressio
 
 function setup(ctx) {
     const { io, activePlayers, withPlayer, sendPlayerState, itemDatabase, giveItem, removeItem, countItem, grantXp, queueNotice, suspect, distance, logEvent, SettingModel } = ctx;
+    const partyMates = ctx.mates || (() => []); // v0.1.241: közös portya a party-társakkal
     const S = new Map();          // játékos -> futó portya
     const pending = new Map();    // játékos -> összesítő, ha épp nem volt online a végén
     const daily = new Map();      // játékos -> { day, n } megszerzett ládák ma
@@ -60,7 +61,7 @@ function setup(ctx) {
         const ev = s.ev ? { id: s.ev.id, type: s.ev.type, title: EV_TYPES[s.ev.type].title, img: EV_TYPES[s.ev.type].img, note: EV_TYPES[s.ev.type].note || '', btn: EV_TYPES[s.ev.type].btn, lat: s.ev.lat, lng: s.ev.lng, until: s.ev.until, r: EV_NEAR } : null;
         return {
             on: true, now, start: s.start, tier: t, roman: ROMAN[t], xp: t ? TIERS[t - 1].xp : 0, nextTierAt: t < TIERS.length ? s.start + TIERS[t].m * MIN : null, nextXp: t < TIERS.length ? TIERS[t].xp : null,
-            actUntil: s.lastAct + WINDOW, endAt: s.lastAct + WINDOW + GRACE, boxAt: left > 0 ? s.start + (s.boxes + 1) * BOX_EVERY : null, ev
+            actUntil: s.lastAct + WINDOW, endAt: s.lastAct + WINDOW + GRACE, boxAt: left > 0 ? (s.boxStart || s.start) + (s.boxes + 1) * BOX_EVERY : null, ev, mates: (s.mates || []).slice(0, 4)
         };
     }
     const push = (u) => emit(u, 'portya_state', stateOf(u));
@@ -73,8 +74,8 @@ function setup(ctx) {
         let s = S.get(u);
         if (s && now > s.lastAct + WINDOW + GRACE) { finish(u); s = null; }
         if (!s) {
-            s = { start: now, lastAct: now, actPos: here, prev: here, m: 0, acts: 1, tierMax: 0, boxes: 0, boxPending: 0, bonusXp: 0, evDone: 0, evTotal: 0, ev: null, nextEv: now + 4 * MIN + Math.random() * 2 * MIN };
-            S.set(u, s); push(u); return;
+            s = { start: now, boxStart: now, lastAct: now, actPos: here, prev: here, m: 0, acts: 1, tierMax: 0, boxes: 0, boxPending: 0, bonusXp: 0, evDone: 0, evTotal: 0, ev: null, nextEv: now + 4 * MIN + Math.random() * 2 * MIN };
+            S.set(u, s); link(u, s, now); push(u); return;
         }
         if (!force && distance(here, s.actPos) < STEP_M) { // előbb sétálj tovább
             // v0.1.238: szólunk is (eddig némán nem számított, és úgy tűnt, hogy a piros szakaszban már nem lehet folytatni)
@@ -82,9 +83,31 @@ function setup(ctx) {
             return;
         }
         s.lastAct = now; s.actPos = here; s.acts++;
+        link(u, s, now);
         push(u);
     }
 
+    // v0.1.241: KÖZÖS PORTYA – a 100 m-en belüli party-társak portyája összekapcsolódik: közös az idő (fokozat, szorzó)
+    // és a visszaszámláló; bármelyikük tevékenysége mindkettőjüknek számít. Ha eltávolodnak, külön mennek tovább.
+    const LINK_M = 100;
+    function nearMates(u) {
+        const me = pos(u); if (!me) return [];
+        return partyMates(u).filter(m => { const q = pos(m); return q && distance(me, q) <= LINK_M && !(suspect && suspect(m)); });
+    }
+    function link(u, s, now) {
+        nearMates(u).forEach(m => {
+            let ms = S.get(m);
+            if (ms && now > ms.lastAct + WINDOW + GRACE) { finish(m); ms = null; }
+            if (!ms) {
+                const here = pos(m);
+                ms = { start: s.start, boxStart: now, lastAct: now, actPos: here, prev: here, m: 0, acts: 0, tierMax: 0, boxes: 0, boxPending: 0, bonusXp: 0, evDone: 0, evTotal: 0, ev: null, nextEv: now + 4 * MIN + Math.random() * 2 * MIN };
+                S.set(m, ms);
+            }
+            ms.lastAct = Math.max(ms.lastAct, now);
+            const st = Math.min(s.start, ms.start); s.start = st; ms.start = st;
+            push(m);
+        });
+    }
     function onSaved(u, before, p) {
         if (!before || !p || p.dead) return;
         const a = p.stats || {}, b = before.stats || {};
@@ -137,13 +160,20 @@ function setup(ctx) {
 
     function tick() {
         const now = Date.now();
+        for (const [u, s] of S) { // közös portya: a közelben lévő, portyázó party-társakkal közös az idő és a visszaszámláló (v0.1.241)
+            if (!activePlayers[u] || now > s.lastAct + WINDOW + GRACE) continue;
+            const ms = nearMates(u).filter(m => S.has(m) && now <= S.get(m).lastAct + WINDOW + GRACE), prev = (s.mates || []).join(',');
+            ms.forEach(m => { const o = S.get(m); const st = Math.min(s.start, o.start), la = Math.max(s.lastAct, o.lastAct); s.start = o.start = st; s.lastAct = o.lastAct = la; });
+            s.mates = ms; if (ms.join(',') !== prev) push(u);
+        }
         for (const [u, s] of S) {
             if (now > s.lastAct + WINDOW + GRACE) { finish(u); continue; } // v0.1.236: újraindítás / rövid kiesés nem szakítja meg, csak az idő
             if (!activePlayers[u]) continue;
+            if ((activePlayers[u].inCombat || activePlayers[u].coopHelp) && now <= s.lastAct + WINDOW + GRACE) { s.lastAct = Math.max(s.lastAct, now - 1000); push(u); } // v0.1.241: harc (és közös harc) közben nem fogy a portya ideje
             const t = tierOf(now - s.start);
             let changed = false;
             if (t > s.tierMax) { s.tierMax = t; changed = true; }
-            const due = Math.floor((now - s.start) / BOX_EVERY);
+            const due = Math.floor((now - (s.boxStart || s.start)) / BOX_EVERY); // a láda a saját kezdéstől jár (a közös portyához csatlakozó nem kap rögtön ládát)
             if (due > s.boxes) {
                 s.boxes = due;
                 if (boxesToday(u) < BOX_DAY && !(suspect && suspect(u))) {
@@ -177,7 +207,7 @@ function setup(ctx) {
             const sh = (x) => Number.isFinite(x) ? x + off : x;
             (v.S || []).forEach(([u, s]) => {
                 if (!u || !s || S.has(u)) return;
-                s.start = sh(s.start); s.lastAct = sh(s.lastAct); s.nextEv = sh(s.nextEv);
+                s.start = sh(s.start); s.lastAct = sh(s.lastAct); s.nextEv = sh(s.nextEv); if (s.boxStart) s.boxStart = sh(s.boxStart);
                 if (s.ev) s.ev.until = sh(s.ev.until);
                 S.set(u, s);
             });
@@ -233,7 +263,7 @@ function setup(ctx) {
         });
     }
 
-    return { attach, save, load, onSaved, onPosition, xpMult, noteBonus, tick, finish, stateOf, act, _S: S, _daily: daily, TIERS, WINDOW, GRACE };
+    return { _ap: activePlayers, attach, save, load, onSaved, onPosition, xpMult, noteBonus, tick, finish, stateOf, act, _S: S, _daily: daily, TIERS, WINDOW, GRACE };
 }
 
 module.exports = { setup };

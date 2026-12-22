@@ -33,11 +33,11 @@ function setup(ctx) {
     function end(fighter, text) {
         const f = fights.get(fighter); if (!f) return;
         fights.delete(fighter);
-        f.helpers.forEach((_, n) => { helping.delete(n); emitTo(n, 'coop_end', { fighter, text }); });
+        f.helpers.forEach((_, n) => { helping.delete(n); if (activePlayers[n]) activePlayers[n].coopHelp = false; emitTo(n, 'coop_end', { fighter, text }); });
     }
     const helperDrop = (n, text) => {
         const fighter = helping.get(n); if (!fighter) return;
-        helping.delete(n);
+        helping.delete(n); if (activePlayers[n]) activePlayers[n].coopHelp = false;
         const f = fights.get(fighter); if (f) { f.helpers.delete(n); say(f, text || `${n} kiszállt.`); emitTo(fighter, 'coop_note', { text: text || `${n} kiszállt a harcból.` }); pushAll(fighter); }
     };
 
@@ -56,7 +56,7 @@ function setup(ctx) {
         if (!f || f.key !== fightKey(c)) { f = { key: fightKey(c), enemy: c.enemy, round: c.round || 1, helpers: new Map(), log: [] }; fights.set(fighter, f); }
         if (f.helpers.size >= MAX_HELPERS) return { error: 'Már elegen segítenek.' };
         f.helpers.set(helper, { acts: 0, lastRound: 0, at: Date.now() });
-        helping.set(helper, fighter);
+        helping.set(helper, fighter); if (activePlayers[helper]) activePlayers[helper].coopHelp = true; // v0.1.241: a portya ideje közben nem fogy
         say(f, `${helper} beszállt a harcba!`);
         emitTo(fighter, 'coop_note', { text: `${helper} beszállt, hogy segítsen!` });
         if (logEvent) logEvent('coop_join', helper, { with: fighter, e: c.enemy.key });
@@ -130,7 +130,7 @@ function setup(ctx) {
                     if (logEvent) logEvent('coop_xp', n, { with: fighter, xp, acts: h.acts, rounds });
                 } else text = snap.outcome === 'won' ? `${fighter} legyőzte: ${f.enemy.name}. Mivel nem támadtál, XP nem jár.` : snap.outcome === 'fled' ? `${fighter} elmenekült. A harc véget ért.` : `${fighter} elesett. A harc véget ért.`;
                 emitTo(n, 'coop_end', { fighter, text });
-                helping.delete(n);
+                helping.delete(n); if (activePlayers[n]) activePlayers[n].coopHelp = false;
             }
             fights.delete(fighter);
             return;
