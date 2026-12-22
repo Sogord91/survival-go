@@ -103,15 +103,15 @@ function setup({ route, audit, io, SettingModel, noTimers }) {
     }
     async function nextPending() { try { const c = await gh('GET', `/compare/${BRANCH}...${NEXT}`); return c.ahead_by || 0; } catch (e) { return 0; } }
     // ---- időzített feladatok: 20:00 előzetes, hajnali beolvasztás, újraindulás utáni „Frissült” poszt ----
-    async function teaser() {
+    async function teaser(extra) { // extra: 20:00 után „ma éjfélkor” feltöltve – pótló előzetes (v0.1.242)
         const day = dayKey(Date.now());
-        if (await getS('discordTeaserDay') === day) return;
-        await setS('discordTeaserDay', day);
+        if (!extra) { if (await getS('discordTeaserDay') === day) return;
+        await setS('discordTeaserDay', day); }
         const local = require('./public/js/changelog.js').latest;
         const c = await gh('GET', `/contents/public/js/changelog.js?ref=${BRANCH}`);
         const list = parseChangelog(Buffer.from(c.content || '', 'base64').toString('utf8')).filter(e => vnum(e.v) > vnum(local)).reverse();
         if (!list.length) return;
-        await discord('Ma éjfélkor érkezik', list, '\nA játék éjfél után pár percre újraindul.');
+        await discord(extra ? 'Ma éjfélkor érkezik (pótlás)' : 'Ma éjfélkor érkezik', list, '\nA játék éjfél után pár percre újraindul.');
     }
     async function mergeNext() {
         const day = dayKey(Date.now());
@@ -195,10 +195,20 @@ function setup({ route, audit, io, SettingModel, noTimers }) {
         const nt = await gh('POST', '/git/trees', { base_tree: base.tree.sha, tree: entries });
         const commit = await gh('POST', '/git/commits', { message: message + `\n\nFeltöltve az admin panelből (${req.admin}).`, tree: nt.sha, parents: [parent] });
         await gh('PATCH', `/git/refs/heads/${tb}`, { sha: commit.sha, force: false });
+        // v0.1.242: „MA ÉJFÉLKOR” – 20:00 után is a mai éjféli frissítéssel megy ki: a holnapi csomagot (a benne várókkal együtt)
+        // rögtön a fő ágra tesszük, így nem lesz ütközés a hajnali beolvasztásnál. A 20:00-s Discord-előzetes ilyenkor kimarad.
+        let tonightNote = '';
+        if (b.tonight && tb === NEXT) {
+            try { await gh('PATCH', `/git/refs/heads/${BRANCH}`, { sha: commit.sha, force: false }); tonightNote = 'tonight'; }
+            catch (e) { tonightNote = 'fail'; console.error('Ma éjfélkor: a fő ág frissítése nem sikerült:', e.message); }
+        }
+        if (tonightNote === 'tonight' && hourOf(Date.now()) >= CUTOFF_H) teaser(true).catch(e => console.error('Discord (pótló előzetes) hiba:', e.message));
         pending.delete(b.id);
-        audit(req, 'deploy', null, { sha: commit.sha.slice(0, 7), files: entries.length, now: !!b.now, branch: tb });
+        audit(req, 'deploy', null, { sha: commit.sha.slice(0, 7), files: entries.length, now: !!b.now, tonight: !!b.tonight, branch: tb });
         let when = 'éjfélkor (20:00-kor Discord-előzetest kap)';
         if (tb === NEXT) when = 'holnap éjfélkor (a holnapi csomagban, holnap 20:00-kor Discord-előzetessel)';
+        if (tonightNote === 'tonight') when = hourOf(Date.now()) < 1 ? 'a következő éjféli frissítéskor (a holnapi csomagban várókkal együtt, Discord-előzetes nélkül)' : 'ma éjfélkor (a holnapi csomagban várókkal együtt; a Discordra pótló előzetes megy)';
+        if (tonightNote === 'fail') when = 'holnap éjfélkor – a mai éjfélre tétel nem sikerült (a fő ág közben változott), szólj a fejlesztőnek';
         if (b.now) {
             // a játékosok 2 perces figyelmeztetést kapnak, aztán a cron (percenként néz rá) elvégzi a frissítést
             if (io) io.emit('update_notice', { minutes: 2 });

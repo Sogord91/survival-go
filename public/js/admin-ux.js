@@ -306,6 +306,7 @@
             // v0.1.166: napi ritmus – este 8-ig ma éjjel, utána a holnapi csomagba
             + `<br><span style="font-size:12.5px">${d.afterCutoff ? `<b style="color:#e8b03c">Este ${d.cutoff} óra után vagyunk:</b> az „éjfélkor” gombbal feltöltött frissítés a <b>holnapi csomagba</b> kerül (holnap ${d.cutoff}:00-kor Discord-előzetes, holnap éjfélkor élesedik).` : `Ma ${d.cutoff}:00-ig feltöltött frissítés ma éjfélkor élesedik, ${d.cutoff}:00-kor Discord-előzetest kap.`}`
             + (d.next ? ` A holnapi csomagban már vár ${d.next} feltöltés.` : '')
+            + (d.afterCutoff ? ' Ha mégis ma éjjel kell, válaszd a <b>„MA ÉJFÉLKOR”</b> gombot: az még a mai éjféli frissítéssel kimegy (a holnapi csomagban várókkal együtt).' : '')
             + (d.nextError ? `<br><span style="color:#ef7a62">A holnapi csomagot nem sikerült beolvasztani: ${E(d.nextError)}. Szólj a fejlesztőnek!</span>` : '')
             + (d.discord ? '' : '<br><span class="muted">Discord-posztolás kikapcsolva: a szerveren nincs DISCORD_WEBHOOK_URL.</span>') + '</span>';
         $('dep-form').classList.remove('hidden');
@@ -322,7 +323,7 @@
             const ver = (f.name.match(/v?\d+\.\d+\.\d+/) || [''])[0];
             $('dep-list').innerHTML = d.files.map(x => `<div class="dep-f ${cls[x.status] || ''}"><span>${E(x.path)}</span><span class="muted">${kb(x.size)}</span><em>${E(x.status)}</em></div>`).join('')
                 + (d.changed ? `<input id="dep-msg" placeholder="Mi változott? (rövid leírás)" value="${E(ver ? ver + ' ' : '')}">`
-                    + `<div class="dep-btns"><button class="btn" onclick="depCommit(false, this)">${d.afterCutoff ? 'FELTÖLTÉS · HOLNAP ÉJFÉLKOR' : 'FELTÖLTÉS · FRISSÍTÉS ÉJFÉLKOR'}</button><button class="btn gold" onclick="depCommit(true, this)">FELTÖLTÉS · FRISSÍTÉS MOST</button></div>`
+                    + `<div class="dep-btns"><button class="btn" onclick="depCommit(false, this)">${d.afterCutoff ? 'FELTÖLTÉS · HOLNAP ÉJFÉLKOR' : 'FELTÖLTÉS · FRISSÍTÉS ÉJFÉLKOR'}</button>${d.afterCutoff ? `<button class="btn" onclick="depCommit('tonight', this)" title="Még a mai éjféli frissítéssel kimegy (Discord-előzetes nélkül). A holnapi csomagban várók is vele mennek.">FELTÖLTÉS · MA ÉJFÉLKOR</button>` : ''}<button class="btn gold" onclick="depCommit(true, this)">FELTÖLTÉS · FRISSÍTÉS MOST</button></div>`
                     + '<p class="muted" style="font-size:12.5px;margin-top:8px">„Most” esetén a játékosok 2 perces figyelmeztetést kapnak, utána a játék kb. egy percre újraindul.</p>'
                     : '<p class="muted">Minden fájl azonos a GitHubon lévővel, nincs mit feltölteni.</p>');
         } catch (e) { $('dep-list').innerHTML = `<p style="color:#ef7a62">Nem sikerült feltölteni: ${E(e.message)}</p>`; }
@@ -332,7 +333,7 @@
         if (!btn.dataset.sure) { btn.dataset.sure = '1'; const t = btn.textContent; btn.textContent = 'BIZTOS? KATTINTS ÚJRA'; setTimeout(() => { if (btn.isConnected) { btn.textContent = t; delete btn.dataset.sure; } }, 5000); return; }
         document.querySelectorAll('.dep-btns .btn').forEach(b => b.disabled = true); btn.textContent = 'FELTÖLTÉS…';
         try {
-            const d = await api('/api/admin/deploy/commit', { method: 'POST', body: { id: depId, now, message: ($('dep-msg') && $('dep-msg').value) || '' } });
+            const d = await api('/api/admin/deploy/commit', { method: 'POST', body: { id: depId, now: now === true, tonight: now === 'tonight', message: ($('dep-msg') && $('dep-msg').value) || '' } });
             $('dep-list').innerHTML = `<p style="color:#9fd36a;font-weight:700">${E(d.message || 'Kész.')}</p>`; depId = null; $('dep-file').value = ''; $('dep-fname').textContent = '';
             depStatus();
         } catch (e) { document.querySelectorAll('.dep-btns .btn').forEach(b => b.disabled = false); btn.textContent = 'HIBA – ÚJRA'; delete btn.dataset.sure; }
