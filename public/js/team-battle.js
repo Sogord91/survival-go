@@ -64,12 +64,12 @@
         return src || (it.img ? '/images/items/' + it.img + '.webp' : '');
     }
     function healItems() {
-        const inv = (window.player && player.inventory) || [], seen = new Set(), out = [];
+        const inv = (typeof player !== 'undefined' && player && player.inventory) || [], seen = new Set(), out = []; // v0.1.241: a player nem window-tulajdonság (let), ezért eddig mindig 0 gyógyszer látszott
         inv.forEach(s => { const it = window.itemDatabase && itemDatabase[s.key]; if (it && it.effects && it.effects.hp > 0 && !seen.has(s.key)) { seen.add(s.key); out.push({ key: s.key, it, n: inv.filter(x => x.key === s.key).reduce((a, x) => a + x.count, 0) }); } });
         return out.sort((a, b) => b.it.effects.hp - a.it.effects.hp);
     }
     function throwItems() {
-        const inv = (window.player && player.inventory) || [], seen = new Set(), out = [];
+        const inv = (typeof player !== 'undefined' && player && player.inventory) || [], seen = new Set(), out = []; // v0.1.241: a player nem window-tulajdonság (let), ezért eddig mindig 0 gyógyszer látszott
         inv.forEach(s => { const it = window.itemDatabase && itemDatabase[s.key]; if (it && it.type === 'throwable' && it.throwFx && !it.throwFx.smoke && !seen.has(s.key)) { seen.add(s.key); out.push({ key: s.key, it, n: inv.filter(x => x.key === s.key).reduce((a, x) => a + x.count, 0) }); } });
         return out;
     }

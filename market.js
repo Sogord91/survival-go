@@ -82,6 +82,7 @@ const FIXED = {
     rabbit_foot: 20, fox_trophy: 60, hound_trophy: 80, boar_trophy: 120, deer_trophy: 150,
     storage_crate: 30, metal_locker: 60, gun_safe: 90, tarp_crate: 110, army_chest: 160, // v0.1.153: tárolók (legalább ennyi; ha a receptjük drágább, az számít)
     wood_log: 6, oak_log: 25, sawdust: 1, pine_resin: 6, hand_plane: 40, wood_chisel: 40, wood_clamp: 30, chainsaw: 150, // v0.1.153 (a barkácsolt fás tárgyak ára a receptjükből jön)
+    scrap_wire_bundle: 15, raw_copper_ore: 12, kevlar_fabric: 25, // v0.1.240: ritka alapanyagok – eddig 1–2 egységet értek, a belőlük készült rézdrót és kevlár kesztyű pedig sokszorosát
     pheasant_plume: 30, ghoul_skull: 140, beast_fang: 160, shade_mask: 200, bonecrusher_jaw: 220, alpha_pelt: 260, nest_eye: 300, tuner_crown: 400 // v0.1.152
 };
 const TREASURE = ['valuable', 'trophy', 'artifact']; // ezek nem számítanak a kereskedő napi keretébe
@@ -131,7 +132,7 @@ function baseValue(itemDb, key, seen) {
     if (it.type === 'material' || craftOnly) {
         let best = Infinity;
         recipeList().forEach(r => {
-            if ((r.result || r.key) !== key || /^(strip|scrap|renew)_/.test(r.key) || !r.req) return;
+            if ((r.result || r.key) !== key || /^(att_strip|strip|scrap|renew)_/.test(r.key) || !r.req) return; // v0.1.241: a kiegészítők szétszedése (att_strip_, v0.1.233) nem adhat árat az alapanyagnak
             const cost = Object.entries(r.req).reduce((a, [k, n]) => a + baseValue(itemDb, k, new Set(seen)) * n, 0) / (r.count || 1);
             const work = 1.3 + 0.1 * (r.tools || []).length + (r.station ? 0.15 : 0); // a munka is pénzt ér: +30%, szerszámonként +10%, műhelyben +15%
             if (cost > 0) best = Math.min(best, cost * work);

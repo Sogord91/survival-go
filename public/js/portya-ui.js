@@ -28,6 +28,8 @@
     #pt-card.mini { left: 10px; transform: none; width: calc(100vw - 184px); min-width: 168px; max-width: 260px; white-space: nowrap; }
     #pt-card.mini .pt-tm { font-size: 11px; }
     #pt-card.mini .pt-bars { display: none; }
+    #pt-card .pt-mates { margin-top: 4px; padding: 2px 6px; border: 1px solid rgba(111,160,210,.55); background: rgba(40,70,100,.35); color: #b9d6f0; font: 800 10px var(--sg-font, sans-serif); letter-spacing: .1em; text-align: center; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pt-card.mini .pt-mates { margin-top: 3px; font-size: 9px; }
     #pt-card.mini .pt-h { justify-content: space-between; }
     #pt-card.mini .pt-ev > div { display: none; }
     #pt-card.mini .pt-ev .pt-btn { flex: 1; padding: 5px 4px; font-size: 10px; letter-spacing: .04em; }
@@ -72,7 +74,7 @@
     function drop(id) { const e = document.getElementById(id); if (e) e.remove(); }
 
     function render() {
-        if (!st.on) { try { const ec = document.getElementById('event-chip'); if (ec) ec.style.top = ''; } catch (e) { /* */ } drop('pt-card'); clearEv(); if (timer) { clearInterval(timer); timer = null; } return; }
+        if (!st.on) { try { const ec = document.getElementById('event-chip'); if (ec) ec.style.top = ''; const ts = document.getElementById('toast-stack'); if (ts) ts.style.top = ''; } catch (e) { /* */ } drop('pt-card'); clearEv(); if (timer) { clearInterval(timer); timer = null; } return; }
         const t = now(), card = el('pt-card', 'pt-frame');
         card.onclick = () => { mini = !mini; try { localStorage.setItem('sg_portya_mini', mini ? '1' : '0'); } catch (e) { /* */ } render(); };
         const warn = t > st.actUntil;
@@ -82,14 +84,16 @@
         const pct = warn ? Math.max(0, (st.endAt - t) / (st.endAt - st.actUntil)) * 100 : Math.min(100, Math.max(0, (st.actUntil - t) / (5 * 60000)) * 100);
         const right = warn ? `<b>${fmt(st.endAt - t)} múlva megszakad!</b>` : (st.boxAt ? `láda ${fmt(st.boxAt - t)} múlva` : '');
         const mid = st.tier ? `${el_} perc · +${st.xp}% XP` : `${el_} perc · ${st.nextTierAt ? fmt(st.nextTierAt - t) + ' múlva +' + st.nextXp + '% XP' : ''}`;
-        const hint = warn ? `Még folytathatod: sétálj legalább ${40} m-t, és kutass át egy épületet, harcolj vagy gyűjts valamit, különben a portya véget ér.`
+        const hint = (st.mates || []).length && !warn ? `Közös portya: bármelyikőtök tevékenysége számít. Maradjatok 100 m-en belül.` : warn ? `Még folytathatod: sétálj legalább ${40} m-t, és kutass át egy épületet, harcolj vagy gyűjts valamit, különben a portya véget ér.`
             : `Tedd a következőt ${fmt(st.actUntil - t)}-en belül (kutatás, harc, gyűjtés), és sétálj tovább.`;
         card.innerHTML = `<div class="pt-h"><span class="pt-t">PORTYA${st.tier ? ' ' + st.roman : ''}</span>${mini ? `<span class="pt-tm">${warn ? fmt(st.endAt - t) + ' múlva vége' : (st.tier ? '+' + st.xp + '% XP · ' : '') + fmt(st.actUntil - t)}</span>` : ''}<span class="pt-bars">${bars}</span></div>
             <div class="pt-row"><span>${mid}</span><span>${right}</span></div>
-            <div class="pt-bar"><i style="width:${pct}%"></i></div><div class="pt-hint">${hint}</div>`;
+            <div class="pt-bar"><i style="width:${pct}%"></i></div><div class="pt-hint">${hint}</div>
+            ${(st.mates || []).length ? `<div class="pt-mates">KÖZÖS PORTYA · ${st.mates.map(esc).join(', ')}</div>` : ''}`;
         renderEv(t);
         // v0.1.236: a 2× XP-hez hasonló eseménycímke a kártya alá kerül, ne takarja el
         try { const ec = document.getElementById('event-chip'); if (ec) ec.style.top = mini ? Math.round(card.getBoundingClientRect().bottom + 6) + 'px' : ''; } catch (e) { /* */ }
+        try { const ts = document.getElementById('toast-stack'); if (ts) ts.style.top = Math.round(card.getBoundingClientRect().bottom + 8) + 'px'; } catch (e) { /* */ } // v0.1.241: az értesítések a portya alá kerülnek, ne takarják
     }
 
     function clearEv() { if (evMarker) { try { evMarker.remove(); } catch (e) { /* */ } evMarker = null; } evId = null; }
