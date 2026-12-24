@@ -34,7 +34,7 @@ function profNum(v, unit) {
 function profAvatarHtml(d, size) {
     const Sh = window.SurvivalShop && SurvivalShop.BY_KEY, fr = Sh && d.frame && Sh[d.frame];
     const ring = fr ? fr.color : 'rgba(232,195,90,.85)';
-    return `<div class="sg-pf-av${fr ? ` cos-${fr.key}` : ''}" style="width:${size}px;height:${size}px;--ring:${ring}"><img src="/images/avatars/${pE(d.avatar)}" alt="" onerror="this.src='/images/avatars/avatar1.png'">
+    return `<div class="sg-pf-av${fr ? ` cos-${fr.key}${fr.img ? ' cos-img' : ''}` : ''}" style="width:${size}px;height:${size}px;--ring:${ring}"><img src="/images/avatars/${pE(d.avatar)}" alt="" onerror="this.src='/images/avatars/avatar1.png'">
         ${typeof rankPatchSvg === 'function' ? `<span class="sg-pf-rank">${rankPatchSvg(rankIndexForLevel(d.level))}</span>` : ''}
         ${(profEdit ? profEdit.badge : d.profile.badge) ? `<span class="sg-pf-badge">${profEdit ? profEdit.badge : d.profile.badge}</span>` : ''}</div>`;
 }
@@ -143,7 +143,7 @@ function profCosmeticsHtml(card) {
     const curF = premium.frame || '', curT = premium.title || '';
     const none = (kind, on) => `<button class="sg-pf-cos none${on ? ' on' : ''}" onclick="profEquip('${kind}','')"><i class="sg-pf-cos-ring" style="--cc:#555"></i><span>Nincs</span></button>`;
     const fHtml = frames.length
-        ? `<div class="sg-pf-cosgrid">${none('frame', !curF)}${frames.map(c => `<button class="sg-pf-cos r-${c.rarity}${curF === c.key ? ' on' : ''}" onclick="profEquip('frame','${c.key}')"><i class="sg-pf-cos-ring cos-${c.key}${c.glow ? ' glow' : ''}" style="--cc:${c.color}"></i><span>${pE(c.name)}</span></button>`).join('')}</div>`
+        ? `<div class="sg-pf-cosgrid">${none('frame', !curF)}${frames.map(c => `<button class="sg-pf-cos r-${c.rarity}${curF === c.key ? ' on' : ''}" onclick="profEquip('frame','${c.key}')"><i class="sg-pf-cos-ring cos-${c.key}${c.img ? ' cos-img' : ''}${c.glow ? ' glow' : ''}" style="--cc:${c.color}"></i><span>${pE(c.name)}</span></button>`).join('')}</div>`
         : '<div class="sg-pfe-empty"><b>Még nincs kereted</b><small>adventi naptár, szerencsekerék, ládák, szezonjutalom</small></div>';
     const tHtml = titles.length
         ? `<div class="sg-pf-titles"><button class="${!curT ? 'on' : ''}" onclick="profEquip('title','')">Nincs</button>${titles.map(c => `<button class="${curT === c.key ? 'on' : ''}" style="--cc:${c.color}" onclick="profEquip('title','${c.key}')">„${pE(c.name)}”</button>`).join('')}</div>`

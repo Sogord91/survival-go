@@ -2867,7 +2867,7 @@ let treeSeq = 0;
 // v0.1.238: ARÁNYOS TÉRKÉP – a gyűjthető pontokból (kidőlt fa, növényfolt, érc, lövészárok) egyszerre legfeljebb GATHER_MAX
 // látszik a közeledben, és fajtánként arányosan (egyik sem foglalhatja el a többi helyét), hogy ne legyen zsúfolt a térkép.
 const GATHER_MAX = 6;
-function gatherOk(username, here, type, lvl, own) {
+function gatherOk(username, here, type, lvl, own, extra) { // extra: ennyivel több jár ebből a fajtából (pl. erdőben a fából)
     const now = Date.now(), live = (m) => { const st = m.get(username); return st ? st.list.filter(x => x.expiresAt > now && distanceMeters(here, x) <= 700).length : 0; };
     const counts = { tree: live(treeSpots), herb: live(herbSpots), trench: live(trenchSpots), ore: lvl >= SurvivalMining.T.MIN_LEVEL ? live(mineSpots) : 0 };
     counts[type] = own;
@@ -2875,7 +2875,7 @@ function gatherOk(username, here, type, lvl, own) {
     const total = types.reduce((a, k) => a + counts[k], 0);
     if (total >= GATHER_MAX) return false;
     const base = Math.floor(GATHER_MAX / types.length);
-    if (own < base) return true;                                   // mindenkinek jár az arányos része
+    if (own < base + (extra || 0)) return true;                    // mindenkinek jár az arányos része
     return own < Math.ceil(GATHER_MAX / types.length) && types.every(k => k === type || counts[k] >= 1); // a maradék hely csak akkor, ha már mindegyikből van
 }
 const herbSpots = new Map(); // játékos -> { list: [{ id, kind, lat, lng, expiresAt }], next } (v0.1.93)
@@ -6575,21 +6575,27 @@ io.on('connection', (socket) => {
         const T = SurvivalTrees.T, now = Date.now(), here = { lat: e.lat, lng: e.lng };
         const st = treeSpots.get(username) || { list: [], next: 0 };
         st.list = st.list.filter(t => t.expiresAt > now && distanceMeters(here, t) <= T.NEAR_METERS + 200);
-        while (st.list.length < T.PER_PLAYER && now >= st.next && gatherOk(username, here, 'tree', num(e.level, 1), st.list.length)) {
+        // v0.1.243: ERDŐBEN (ha 150 m-en belül nincs utca, de zöld terület van a környéken) mértékkel több és gyakoribb kidőlt fa,
+        // és a közeledben dől ki – eddig a nagy erdők közepén alig akadt, mert csak a zöld területek középpontjához kerülhetett
+        let nat = { green: [] }, inWood = false;
+        try { nat = await naturePointsAround(e.lat, e.lng); } catch (err) { /* ha a térképszerver nem válaszol, véletlen helyre dől ki */ }
+        try { inWood = nat.green.length > 0 && !(await streetPointsAround(e.lat, e.lng)).some(pt => distanceMeters(here, { lat: pt[0], lng: pt[1] }) <= 150); } catch (err) { /* */ }
+        if (inWood && st.next && st.next - now > T.RESPAWN_MIN * 30000) st.next = now + T.RESPAWN_MIN * 30000;
+        while (st.list.length < T.PER_PLAYER && now >= st.next && gatherOk(username, here, 'tree', num(e.level, 1), st.list.length, inWood ? 1 : 0)) {
             try {
-                let nat = { green: [] }; try { nat = await naturePointsAround(e.lat, e.lng); } catch (err) { /* ha a térképszerver nem válaszol, véletlen helyre dől ki */ }
                 const ok = (pt) => { const d = distanceMeters(here, { lat: pt[0], lng: pt[1] }); return d >= T.MIN_SPAWN_METERS && d <= T.NEAR_METERS - 50; };
                 const pts = nat.green.filter(ok);
                 let lat, lng;
-                if (pts.length) { const g = pts[Math.floor(Math.random() * pts.length)]; [lat, lng] = offsetPoint(g[0], g[1], Math.random() * 30, Math.random() * Math.PI * 2); }
+                if (inWood) [lat, lng] = offsetPoint(e.lat, e.lng, 60 + Math.random() * 200, Math.random() * Math.PI * 2);
+                else if (pts.length) { const g = pts[Math.floor(Math.random() * pts.length)]; [lat, lng] = offsetPoint(g[0], g[1], Math.random() * 30, Math.random() * Math.PI * 2); }
                 else [lat, lng] = offsetPoint(e.lat, e.lng, T.MIN_SPAWN_METERS + Math.random() * 300, Math.random() * Math.PI * 2);
                 st.list.push({ id: 't' + (++treeSeq) + '_' + Math.floor(Math.random() * 1e6).toString(36), lat, lng, expiresAt: now + T.LIFETIME_MIN * 60000 });
-                // erdő, park közelében gyorsabban dől ki új
-                if (st.next) st.next = now + T.RESPAWN_MIN * 60000 * (pts.length ? 1 : 2);
+                // erdőben fele annyi idő alatt, park közelében normálisan, a városban lassabban dől ki új
+                if (st.next) st.next = now + T.RESPAWN_MIN * 60000 * (inWood ? 0.5 : pts.length ? 1 : 2);
             } catch (err) { logError('Hiba a kidőlt fáknál:')(err); break; }
         }
-        if (!st.next) st.next = now + T.RESPAWN_MIN * 60000;
-        treeSpots.set(username, st); 
+        if (!st.next) st.next = now + T.RESPAWN_MIN * 60000 * (inWood ? 0.5 : 1);
+        treeSpots.set(username, st);
         socket.emit('logs_data', { logs: st.list.filter(t => distanceMeters(here, t) <= T.NEAR_METERS).map(t => ({ id: t.id, lat: t.lat, lng: t.lng })) });
     });
     socket.on('log_chop', (data) => {

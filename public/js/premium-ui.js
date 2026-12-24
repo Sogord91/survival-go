@@ -78,7 +78,7 @@ document.querySelectorAll('#premium-tabs button').forEach(b => b.addEventListene
 
 function rarityOf(def) { return PS().RARITY[def.rarity] || { name: '', color: '#b9b29c' }; }
 function cosmeticPreview(def) {
-    if (def.kind === 'frame') return `<div class="sg-prem-prev" style="box-shadow:0 0 0 3px ${def.color}${def.glow ? `, 0 0 12px ${def.color}` : ''};${def.style === 'camo' ? 'outline:2px dashed ' + def.color + ';outline-offset:2px' : ''}"></div>`;
+    if (def.kind === 'frame') return `<div class="sg-prem-prev${def.img ? ` cos-img cos-${def.key}` : ''}" style="box-shadow:0 0 0 3px ${def.color}${def.glow ? `, 0 0 12px ${def.color}` : ''};${def.style === 'camo' ? 'outline:2px dashed ' + def.color + ';outline-offset:2px' : ''}"></div>`;
     return `<div class="sg-prem-title-prev"><span class="sg-marker-title" style="position:static;transform:none;display:inline-block;--cos-c:${def.color}">${pEsc(def.name.toUpperCase())}</span></div>`;
 }
 function shopCard(def, action) {
@@ -191,7 +191,7 @@ function showCrateContents(crateKey) {
     const tile = (o) => {
         const d = S.BY_KEY[o.key], r = rarityOf(d), own = premium.owned.includes(d.key);
         const prev = d.kind === 'frame'
-            ? `<span class="sg-ct-frame" style="--cc:${d.color};${d.glow ? `box-shadow:0 0 0 3px ${d.color},0 0 10px ${d.color}` : ''}"></span>`
+            ? `<span class="sg-ct-frame${d.img ? ` cos-img cos-${d.key}` : ''}" style="--cc:${d.color};${d.glow ? `box-shadow:0 0 0 3px ${d.color},0 0 10px ${d.color}` : ''}"></span>`
             : `<span class="sg-ct-title" style="color:${d.color}">${pEsc(d.name.toUpperCase())}</span>`;
         return `<div class="sg-ct ${own ? 'own' : ''}" style="--rc:${r.color}" title="${pEsc(d.name)} – ${pEsc(d.desc || '')}">${own ? '<i class="sg-ct-own">✔</i>' : ''}${prev}<b>${pEsc(d.name)}</b><small>${(o.chance * 100).toFixed(2).replace('.', ',')}%</small></div>`;
     };

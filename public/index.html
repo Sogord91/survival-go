@@ -2128,6 +2128,9 @@
         .inv-tile.sg-dragging { opacity: .35; }
         .sg-sh-grid.sg-drop-hot { outline: 2px dashed var(--sg-gold); outline-offset: 3px; background: rgba(217,197,138,.08); }
         .sg-sh-sect .mono { white-space: nowrap; flex: none; }
+        .sg-sh-sect.bagbar { flex-wrap: wrap; align-items: center; row-gap: 6px; }
+        .sg-sh-sect.bagbar .mono { white-space: normal; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+        .sg-sh-sect.bagbar .mono .sg-sh-sort { margin: 0; }
         .sg-sh-sort { font: 700 10px var(--sg-font); letter-spacing: .08em; color: var(--sg-thread); background: rgba(21,23,15,.55); border: 1px solid rgba(217,197,138,.45); padding: 2px 7px; margin-right: 6px; cursor: pointer; } /* v0.1.118 */
         .sg-sh-free { font: 600 10.5px var(--sg-font); color: #8f8a7a; margin-top: 4px; text-align: right; }
         .sg-sh-grid .inv-tile { aspect-ratio: 1; min-width: 0; }
@@ -2751,6 +2754,32 @@
         .sg-pf-av.cos-frame_rust_s1::before { background-image: url(/images/premium/rust_frame.webp); }
         .sg-pf-av.cos-frame_frost26::before { background-image: url(/images/premium/frost_frame.webp); }
         .sg-pf-av.cos-frame_rust_s1, .sg-pf-av.cos-frame_frost26 { box-shadow: 0 0 18px var(--ring); }
+        /* v0.1.244: képes keretek (rajzolt keret az avatar körül) */
+        .cos-frame_rust { --cos-img: url(/images/premium/frames/frame_rust.webp); }
+        .cos-frame_camo { --cos-img: url(/images/premium/frames/frame_camo.webp); }
+        .cos-frame_bone { --cos-img: url(/images/premium/frames/frame_bone.webp); }
+        .cos-frame_toxic { --cos-img: url(/images/premium/frames/frame_toxic.webp); }
+        .cos-frame_ice { --cos-img: url(/images/premium/frames/frame_ice.webp); }
+        .cos-frame_blood { --cos-img: url(/images/premium/frames/frame_blood.webp); }
+        .cos-frame_rad { --cos-img: url(/images/premium/frames/frame_rad.webp); }
+        .cos-frame_gold { --cos-img: url(/images/premium/frames/frame_gold.webp); }
+        .cos-frame_blizzard26 { --cos-img: url(/images/premium/frames/frame_blizzard26.webp); }
+        .cos-frame_iceheart26 { --cos-img: url(/images/premium/frames/frame_iceheart26.webp); }
+        .cos-frame_ice26 { --cos-img: url(/images/premium/frames/frame_ice26.webp); }
+        .cos-frame_gear { --cos-img: url(/images/premium/frames/frame_gear.webp); }
+        .cos-frame_thorn { --cos-img: url(/images/premium/frames/frame_thorn.webp); }
+        .sg-ava.cos-img::before { background-image: var(--cos-img) !important; inset: -10px !important; }
+        .sg-ava.cos-img:after { display: none; }
+        .sg-marker.cos-img { border-color: transparent !important; background: var(--cos-img) center / 122% 122% no-repeat, #3a3f2c !important; }
+        .sg-pf-av.cos-img::before { content: ''; position: absolute; inset: -18%; z-index: 2; pointer-events: none; background: var(--cos-img) center / contain no-repeat; }
+        .sg-pf-av.cos-img { box-shadow: 0 0 14px var(--ring); }
+        .lb-av .sg-pf-av.cos-img, .lb-pod-av .sg-pf-av.cos-img, .tmm-av .sg-pf-av.cos-img { box-shadow: none; }
+        .sg-pf-cos-ring.cos-img { box-shadow: none; }
+        .sg-pf-cos-ring.cos-img::after { content: ''; position: absolute; inset: -11px; background: var(--cos-img) center / contain no-repeat; }
+        .sg-prem-prev.cos-img, .sg-ct-frame.cos-img { position: relative; box-shadow: none !important; outline: 0 !important; }
+        .sg-prem-prev.cos-img::after, .sg-ct-frame.cos-img::after { content: ''; position: absolute; inset: -26%; background: var(--cos-img) center / contain no-repeat; }
+        .sg-adv-frame.cos-img { position: relative; box-shadow: none; }
+        .sg-adv-frame.cos-img::after { content: ''; position: absolute; inset: -26%; background: var(--cos-img) center / contain no-repeat; }
         .sg-pf-avarow { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; }
         .sg-pf-avarow img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--sg-gold); object-fit: cover; }
         .sg-pf-avarow span { flex: 1; font-size: 11px; color: var(--sg-muted); }

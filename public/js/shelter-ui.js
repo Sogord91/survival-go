@@ -565,7 +565,7 @@ function renderShelterModal() {
             <div class="sg-sh-free">+ még ${Math.max(0, cap - list.length)} szabad hely${bin === 'stash' && SurvivalShelter.spacePrice(sh) && near && !sh.shared ? ` · <button class="sg-sh-btn" onclick="if(confirm('+${SurvivalShelter.SPACE_STEP} raktárhely ${ftx(SurvivalShelter.spacePrice(sh))}-ért?'))socket.emit('shelter_buy_space')">+${SurvivalShelter.SPACE_STEP} hely: ${ftx(SurvivalShelter.spacePrice(sh))}</button>` : ''}</div>
             ${sh.shared || bin === 'all' ? '' : shelterStructureCard(bin, sh, near)}
             ${unbuilt.length && bin === 'stash' ? `<div class="sg-tip sg-sh-hint">Még építhető tárolók: ${unbuilt.map(k => SurvivalShelter.STRUCTURES[k].name).join(', ')} (a Menedék fülön, a helyiségeknél).</div>` : ''}
-            <div class="sg-sh-sect"><span>HÁTIZSÁK</span><span class="mono">${shLockMode ? `<button class="sg-sh-sort on" onclick="shLockMode=false;renderShelterModal()">KÉSZ</button> ` : `${inv.length ? `<button class="sg-sh-sort" onclick="shLockMode=true;renderShelterModal()" title="Tárgyak rögzítése: a lakatos tárgyakat a BEPAKOL nem teszi el, és nem adhatod el, nem dobhatod el, amíg fel nem oldod">RÖGZÍT</button> ` : ''}`}${shLockMode ? '' : !sh.shared ? `<button class="sg-sh-sort" onclick="socket.emit('box_take_home')" title="Futárral érkezett vagy a Zsibárusnál rád váró csomagok átvétele">📦 CSOMAGOK</button> ` : ''}${!shLockMode && !sh.shared && inv.length ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_stack_all')" title="Ami már valamelyik tárolóban van, a többi mellé kerül; ami nincs sehol, a hozzá illő tárolóba (étel a hűtőbe, ruha a szekrénybe, fa a fatárolóba). A többi nálad marad.">▲ BEPAKOL</button> ` : ''}${!shLockMode && inv.length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory(this)" title="Rendezés: típus, név, érték, súly, darabszám, ritkaság">⇅ RENDEZ</button> ` : ''}${inv.length} / ${player.maxInv || 10}</span></div>
+            <div class="sg-sh-sect bagbar"><span>HÁTIZSÁK</span><span class="mono">${shLockMode ? `<button class="sg-sh-sort on" onclick="shLockMode=false;renderShelterModal()">KÉSZ</button> ` : `${inv.length ? `<button class="sg-sh-sort" onclick="shLockMode=true;renderShelterModal()" title="Tárgyak rögzítése: a lakatos tárgyakat a BEPAKOL nem teszi el, és nem adhatod el, nem dobhatod el, amíg fel nem oldod">RÖGZÍT</button> ` : ''}`}${shLockMode ? '' : !sh.shared ? `<button class="sg-sh-sort" onclick="socket.emit('box_take_home')" title="Futárral érkezett vagy a Zsibárusnál rád váró csomagok átvétele">📦 CSOMAGOK</button> ` : ''}${!shLockMode && !sh.shared && inv.length ? `<button class="sg-sh-sort" onclick="socket.emit('shelter_stack_all')" title="Ami már valamelyik tárolóban van, a többi mellé kerül; ami nincs sehol, a hozzá illő tárolóba (étel a hűtőbe, ruha a szekrénybe, fa a fatárolóba). A többi nálad marad.">▲ BEPAKOL</button> ` : ''}${!shLockMode && inv.length > 1 ? `<button class="sg-sh-sort" onclick="sortInventory(this)" title="Rendezés: típus, név, érték, súly, darabszám, ritkaság">⇅ RENDEZ</button> ` : ''}${inv.length} / ${player.maxInv || 10}</span></div>
             ${shLockMode ? '<div class="sg-sh-lockhint"><b>Rögzítés:</b> koppints a tárgyakra a lezáráshoz vagy feloldáshoz. A lakatos tárgyat a BEPAKOL nem teszi el, és nem adhatod el, nem dobhatod el, amíg fel nem oldod.</div>' : '<div class="sg-tip sg-sh-hint">Koppints egy tárgyra (a fent kiválasztott tárolóba kerül), vagy húzd fel. A BEPAKOL egyszerre a helyére tesz mindent, ami a tárolókba illik. A lakatos (rögzített) tárgyak nálad maradnak.</div>'}
             <div class="sg-sh-grid${shLockMode ? ' lockmode' : ''}" data-drop="bag">${bag}</div>${(player.maxInv || 10) > bagShown ? `<div class="sg-sh-free">+ még ${(player.maxInv || 10) - inv.length} szabad hely</div>` : ''}`;
     } else if (shelterTab === 'home') {
@@ -586,6 +586,20 @@ function renderShelterModal() {
     if (shelterTab === 'home' && shSheet) html += shelterSheetHtml(sh, near, shSheet);
     // v0.1.223: ha semmi nem változott, nem rajzoljuk újra (eddig a gyakori frissítéstől a kert képe 1-2 mp-enként ugrált)
     if (body._sgHtml === html && body.childElementCount) { shSheetShown = shelterTab === 'home' && shSheet ? shSheet : null; return; }
+    // v0.1.243: ha csak a kert csíkjai / hátralévő idői vagy az építés visszaszámlálója változott, helyben frissítjük őket –
+    // nem rajzoljuk újra az egészet (az újrarajzolástól ugrált a veteményes)
+    const liveKey = (h) => h.replace(/<span class="gd-bar"><i style="width:\d+%"><\/i><\/span>/g, '<GB>').replace(/<small class="gd-st ([^"]*)">[^<]*<\/small>/g, '<GS $1>').replace(/<span class="sg-sh-btn time">[^<]*<\/span>/g, '<TM>');
+    if (body._sgHtml && body.childElementCount && liveKey(body._sgHtml) === liveKey(html)) {
+        const tmp = document.createElement('div'); tmp.innerHTML = html;
+        const sel = ['.gd-bar i', '.gd-st', '.sg-sh-btn.time'];
+        if (sel.every(q => tmp.querySelectorAll(q).length === body.querySelectorAll(q).length)) {
+            sel.forEach(q => { const n = tmp.querySelectorAll(q), o = body.querySelectorAll(q); n.forEach((x, k) => {
+                if (q === '.gd-bar i') { if (o[k].style.width !== x.style.width) o[k].style.width = x.style.width; }
+                else if (o[k].innerHTML !== x.innerHTML) o[k].innerHTML = x.innerHTML;
+            }); });
+            body._sgHtml = html; shSheetShown = shelterTab === 'home' && shSheet ? shSheet : null; return;
+        }
+    }
     body._sgHtml = html;
     const hadFocus = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('sg-item-search') && body.contains(document.activeElement);
     // v0.1.163: frissítéskor (be-/kipakolás után) ne ugorjon a tetejére, és a vízszintes sávok (helyiségek, tárolók) se ugorjanak vissza

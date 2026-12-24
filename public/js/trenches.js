@@ -5,7 +5,7 @@
         PER_PLAYER: 2, NEAR_METERS: 600, MIN_SPAWN_METERS: 80, RANGE: 25,
         RESPAWN_MIN: 45, LIFETIME_MIN: 240,
         SECONDS: 10, XP: 10,
-        DETECTOR: 'metal_detector', SHOVELS: ['shovel']
+        DETECTOR: 'metal_detector', SHOVELS: ['shovel', 'folding_shovel'] // v0.1.243: az összecsukható ásó is jó
     };
     const KIND = { name: 'Régi Lövészárok', img: '/images/items/new/trench.webp' };
     // [tárgy vagy [választható tárgyak], esély, [min, max] darab]

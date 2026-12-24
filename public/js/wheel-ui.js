@@ -50,7 +50,7 @@ function wheelPrizeArt(p, cx, cy) {
     if (p.kind === 'cosmetic') {
         const c = (window.SurvivalShop && SurvivalShop.BY_KEY[p.cosmetic]) || { kind: 'frame', color: p.color };
         if (c.kind === 'frame') return `<g transform="translate(${cx} ${cy})"><image href="/images/avatars/avatar1.png" x="-11" y="-11" width="22" height="22" clip-path="url(#wg-ava)" opacity=".85"/>
-            <circle r="12.5" fill="none" stroke="${c.color}" stroke-width="3.5" filter="url(#wg-glow)"/></g>`;
+            ${c.img ? `<image href="/images/premium/frames/${c.key}.webp" x="-22" y="-22" width="44" height="44"/>` : `<circle r="12.5" fill="none" stroke="${c.color}" stroke-width="3.5" filter="url(#wg-glow)"/>`}</g>`;
         return `<rect x="${cx - 17}" y="${cy - 7}" width="34" height="14" rx="2" fill="#15100a" stroke="${c.color}" stroke-width="1.5"/>` + txt('CÍM', 0, 8, c.color) + txt(p.icon, -16, 12);
     }
     return txt(p.icon, 0, 20);

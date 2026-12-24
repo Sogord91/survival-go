@@ -35,7 +35,7 @@ function adventCosmeticHtml(key) {
     if (!c) return '';
     return c.kind === 'frame'
         ? (FRAME_IMG[key] ? `<span class="sg-adv-cos" title="${escapeAttr(c.name)}"><img class="sg-adv-frameimg" src="${FRAME_IMG[key]}" alt=""></span>`
-            : `<span class="sg-adv-cos" title="${escapeAttr(c.name)}"><i class="sg-adv-frame" style="--cc:${c.color}"></i></span>`)
+            : `<span class="sg-adv-cos" title="${escapeAttr(c.name)}"><i class="sg-adv-frame${c.img ? ` cos-img cos-${c.key}` : ''}" style="--cc:${c.color}"></i></span>`)
         : `<span class="sg-adv-cos" title="${escapeAttr(c.name)}"><i class="sg-adv-title" style="color:${c.color}">${escapeAttr(c.name.toUpperCase())}</i></span>`;
 }
 

@@ -22,14 +22,17 @@
     // Kinézet: keret (avatar és térképjelölő körül) és cím (a név alatt a térképen). A többiek is látják.
     // price: null -> csak ládából szerezhető
     const COSMETICS = [
-        { key: 'frame_rust',   kind: 'frame', name: 'Rozsdás keret',      rarity: 'common',    price: 80,  color: '#a4592f', desc: 'Kopott, rozsdás vaskeret.' },
-        { key: 'frame_camo',   kind: 'frame', name: 'Terepmintás keret',  rarity: 'common',    price: 80,  color: '#6b7a3a', style: 'camo', desc: 'Katonai terepminta.' },
-        { key: 'frame_bone',   kind: 'frame', name: 'Csontfehér keret',   rarity: 'rare',      price: 150, color: '#e6dcc2', desc: 'Kifehéredett csont színe.' },
-        { key: 'frame_toxic',  kind: 'frame', name: 'Mérgező keret',      rarity: 'rare',      price: 150, color: '#9be33a', glow: true, desc: 'Halványan dereng, mint a vegyszeres hordó.' },
-        { key: 'frame_ice',    kind: 'frame', name: 'Fagyott keret',      rarity: 'rare',      price: null, color: '#9fd8f0', glow: true, desc: 'Dér lepi. Csak ládából.' },
-        { key: 'frame_blood',  kind: 'frame', name: 'Vérvörös keret',     rarity: 'epic',      price: 300, color: '#c0241c', glow: true, desc: 'Aki túlélte, tudja, mibe került.' },
-        { key: 'frame_rad',    kind: 'frame', name: 'Sugárzó keret',      rarity: 'epic',      price: null, color: '#d6f24a', glow: true, pulse: true, desc: 'Lüktet, mint a Geiger-számláló. Csak ládából.' },
-        { key: 'frame_gold',   kind: 'frame', name: 'Aranyozott keret',   rarity: 'legendary', price: null, color: '#f0c24a', glow: true, pulse: true, desc: 'A Zóna legritkább kerete. Csak ládából.' },
+        { key: 'frame_rust',   kind: 'frame', img: true, name: 'Rozsdás keret',      rarity: 'common',    price: 80,  color: '#a4592f', desc: 'Kopott, rozsdás vaskeret.' },
+        { key: 'frame_camo',   kind: 'frame', img: true, name: 'Terepmintás keret',  rarity: 'common',    price: 80,  color: '#6b7a3a', style: 'camo', desc: 'Katonai terepminta.' },
+        { key: 'frame_bone',   kind: 'frame', img: true, name: 'Csontfehér keret',   rarity: 'rare',      price: 150, color: '#e6dcc2', desc: 'Kifehéredett csont színe.' },
+        { key: 'frame_toxic',  kind: 'frame', img: true, name: 'Mérgező keret',      rarity: 'rare',      price: 150, color: '#9be33a', glow: true, desc: 'Halványan dereng, mint a vegyszeres hordó.' },
+        { key: 'frame_ice',    kind: 'frame', img: true, name: 'Fagyott keret',      rarity: 'rare',      price: null, color: '#9fd8f0', glow: true, desc: 'Dér lepi. Csak ládából.' },
+        { key: 'frame_blood',  kind: 'frame', img: true, name: 'Vérvörös keret',     rarity: 'epic',      price: 300, color: '#c0241c', glow: true, desc: 'Aki túlélte, tudja, mibe került.' },
+        { key: 'frame_rad',    kind: 'frame', img: true, name: 'Sugárzó keret',      rarity: 'epic',      price: null, color: '#d6f24a', glow: true, pulse: true, desc: 'Lüktet, mint a Geiger-számláló. Csak ládából.' },
+        { key: 'frame_gold',   kind: 'frame', img: true, name: 'Aranyozott keret',   rarity: 'legendary', price: null, color: '#f0c24a', glow: true, pulse: true, desc: 'A Zóna legritkább kerete. Csak ládából.' },
+        // v0.1.244: két új, ládából szerezhető képes keret
+        { key: 'frame_gear',   kind: 'frame', img: true, name: 'Fogaskerekes keret', rarity: 'epic',      price: null, color: '#9a7a52', glow: true, desc: 'Rozsdás lánc és fogaskerekek egy régi gyárból. Csak ládából.' },
+        { key: 'frame_thorn',  kind: 'frame', img: true, name: 'Tövises keret',      rarity: 'rare',      price: null, color: '#7f9a3e', desc: 'Szúrós inda, mérges gombák nőnek rajta. Csak ládából.' },
         { key: 'title_scav',   kind: 'title', name: 'Guberáló',           rarity: 'common',    price: 60,  color: '#c9c1a8', desc: 'Cím a neved alatt.' },
         { key: 'title_wander', kind: 'title', name: 'Vándor',             rarity: 'common',    price: 60,  color: '#c9c1a8', desc: 'Cím a neved alatt.' },
         { key: 'title_medic',  kind: 'title', name: 'Tábori felcser',     rarity: 'rare',      price: 120, color: '#7fc9a0', desc: 'Cím a neved alatt.' },
@@ -38,12 +41,12 @@
         { key: 'title_legend', kind: 'title', name: 'A Zóna legendája',   rarity: 'legendary', price: null, color: '#f0c24a', desc: 'Cím a neved alatt. Csak ládából.' },
         // eseménykinézetek (event): nem vehetők meg és ládából sem jönnek
         { key: 'title_santa26',  kind: 'title', name: 'Mikulás 2026',        rarity: 'epic',      price: null, event: true, color: '#e8645a', desc: 'Csak a 2026-os adventi naptár 6. ablakából.' },
-        { key: 'frame_blizzard26', kind: 'frame', name: 'Hóvihar keret',      rarity: 'rare',      price: null, event: true, color: '#7fc4f0', glow: true, desc: 'Csak a 2026-os téli szerencsekerékről.' },
+        { key: 'frame_blizzard26', kind: 'frame', img: true, name: 'Hóvihar keret',      rarity: 'rare',      price: null, event: true, color: '#7fc4f0', glow: true, desc: 'Csak a 2026-os téli szerencsekerékről.' },
         { key: 'title_elf26',      kind: 'title', name: 'Télapó segédje',     rarity: 'epic',      price: null, event: true, color: '#e8645a', desc: 'Csak a 2026-os téli szerencsekerékről.' },
-        { key: 'frame_iceheart26', kind: 'frame', name: 'Jégszív keret',      rarity: 'legendary', price: null, event: true, color: '#dff4ff', glow: true, pulse: true, desc: 'Csak a 2026-os téli szerencsekerékről.' },
+        { key: 'frame_iceheart26', kind: 'frame', img: true, name: 'Jégszív keret',      rarity: 'legendary', price: null, event: true, color: '#dff4ff', glow: true, pulse: true, desc: 'Csak a 2026-os téli szerencsekerékről.' },
         { key: 'title_globe26',  kind: 'title', name: 'Hógömbgyűjtő',        rarity: 'epic',      price: null, event: true, color: '#9fd6ff', desc: 'Fagyos Csend 2026: 8 különböző hógömb a gyűjtőlapon.' },
         { key: 'title_postcard26', kind: 'title', name: 'Levélhordó',        rarity: 'epic',      price: null, event: true, color: '#e2c48a', desc: 'Fagyos Csend 2026: mind a 8 régi karácsonyi képeslap a gyűjtőlapon.' },
-        { key: 'frame_ice26',    kind: 'frame', name: 'Jégkristály',         rarity: 'legendary', price: null, event: true, color: '#d6f2ff', glow: true, pulse: true, desc: 'Fagyos Csend 2026: mind a 12 hógömb a gyűjtőlapon. Soha többé nem szerezhető meg.' },
+        { key: 'frame_ice26',    kind: 'frame', img: true, name: 'Jégkristály',         rarity: 'legendary', price: null, event: true, color: '#d6f2ff', glow: true, pulse: true, desc: 'Fagyos Csend 2026: mind a 12 hógömb a gyűjtőlapon. Soha többé nem szerezhető meg.' },
         { key: 'frame_frost26',  kind: 'frame', name: 'Fagyos Csend 2026',   rarity: 'legendary', price: null, event: true, color: '#bfe8ff', glow: true, pulse: true, desc: 'Csak az kapja meg, aki a 2026-os adventi naptár mind a 24 ablakát kinyitotta. Soha többé nem szerezhető meg.' },
         // Rozsdás szett (v0.1.20): a havi ranglista-szezon jutalma, 2027 januárjától. Nem kerül ládába.
         { key: 'frame_rust_s1',  kind: 'frame', name: 'Rozsdás Bajnok keret', rarity: 'legendary', price: null, event: true, season: true, color: '#c0622a', glow: true, desc: 'Szezonjutalom: a havi ranglista első 10 helyezettje kapja.' },
