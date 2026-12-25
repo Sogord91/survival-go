@@ -690,6 +690,14 @@ if (typeof window !== 'undefined') {
     }
 }
 
+// v0.1.247: lőszeres dobozok kibontása (a doboz darabszáma az items.js-ben, itt ugyanaz)
+[['ammo_22lr', 50, '.22 LR'], ['ammo_762nag', 14, '7.62x38R'], ['ammo_38spl', 25, '.38 Special'], ['ammo_918', 25, '9x18'], ['ammo_9mm', 25, '9x19'],
+ ['ammo_45acp', 25, '.45 ACP'], ['ammo_76225', 25, '7.62x25'], ['ammo_939', 20, '9x39'], ['ammo_762', 20, '7.62x39'], ['ammo_545', 20, '5.45x39'],
+ ['ammo_556', 20, '5.56x45'], ['ammo_sniper', 20, '7.62x54R'], ['ammo_792', 15, '7.92x57'], ['ammo_7933', 15, '7.92x33'], ['ammo_127', 10, '12.7x108'],
+ ['ammo_145', 5, '14.5x114'], ['ammo_buckshot', 10, '12-es sörét']].forEach(([ak, n, label]) => {
+    craftingRecipes.push({ key: 'unbox_' + ak, cat: 'Szétszerelés', result: ak, count: n, name: `Lőszeres doboz kibontása (${label})`, desc: `${n} töltény a dobozból`, req: { ['box_' + ak]: 1 } });
+});
+
 // Szerver (Node.js) támogatás
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = craftingRecipes;

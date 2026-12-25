@@ -104,7 +104,7 @@ const ITEM_DB_RAW = {
     'axe': { name: 'Tűzoltó Balta', type: 'weapon', slot: 'melee', tier: 3, icon: '🪓', img: 'new/fire_axe', desc: 'Tier 3 - Vágófegyver (+25 Sebzés)', dmg: 25, weight: 3, stackable: false, loot: { fire: 6, tools: 1, farm: 1 } },
     'makarov': { name: 'Makarov PM Pisztoly', type: 'weapon', slot: 'secondary', tier: 3, icon: '🔫', img: 'weapon_makarov', desc: 'Tier 3 - Megbízható pisztoly (+40 Sebzés)', dmg: 40, reqAmmo: 'ammo_9mm', weight: 1.2, stackable: false, loot: { police: 3, military: 2 } },
     'shotgun': { name: 'TOZ Sörétes Puska', type: 'weapon', slot: 'weapon', tier: 3, icon: '💥', img: 'weapon_shotgun', desc: 'Tier 3 - Sörétes puska (+75 Sebzés)', dmg: 75, reqAmmo: 'ammo_buckshot', weight: 3.2, stackable: false, loot: { police: 1.5, farm: 0.5 } },
-    'sks_rifle': { name: 'SKS Félautomata Karabély', type: 'weapon', slot: 'weapon', tier: 3, icon: '🎯', img: 'weapon_sks_rifle', desc: 'Tier 3 - Pontos katonai puska (+85 Sebzés)', dmg: 85, reqAmmo: 'ammo_762', weight: 3.6, stackable: false, loot: { military: 1.5 } },
+    'sks_rifle': { name: 'SKS Félautomata Karabély', type: 'weapon', slot: 'weapon', tier: 3, icon: '🎯', img: 'new/sks', desc: 'Tier 3 - Pontos katonai puska (+85 Sebzés)', dmg: 85, reqAmmo: 'ammo_762', weight: 3.6, stackable: false, loot: { military: 1.5 } },
     'submachine_ppsh': { name: 'PPSh-41 Géppisztoly', type: 'weapon', slot: 'weapon', tier: 3, icon: '🔫', img: 'weapon_submachine_ppsh', desc: 'Tier 3 - Dobtáras klasszikus (+70 Sebzés)', dmg: 70, reqAmmo: 'ammo_9mm', weight: 3.5, stackable: false, loot: { military: 1 } },
     'sledgehammer': { name: 'Bontókalapács', type: 'weapon', slot: 'melee', tier: 4, icon: '🔨', img: 'SURV-1020_sledgehammer', desc: 'Tier 4 - Nehéz szerszám (+35 Sebzés)', dmg: 35, weight: 5, stackable: false, loot: { tools: 1.5, hardware: 1, industrial: 1 } },
     'bow': { name: 'Kompozit Vadász Íj', type: 'weapon', slot: 'weapon', tier: 4, icon: '🏹', img: 'SURV-1608_horn_composite_bow', desc: 'Tier 4 - Csendes, erős vadászíj (+45 Sebzés)', dmg: 45, reqAmmo: 'arrow', weight: 1.5, stackable: false, loot: { sport: 0.5, farm: 0.5 } },
@@ -114,10 +114,10 @@ const ITEM_DB_RAW = {
     'nail_club': { name: 'Szöges Bot', type: 'weapon', slot: 'melee', tier: 1, icon: '🏏', img: 'SURV-1651_weighted_throwing_club', desc: 'Tier 1 - Szögekkel kivert bunkó (+11 Sebzés)', dmg: 11, weight: 1.2, stackable: false },
     'pipe_club': { name: 'Csőbunkó', type: 'weapon', slot: 'melee', tier: 2, icon: '🔩', img: 'weapon_pipe_club', desc: 'Tier 2 - Ragasztószalaggal markolatozott acélcső (+16 Sebzés)', dmg: 16, weight: 2.2, stackable: false },
     'hunting_rifle': { name: 'Mosin-Nagant Vadászpuska', type: 'weapon', slot: 'weapon', tier: 4, icon: '🎯', img: 'weapon_hunting_rifle', desc: 'Tier 4 - Nagy hatótáv (+95 Sebzés)', dmg: 95, reqAmmo: 'ammo_sniper', weight: 4, stackable: false, loot: { farm: 0.5, military: 0.5 } },
-    'ak47': { name: 'AK-47 Gépkarabély', type: 'weapon', slot: 'weapon', tier: 4, icon: '🔥', img: 'weapon_ak47', desc: 'Tier 4 - Sorozatlövő fegyver (+110 Sebzés)', dmg: 110, reqAmmo: 'ammo_762', weight: 3.8, stackable: false, loot: { military: 1, police: 0.3 } },
+    'ak47': { name: 'AK-47 Gépkarabély', type: 'weapon', slot: 'weapon', tier: 4, icon: '🔥', img: 'new/ak47', desc: 'Tier 4 - Sorozatlövő fegyver (+110 Sebzés)', dmg: 110, reqAmmo: 'ammo_762', weight: 3.8, stackable: false, loot: { military: 1, police: 0.3 } },
     'm4a1_carbine': { name: 'M4A1 Taktikai Gépkarabély', type: 'weapon', slot: 'weapon', tier: 4, icon: '🔫', img: 'weapon_m4a1_carbine', desc: 'Tier 4 - Modern NATO puska (+115 Sebzés)', dmg: 115, reqAmmo: 'ammo_556', weight: 3.3, stackable: false, loot: { military: 0.5 } },
     'combat_shotgun': { name: 'Benelli M4 Harci Sörétes', type: 'weapon', slot: 'weapon', tier: 4, icon: '💥', img: 'weapon_combat_shotgun', desc: 'Tier 4 - Félautomata sörétes (+90 Sebzés)', dmg: 90, reqAmmo: 'ammo_buckshot', weight: 3.6, stackable: false, loot: { police: 0.5, military: 0.5 } },
-    'val_rifle': { name: 'AS Val Speciális Rohampuska', type: 'weapon', slot: 'weapon', tier: 5, icon: '🎯', img: 'weapon_val_rifle', desc: 'Tier 5 - Beépített hangtompítós elit (+130 Sebzés)', dmg: 130, reqAmmo: 'ammo_9mm', weight: 3.2, stackable: false, loot: { military: 0.2 } },
+    'val_rifle': { name: 'AS Val Speciális Rohampuska', type: 'weapon', slot: 'weapon', tier: 5, icon: '🎯', img: 'new/as_val', desc: 'Tier 5 - Beépített hangtompítós elit (+130 Sebzés)', dmg: 130, reqAmmo: 'ammo_9mm', weight: 3.2, stackable: false, loot: { military: 0.2 } },
     'vintorez_sniper': { name: 'VSS Vintorez Mesterlövész', type: 'weapon', slot: 'weapon', tier: 5, icon: '🎯', img: 'weapon_vintorez_sniper', desc: 'Tier 5 - Halálos csendes elit puska (+145 Sebzés)', dmg: 145, reqAmmo: 'ammo_sniper', weight: 3.5, stackable: false, loot: { military: 0.15 } },
     'rpk_machinegun': { name: 'RPK Golyószóró', type: 'weapon', slot: 'weapon', tier: 5, icon: '🔥', img: 'weapon_rpk_machinegun', desc: 'Tier 5 - Pusztító tűzerő (+160 Sebzés)', dmg: 160, reqAmmo: 'ammo_762', weight: 5.5, stackable: false, loot: { military: 0.15 } },
     'gauss_gun': { name: 'Izmeriteli / Gauss Puska', type: 'weapon', slot: 'weapon', tier: 5, icon: '⚡', img: 'weapon_gauss_gun', desc: 'Tier 5 - Anomál technológiás prototípus (+220 Sebzés)', dmg: 220, reqAmmo: 'ammo_sniper', weight: 5, stackable: false, loot: { hazmat: 0.05 } },
@@ -843,8 +843,8 @@ Object.assign(itemDatabase, {
         metal_detector: 'new/gps_device', trench: 'new/mine_rock', rusty_ammo: 'drawn_ammo_sniper', old_ordnance: 'new/frag_grenade', tnt: 'new/frag_grenade',
         army_spoon: 'new/ladle_spoon', war_badge: 'drawn_soviet_badge', stahlhelm: 'new/forged_helmet', ssh40: 'new/forged_helmet',
         old_army_boots: 'SURV-1138_protective_gaiter_boots', old_greatcoat: 'new/nordvarg_coat', ammo_792: 'drawn_ammo_762', ammo_145: 'drawn_ammo_sniper',
-        mauser_98k: 'new/nagant_carbine', luger_p08: 'weapon_makarov', gewehr43: 'weapon_sks_rifle', mp38: 'weapon_submachine_ppsh', mp40: 'weapon_submachine_ppsh',
-        stg44: 'weapon_ak47', mg34: 'weapon_rpk_machinegun', mg42: 'weapon_rpk_machinegun', dp28: 'weapon_rpk_machinegun', svt40: 'weapon_sks_rifle', ptrd41: 'new/gepard_rifle',
+        mauser_98k: 'new/nagant_carbine', luger_p08: 'weapon_makarov', gewehr43: 'new/sks', mp38: 'weapon_submachine_ppsh', mp40: 'weapon_submachine_ppsh',
+        stg44: 'new/stg44', mg34: 'weapon_rpk_machinegun', mg42: 'weapon_rpk_machinegun', dp28: 'weapon_rpk_machinegun', svt40: 'new/sks', ptrd41: 'new/gepard_rifle',
         pu_scope: 'new/rifle_scope', field_bayonet: 'new/bayonet', flash_hider: 'new/compensator', saddle_drum: 'new/drum_mag'
     };
     const img = (k) => READY.has(k) ? 'new/' + k : PH[k];
@@ -1001,6 +1001,108 @@ Object.assign(itemDatabase, {
     add('fz_pistol', { ...F, name: '„Dér” Pisztoly', type: 'weapon', slot: 'secondary', tier: 3, icon: '🔫', img: 'new/fz_pistol', desc: 'Fagyos szett: deres félautomata pisztoly, 9 mm-es lőszerrel (+40 Sebzés). Különleges darab, nem található.', dmg: 40, reqAmmo: 'ammo_9mm', weight: 0.9 });
     add('fz_carbine', { ...F, name: '„Zúzmara” Karabély', type: 'weapon', slot: 'weapon', tier: 3, icon: '🎯', img: 'new/fz_carbine', desc: 'Fagyos szett: zúzmarás tusú karabély, 7,62-es lőszerrel (+80 Sebzés). Különleges darab, nem található.', dmg: 80, reqAmmo: 'ammo_762', weight: 2.8 });
     add('fz_iceaxe', { ...F, name: 'Jégvágó Csákány', type: 'weapon', slot: 'melee', tier: 3, icon: '⛏️', img: 'new/fz_iceaxe', desc: 'Fagyos szett: jeges acélfejű csákány (+24 Sebzés). Különleges darab, nem található.', dmg: 24, weight: 1.6 });
+})();
+
+// --- VALÓSÁGHŰ FEGYVEREK ÉS LŐSZEREK (v0.1.247) ---
+// Valódi típusnevek (a márkás civil fegyvereknél márkanév nélkül), valódi kaliberek, a kaliberhez igazított sebzés.
+// A tárgykódok nem változnak: akinek megvan egy fegyver, annál megmarad, csak a neve, a lőszere és az ereje igazodik.
+(function () {
+    const DB = itemDatabase;
+    // új lőszerek (darabos) – a meglévők (9×19, 7,62×39, 5,56, 7,62×54R, 7,92×57, 14,5, sörét) maradnak
+    const AMMO = {
+        ammo_22lr:   ['.22 LR Kispuska-lőszer', 'Apró peremgyújtású töltény (TOZ-8)', 0.005, [10, 25], { sport: 2, household: 0.8, farm: 1 }],
+        ammo_762nag: ['7.62x38R Nagant', 'A Nagant revolver saját, zárt töltényű lőszere', 0.012, [4, 10], { household: 0.3, police: 0.3, military: 0.3, culture: 0.1 }],
+        ammo_38spl:  ['.38 Special', 'Revolverlőszer (T-82 Revolver)', 0.015, [4, 12], { police: 1.2, household: 0.4, office: 0.1 }],
+        ammo_918:    ['9x18mm Makarov', 'Keleti pisztolylőszer (PA-63, Makarov, PM-63)', 0.015, [5, 15], { police: 3, military: 2, household: 0.3 }],
+        ammo_45acp:  ['.45 ACP', 'Nehéz pisztolylőszer (M1917 Revolver)', 0.02, [4, 10], { police: 0.4, household: 0.2, culture: 0.05 }],
+        ammo_76225:  ['7.62x25mm Tokarev', 'Gyors, átütő pisztolylőszer (TT-33, PPSh-41)', 0.013, [5, 15], { military: 0.8, household: 0.15, police: 0.2 }],
+        ammo_939:    ['9x39mm Különleges', 'Nehéz, hangsebesség alatti lőszer (AS Val, VSS)', 0.025, [4, 10], { military: 0.4 }],
+        ammo_7933:   ['7.92x33mm Kurz', 'Régi német rövid puskalőszer (StG 44)', 0.022, [5, 12], { military: 0.25 }],
+        ammo_127:    ['12.7x108mm Nehézlőszer', 'Hatalmas nehézgéppuska-lőszer (Gepárd M1)', 0.13, [2, 5], { military: 0.05 }],
+        ammo_545:    ['5.45x39mm Katonai Lőszer', 'Az AK-74 lőszere', 0.025, [5, 15], { military: 2.5, police: 0.3 }]
+    };
+    Object.entries(AMMO).forEach(([k, [name, desc, weight, lootCount, loot]]) => {
+        DB[k] = { name, type: 'ammo', icon: '🔸', img: 'new/' + k, desc, ammoType: k, weight, stackable: true, lootCount, loot };
+    });
+    DB.ammo_9mm.desc = 'Pisztoly- és géppisztoly-lőszer (P9M, GL-17, P-09, Luger, UZ-9, MP5, EVO 3, MP38, MP40)';
+    DB.ammo_762.desc = 'AK-lőszer (AK-47, AKMS, AMD-65, SKS, RPK)';
+    DB.ammo_556.desc = 'NATO-lőszer (M4A1, 416-os, 36C, B2 Gépkarabély)';
+    DB.ammo_sniper.desc = 'Teljes erejű puskalőszer (Mosin, SVD, SVT-40, DP-28, PKM, SV-98)';
+    if (DB.ammo_792) { DB.ammo_792.desc = 'Régi német puskalőszer (Mauser 98k, Gewehr 43, M48, MG 34, MG 42)'; DB.ammo_792.img = 'new/ammo_792l'; }
+
+    // lőszeres dobozok: kibontva (Barkács → Szétszerelés, vagy a tárgy lapján) adnak egy doboznyi töltényt
+    const BOX = {
+        ammo_22lr: [50, 'box_22lr', 0.08], ammo_762nag: [14, 'box_762nag', 0.02], ammo_38spl: [25, 'box_38spl', 0.05], ammo_918: [25, 'box_918', 0.1],
+        ammo_9mm: [25, 'box_919', 0.12], ammo_45acp: [25, 'box_45acp', 0.02], ammo_76225: [25, 'box_76225', 0.04], ammo_939: [20, 'box_939', 0.02],
+        ammo_762: [20, 'box_762', 0.1], ammo_545: [20, 'box_556', 0.08], ammo_556: [20, 'box_556', 0.06], ammo_sniper: [20, 'box_54r', 0.05],
+        ammo_792: [15, 'box_792', 0.03], ammo_7933: [15, 'box_7933', 0.012], ammo_127: [10, 'box_127', 0.003], ammo_145: [5, 'box_145', 0.002],
+        ammo_buckshot: [10, 'box_buck', 0.08]
+    };
+    Object.entries(BOX).forEach(([ak, [n, img, share]]) => {
+        const a = DB[ak]; if (!a) return;
+        const loot = {};
+        Object.entries(a.loot || {}).forEach(([b, w]) => { const v = Math.round(Number(w) * share * 1000) / 1000; if (v > 0) loot[b] = v; });
+        DB['box_' + ak] = { name: `Lőszeres doboz (${a.name})`, type: 'material', icon: '📦', img: 'new/' + img, ammoBox: { key: ak, n },
+            desc: `Bontatlan doboz: ${n} db ${a.name}. Kibontva (a tárgy lapján vagy Barkács → Szétszerelés) a töltények a hátizsákodba kerülnek.`,
+            weight: Math.round((Number(a.weight) || 0.02) * n * 1.15 * 100) / 100, stackable: true, sellValue: Math.max(2, Math.round(n * 0.8)), loot };
+    });
+
+    // fegyverek: [név, lőszer, tier, sebzés, kép (vagy null), leírás]
+    const REAL = {
+        revolver_nagant: ['Nagant M1895 Revolver', 'ammo_762nag', 2, 33, 'new/rw_nagant_rev', 'Régi orosz katonai revolver, gázzáró dobbal'],
+        kotro38:         ['T-82 Revolver', 'ammo_38spl', 2, 37, null, 'Klasszikus szolgálati revolver, biztonsági őrök fegyvere'],
+        pa63:            ['PA-63 Pisztoly', 'ammo_918', 2, 36, null, 'Magyar szolgálati pisztoly, alumínium vázzal'],
+        makarov:         ['Makarov PM Pisztoly', 'ammo_918', 3, 40, 'new/rw_makarov', 'Szovjet szolgálati pisztoly, megbízható acélszerkezet'],
+        varju9:          ['P9M Pisztoly', 'ammo_9mm', 3, 42, 'new/rw_p9m', 'Magyar gyártású szolgálati pisztoly, a Hi-Power vonalán'],
+        darazs_smg:      ['PM-63 Géppisztoly', 'ammo_918', 3, 46, 'new/rw_pm63', 'Lengyel kompakt géppisztoly, összecsukható tussal'],
+        csakany45:       ['M1917 Revolver', 'ammo_45acp', 3, 47, null, 'Régi katonai .45-ös revolver, nagy megállító erővel'],
+        szocske_smg:     ['UZ-9 Géppisztoly', 'ammo_9mm', 3, 52, null, 'Kompakt 9 mm-es géppisztoly, gyors tűzgyorsasággal'],
+        heja_sawed:      ['Lefűrészelt IZh-43', 'ammo_buckshot', 3, 50, null, 'Rövidre vágott duplacsövű sörétes, közelre pusztító'],
+        fecske_22:       ['TOZ-8 Kispuska', 'ammo_22lr', 2, 40, null, 'Szovjet .22-es sportpuska, csendes és pontos'],
+        tisza_single:    ['IZh-18 Egylövetű Puska', 'ammo_buckshot', 2, 55, null, 'Egyszerű, megbízható egylövetű sörétes'],
+        double_barrel:   ['Duplacsövű Vadászpuska', 'ammo_buckshot', 2, 65, 'new/rw_double_barrel', 'Klasszikus egymás melletti csövű vadászpuska'],
+        mp38:            ['MP38 Géppisztoly', 'ammo_9mm', 3, 72, null, 'Régi német géppisztoly'],
+        mp40:            ['MP40 Géppisztoly', 'ammo_9mm', 3, 74, null, 'A legismertebb régi német géppisztoly'],
+        submachine_ppsh: ['PPSh-41 Géppisztoly', 'ammo_76225', 3, 80, 'new/rw_ppsh', 'Szovjet dobtáras géppisztoly, nagyon gyors tűzgyorsasággal'],
+        kalapacs12:      ['MP-133 Pumpás Sörétes', 'ammo_buckshot', 3, 80, null, 'Orosz pumpás sörétes, strapabíró'],
+        vador_rifle:     ['M48 Ismétlőpuska', 'ammo_792', 3, 92, 'new/rw_m48', 'Jugoszláv Mauser ismétlőpuska'],
+        bivaly_shotgun:  ['S-12 Félautomata Sörétes', 'ammo_buckshot', 4, 95, 'new/rw_saiga12', 'AK-alapú, tárral töltött félautomata sörétes'],
+        combat_shotgun:  ['M1014 Harci Sörétes', 'ammo_buckshot', 4, 100, 'new/rw_m1014', 'Katonai félautomata harci sörétes'],
+        hunting_rifle:   ['Mosin-Nagant Mesterlövész-puska', 'ammo_sniper', 4, 95, 'new/rw_mosin_pu', 'Szovjet ismétlőpuska PU-irányzékkal'],
+        zx_karabely:     ['Zóna Vadász AKMS', 'ammo_762', 4, 108, 'new/rw_akms', 'Csak Zóna-ládából: a Zóna Vadász szett behajtható tusú AKMS-e'],
+        ordogszeker:     ['36C Rövid Gépkarabély', 'ammo_556', 4, 105, 'new/rw_g36c', 'Rövid, modern 5,56-os gépkarabély'],
+        stg44:           ['StG 44 Gépkarabély', 'ammo_7933', 4, 108, null, 'Az első gépkarabély, rövid német lőszerrel'],
+        val_rifle:       ['AS Val Speciális Rohampuska', 'ammo_939', 4, 115, null, 'Beépített hangtompítós orosz rohampuska, alapból csendes'],
+        vintorez_sniper: ['VSS Vintorez Mesterlövész', 'ammo_939', 4, 115, 'new/rw_vss', 'Beépített hangtompítós orosz mesterlövész-puska, alapból csendes'],
+        dp28:            ['DP-28 Golyószóró', 'ammo_sniper', 4, 120, null, 'Régi szovjet tányértáras golyószóró'],
+        vihar_rifle:     ['416-os Gépkarabély', 'ammo_556', 4, 118, null, 'Modern 5,56-os katonai gépkarabély'],
+        zivatar_shotgun: ['A-12 Automata Sörétes', 'ammo_buckshot', 5, 125, null, 'Dobtáras, sorozatlövő sörétes'],
+        vasvarju_dmr:    ['SVD Dragunov', 'ammo_sniper', 5, 128, 'new/rw_svd', 'Szovjet félautomata mesterlövész-puska PSO-1 irányzékkal'],
+        rpk_machinegun:  ['RPK Golyószóró', 'ammo_762', 5, 135, 'new/rw_rpk', 'AK-alapú könnyű golyószóró, hosszabb csővel'],
+        mg34:            ['MG 34 Géppuska', 'ammo_792', 5, 145, null, 'Régi német géppuska, ugyanazzal a lőszerrel, mint az MG 42'],
+        medve_lmg:       ['PKM Géppuska', 'ammo_sniper', 5, 150, 'new/rw_pkm', 'Szovjet általános géppuska, hevederrel'],
+        puszta_sniper:   ['SV-98 Mesterlövész', 'ammo_sniper', 5, 150, null, 'Orosz precíziós ismétlő mesterlövész-puska'],
+        gepard_rifle:    ['Gepárd M1 Nehézpuska', 'ammo_127', 5, 190, null, 'Magyar nehéz mesterlövész-puska, 12,7 mm-es lőszerrel']
+    };
+    // új fegyverek (ritkák, a valóságnak megfelelő helyeken)
+    const NEWG = {
+        gl17:       ['GL-17 Pisztoly', 'secondary', 'ammo_9mm', 3, 46, 'new/rw_gl17', 0.7, 'Polimer vázas modern szolgálati pisztoly', { police: 0.5, military: 0.2, household: 0.03 }],
+        p09:        ['P-09 Pisztoly', 'secondary', 'ammo_9mm', 3, 48, 'new/rw_p09', 0.8, 'A rendőrség és a honvédség mai pisztolya', { police: 0.6, military: 0.3 }],
+        tt33:       ['Rozsdás TT-33 Pisztoly', 'secondary', 'ammo_76225', 3, 48, 'new/rw_tt33', 0.85, 'Régi szovjet katonai pisztoly, rozsdás, de lő', { military: 0.15, household: 0.04, culture: 0.03 }],
+        mp5:        ['MP5 Géppisztoly', 'weapon', 'ammo_9mm', 3, 78, 'new/rw_mp5', 2.5, 'A rendőrségi különleges egységek klasszikus géppisztolya', { police: 0.35, military: 0.1 }],
+        evo3:       ['EVO 3 Géppisztoly', 'weapon', 'ammo_9mm', 3, 82, 'new/rw_evo3', 2.8, 'Modern 9 mm-es géppisztoly, a honvédség fegyvere', { military: 0.2, police: 0.2 }],
+        ak74:       ['AK-74 Gépkarabély', 'weapon', 'ammo_545', 4, 112, 'new/rw_ak74', 3.3, 'A Kalasnyikov kisebb kaliberű, pontosabb utódja', { military: 0.4, police: 0.05 }],
+        b2_carbine: ['B2 Gépkarabély', 'weapon', 'ammo_556', 4, 120, 'new/rw_b2', 3.0, 'A mai honvédségi gépkarabély', { military: 0.15 }]
+    };
+    Object.entries(NEWG).forEach(([k, [name, slot, ammo, tier, dmg, img, weight, txt, loot]]) => {
+        DB[k] = { name, type: 'weapon', slot, tier, icon: slot === 'secondary' ? '🔫' : '🎯', img, desc: `Tier ${tier} - ${txt} (+${dmg} Sebzés)`, dmg, reqAmmo: ammo, weight, stackable: false, loot };
+    });
+    Object.entries(REAL).forEach(([k, [name, ammo, tier, dmg, img, txt]]) => {
+        const d = DB[k]; if (!d) return;
+        Object.assign(d, { name, reqAmmo: ammo, tier, dmg, desc: `Tier ${tier} - ${txt} (+${dmg} Sebzés)` });
+        if (img) d.img = img;
+    });
+    if (DB.tt33) DB.tt33.old = true;
 })();
 
 // --- FELSZERELÉS KOPÁSA ---
@@ -1320,11 +1422,11 @@ Object.keys(itemDatabase).forEach(key => {
     ['pu_scope', 'field_bayonet', 'flash_hider', 'saddle_drum'].forEach(k => { itemDatabase[k].desc = itemDatabase[k].desc.replace(/Ezekre jó: [^.]*\./, 'Csak a régi (második világháborús) fegyverekre jó.'); });
     // tervrajzok
     const BP = (key, learn, name, desc, loot) => add(key, { name: 'Tervrajz: ' + name, type: 'blueprint', learn, icon: '📜', img: 'new/blueprint', desc, weight: 0.05, stackable: true, loot });
-    BP('bp_gun_fecske', 'gun:fecske_22', 'Fecske Kispuska', 'Elolvasva a műhelyben összeszerelheted a Fecske kispuskát.', { sport: 0.1, farm: 0.08, police: 0.05 });
-    BP('bp_gun_tisza', 'gun:tisza_single', 'Tisza Egylövetű Puska', 'Elolvasva a műhelyben összeszerelheted a Tisza egylövetű puskát.', { farm: 0.1, sport: 0.06, police: 0.04 });
-    BP('bp_gun_heja', 'gun:heja_sawed', 'Héja Rövidcsövű Sörétes', 'Elolvasva a műhelyben összeszerelheted a Héja rövidcsövűt.', { farm: 0.05, police: 0.04, auto: 0.03 });
-    BP('bp_gun_csakany', 'gun:csakany45', 'Csákány .45 Revolver', 'Ritka! Elolvasva a műhelyben összeszerelheted a Csákány revolvert.', { police: 0.03, culture: 0.02 });
-    BP('bp_gun_szocske', 'gun:szocske_smg', 'Szöcske Géppisztoly', 'Ritka! Elolvasva a műhelyben összeszerelheted a Szöcske géppisztolyt.', { police: 0.02, military: 0.03 });
+    BP('bp_gun_fecske', 'gun:fecske_22', 'TOZ-8 Kispuska', 'Elolvasva a műhelyben összeszerelheted a TOZ-8 kispuskát.', { sport: 0.1, farm: 0.08, police: 0.05 });
+    BP('bp_gun_tisza', 'gun:tisza_single', 'IZh-18 Egylövetű Puska', 'Elolvasva a műhelyben összeszerelheted az IZh-18 egylövetű puskát.', { farm: 0.1, sport: 0.06, police: 0.04 });
+    BP('bp_gun_heja', 'gun:heja_sawed', 'Lefűrészelt IZh-43', 'Elolvasva a műhelyben összeszerelheted a lefűrészelt IZh-43-at.', { farm: 0.05, police: 0.04, auto: 0.03 });
+    BP('bp_gun_csakany', 'gun:csakany45', 'M1917 Revolver', 'Ritka! Elolvasva a műhelyben összeszerelheted az M1917 revolvert.', { police: 0.03, culture: 0.02 });
+    BP('bp_gun_szocske', 'gun:szocske_smg', 'UZ-9 Géppisztoly', 'Ritka! Elolvasva a műhelyben összeszerelheted az UZ-9 géppisztolyt.', { police: 0.02, military: 0.03 });
     BP('bp_gun_nagant', 'gun:nagant_carbine', 'Nagant Karabély', 'Ritka! Elolvasva a műhelyben összeszerelheted a Nagant karabélyt.', { military: 0.03, farm: 0.02 });
     BP('bp_gun_amd65', 'gun:amd65', 'AMD-65 Gépkarabély', 'Nagyon ritka! Elolvasva a műhelyben összeszerelheted az AMD-65-öt. Drága és nehéz, de a tiéd lesz.', { military: 0.015 });
     BP('bp_gun_ak47', 'gun:ak47', 'AK-47 Gépkarabély', 'Nagyon ritka! Elolvasva a műhelyben összeszerelheted az AK-47-et. Drága és nehéz, de a tiéd lesz.', { military: 0.012 });

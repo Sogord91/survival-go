@@ -1,3 +1,4 @@
+const { ftx } = require('./public/js/money.js'); // v0.1.246: forintban
 // ai-helper.js – RÁDIÓS, AZ AI SEGÍTŐ (v0.1.219)
 // A játékos az „Üzenet a stábnak” beszélgetésbe ír (vagy a térképen az SOS rádió gombbal nyitja). Először a Rádiós
 // (AI) válaszol, a wiki és a kérdező SAJÁT adatai alapján. Ha napi 7 válasz után is ír, vagy olyat kér, amit csak
@@ -86,11 +87,11 @@ function setup(c) {
         let shTxt = 'nincs saját menedéke';
         if (sh) {
             const bins = Object.entries(sh.bins || {}).filter(([, l]) => Array.isArray(l) && l.length).map(([k, l]) => `${k}: ${l.length} tétel`);
-            shTxt = `van saját menedéke (raktár: ${(sh.stash || []).length} tétel${bins.length ? '; további tárolók: ' + bins.join(', ') : ''}; kassza: ${Math.floor(sh.cash || 0)} Ft; lakótársak: ${(sh.residents || []).length}; kiküldött meghívók: ${(sh.invites || []).length})`;
+            shTxt = `van saját menedéke (raktár: ${(sh.stash || []).length} tétel${bins.length ? '; további tárolók: ' + bins.join(', ') : ''}; kassza: ${ftx(sh.cash || 0)}; lakótársak: ${(sh.residents || []).length}; kiküldött meghívók: ${(sh.invites || []).length})`;
         }
         const lines = [
             `szint: ${p.level || 1}`, `élet: ${Math.round(p.hp || 0)}/${Math.round(p.maxHp || 0)}`, `halott: ${p.dead ? 'igen' : 'nem'}`, `harcban: ${p.combat ? 'igen' : 'nem'}`,
-            `zsebpénz: ${Math.floor(p.money || 0)} Ft, bank: ${Math.floor(p.bank || 0)} Ft`, `hátizsák: ${(p.inventory || []).length}/${p.maxInv || '?'} hely`,
+            `zsebpénz: ${ftx(p.money || 0)}, bank: ${ftx(p.bank || 0)}`, `hátizsák: ${(p.inventory || []).length}/${p.maxInv || '?'} hely`,
             `felszerelés: ${eq || 'semmi'}`, `menedék: ${shTxt}`, p.residentOf ? `lakótárs ${p.residentOf} menedékében` : null,
             `csapat: ${u.team || 'nincs'}`, `online most: ${a.socketId ? 'igen' : 'nem'}`,
             typeof a.acc === 'number' ? `utolsó GPS-pontosság: ${Math.round(a.acc)} m` : 'GPS-jel még nem jött (vagy nincs engedély)',

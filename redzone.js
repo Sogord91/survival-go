@@ -31,9 +31,9 @@ const BOSSES = {
 const NORMAL = ['tuner', 'choir', 'bog_mother', 'cordon_commander', 'blood_cow'];
 const DRAIN = { HIT: 0.25, BITE: 1, BITE_MULT: 1.3 }; // Vértehén: sima ütésnél a sebzés 25%-át, harapásnál 100%-át gyógyítja vissza
 const LOOT = {
-    common: [['medkit', 1], ['antirad_pills', 2], ['ammo_762', 20], ['ammo_9mm', 25], ['ammo_556', 15], ['compression_bandage', 2], ['canned_bacon', 2], ['repair_kit', 1], ['gun_cleaning_kit', 1]],
+    common: [['medkit', 1], ['antirad_pills', 2], ['ammo_762', 20], ['ammo_9mm', 25], ['ammo_556', 15], ['ammo_545', 20], ['ammo_sniper', 10], ['box_ammo_762', 1], ['compression_bandage', 2], ['canned_bacon', 2], ['repair_kit', 1], ['gun_cleaning_kit', 1]],
     rare: [['night_vision', 1], ['acog_scope', 1], ['kevlar_vest', 1], ['ext_mag', 1], ['adrenaline_shot', 1], ['gold_bar', 1], ['diamond_gem', 1], ['bp_gun_modern', 1], ['bp_gun_ak47', 1]],
-    cordon: [['ammo_762', 40], ['ammo_556', 30], ['frag_grenade', 2], ['gun_barrel_long', 1], ['gun_bolt', 1], ['bp_gun_nagant', 1], ['ak47', 1]]
+    cordon: [['ammo_762', 40], ['ammo_556', 30], ['ammo_939', 15], ['ak74', 1], ['b2_carbine', 1], ['frag_grenade', 2], ['gun_barrel_long', 1], ['gun_bolt', 1], ['bp_gun_nagant', 1], ['ak47', 1]]
 };
 
 function setup(ctx) {

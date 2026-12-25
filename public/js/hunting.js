@@ -54,7 +54,7 @@
     };
     const SKIN_TOOLS = ['hunting_knife', 'forged_knife', 'knife', 'butcher_cleaver', 'machete', 'multitool'];
 
-    function isRanged(weapon) { return !!(weapon && (weapon.ranged || (weapon.reqAmmo && RANGED_AMMO.includes(weapon.reqAmmo)))); }
+    function isRanged(weapon) { return !!(weapon && (weapon.ranged || (weapon.reqAmmo && (RANGED_AMMO.includes(weapon.reqAmmo) || /^ammo_/.test(weapon.reqAmmo))))); }
     function pickAnimal(random, night, domestic) {
         const list = Object.entries(ANIMALS).filter(([, a]) => !!a.domestic === !!domestic).map(([k, a]) => [k, a.weight * (night && a.nightWeight ? a.nightWeight : 1)]);
         let r = random() * list.reduce((s, x) => s + x[1], 0);

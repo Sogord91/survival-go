@@ -27,14 +27,14 @@
         compensator:       { mount: 'muzzle', dmg: 0.06, kinds: ['pistol', 'smg', 'rifle', 'assault'], text: '+6% sebzés (kisebb visszarúgás, pontosabb sorozat)' },
         shotgun_choke:     { mount: 'muzzle', dmg: 0.10, kinds: ['shotgun'], text: '+10% sebzés sörétes fegyverrel' },
         rifle_scope:       { mount: 'optic', crit: 0.10, hit: 0.10, kinds: ['rifle', 'assault'], text: '+10% kritikus esély, PvP-ben pontosabb első lövés' },
-        red_dot:           { mount: 'optic', crit: 0.05, dmg: 0.04, kinds: ALL, text: '+5% kritikus esély, +4% sebzés' },
-        holo_sight:        { mount: 'optic', crit: 0.07, dmg: 0.05, hit: 0.05, kinds: ALL, text: '+7% kritikus esély, +5% sebzés, PvP-ben pontosabb első lövés' },
-        acog_scope:        { mount: 'optic', crit: 0.12, dmg: 0.04, hit: 0.12, kinds: ['rifle', 'assault'], text: '+12% kritikus esély, +4% sebzés, PvP-ben sokkal pontosabb első lövés' },
-        foregrip:          { mount: 'under', dmg: 0.03, steady: true, kinds: ['smg', 'shotgun', 'rifle', 'assault'], text: '+3% sebzés, és fáradtan is feleannyit romlik a célzásod' },
-        angled_grip:       { mount: 'under', crit: 0.04, steady: true, kinds: ['smg', 'shotgun', 'rifle', 'assault'], text: '+4% kritikus esély, és fáradtan is feleannyit romlik a célzásod' },
+        red_dot:           { mount: 'optic', crit: 0.05, dmg: 0.04, modern: true, kinds: ALL, text: '+5% kritikus esély, +4% sebzés' },
+        holo_sight:        { mount: 'optic', crit: 0.07, dmg: 0.05, hit: 0.05, modern: true, kinds: ALL, text: '+7% kritikus esély, +5% sebzés, PvP-ben pontosabb első lövés' },
+        acog_scope:        { mount: 'optic', crit: 0.12, dmg: 0.04, hit: 0.12, modern: true, kinds: ['rifle', 'assault'], text: '+12% kritikus esély, +4% sebzés, PvP-ben sokkal pontosabb első lövés' },
+        foregrip:          { mount: 'under', dmg: 0.03, steady: true, modern: true, kinds: ['smg', 'shotgun', 'rifle', 'assault'], text: '+3% sebzés, és fáradtan is feleannyit romlik a célzásod' },
+        angled_grip:       { mount: 'under', crit: 0.04, steady: true, modern: true, kinds: ['smg', 'shotgun', 'rifle', 'assault'], text: '+4% kritikus esély, és fáradtan is feleannyit romlik a célzásod' },
         bipod:             { mount: 'under', dmg: 0.10, flee: -0.05, kinds: ['rifle', 'assault'], text: '+10% sebzés, de 5%-kal nehezebb elmenekülni' },
-        laser_sight:       { mount: 'rail', crit: 0.04, hit: 0.05, kinds: ALL, text: '+4% kritikus esély, PvP-ben pontosabb első lövés' },
-        weapon_light:      { mount: 'rail', flee: 0.08, kinds: ALL, text: 'elvakítod az ellenfelet: +8% esély a menekülésre' },
+        laser_sight:       { mount: 'rail', crit: 0.04, hit: 0.05, modern: true, kinds: ALL, text: '+4% kritikus esély, PvP-ben pontosabb első lövés' },
+        weapon_light:      { mount: 'rail', flee: 0.08, modern: true, kinds: ALL, text: 'elvakítod az ellenfelet: +8% esély a menekülésre' },
         ext_mag:           { mount: 'mag', ammoEvery: 3, kinds: ['pistol', 'smg', 'rifle', 'assault'], text: 'minden 3. lövés nem fogyaszt lőszert' },
         drum_mag:          { mount: 'mag', ammoEvery: 2, kinds: ['smg', 'assault'], text: 'minden 2. lövés nem fogyaszt lőszert (nehéz)' },
         speed_loader:      { mount: 'mag', ammoEvery: 3, kinds: ['revolver', 'shotgun'], text: 'minden 3. lövés nem fogyaszt lőszert' },
@@ -45,7 +45,11 @@
         saddle_drum:       { mount: 'mag', ammoEvery: 2, kinds: ['smg', 'assault'], only: 'old', text: 'minden 2. lövés nem fogyaszt lőszert' }
     };
     // a régi fegyverek (a korabeli kiegészítők csak ezekre jók)
-    const OLD_GUNS = ['hunting_rifle', 'submachine_ppsh', 'nagant_carbine', 'mauser_98k', 'luger_p08', 'gewehr43', 'mp38', 'stg44', 'mg34', 'mp40', 'dp28', 'svt40', 'mg42', 'ptrd41'];
+    const OLD_GUNS = ['vador_rifle', 'tt33', 'hunting_rifle', 'submachine_ppsh', 'nagant_carbine', 'mauser_98k', 'luger_p08', 'gewehr43', 'mp38', 'stg44', 'mg34', 'mp40', 'dp28', 'svt40', 'mg42', 'ptrd41'];
+    // v0.1.247: sín nélküli (régi vagy egyszerű) fegyverek – a modern, sínre szerelhető kiegészítők ezekre nem mennek
+    const NO_RAIL = [...OLD_GUNS, 'revolver_nagant', 'kotro38', 'csakany45', 'pa63', 'makarov', 'varju9', 'fecske_22', 'tisza_single', 'double_barrel', 'heja_sawed', 'shotgun', 'pipe_pistol', 'rozsda_pistol', 'darazs_smg'];
+    // beépített hangtompító: a csőtorkolatra semmi nem mehet, cserébe alapból csendes
+    const INTEGRAL_SUPP = ['val_rifle', 'vintorez_sniper'];
     const LEGACY = { silencer: 'silencer', scope: 'rifle_scope', mag: 'ext_mag' };
     const ATTACH_DMG_CAP = 0.15, ATTACH_CRIT_CAP = 0.20;
     const SLOTS = ['weapon', 'secondary'];
@@ -58,8 +62,8 @@
         rifle:    ['gun_barrel_long', 'gun_bolt', 'gun_stock'],
         assault:  ['gun_barrel_long', 'gun_bolt', 'gun_mag', 'gun_receiver']
     };
-    const SMG = ['submachine_ppsh', 'darazs_smg', 'szocske_smg', 'val_rifle', 'mp38', 'mp40'];
-    const ASSAULT = ['ak47', 'm4a1_carbine', 'amd65', 'vihar_rifle', 'ordogszeker', 'rpk_machinegun', 'medve_lmg', 'sks_rifle', 'vasvarju_dmr', 'zx_karabely', 'stg44', 'mg34', 'mg42', 'dp28'];
+    const SMG = ['submachine_ppsh', 'darazs_smg', 'szocske_smg', 'mp38', 'mp40', 'mp5', 'evo3'];
+    const ASSAULT = ['ak47', 'ak74', 'b2_carbine', 'val_rifle', 'm4a1_carbine', 'amd65', 'vihar_rifle', 'ordogszeker', 'rpk_machinegun', 'medve_lmg', 'sks_rifle', 'zx_karabely', 'stg44', 'mg34', 'mg42', 'dp28'];
     const NO_STRIP = ['bow', 'improvised_bow', 'sling', 'crossbow', 'hand_crossbow', 'gauss_gun'];
     function kindOf(key, item) {
         if (item && item.baseKey) key = item.baseKey; // a Téli kiadású fegyver ugyanúgy szerelhető (v0.1.133)
@@ -111,7 +115,10 @@
     function allAttachments(player) { const out = []; SLOTS.forEach(s => out.push(...Object.values(legacyMap(player, s)))); return out; }
     function fits(attKey, kind, gunKey) {
         const a = ATTACH[attKey]; if (!(a && kind && a.kinds.includes(kind))) return false;
-        if (a.only === 'old' && gunKey) return OLD_GUNS.includes(String(baseOf(gunKey)).replace(/^dr_/, '')); // v0.1.238
+        const gb = gunKey ? String(baseOf(gunKey)).replace(/^dr_/, '') : null;
+        if (a.only === 'old' && gunKey) return OLD_GUNS.includes(gb); // v0.1.238
+        if (gb && a.modern && NO_RAIL.includes(gb)) return false; // v0.1.247: sín nélkül nem szerelhető
+        if (gb && a.mount === 'muzzle' && INTEGRAL_SUPP.includes(gb)) return false; // beépített hangtompító
         return true;
     }
     // egy fegyverhely összesített hatása (belső alkatrészek + kiegészítők)
@@ -121,6 +128,7 @@
         let aDmg = 0, aCrit = 0;
         attachList(player, slot).forEach(k => { const a = ATTACH[k]; aDmg += a.dmg || 0; aCrit += a.crit || 0; out.hit += a.hit || 0; out.flee += a.flee || 0;
             if (a.quiet) out.quiet = true; if (a.steady) out.steady = true; if (a.ammoEvery && (!out.ammoEvery || a.ammoEvery < out.ammoEvery)) out.ammoEvery = a.ammoEvery; });
+        { const wk = player && player.equipment && player.equipment[slot]; if (wk && INTEGRAL_SUPP.includes(String(baseOf(wk)).replace(/^dr_/, ''))) out.quiet = true; } // v0.1.247: beépített hangtompító
         out.attDmg = Math.min(ATTACH_DMG_CAP, aDmg);
         out.crit = Math.min(ATTACH_CRIT_CAP, out.crit + aCrit);
         out.wearSave = Math.min(0.6, out.wearSave);
@@ -158,7 +166,7 @@
         SLOTS.forEach(s => { const g = raw[s]; if (g && typeof g.key === 'string' && Array.isArray(g.parts)) out[s] = { key: g.key, parts: [...new Set(g.parts.filter(k => UPGRADES[k]))].slice(0, MAX_PARTS) }; });
         return Object.keys(out).length ? out : null;
     }
-    const api = { OLD_GUNS, MAX_PARTS, DMG_CAP, UPGRADES, SLOTS, KIND_PARTS, MOUNTS, ATTACH, LEGACY, ATTACH_DMG_CAP, kindOf, stripParts, modsOf, fxOf, dmgMult, extraWeight, suffix, normalize,
+    const api = { NO_RAIL, INTEGRAL_SUPP, OLD_GUNS, MAX_PARTS, DMG_CAP, UPGRADES, SLOTS, KIND_PARTS, MOUNTS, ATTACH, LEGACY, ATTACH_DMG_CAP, kindOf, stripParts, modsOf, fxOf, dmgMult, extraWeight, suffix, normalize,
         attachMap, attachList, allAttachments, fits, isQuiet, fleeBonus, normalizeMods, legacyMap, attOfKey, attachMapKey, baseOf };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof window !== 'undefined') window.SurvivalGunsmith = api;

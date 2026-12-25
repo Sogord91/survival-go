@@ -132,7 +132,7 @@ function baseValue(itemDb, key, seen) {
     if (it.type === 'material' || craftOnly) {
         let best = Infinity;
         recipeList().forEach(r => {
-            if ((r.result || r.key) !== key || /^(att_strip|strip|scrap|renew)_/.test(r.key) || !r.req) return; // v0.1.241: a kiegészítők szétszedése (att_strip_, v0.1.233) nem adhat árat az alapanyagnak
+            if ((r.result || r.key) !== key || /^(att_strip|strip|scrap|renew|unbox)_/.test(r.key) || !r.req) return; // v0.1.241: a kiegészítők szétszedése (att_strip_, v0.1.233) nem adhat árat az alapanyagnak
             const cost = Object.entries(r.req).reduce((a, [k, n]) => a + baseValue(itemDb, k, new Set(seen)) * n, 0) / (r.count || 1);
             const work = 1.3 + 0.1 * (r.tools || []).length + (r.station ? 0.15 : 0); // a munka is pénzt ér: +30%, szerszámonként +10%, műhelyben +15%
             if (cost > 0) best = Math.min(best, cost * work);

@@ -243,7 +243,8 @@ const userSchema = new mongoose.Schema({
         fishing: { type: mongoose.Schema.Types.Mixed, default: null },    // kivetett horog (v0.1.42)
         strength: { type: mongoose.Schema.Types.Mixed, default: null },   // Erőnlét: { kg, m } (v0.1.45)
         bank: { type: Number, default: 0 },                               // bankszámla egyenlege, belső egységben (1 = 100 Ft); halál után megmarad (v0.1.53)
-        walletGift: { type: Number, default: 0 },                         // az egyszeri ajándék pénztárca megvolt (v0.1.53)
+        walletGift: { type: Number, default: 0 },
+        ammoSwap: { type: Number, default: 0 },                           // v0.1.247: valódi kaliberek – egyszeri kezdő lőszer az átállított fegyverekhez                         // az egyszeri ajándék pénztárca megvolt (v0.1.53)
         collections: { type: mongoose.Schema.Types.Mixed, default: null }, // gyűjtőlapok: { globes: [kulcsok], postcards: [...], got: { globes: [4, 8] } } (v0.1.75)
         walletMoney: { type: Number, default: 0 },
         walletAuto: { type: Boolean, default: true },                     // v0.1.177: a kapott pénz magától a tárcába megy
@@ -810,6 +811,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         collector: p.collector && typeof p.collector === 'object' && typeof p.collector.week === 'string' ? { week: p.collector.week, done: (Array.isArray(p.collector.done) ? p.collector.done : []).slice(0, 3).map(Boolean), bonus: !!p.collector.bonus } : null,
         aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))),
         walletGift: num(p.walletGift, 0),
+        ammoSwap: num(p.ammoSwap, 0),
         collections: normalizeCollections(p.collections),
         walletMoney: Math.max(0, Math.floor(num(p.walletMoney, 0))),
         walletAuto: p.walletAuto !== false,
@@ -1116,10 +1118,21 @@ function withPlayer(username, fn) {
         // v0.1.53: a készpénz helyet foglal; a meglévő túlélők egyszer kapnak egy vászon pénztárcát
         const walletGift = !p.walletGift && !p.dead;
         if (walletGift) { p.walletGift = 1; p.inventory.push({ key: 'wallet_cloth', count: 1 }); p.walletMoney = Math.floor(num(p.money, 0)); queueNotice(username, '💰 Ajándék: Vászon Pénztárca, benne a pénzed! A pénz mostantól bankjegyekben és érmékben van nálad: a hátizsákban minden címlet külön helyet foglal, a tárcában viszont mind elfér. A kapott pénzt tedd a tárcába (koppints rá).'); }
+        // v0.1.247: a lőszert váltó fegyverek gazdái egyszer kapnak 30 töltényt az új lőszerből
+        let ammoSwap = false;
+        if (!p.ammoSwap && !p.dead) {
+            ammoSwap = true; p.ammoSwap = 1;
+            const SW = ['fecske_22', 'revolver_nagant', 'kotro38', 'pa63', 'makarov', 'darazs_smg', 'csakany45', 'submachine_ppsh', 'val_rifle', 'vintorez_sniper', 'vasvarju_dmr', 'medve_lmg', 'stg44', 'gepard_rifle'];
+            const owned = [...(p.inventory || []).map(s => s && s.key), ...Object.values(p.equipment || {})].filter(Boolean);
+            const got = new Set();
+            owned.forEach(k => { const it = itemDatabase[k]; const b = it && (it.baseKey || k); if (b && SW.includes(b) && it.reqAmmo && !got.has(it.reqAmmo)) got.add(it.reqAmmo); });
+            got.forEach(ak => p.inventory.push({ key: ak, count: 30 }));
+            if (got.size) queueNotice(username, `🎯 A fegyverek valódi lőszert kaptak. Ajándék kezdő lőszer: ${[...got].map(ak => '30 ' + itemDatabase[ak].name).join(', ')}.`);
+        }
         const result = (await fn(p)) || {};
         let sqChanged = false;
         try { sqChanged = checkShelterQuest(p, username); } catch (err) { console.error('Hiba a menedék küldetésnél:', err); }
-        if (result.save !== false || spoiled.length || walletGift || sqChanged || courierDone) {
+        if (result.save !== false || spoiled.length || walletGift || ammoSwap || sqChanged || courierDone) {
             finalizePlayer(p);
             perfSample(p);
             const update = { playerData: p };
@@ -4499,12 +4512,21 @@ io.on('connection', (socket) => {
         let homeOk = (p.shelter && SurvivalShelter.hasStation(p.shelter, station) && atShelter(activePlayers[username], p.shelter).ok) || (!p.shelter && (residentStation(username, st) || (station === 'bench' && residentStation(username, 'workbench')))); // v0.1.142: lakótársként is; v0.1.178: munkapad (vagy barkácsasztal)
         // v0.1.71: a csapatbázis műhelye / kohója is jó
         if (!homeOk && socialHooks && socialHooks.teams && socialHooks.teams.baseStation) { try { homeOk = await socialHooks.teams.baseStation(username, station); } catch (err) { homeOk = false; } }
+        // v0.1.246: ha a menedékben megvan a munkahely, csak a hely/GPS nem stimmel, azt mondjuk meg (ne azt, hogy építsen munkapadot)
+        const homeHas = !homeOk && p.shelter && SurvivalShelter.hasStation(p.shelter, station);
+        if (homeHas) { // otthon állva a telefon ritkábban küld GPS-t: a menedékben 15 percig az utolsó ismert hely is elég
+            const e0 = activePlayers[username];
+            if (e0 && e0.lat !== null && e0.positionAt && Date.now() - e0.positionAt <= 15 * 60000 && homeDistance(e0, p.shelter) <= SurvivalShelter.RANGE_METERS) return null;
+        }
+        const homeErr = homeHas ? `${(atShelter(activePlayers[username], p.shelter).error || 'Ehhez a menedékednél kell lenned!').replace(/!$/, '.')} ${/^[aáeéiíoóöőuúüű]/i.test(label) ? 'Az' : 'A'} ${label.toLowerCase()} megvan a menedékedben, de csak ott állva használhatod. Ha ott vagy, várj pár másodpercet a GPS-re, és próbáld újra.` : null;
+        if (homeErr && !SurvivalBuildings.stationTypes(station).length) return homeErr;
         if (!homeOk && !SurvivalBuildings.stationTypes(station).length) return `Ehhez ${label.toLowerCase()} kell: a menedékedben építheted meg, és mellette állva készítheted (Menedék → ${label}).`; // v0.1.93: csak otthon (szárító)
         if (!homeOk) {
             const e = activePlayers[username];
             let b = null;
             if (typeof buildingId === 'string' && SurvivalBuildings.parseBuildingId(buildingId)) { try { b = await getBuilding(buildingId); } catch (err) { b = null; } }
             const where = SurvivalBuildings.stationTypes(station).map(t => t.split(' / ')[0].toLowerCase()).join(', ');
+            if (homeErr && (!b || !SurvivalBuildings.stationsAt(b).includes(station))) return homeErr;
             if ((!b || !SurvivalBuildings.stationsAt(b).includes(station)) && station === 'bench') return `Ehhez munkapad kell: építs egy Egyszerű munkapadot a menedékedben (Garázs, tervrajz nem kell hozzá), és mellette állva elkészítheted. Városi műhelyben is megy (néhány ${where} épületben, kis kalapács jelzi).`; // v0.1.178
             if (!b || !SurvivalBuildings.stationsAt(b).includes(station)) return `Ehhez ${label.toLowerCase()} kell. Keress egyet a térképen: néhány ${where} épületben van (kis ${({ smelter: 'láng', lab: 'kémcső', distiller: 'üveg' })[station] || 'kalapács'} jelzi), és koppints rá.`;
             if (!e || e.lat === null || SurvivalBuildings.distanceToBuilding(e, b) > config.LOOT_RANGE_METERS + (skillFx(p).lootRange || 0) + config.LOOT_RANGE_TOLERANCE_METERS) return `Túl messze vagy a(z) ${label.toLowerCase()} épületétől. Menj közelebb!`;
