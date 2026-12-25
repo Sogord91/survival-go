@@ -45,14 +45,14 @@
     }
     // REJTETT KINCS A VÁROSBAN (v0.1.238): elásott fémdoboz az utcák, parkok mentén. Csak fémkeresővel (kiegészítőként) látod,
     // ásóval ásod ki. Ritka: egyszerre legfeljebb egy, és csak pár óránként jön új.
-    const CACHE = { NAME: 'Elásott Fémdoboz', IMG: '/images/items/new/metal_detector.webp', RESPAWN_MIN: 180, LIFETIME_MIN: 240, CHANCE: 0.5, MONEY: [2000, 12000] };
-    const CACHE_POOL = [['copper_coins', 3, 0.6], ['silver_coin', 2, 0.4], ['gold_ring', 1, 0.2], ['pocket_watch', 1, 0.2], ['war_badge', 1, 0.2],
-        ['ammo_9mm', 12, 0.35], ['medkit', 1, 0.2], ['uncut_gem', 1, 0.05], ['gold_bar', 1, 0.03]];
+    const CACHE = { NAME: 'Elásott Fémdoboz', IMG: '/images/items/new/metal_detector.webp', RESPAWN_MIN: 240, LIFETIME_MIN: 240, CHANCE: 0.5, MONEY: [50, 250] }; // v0.1.245: pénz 100 Ft-os egységben (5000–25000 Ft) – eddig véletlenül 100× ennyit adott
+    const CACHE_POOL = [['copper_coins', 2, 0.5], ['silver_coin', 1, 0.25], ['gold_ring', 1, 0.08], ['pocket_watch', 1, 0.06], ['war_badge', 1, 0.2],
+        ['ammo_9mm', 12, 0.35], ['medkit', 1, 0.2], ['uncut_gem', 1, 0.02], ['gold_bar', 1, 0.01]];
     function rollCache(random) {
         const out = [];
         CACHE_POOL.forEach(([k, n, ch]) => { if (random() < ch) out.push([k, n]); });
         if (!out.length) out.push(['silver_coin', 1]);
-        const money = Math.round((CACHE.MONEY[0] + random() * (CACHE.MONEY[1] - CACHE.MONEY[0])) / 100) * 100;
+        const money = Math.round(CACHE.MONEY[0] + random() * (CACHE.MONEY[1] - CACHE.MONEY[0]));
         return { items: out, money };
     }
     const RARE_KEYS = [].concat(WEAPONS[3], WEAPONS[4], ['stahlhelm', 'ssh40', 'old_army_boots', 'old_greatcoat', 'bayonet', 'old_ordnance', 'pu_scope', 'field_bayonet', 'flash_hider', 'saddle_drum']);

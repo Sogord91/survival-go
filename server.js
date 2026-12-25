@@ -197,6 +197,7 @@ const userSchema = new mongoose.Schema({
     pushOff: { type: [String], default: [] },    // v0.1.173: kikapcsolt értesítés-kategóriák (push.js PUSH_CATS)
     qrClaimed: { type: [String], default: [] },  // beváltott QR-matricák (v0.1.24, qrstickers.js)
     qrFrom: { type: String, default: null },     // melyik matricáról regisztrált
+    cacheNextAt: { type: Number, default: 0 }, // v0.1.245: mikor jöhet a következő rejtett kincs (újraindítás után is)
     qrDay: { type: mongoose.Schema.Types.Mixed, default: null }, // napi beváltási korlát
     qrEv: { type: mongoose.Schema.Types.Mixed, default: null },  // QR-event: ebben az eventben beváltott matricák (v0.1.26.3)
     socialClaimed: { type: [String], default: [] },
@@ -6506,11 +6507,13 @@ io.on('connection', (socket) => {
         }
         // rejtett kincs a városban: csak fémkeresővel, ritkán
         let det = false, cLuck = 0;
-        try { await withPlayer(username, (p) => { det = SurvivalStats.beltHas(p, T.DETECTOR); cLuck = skillFx(p).cacheLuck || 0; return { save: false }; }); } catch (err) { /* */ }
+        let cNext = 0;
+        try { await withPlayer(username, (p) => { det = SurvivalStats.beltHas(p, T.DETECTOR); cLuck = skillFx(p).cacheLuck || 0; cNext = num(p.cacheNextAt, 0); return { save: false }; }); } catch (err) { /* */ }
         const C = SurvivalTrenches.CACHE;
         st.cache = (st.cache && st.cache.expiresAt > now && distanceMeters(here, st.cache) <= T.NEAR_METERS + 200) ? st.cache : null;
-        if (det && !st.cache && now >= (st.cacheNext || 0)) {
-            st.cacheNext = now + C.RESPAWN_MIN * 60000 * (cLuck ? 0.5 : 1); // Kincskereső Magazin: gyakrabban
+        if (det && !st.cache && now >= Math.max(st.cacheNext || 0, cNext)) {
+            st.cacheNext = now + C.RESPAWN_MIN * 60000 * (cLuck ? 0.6 : 1); // Kincskereső Magazin: gyakrabban
+            { const at = st.cacheNext; withPlayer(username, (p) => { p.cacheNextAt = at; return {}; }).catch(() => { }); } // v0.1.245: újraindítás után is megmarad
             if (Math.random() < C.CHANCE + cLuck) {
                 let pts = [];
                 try { pts = (await streetPointsAround(e.lat, e.lng)).filter(pt => { const d = distanceMeters(here, { lat: pt[0], lng: pt[1] }); return d >= T.MIN_SPAWN_METERS && d <= T.NEAR_METERS - 100; }); } catch (err) { /* */ }
@@ -6549,7 +6552,7 @@ io.on('connection', (socket) => {
                 bumpStat(p, 'cachesFound', 1);
                 const levels = grantXp(p, 25);
                 Admin.logEvent('cache', username, { got: C.items, money: C.money });
-                return { leveledUp: levels > 0, message: `${SurvivalTrenches.CACHE.NAME}: ${C.money.toLocaleString('hu-HU')} Ft, ${got.join(', ')}.`, payload: { id } };
+                return { leveledUp: levels > 0, message: `${SurvivalTrenches.CACHE.NAME}: ${ftx(C.money)}, ${got.join(', ')}.`, payload: { id } };
             }
             const drops = SurvivalTrenches.roll(Math.random, skillFx(p).trenchLuck || 0);
             if (chance(skillFx(p).gatherExtra) && drops.length) drops[0][1] += 1; // Gyűjtögető
