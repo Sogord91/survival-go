@@ -1066,6 +1066,9 @@ function perfStats() {
 // v0.1.142: CSAPATFUTÁR – akinek nincs menedéke, és a csapat központja is messze van, annak a csapatbolt bárhonnan elérhető;
 // a kivett tárgyat a futár COURIER_MS múlva hozza (a hátizsákba, ha nem fér el, a vésztárolóba)
 const COURIER_MS = 60 * 60000, COURIER_FAR_M = 5000, COURIER_MAX = 10;
+// v0.1.254: a csapatboltból azonnal csak a csapat központjánál lehet kivenni; máshol futár hozza (perc/km, felső határral – admin: csapatfutár),
+// vagy elsőbbségivel azonnal, díjért (admin árlista: team_express, 100 Ft-os egységben)
+const teamExpressFee = () => { try { return Admin.gamePrices().team_express.money; } catch (e) { return 30; } };
 function deliverCourier(p, username) {
     if (!Array.isArray(p.courier) || !p.courier.length || p.dead) return false;
     const now = Date.now(), due = p.courier.filter(c => num(c.at, 0) <= now);
@@ -7607,13 +7610,29 @@ io.on('connection', (socket) => {
         if (!p || p.shelter || residentHome(username) || !socialHooks || !socialHooks.teams.baseDistance) return false;
         try { const d = await socialHooks.teams.baseDistance(username); return d !== null && d > COURIER_FAR_M; } catch (e) { return false; }
     };
+    // v0.1.254: futáridő (perc) – a menedék (lakótársként a közös menedék) és a központ távolsága; menedék nélkül a jelenlegi helyed
+    const courierMinutes = async (p) => {
+        let km = 0;
+        try {
+            const base = socialHooks && socialHooks.teams.baseLoc ? await socialHooks.teams.baseLoc(username) : null;
+            const rh = residentHome(username), home = p && p.shelter && typeof p.shelter.lat === 'number' ? p.shelter : rh && rh.sh && typeof rh.sh.lat === 'number' ? rh.sh : activePlayers[username];
+            if (base && home && typeof home.lat === 'number') km = distanceMeters(home, base) / 1000;
+            else km = 60; // nincs központ: 1 óra
+        } catch (e) { km = 60; }
+        const C = (Admin.courierSettings && Admin.courierSettings()) || { perKm: 1, maxMin: 120 };
+        let m = Math.max(5, Math.round(km * C.perKm));
+        if (C.maxMin > 0) m = Math.min(m, C.maxMin);
+        return m;
+    };
+    const courierText = (m) => m >= 60 ? `${Math.floor(m / 60)} óra${m % 60 ? ' ' + (m % 60) + ' perc' : ''}` : `${m} perc`;
+    const teamAtBase = async () => { try { return !!(socialHooks && socialHooks.teams.atBase && await socialHooks.teams.atBase(username)); } catch (e) { return false; } };
     const TEAM_PLACE_ERR = 'A csapatboltba a menedékednél vagy a csapat központjánál tudsz felajánlani és onnan kivenni.';
     const teamStashSend = async () => {
         const id = socialHooks && await socialHooks.teams.myTeamId(username);
         const v = id ? await socialHooks.teams.stashView(id, username) : null;
-        let home = false, courier = false;
-        try { const u = await PlayerModel.findOne({ username }, { 'playerData.shelter': 1 }).lean(); const pp = { shelter: u && u.playerData && normalizeShelter(u.playerData.shelter) }; home = await teamStashPlace(pp); if (!home) courier = await teamCourier(pp); } catch (e) { home = false; }
-        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, cost: s.cost })), merit: v.merit, shop: v.shop, home: home || courier, courier: !home && courier } : { error: 'Nem vagy csapatban.' });
+        let home = false, courier = false, cmin = 60; const base = await teamAtBase();
+        try { const u = await PlayerModel.findOne({ username }, { 'playerData.shelter': 1 }).lean(); const pp = { shelter: u && u.playerData && normalizeShelter(u.playerData.shelter) }; home = await teamStashPlace(pp); if (!home) courier = await teamCourier(pp); if (!base && (home || courier)) cmin = await courierMinutes(pp); } catch (e) { home = false; }
+        io.to(socket.id).emit('team_stash', v ? { name: v.name, slots: v.slots, items: v.items.map((s, i) => ({ idx: i, key: s.key, count: s.count, kg: s.kg || 0, dur: s.dur, cost: s.cost })), merit: v.merit, shop: v.shop, inbound: v.inbound || [], home: home || courier, courier: !home && courier, base, expressFee: teamExpressFee(), courierMin: cmin, courierText: courierText(cmin) } : { error: 'Nem vagy csapatban.' });
     };
     socket.on('team_stash_open', () => { teamStashSend().catch(logError('Közös raktár hiba:')); });
     socket.on('team_stash_sort', () => { (async () => { // v0.1.85: a közös raktár rendezése
@@ -7630,6 +7649,8 @@ io.on('connection', (socket) => {
             let moved = null;
             const pNow = (await withPlayer(username, () => ({ save: false }))).p;
             const placeOk = await teamStashPlace(pNow) || await teamCourier(pNow); // v0.1.142: a csapatfutár is viszi
+            // v0.1.254: nem a központnál: a futár viszi be, ugyanannyi idő alatt, mint kifelé (az érdem azonnal jár)
+            const putMin = placeOk && !(await teamAtBase()) ? await courierMinutes(pNow) : 0;
             const r = await withPlayer(username, freeOnly((p) => {
                 if (!placeOk) return { save: false, error: TEAM_PLACE_ERR };
                 const i = Number(data && data.idx), s = p.inventory[i];
@@ -7641,9 +7662,10 @@ io.on('connection', (socket) => {
                 return { message: `A közös raktárba tetted: ${moved.count > 1 ? moved.count + ' db ' : ''}${itemName(s.key)}.` };
             }));
             if (!r || r.result.error) return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' });
-            const put = await socialHooks.teams.stashPut(id, moved, username);
-            if (!put.error) io.to(socket.id).emit('pvp_result', { success: true, message: put.merit ? `Felajánlva: +${put.merit} érdem.` : put.fromShop ? 'Felajánlva. A héten a csapatboltból vett tárgyért nem jár érdem.' : 'Felajánlva. A mai felajánlás-érdem elfogyott (napi felső határ), ezért ezért most nem jár érdem.' });
-            if (!put.error) Admin.logEvent('team_stash_put', username, { key: moved.key, count: moved.count || 1 }); // v0.1.119: napló
+            const put = await socialHooks.teams.stashPut(id, moved, username, putMin ? Date.now() + putMin * 60000 : 0);
+            const via = putMin ? ` A futár kb. ${courierText(putMin)} múlva viszi be a csapatboltba.` : '';
+            if (!put.error) io.to(socket.id).emit('pvp_result', { success: true, message: (put.merit ? `Felajánlva: +${put.merit} érdem.` : put.fromShop ? 'Felajánlva. A héten a csapatboltból vett tárgyért nem jár érdem.' : 'Felajánlva. A mai felajánlás-érdem elfogyott (napi felső határ), ezért most nem jár érdem.') + via });
+            if (!put.error) Admin.logEvent('team_stash_put', username, { key: moved.key, count: moved.count || 1, ...(putMin ? { min: putMin } : {}) }); // v0.1.119: napló
             if (put.error) { await withPlayer(username, (p) => { if (moved.kg || moved.dur != null) p.inventory.push(moved); else pushItem(p, moved.key, moved.count, moved.dur, moved.exp ? { exp: moved.exp } : undefined); return {}; }).then(x => x && sendPlayerState(username, x.p)); return io.to(socket.id).emit('team_stash', { error: put.error }); }
             sendPlayerState(username, r.p);
             await teamStashSend();
@@ -7655,26 +7677,34 @@ io.on('connection', (socket) => {
             if (!id) return io.to(socket.id).emit('team_stash', { error: 'Nem vagy csapatban.' });
             const chk = await withPlayer(username, freeOnly(() => ({ save: false })));
             if (!chk || chk.result.error) return io.to(socket.id).emit('team_stash', { error: chk ? chk.result.error : 'Hiba.' });
-            let viaCourier = false;
-            if (!(await teamStashPlace(chk.p))) { // v0.1.142: csapatfutár
-                if (!(await teamCourier(chk.p))) return io.to(socket.id).emit('team_stash', { error: TEAM_PLACE_ERR });
-                if ((chk.p.courier || []).length >= COURIER_MAX) return io.to(socket.id).emit('team_stash', { error: `A futárnál már ${COURIER_MAX} csomag vár rád. Várd meg, amíg kihozza őket.` });
-                viaCourier = true;
+            // v0.1.254: azonnal csak a központnál; a menedéknél (és a menedék nélküli futárosoknál) futár, vagy elsőbbségivel azonnal, díjért
+            let viaCourier = false, express = false, cmin = 0; const FEE = teamExpressFee();
+            if (!(await teamAtBase())) {
+                if (!(await teamStashPlace(chk.p)) && !(await teamCourier(chk.p))) return io.to(socket.id).emit('team_stash', { error: TEAM_PLACE_ERR });
+                if (data && data.express) {
+                    if ((chk.p.money || 0) < FEE) return io.to(socket.id).emit('team_stash', { error: `Az elsőbbségi kézbesítés ${ftx(FEE)}, ennyi készpénz nincs nálad.` });
+                    express = true;
+                } else {
+                    if ((chk.p.courier || []).length >= COURIER_MAX) return io.to(socket.id).emit('team_stash', { error: `A futárnál már ${COURIER_MAX} csomag vár rád. Várd meg, amíg kihozza őket.` });
+                    viaCourier = true; cmin = await courierMinutes(chk.p);
+                }
             }
             const t = await socialHooks.teams.stashTake(id, Number(data && data.idx), String(data && data.key), Number(data && data.count) || 0, username);
             if (t.error) return io.to(socket.id).emit('team_stash', { error: t.error });
             const s = t.slot;
             const r = viaCourier ? await withPlayer(username, (p) => {
-                p.courier = (p.courier || []).concat({ ...s, at: Date.now() + COURIER_MS });
-                return { message: `A csapatfutár elindult: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)}${t.cost ? ` (−${t.cost} érdem)` : ''}. Kb. 1 óra múlva hozza el neked.` };
+                p.courier = (p.courier || []).concat({ ...s, at: Date.now() + cmin * 60000 });
+                return { message: `A csapatfutár elindult: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)}${t.cost ? ` (−${t.cost} érdem)` : ''}. Kb. ${courierText(cmin)} múlva hozza el neked.` };
             }) : await withPlayer(username, (p) => {
                 if (p.dead || p.combat) return { save: false, error: 'Harc közben ezt nem teheted!' };
                 if (!canAddItem(p, s.key, s.count, s.kg).ok) return { save: false, error: 'Nem fér el a hátizsákodban.' };
+                if (express && (p.money || 0) < FEE) return { save: false, error: `Az elsőbbségi kézbesítés ${ftx(FEE)}, ennyi készpénz nincs nálad.` };
+                if (express) p.money -= FEE;
                 if (s.kg) p.inventory.push({ ...s }); else pushItem(p, s.key, s.count, s.dur, s.exp || s.rep ? { exp: s.exp, rep: s.rep } : undefined);
-                return { message: `Kivetted a csapatboltból: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)} ${t.cost ? ` (−${t.cost} érdem)` : ''}.` };
+                return { message: `${express ? 'Elsőbbségi kézbesítés' : 'Kivetted a csapatboltból'}: ${s.count > 1 ? s.count + ' db ' : ''}${itemName(s.key)}${t.cost ? ` (−${t.cost} érdem)` : ''}${express ? `, −${ftx(FEE)}` : ''}.` };
             });
             if (!r || r.result.error) { await socialHooks.teams.stashReturn(id, s, username, t.cost); return io.to(socket.id).emit('team_stash', { error: (r && r.result.error) || 'Hiba.' }); }
-            Admin.logEvent('team_stash_take', username, { key: s.key, count: s.count || 1, ...(viaCourier ? { courier: 1 } : {}) }); // v0.1.119: napló
+            Admin.logEvent('team_stash_take', username, { key: s.key, count: s.count || 1, ...(viaCourier ? { courier: 1 } : {}), ...(express ? { express: FEE } : {}), ...(viaCourier ? { min: cmin } : {}) }); // v0.1.119: napló
             sendPlayerState(username, r.p);
             if (viaCourier) io.to(socket.id).emit('pvp_result', { success: true, message: r.result.message }); // v0.1.142
             await teamStashSend();

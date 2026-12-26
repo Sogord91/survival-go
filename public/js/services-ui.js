@@ -214,7 +214,9 @@
         const bank = od ? ((tsLast && tsLast.shop && tsLast.shop.bank) || 0) : 0;
         const ev = hd ? (mode === 'sh_put' ? 'hideout_put' : 'hideout_take') : od ? 'team_shop_order' : sh ? (mode === 'sh_put' ? 'shelter_deposit' : 'shelter_withdraw') : (mode === 'put' ? 'team_stash_put' : 'team_stash_take');
         const ask = hd ? (mode === 'sh_put' ? 'Mennyit rejtesz el?' : 'Mennyit veszel ki?') : sh ? (mode === 'sh_put' ? 'Mennyit teszel a raktárba?' : 'Mennyit veszel ki?') : (mode === 'put' ? 'Mennyit ajánlasz fel a csapatnak?' : 'Mennyit veszel ki?');
-        const go = od ? 'MEGRENDELEM' : sh ? (mode === 'sh_put' ? (hd ? 'ELREJTEM' : 'BETESZEM') : 'KIVESZEM') : (mode === 'put' ? 'FELAJÁNLOM' : 'KIVESZEM');
+        const far = mode === 'take' && tsLast && !tsLast.base; // v0.1.254: nem a központnál: futár vagy elsőbbségi
+        const fee = far ? ft(tsLast.expressFee || 30) : '';
+        const go = far ? 'FUTÁRRAL' : od ? 'MEGRENDELEM' : sh ? (mode === 'sh_put' ? (hd ? 'ELREJTEM' : 'BETESZEM') : 'KIVESZEM') : (mode === 'put' ? 'FELAJÁNLOM' : 'KIVESZEM');
         const cost = (k) => od ? ` · ${ft(unit * k)}` : (unit ? ` · ${Math.ceil(unit * k)} ÉRDEM` : '');
         let n = od ? Math.min(max, Math.max(1, Math.floor(bank / unit) || 1)) : max; // v0.1.88: egy darabnál is felugrik a lap (név, leírás), és csak a gombra veszi ki / teszi be
         const old = document.getElementById('ts-pick'); if (old) old.remove();
@@ -223,12 +225,13 @@
             d.innerHTML = `<div class="ts-pick"><div class="ts-pick-h"><span class="ts-pick-ic">${tile(key)}</span><div><b>${E((item(key) || {}).name || key)}</b><small>${od ? `Hány adagot rendelsz utána? Adagonként ${ft(unit)} a csapatkasszából (a kasszában: ${ft(bank)}). A héten még legfeljebb ${max} adag.` : max > 1 ? `${ask} (van: ${max})` : (mode === 'put' ? 'Felajánlod a csapatnak?' : 'Kiveszed a csapatboltból (érdemért)?')}</small></div></div>
                 ${max > 1 || od ? `<div class="ts-pick-row one"><input type="number" min="1" max="${max}" value="${n}" inputmode="numeric" enterkeyhint="done"><span>/ ${max} db</span></div>` : ''}
                 <button class="ts-pick-info">ⓘ MI EZ? (leírás, hol szerezhető)</button>
-                <div class="ts-pick-go"><button class="x">MÉGSE</button><button class="ok">${go} (${n})${cost(n)}</button></div></div>`;
+                ${far ? `<small class="ts-far">Nem a csapat központjánál vagy: futár hozza kb. ${tsLast.courierText || '1 óra'} múlva, vagy elsőbbségivel azonnal megkapod (${fee}).</small>` : ''}
+                <div class="ts-pick-go"><button class="x">MÉGSE</button><button class="ok">${go} (${n})${cost(n)}</button></div>${far ? `<div class="ts-pick-go one"><button class="ok exp">ELSŐBBSÉGI, AZONNAL · ${fee}</button></div>` : ''}</div>`;
         };
         // v0.1.136: a darabszám változásakor csak a szám és a gomb felirata frissül (az ablak nem ugrik fel újra)
         const set = (v) => { n = Math.max(1, Math.min(max, Math.floor(Number(v)) || 1));
             const inp = d.querySelector('.ts-pick-row input'); if (inp && document.activeElement !== inp) inp.value = n;
-            const ok = d.querySelector('.ts-pick-go .ok'); if (ok) ok.textContent = `${go} (${n})${cost(n)}`; };
+            const ok = d.querySelector('.ts-pick-go .ok:not(.exp)'); if (ok) ok.textContent = `${go} (${n})${cost(n)}`; };
         d.addEventListener('click', (e) => {
             const b = e.target.closest('button');
             if (e.target === d || (b && b.classList.contains('x'))) { d.remove(); return; }
@@ -236,7 +239,7 @@
             if (!b) return;
             if (b.dataset.d) set(n + Number(b.dataset.d));
             else if (b.dataset.s) set(b.dataset.s);
-            else if (b.classList.contains('ok')) { socket.emit(ev, hd ? { id: window.__hideId, idx, key, count: n } : od ? { key, count: n } : sh ? { index: idx, count: n, bin: typeof shelterActBin !== 'undefined' ? shelterActBin : (typeof shelterBin !== 'undefined' ? shelterBin : 'stash'), key } : { idx, key, count: n }); d.remove(); }
+            else if (b.classList.contains('ok')) { socket.emit(ev, hd ? { id: window.__hideId, idx, key, count: n } : od ? { key, count: n } : sh ? { index: idx, count: n, bin: typeof shelterActBin !== 'undefined' ? shelterActBin : (typeof shelterBin !== 'undefined' ? shelterBin : 'stash'), key } : { idx, key, count: n, express: b.classList.contains('exp') }); d.remove(); }
         });
         d.addEventListener('change', (e) => { if (e.target.tagName === 'INPUT') { set(e.target.value); e.target.value = n; } });
         d.addEventListener('input', (e) => { if (e.target.tagName === 'INPUT' && e.target.value !== '') set(e.target.value); });
@@ -269,8 +272,9 @@
             const cells = v.items.map(it => `<button class="inv-tile" onclick="tsPick('take',${it.idx},'${J(it.key)}',${it.count || 1},${(it.cost / (it.count || 1)).toFixed(3)})" title="${E((item(it.key) || {}).name || it.key)} – ${it.count > 1 ? `${Math.ceil(it.cost / it.count)} érdem / db, mind: ${it.cost}` : `${it.cost} érdem`}${it.own ? ' (a saját felajánlásod)' : ''}">${tile(it.key)}${sgDurH(it)}${it.count > 1 ? `<span class="tile-count">×${it.count}</span>` : ''}<span class="ts-cost">${it.count > 1 ? `${Math.ceil(it.cost / it.count)}/db` : it.cost}</span></button>`);
             for (let i = v.items.length; i < v.slots; i++) cells.push('<div class="inv-tile empty"></div>');
             const inv = (player.inventory || []).map((s2, i) => `<button class="inv-tile" onclick="tsPick('put',${i},'${J(s2.key)}',${s2.kg ? 1 : (s2.count || 1)})" title="${E((item(s2.key) || {}).name || s2.key)} – felajánl">${tile(s2.key)}${sgDurH(s2)}${s2.count > 1 ? `<span class="tile-count">×${s2.count}</span>` : ''}</button>`).join('');
-            body = v.slots ? `${v.courier ? '<div class="ts-warn">Csapatfutár: nincs menedéked, és a csapat központja is messze van, ezért innen is felajánlhatsz. Amit kiveszel, azt a futár kb. 1 óra múlva hozza el. Ha lesz menedéked, otthon intézheted.</div>' : ''}${v.home ? '' : '<div class="ts-warn">Felajánlani és kivenni a menedékednél (lakótársként a közös menedéknél is) vagy a csapat központjánál tudsz. Innen csak megnézheted, mi van a boltban.</div>'}
-                <div class="mk-sub ts-sub">A TAGOK FELAJÁNLÁSAI <b>${v.items.length} / ${v.slots}</b> <small>a szám a tárgyon: darabonként ennyi érdem kivenni (kivételkor kiírja az összeget). A saját felajánlásodat annyiért veheted vissza, amennyit kaptál érte.</small>${v.items.length > 1 ? `<button class="ts-sort" onclick="socket.emit('team_stash_sort')">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${cells.join('')}</div>
+            body = v.slots ? `${v.courier ? `<div class="ts-warn">Csapatfutár: nincs menedéked, és a csapat központja is messze van, ezért innen is felajánlhatsz. Amit kiveszel, azt a futár kb. ${v.courierText || '1 óra'} múlva hozza el, vagy elsőbbségivel azonnal megkapod.</div>` : ''}${v.home ? (v.base || v.courier ? '' : `<div class="ts-warn">Azonnal csak a csapat központjánál veheted ki. Innen futár hozza kb. ${v.courierText || '1 óra'} múlva, vagy elsőbbségivel azonnal (${ft(v.expressFee || 30)}). Amit innen felajánlasz, azt is a futár viszi be ugyanennyi idő alatt (az érdemet rögtön megkapod). A futáridő a menedéked és a központ távolságától függ.</div>`) : '<div class="ts-warn">Felajánlani a menedékednél (lakótársként a közös menedéknél is) vagy a csapat központjánál tudsz, kivenni ugyanitt (a központnál azonnal, máshol futárral). Innen csak megnézheted, mi van a boltban.</div>'}
+                ${(v.inbound || []).length ? `<div class="ts-warn">Úton a csapatboltba (futár): ${v.inbound.map(x => `${x.count > 1 ? x.count + ' db ' : ''}${E((item(x.key) || {}).name || x.key)} (${Math.max(1, Math.ceil((x.at - Date.now()) / 60000))} perc)`).join(', ')}</div>` : ''}
+                <div class="mk-sub ts-sub">A TAGOK FELAJÁNLÁSAI <b>${v.items.length + (v.inbound || []).length} / ${v.slots}</b> <small>a szám a tárgyon: darabonként ennyi érdem kivenni (kivételkor kiírja az összeget). A saját felajánlásodat annyiért veheted vissza, amennyit kaptál érte.</small>${v.items.length > 1 ? `<button class="ts-sort" onclick="socket.emit('team_stash_sort')">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${cells.join('')}</div>
                 <div class="mk-sub ts-sub">A HÁTIZSÁKOD <small>koppints egy tárgyra a felajánláshoz: az értéke 80%-át kapod érdemben</small>${(player.inventory || []).length > 1 ? `<button class="ts-sort" onclick="socket.emit('sort_inventory');setTimeout(()=>socket.emit('team_stash_open'),400)">⇅ RENDEZÉS</button>` : ''}</div><div class="mk-grid">${inv || '<span class="mk-empty">Üres.</span>'}</div>`
                 : '<div class="text-[11px] text-emerald-300/80">A csapatnak még nincs helye a felajánlásoknak. A vezető vagy a helyettes a Központban építhet Csapattárolót, vagy a Fejlesztéseknél veheti meg a Közös raktárat.</div>';
         }

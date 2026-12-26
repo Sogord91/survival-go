@@ -663,7 +663,7 @@ header { position: sticky; top: 0; z-index: 1000; backdrop-filter: blur(12px); -
 
   <!-- FEJLŐDÉS (v0.1.20): képességek, újraosztás, küldetések -->
   <section class="tab" id="t-prog">
-    <div class="row" style="margin-bottom:8px"><button class="btn ghost" onclick="loadProgress(); loadSeasonAdmin(); loadGamePrices()">↻ FRISSÍTÉS</button><span class="muted" id="prog-asof"></span></div>
+    <div class="row" style="margin-bottom:8px"><button class="btn ghost" onclick="loadProgress(); loadSeasonAdmin(); loadGamePrices(); loadCourier()">↻ FRISSÍTÉS</button><span class="muted" id="prog-asof"></span></div>
     <div class="grid cards" id="prog-kpis"></div>
     <div class="grid two" style="margin-top:10px">
       <div class="card"><h3>Képesség-újraosztás ára</h3>
@@ -678,6 +678,9 @@ header { position: sticky; top: 0; z-index: 1000; backdrop-filter: blur(12px); -
       <div class="card"><h3>Szolgáltatások ára (csapat, menedék)</h3><div id="gp-table"></div>
         <div class="row" style="margin-top:8px"><button class="btn" onclick="saveGamePrices()">MENTÉS</button></div>
         <p class="muted">„1× ingyen”: az első alkalom ingyenes (csapatonként, illetve játékosonként). A csapat dolgait a csapatkasszából fizetik, a kristály csak akkor választható, ha a prémium be van kapcsolva.</p></div>
+      <div class="card"><h3>Csapatfutár (csapatbolt)</h3>
+        <p class="muted">A csapatboltból azonnal csak a csapat központjánál lehet kivenni. Máshol futár hozza: a menedék és a központ távolsága alapján, kilométerenként ennyi perc, legfeljebb a felső határig (legalább 5 perc). 0 = nincs felső határ. Az elsőbbségi díjat a fenti árlistában állítod.</p>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><label>Perc / km <input type="number" id="cr-km" oninput="crEx()" min="0" max="30" step="0.1" style="width:70px"></label><label>Felső határ (perc) <input type="number" id="cr-max" oninput="crEx()" min="0" max="1440" step="5" style="width:80px"></label><button class="btn" onclick="saveCourier()">MENTÉS</button><span class="muted" id="cr-ex"></span></div></div>
       <div class="card"><h3>Ágak (elköltött pontok, a stáb nélkül)</h3><div id="prog-branch"></div></div>
       <div class="card"><h3>Képességek népszerűsége (rangok összesen · játékosok)</h3><div id="prog-skills"></div></div>
       <div class="card"><h3>Küldetések típus szerint (30 nap) · 🚶 = mozgásos</h3><div id="prog-quests"></div></div>
@@ -1007,7 +1010,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (curTab === 'staff') renderStaff();
   if (curTab === 'prem') { loadPrem(); loadLedger(); }
   if (curTab === 'win') loadWinter();
-  if (curTab === 'prog') { loadProgress(); loadSeasonAdmin(); loadGamePrices(); }
+  if (curTab === 'prog') { loadProgress(); loadSeasonAdmin(); loadGamePrices(); loadCourier(); }
   if (curTab === 'teams') loadTeams();
   if (curTab === 'ref') loadRefs();
   if (curTab === 'qr') loadQr();
@@ -2276,6 +2279,16 @@ async function loadGamePrices() {
   $('gp-table').innerHTML = '<table><tr><th>Mi</th><th>Ft</th><th>💎</th><th>1× ingyen</th><th>Ki fizeti</th></tr>' + Object.entries(d.prices).map(([k, p]) => `<tr data-k="${esc(k)}">
     <td>${esc(p.icon || '')} ${esc(p.name)}</td><td><input type="number" min="0" class="gp-m" step="100" value="${F(p.money)}" style="width:80px"></td><td><input type="number" min="0" class="gp-c" value="${p.crystals}" style="width:64px"></td>
     <td style="text-align:center"><input type="checkbox" class="gp-f" ${p.free ? 'checked' : ''}></td><td class="muted">${from[p.from] || p.from}</td></tr>`).join('') + '</table>';
+}
+async function loadCourier() { // v0.1.254
+  const d = await api('/api/admin/courier', { quiet: true }); if (!d || !d.success) return;
+  $('cr-km').value = d.courier.perKm; $('cr-max').value = d.courier.maxMin; crEx();
+}
+function crEx() { const k = +$('cr-km').value || 0, m = +$('cr-max').value || 0; const t = (km) => { let x = Math.max(5, Math.round(km * k)); if (m > 0) x = Math.min(x, m); return x >= 60 ? `${Math.floor(x / 60)} ó ${x % 60} p` : `${x} p`; };
+  $('cr-ex').textContent = `pl. 20 km: ${t(20)} · 100 km: ${t(100)} · 200 km: ${t(200)}`; }
+async function saveCourier() {
+  const d = await api('/api/admin/courier', { method: 'POST', body: { perKm: +$('cr-km').value, maxMin: +$('cr-max').value } });
+  toast(d.message); loadCourier();
 }
 async function saveGamePrices() {
   const body = {};

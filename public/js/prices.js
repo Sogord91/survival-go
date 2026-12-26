@@ -11,7 +11,8 @@
         team_name: { name: 'Csapat átnevezése', icon: '✏️', money: 1000, crystals: 100, free: true, from: 'bank' },
         team_tag: { name: 'Új rövidítés', icon: '🏷️', money: 500, crystals: 50, free: true, from: 'bank' },
         team_reroll: { name: 'Másik csapatküldetés', icon: '🔄', money: 300, crystals: 30, free: true, from: 'bank' },
-        shelter_move: { name: 'Menedék költöztetése', icon: '🏠', money: 500, crystals: 50, free: true, from: 'player' }
+        shelter_move: { name: 'Menedék költöztetése', icon: '🏠', money: 500, crystals: 50, free: true, from: 'player' },
+        team_express: { name: 'Csapatbolt: elsőbbségi kézbesítés (csak Ft)', icon: '📦', money: 30, crystals: 0, free: false, from: 'player' } // v0.1.254
     };
     const KEYS = Object.keys(ITEMS);
     // pénz kiírása forintban (money.js; 1 egység = 100 Ft, v0.1.53)

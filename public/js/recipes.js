@@ -520,6 +520,7 @@ const craftingRecipes = [
     F({ key: 'chamomile_tea', name: 'Kamillatea', desc: 'Szárított kamillából, forró vízzel', req: { dried_chamomile: 1 }, water: 1, fire: true, tools: CUP, brew: true });
     F({ key: 'chamomile_tea_fresh', result: 'chamomile_tea', name: 'Kamillatea friss virágból', desc: 'Frissen szedett kamillából (több kell)', req: { chamomile: 3 }, water: 1, fire: true, tools: CUP, brew: true });
     F({ key: 'nettle_brew', count: 2, name: 'Csalánfőzet', desc: 'Csalán mentával, bográcsban főzve (2 adag)', req: { nettle: 3, mint: 1 }, water: 1, fire: true, tools: ['cast_iron_pot'], brew: true });
+    F({ key: 'mint_tea', name: 'Mentatea', desc: 'Friss mentából, forró vízzel', req: { mint: 2 }, water: 1, fire: true, tools: CUP, brew: true }); // v0.1.254: eddig csak találni lehetett
     F({ key: 'silent_tea', name: 'Csendfű-tea', desc: 'Szárított csendfűből, mentával', req: { dried_silent_grass: 1, mint: 1 }, water: 1, fire: true, tools: CUP, brew: true });
     F({ key: 'silent_incense', count: 2, name: 'Csendfű-füstölő', desc: 'Szárított csendfű és kamilla zsinórral összekötve (2 db)', req: { dried_silent_grass: 1, dried_chamomile: 1, cotton_cord: 1 }, brew: true });
     F({ key: 'drying_net', name: 'Szárítóháló', desc: 'Zsinórból és ágakból', req: { cotton_cord: 3, stick: 2 } });
@@ -653,7 +654,7 @@ const COOK_BOOK = craftingRecipes.filter(r => r.bp && r.bp.startsWith('cook:')).
     put('Fegyverkészítés', 'Kiegészítők', 'silencer rifle_scope ext_mag weapon_light foregrip bipod red_dot laser_sight compensator shotgun_choke speed_loader drum_mag');
     put('Fegyverkészítés', 'Fejlesztések', 'gun_barrel_precise gun_trigger_match gun_stock_light gun_barrel_polygonal gun_buffer gun_spring_hard gun_bcg_nitride gun_receiver_polymer');
     put('Füvek és szerek', 'Szárítás', 'dry_chamomile dry_silent dry_rust dry_wave rack_chamomile rack_silent rack_rust rack_wave');
-    put('Füvek és szerek', 'Teák és főzetek', 'chamomile_tea chamomile_tea_fresh nettle_brew silent_tea poppy_syrup bone_tonic');
+    put('Füvek és szerek', 'Teák és főzetek', 'chamomile_tea chamomile_tea_fresh mint_tea nettle_brew silent_tea poppy_syrup bone_tonic');
     put('Füvek és szerek', 'Kivonatok és szerek', 'silent_incense rust_powder wave_extract wave_extract_alc wave_extract_moon bitter_elixir fog_drop iron_will k7_injection lily_balm');
     put('Füvek és szerek', 'Komposzt és eszközök', 'compost_scraps compost_bones drying_net mortar_pestle');
     put('Ruha és táska', null, 'plated_vest kevlar_vest');

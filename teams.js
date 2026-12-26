@@ -24,7 +24,7 @@ function makeModel() {
         requests: Mixed, emblem: Mixed, desc: String, board: Mixed, mode: String, minLevel: Number, t: Number,
         week: String, prog: Mixed, qdone: Mixed, allDone: Boolean, contrib: Mixed, joined: Mixed,
         chat: Mixed, log: Mixed, stats: Mixed, bank: Number, bankLog: Mixed, free: Mixed, kinds: Mixed, rerolls: Number,
-        upgrades: Mixed, stash: Mixed, // csapatkassza fejlesztései: közös raktár, csapatbónusz (v0.1.60)
+        upgrades: Mixed, stash: Mixed, inbound: Mixed /* v0.1.254: futárral érkező felajánlások */, // csapatkassza fejlesztései: közös raktár, csapatbónusz (v0.1.60)
         boosts: Mixed,                 // 24 órás csapatakciók (v0.1.69)
         base: Mixed, tp: Number, skills: Mixed, // csapatbázis, csapatpont, képességfa (v0.1.71)
         merit: Mixed, shopA: Mixed, m133: Boolean, // érdem, gyári csapatbolt, a v0.1.133-as átállás jelzője
@@ -165,6 +165,9 @@ function setup(ctx) {
         t.tp = Number.isFinite(Number(t.tp)) && t.tp !== null ? Math.max(0, Math.floor(Number(t.tp))) : Math.max(0, Math.floor(Number(t.stats && t.stats.quests) || 0));
         t.skills = Object.fromEntries(Object.keys(TB.SKILLS).map(k => [k, TB.skillLevel(t.skills, k)]));
         t.stash = Array.isArray(t.stash) ? t.stash.filter(x => x && typeof x.key === 'string' && x.count > 0) : [];
+        // v0.1.254: a menedékből felajánlott tárgy előbb úton van; ha megérkezett, bekerül a boltba (mindig ugyanabban a sorrendben, így az indexek egyeznek)
+        t.inbound = Array.isArray(t.inbound) ? t.inbound.filter(x => x && x.slot && typeof x.slot.key === 'string' && x.slot.count > 0) : [];
+        if (t.inbound.length) { const now = Date.now(); t.inbound.filter(x => x.at <= now).forEach(x => { if (!mergeInto(t.stash, x.slot)) t.stash.push(x.slot); }); t.inbound = t.inbound.filter(x => x.at > now); }
         if (!t.prog || typeof t.prog !== 'object') { // átállás a régi heti séta-célról
             t.prog = { walk: Number(t.meters) || 0 };
             t.qdone = { walk: !!t.done };
@@ -977,15 +980,16 @@ function setup(ctx) {
     async function stashView(id, username) {
         const d = await TeamModel.findById(id).lean(); if (!d) return null; const t = normalize(d);
         const m = meritOf(t, username);
-        return { slots: stashSlots(t), items: t.stash.map(x => { const c = takeCost(t, username, x); return { ...x, cost: c.cost, own: c.own }; }), name: t.name,
+        return { slots: stashSlots(t), items: t.stash.map(x => { const c = takeCost(t, username, x); return { ...x, cost: c.cost, own: c.own }; }), name: t.name, inbound: t.inbound.map(x => ({ key: x.slot.key, count: x.slot.count || 1, at: x.at, mine: x.from === username })),
             merit: { p: m.p, total: m.total, rank: TB.rankOf(m.total), today: (t.merit[username] && t.merit[username].day === today()) ? t.merit[username].dn : 0, cap: TB.MERIT.DAY_CAP }, shop: shopView(t, username) };
     }
     // v0.1.133: a felajánlásért érdem jár (v0.1.136-tól a tárgy értékének 80%-a, napi korlát nélkül); a héten a gyári boltból vett tárgyért nem
     // v0.1.134: a valueOf darabárat ad, ezért a halom értéke darabár × darabszám (eddig egy halom csak egy darabnak számított)
     const worth = (slot) => { try { return Math.max(0, Number(Market.valueOf(ctx.itemDatabase || {}, slot)) || 0) * Math.max(1, Math.floor(Number(slot && slot.count) || 1)); } catch (e) { return 0; } };
-    async function stashPut(id, slot, username) {
+    async function stashPut(id, slot, username, arriveAt) { // v0.1.254: arriveAt – futárral érkezik (az érdem azonnal jár)
         const r = await withTeam(id, (t) => { if (!t) return nosave({ error: 'Nem vagy csapatban.' }); if (!stashSlots(t)) return nosave({ error: 'A csapatnak még nincs közös raktára (Csapat fül → Fejlesztések).' });
-            if (!mergeInto(t.stash, slot)) { if (t.stash.length >= stashSlots(t)) return nosave({ error: 'Tele a csapatbolt felajánlásai.' }); t.stash.push(slot); }
+            if (arriveAt && arriveAt > Date.now()) { if (t.stash.length + t.inbound.length >= stashSlots(t)) return nosave({ error: 'Tele a csapatbolt felajánlásai (az úton lévőkkel együtt).' }); t.inbound.push({ slot, at: arriveAt, from: username }); }
+            else if (!mergeInto(t.stash, slot)) { if (t.stash.length + t.inbound.length >= stashSlots(t)) return nosave({ error: 'Tele a csapatbolt felajánlásai.' }); t.stash.push(slot); }
             shopFresh(t);
             const fromShop = username && t.shopA.bought[username] && t.shopA.bought[username][slot.key];
             const merit = fromShop ? 0 : addMerit(t, username, worth(slot) * TB.MERIT.DONATE_PCT, true);
@@ -1124,6 +1128,12 @@ function setup(ctx) {
         const e = activePlayers[username]; if (!e || typeof e.lat !== 'number') return null;
         return dist(e, d.base);
     }
+    // v0.1.254: a központ helye (a csapatfutár idejéhez); nincs központ: null
+    async function baseLoc(username) {
+        const id = await myTeamId(username); if (!id) return null;
+        const d = await TeamModel.findById(id, { base: 1 }).lean();
+        return d && d.base && typeof d.base.lat === 'number' ? { lat: d.base.lat, lng: d.base.lng } : null;
+    }
     // CSAPDAKERT: 6 óránként fog a közös raktárba (legfeljebb 4 kör gyűlik össze)
     function trapCatch() { const r = Math.random(); return r < 0.65 ? 'rabbit_carcass' : 'pheasant_carcass'; }
     async function baseTick() {
@@ -1164,7 +1174,7 @@ function setup(ctx) {
         }
         return perksNow(raw); // null = épp töltődik → perksNow(null) = nincs bónusz
     }
-    return { perks, baseStation, atBase, baseDistance, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, stashSort, shopBuy, shopRefund, shopOrder, migrate133, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
+    return { perks, baseStation, atBase, baseDistance, baseLoc, baseTick, basesAll, BOOSTS, stashView, stashPut, stashTake, stashReturn, stashSort, shopBuy, shopRefund, shopOrder, migrate133, UPG, renameUser, attach, info, onWalk, onEvent, flush, board, myTeamId, adminList, adminDetail, adminAction, adminChat, history, TeamModel, ChatModel };
 }
 
 module.exports = { setup, makeModel, makeChatModel, NAME_RE, TAG_RE };

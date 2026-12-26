@@ -201,6 +201,11 @@ function skillPrices() { return skillPricesValue; }
 const Prices = require('./public/js/prices');
 let gamePricesValue = Prices.normalize(null);
 function gamePrices() { return gamePricesValue; }
+// v0.1.254: CSAPATFUTÁR – perc kilométerenként (menedék → központ), és a felső határ percben (0 = nincs határ)
+const COURIER_DEFAULTS = { perKm: 1, maxMin: 120 };
+let courierValue = { ...COURIER_DEFAULTS };
+function normalizeCourier(v) { v = v || {}; const c = (x, d, lo, hi) => { const n = Number(x); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; }; return { perKm: c(v.perKm, 1, 0, 30), maxMin: Math.round(c(v.maxMin, 120, 0, 24 * 60)) }; }
+function courierSettings() { return courierValue; }
 function xpMultiplier() { return activeSettings().xpMultiplier; }
 function lootMultiplier() { return activeSettings().lootMultiplier; }
 function publicEvent() {
@@ -330,6 +335,7 @@ function setup(c) {
     if (!c.noTimers) setInterval(() => { const now = JSON.stringify(publicEvent()); if (now !== evSeen) { evSeen = now; io.emit('game_event', { event: publicEvent() }); } }, 30000);
     SettingModel.findById('skills').lean().then(d => { if (d) skillPricesValue = normalizeSkillPrices(d.value); }).catch(() => { });
     SettingModel.findById('prices').lean().then(d => { if (d) gamePricesValue = Prices.normalize(d.value); }).catch(() => { });
+    SettingModel.findById('courier').lean().then(d => { if (d) courierValue = normalizeCourier(d.value); }).catch(() => { }); // v0.1.254
 
     // 10 percenként rögzítjük, hányan vannak online (napszak-grafikonhoz, csúcsokhoz)
     const snap = () => {
@@ -1619,6 +1625,13 @@ function setup(c) {
         audit(req, 'season_close', null, r ? { month: r.month, winners: r.winners.length } : null);
         res.json({ success: true, message: r ? `${r.month} lezárva: ${r.winners.length} jutalmazott.` : 'Nincs lezárandó szezon (vagy már lezárult).', result: r });
     }, 'server');
+    route('get', '/api/admin/courier', async (req, res) => res.json({ success: true, courier: courierValue, defaults: COURIER_DEFAULTS })); // v0.1.254
+    route('post', '/api/admin/courier', async (req, res) => {
+        courierValue = normalizeCourier(req.body || {});
+        await SettingModel.updateOne({ _id: 'courier' }, { value: courierValue }, { upsert: true });
+        audit(req, 'courier_settings', null, courierValue);
+        res.json({ success: true, message: 'A csapatfutár beállításai mentve.', courier: courierValue });
+    }, 'events');
     route('get', '/api/admin/game-prices', async (req, res) => res.json({ success: true, prices: gamePricesValue, defaults: Prices.ITEMS }));
     route('post', '/api/admin/game-prices', async (req, res) => {
         gamePricesValue = Prices.normalize(req.body || {});
@@ -1829,7 +1842,7 @@ function setup(c) {
 
 module.exports = {
     isStaffName, staffWith, refreshStaff, inAdminPanel,
-    setup, logEvent, noteAccess, noteLeave, noteSpots, noteMoney, saveLife, linkBetween, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
+    setup, logEvent, noteAccess, noteLeave, noteSpots, noteMoney, saveLife, linkBetween, reportMissing, noteCoMove, onPlayerSaved, skillPrices, gamePrices, courierSettings, snapshotBefore, banInfo, isAdminName, roleOf, xpMultiplier, lootMultiplier, publicEvent,
     models: { EventModel, MetricModel, SettingModel, AnnouncementModel, ReportModel, SupportModel, MissingModel },
     _setSettings: (s) => { settings = normalizeSettings(s); }
 };
