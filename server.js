@@ -971,6 +971,7 @@ const gpsFakeAlerted = new Map(); // v0.1.231: játékos -> utolsó riasztás id
 const gpsStreak = new Map();  // játékos -> folyamatos valódi GPS-jelsorozat { start, last, n } (3 perc kiesés = újrakezdődik)
 const gpsFakeAt = new Map();  // játékos -> utolsó helyutánzó-minta ideje
 const gpsJumpAt = new Map();  // játékos -> utolsó GPS-ugrás ideje
+const lootBlockUntil = new Map(); // v0.1.250: GPS-ugrás utáni kutatási tiltás – az oldal újratöltése sem oldja fel
 const acctBorn = new Map();   // játékos -> fiók létrehozásának ideje (gyorsítótár)
 const raidBlockAlerted = new Map();
 if (process.env.SG_TEST) global.__raidTrust = { gpsStreak, gpsFakeAt, gpsJumpAt, acctBorn, check: (...a) => raidTrust(...a) };
@@ -4403,10 +4404,10 @@ io.on('connection', (socket) => {
             const lk = lastKnownPos.get(username);
             if (lk && now - lk.t < 6 * 3600000) {
                 const jump = distanceMeters(lk, data), seconds = Math.max(1, (now - lk.t) / 1000), kmh = (jump / seconds) * 3.6;
-                if (jump >= 3000 && kmh >= config.JUMP_MIN_SPEED_KMH && !(entry.relogJumpAt && now - entry.relogJumpAt < 60000)) {
+                if (jump >= Math.max(config.JUMP_MIN_METERS, 400) && kmh >= config.JUMP_MIN_SPEED_KMH && !(Number(data.accuracy) > 150) && !(entry.relogJumpAt && now - entry.relogJumpAt < 60000)) { // v0.1.250: kis ugrás is számít újratöltés után (eddig csak 3 km felett)
                     entry.relogJumpAt = now;
                     Admin.logEvent('gps_jump', username, { m: Math.round(jump), kmh: Math.round(kmh), relog: true }); gpsJumpAt.set(username, now);
-                    entry.lootBlockedUntil = now + config.JUMP_LOOT_BLOCK_SECONDS * 1000;
+                    entry.lootBlockedUntil = now + config.JUMP_LOOT_BLOCK_SECONDS * 1000; lootBlockUntil.set(username, entry.lootBlockedUntil);
                     io.to(socket.id).emit('player_notice', { message: `⚠️ A GPS-pozíciód hirtelen nagyot ugrott. ${Math.round(config.JUMP_LOOT_BLOCK_SECONDS / 60)} percig nem kutathatsz át épületet.` });
                 }
             }
@@ -4418,7 +4419,7 @@ io.on('connection', (socket) => {
                 jumped = true;
                 Admin.logEvent('gps_jump', username, { m: Math.round(jump), kmh: Math.round((jump / seconds) * 3.6) }); // v0.1.225
                 gpsJumpAt.set(username, now); gpsStreak.delete(username);
-                entry.lootBlockedUntil = now + config.JUMP_LOOT_BLOCK_SECONDS * 1000;
+                entry.lootBlockedUntil = now + config.JUMP_LOOT_BLOCK_SECONDS * 1000; lootBlockUntil.set(username, entry.lootBlockedUntil);
                 entry.anchor = null; // a mozgás az új helytől számít tovább
                 io.to(socket.id).emit('player_notice', {
                     message: `⚠️ A GPS-pozíciód hirtelen nagyot ugrott. ${Math.round(config.JUMP_LOOT_BLOCK_SECONDS / 60)} percig nem kutathatsz át épületet.`
@@ -4768,6 +4769,7 @@ io.on('connection', (socket) => {
         if (p.fatigue >= 100) return { error: 'Teljesen kimerültél! Pihenned kell.' };
         const entry = activePlayers[username];
         const now = Date.now();
+        if (entry && (lootBlockUntil.get(username) || 0) > num(entry.lootBlockedUntil, 0)) entry.lootBlockedUntil = lootBlockUntil.get(username); // v0.1.250
         if (entry && entry.lootBlockedUntil > now) {
             const seconds = Math.ceil((entry.lootBlockedUntil - now) / 1000);
             return { error: `A GPS-pozíciód nemrég hirtelen ugrott. Várj még ${seconds} másodpercet!` };

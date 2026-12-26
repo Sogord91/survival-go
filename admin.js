@@ -766,8 +766,8 @@ function setup(c) {
             if (acc1 >= 80) score += 35; else if (acc1 >= 50) score += 15;
             if (noAlt !== null && noAlt >= 80) score += 25;
             if (frozen !== null && frozen >= 70) score += 20;
-            score += Math.min(30, jumpsN * 10);
-            if (altN) score += 10;
+            score += Math.min(60, jumpsN * 6); // v0.1.250: a sok GPS-ugrás valódi telefonon ritka (egy héten 1-3), hamis GPS-nél tömeges
+            if (altN >= 5) score += 20; else if (altN) score += 10;
             const fakeN = fakes.get(name) || 0; if (fakeN) score += 30; // v0.1.231: élő riasztás (helyutánzó minta)
             return { name, n: r.n, low: r.low, pct, avg: Math.round(r.avg || 0), max: Math.round(r.max || 0), jumps: jumpsN, fixes: g.n, raw, noAlt, frozen, alts: altN, fakes: fakeN, resetAt: resets.get(name) || null, score: Math.min(100, score) };
         });
