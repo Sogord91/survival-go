@@ -189,8 +189,9 @@ function setup(ctx) {
         for (const cell of SurvivalBuildings.cellsAround(pos.lat, pos.lng, 1)) {
             for (const b of cellBuildings(cell) || []) {
                 const bank = SurvivalBuildings.isBank(b.type), trader = !bank && SurvivalBuildings.traderAt(b);
-                if (!bank && !trader) continue;
-                if (SurvivalBuildings.distanceToBuilding(pos, b) <= r) return { name: `${bank ? 'Bank' : 'Kereskedő'}: ${b.name || b.type.split(' / ')[0]}`, lat: b.lat, lng: b.lng, r };
+                if (!trader) continue; // v0.1.249: a bank körül már nincs biztonságos zóna
+                const rr = bank ? SurvivalBuildings.BANK_ZONE_METERS : r;
+                if (SurvivalBuildings.distanceToBuilding(pos, b) <= rr) return { name: `${bank ? 'Bank' : 'Kereskedő'}: ${b.name || b.type.split(' / ')[0]}`, lat: b.lat, lng: b.lng, r: rr };
             }
         }
         return null;

@@ -167,7 +167,8 @@
         if (tags.building === 'warehouse' || tags.building === 'industrial') return 'Elhagyatott raktár';
         if (tags.industrial || tags.building === 'factory') return 'Ipari létesítmény / Gyár';
         if (tags.amenity === 'fuel') return 'Benzinkút / Kút';
-        if (tags.amenity === 'bank' || tags.amenity === 'bureau_de_change') return 'Bank / Pénzintézet'; // v0.1.53
+        if (tags.amenity === 'bank') return 'Bank / Pénzintézet'; // v0.1.53
+        if (tags.amenity === 'bureau_de_change') return 'Kisbolt / Trafik'; // v0.1.249: a pénzváltó nem bank (Pesten túl sok volt)
         if (tags.amenity === 'atm') return 'Pénzautomata (ATM)'; // v0.1.161
         if (tags.amenity === 'marketplace') return 'Piac / Vásárcsarnok';
         if (tags.building === 'garages' || tags.building === 'garage' || tags.amenity === 'parking') return 'Garázs';
@@ -394,7 +395,9 @@
     function isAtm(type) { return !!(BUILDING_TYPES[type] && BUILDING_TYPES[type].atm); }
     function atmBroken(b) { return !!(b && b.id && isAtm(b.type) && idHash('atm:' + b.id) % 100 < 20); }
     function isHospital(type) { return type === 'Kórház'; } // orvos (v0.1.57)
-    const SERVICE_ZONE_METERS = 120; // a bank és a kereskedő körül biztonságos zóna (nincs PvP)
+    const SERVICE_ZONE_METERS = 120; // a kereskedő körül biztonságos zóna (nincs PvP)
+    const BANK_ZONE_METERS = 0;      // v0.1.249: a bank körül nincs biztonságos zóna (sűrű városban túl sok volt)
+    const serviceZoneR = (b) => (b && isBank(b.type) ? BANK_ZONE_METERS : SERVICE_ZONE_METERS);
     function stationsAt(b) {
         if (!b || !b.id) return [];
         const list = stationsOf(b.type).filter(s => idHash(b.id + ':' + s) % 100 < (STATION_CHANCE[s] || 0));
@@ -566,7 +569,7 @@
         LAND_TYPES, LAND_CORE, landTable,
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS, FENCED_TYPES, FENCE_BONUS_M, isFenced, cleanSite, inPolygon, distanceToSite,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
-        buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isAtm, atmBroken, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
+        buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, BANK_ZONE_METERS, serviceZoneR, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isAtm, atmBroken, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
         weightedPick, lootTable, rollLoot, searchSeconds,
         CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance, FAMILIES, FAMILY_OF, familyOf
     };

@@ -317,7 +317,7 @@
         try {
             const r = await fetch('/api/admin/deploy/preview', { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/zip' }, body: f });
             const d = await r.json().catch(() => ({}));
-            if (!r.ok || !d.success) { $('dep-fname').textContent = f.name; $('dep-list').innerHTML = `<p style="color:#ef7a62">${E(d.message || 'Hiba a feltöltésnél.')}</p>`; return; }
+            if (!r.ok || !d.success) { $('dep-fname').textContent = f.name; $('dep-list').innerHTML = `<p style="color:#ef7a62">${E(d.message || (r.status === 413 ? 'A zip túl nagy a szervernek (webszerver-korlát). Töltsd fel parancssorból (git), vagy emeld meg a korlátot.' : `Hiba a feltöltésnél (HTTP ${r.status}).`))}</p>`; return; }
             depId = d.id; $('dep-fname').textContent = `${f.name} · ${d.files.length} fájl, ebből ${d.changed} változik`;
             const cls = { 'új': 'uj', 'változott': 'valt', 'azonos': 'az' }, kb = (n) => n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
             const ver = (f.name.match(/v?\d+\.\d+\.\d+/) || [''])[0];

@@ -543,8 +543,8 @@ function refreshMapMarkers() {
             obj = { id: bData.id, lat: bData.lat, lng: bData.lng, bounds: bData.bounds, name: bData.name, type: bData.type, trader: !!bData.trader, looted: locked, state, lockedUntil: bData.lockedUntil, marker };
             marker.on('click', () => { if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return; interactWithBuilding(obj); });
             // bank és kereskedő körül biztonságos zóna: zöld szaggatott kör (v0.1.67)
-            if (SurvivalBuildings.isBank(bData.type) || SurvivalBuildings.traderAt(bData)) {
-                const zr = SurvivalBuildings.SERVICE_ZONE_METERS || 120;
+            if (!SurvivalBuildings.isBank(bData.type) && SurvivalBuildings.traderAt(bData)) { // v0.1.249: csak a kereskedő körül
+                const zr = SurvivalBuildings.serviceZoneR ? SurvivalBuildings.serviceZoneR(bData) : 120;
                 obj.zone = L.circle([bData.lat, bData.lng], { pane: safeZonePane(), radius: zr, color: '#b8f08a', opacity: 0.8, weight: 2, dashArray: '8 7', fill: false, interactive: false, className: 'sg-safe-ring' }).addTo(map);
                 obj.zoneFill = L.circle([bData.lat, bData.lng], { pane: 'sgSafeFill', radius: zr, stroke: false, fillColor: '#7fd65a', fillOpacity: 1, interactive: false }).addTo(map); // v0.1.74: a jelölők fölött, halványzöld belsővel
             }

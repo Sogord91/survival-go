@@ -965,6 +965,7 @@ function renderItemSheet() {
             actions += btn(`🔋 ${escapeAttr(fuelName)} be (${fuelCount})`, `bg-amber-700 hover:bg-amber-600${fuelCount ? '' : ' opacity-50'}`, `refuelLamp(${ref.index},'fuel')`);
             if (item.light.fuel === 'aa_batteries' && invCountClient('power_bank')) actions += btn('🔌 Powerbankkal', 'bg-sky-800 hover:bg-sky-700', `refuelLamp(${ref.index},'power_bank')`);
         }
+        if (ref.key === 'shelter_kit' && ref.source === 'inv' && typeof startShelterClaim === 'function') actions += btn(player.shelter ? 'Menedékem' : 'Menedék lerakása', 'bg-green-800 hover:bg-green-700', player.shelter ? 'closeItemSheet();openShelterModal()' : 'closeItemSheet();startShelterClaim()'); // v0.1.248
         const locked = sgIsLocked(ref.key); // v0.1.237
         actions += btn(locked ? 'Feloldás' : 'Rögzítés', locked ? 'bg-amber-700 hover:bg-amber-600' : 'bg-stone-700 hover:bg-stone-600', `socket.emit('inv_lock',{key:'${ref.key}'});closeItemSheet()`);
         if (!locked) scrapRecipesFor(ref.key).forEach(r => {
