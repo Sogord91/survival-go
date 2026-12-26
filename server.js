@@ -2710,7 +2710,8 @@ async function streetPoints(lat, lng) {
             const pts = [];
             json.elements.forEach(el => {
                 if (el.type !== 'way' || !el.tags || !SurvivalGifts.STREET_TYPES.includes(el.tags.highway) || el.tags.access === 'private' || !Array.isArray(el.geometry)) return;
-                el.geometry.forEach(g => { if (g && isFinite(g.lat) && isFinite(g.lon) && pts.length < 8000) pts.push([g.lat, g.lon]); });
+                const minor = /^(track|path|footway|cycleway)$/.test(el.tags.highway) ? 1 : 0; // v0.1.253: földút, ösvény, kerékpárút (az erdő felismeréséhez)
+                el.geometry.forEach(g => { if (g && isFinite(g.lat) && isFinite(g.lon) && pts.length < 8000) pts.push([g.lat, g.lon, minor]); });
             });
             streetCells.set(cell, { at: Date.now(), pts });
             return pts;
@@ -6606,7 +6607,8 @@ io.on('connection', (socket) => {
         // és a közeledben dől ki – eddig a nagy erdők közepén alig akadt, mert csak a zöld területek középpontjához kerülhetett
         let nat = { green: [] }, inWood = false;
         try { nat = await naturePointsAround(e.lat, e.lng); } catch (err) { /* ha a térképszerver nem válaszol, véletlen helyre dől ki */ }
-        try { inWood = nat.green.length > 0 && !(await streetPointsAround(e.lat, e.lng)).some(pt => distanceMeters(here, { lat: pt[0], lng: pt[1] }) <= 150); } catch (err) { /* */ }
+        // v0.1.253: az erdei földút, ösvény és kerékpárút nem számít utcának (eddig emiatt szinte sehol nem ismerte fel az erdőt)
+        try { inWood = nat.green.length > 0 && !(await streetPointsAround(e.lat, e.lng)).some(pt => !pt[2] && distanceMeters(here, { lat: pt[0], lng: pt[1] }) <= 150); } catch (err) { /* */ }
         if (inWood && st.next && st.next - now > T.RESPAWN_MIN * 30000) st.next = now + T.RESPAWN_MIN * 30000;
         while (st.list.length < T.PER_PLAYER && now >= st.next && gatherOk(username, here, 'tree', num(e.level, 1), st.list.length, inWood ? 1 : 0)) {
             try {
@@ -8201,6 +8203,22 @@ adminHooks = Admin.setup({
         return { ok: true, owner: b.owner, message: `Törölve (${b.owner || '?'} háza).` };
     },
     areaInvalidate: (lat, lng, km) => io.emit('area_invalidate', { lat, lng, km }),
+    // v0.1.253: GYŰJTŐPONT IDE – az admin egy lövészárkot, kidőlt fát vagy növényfoltot rak egy játékos mellé (teszt, segítség)
+    spawnGather: (user, kind) => {
+        const e = activePlayers[user], lk = lastKnownPos.get(user);
+        const pos = e && e.lat !== null && e.lat !== undefined && e.positionAt && Date.now() - e.positionAt <= 10 * 60000 ? { lat: e.lat, lng: e.lng } : (lk && Date.now() - lk.t <= 10 * 60000 ? { lat: lk.lat, lng: lk.lng } : null);
+        if (!pos) return { error: 'A játékosnak nincs friss helye (10 percen belül). Nyissa meg a játékot, és várja meg a GPS-t.' };
+        const now = Date.now(), rnd = () => Math.floor(Math.random() * 1e6).toString(36);
+        const [lat, lng] = offsetPoint(pos.lat, pos.lng, 8 + Math.random() * 7, Math.random() * Math.PI * 2);
+        const slot = (m) => { const st = m.get(user) || { list: [], next: 0 }; m.set(user, st); return st; };
+        let label;
+        if (kind === 'trench') { slot(trenchSpots).list.push({ id: 'a' + (++trenchSeq) + '_' + rnd(), lat, lng, expiresAt: now + SurvivalTrenches.T.LIFETIME_MIN * 60000 }); label = 'Lövészárok'; }
+        else if (kind === 'tree') { slot(treeSpots).list.push({ id: 't' + (++treeSeq) + '_' + rnd(), lat, lng, expiresAt: now + SurvivalTrees.T.LIFETIME_MIN * 60000 }); label = 'Kidőlt fa'; }
+        else if (kind === 'herb') { const H = SurvivalHerbs; slot(herbSpots).list.push({ id: 'h' + (++herbSeq) + '_' + rnd(), kind: H.pickHerb(Math.random, SurvivalSun.isNight(pos.lat, pos.lng, new Date(now))), lat, lng, expiresAt: now + H.LIFETIME_MIN * 60000 }); label = 'Növényfolt'; }
+        else return { error: 'Ismeretlen fajta.' };
+        if (e && e.socketId) io.to(e.socketId).emit('gather_refresh', { kind });
+        return { message: `${label} lerakva ${user} mellé (kb. 10 m-re).`, lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5 };
+    },
     adminTreesLoad: async (lat, lng) => (await treesNear(lat, lng)).length, // karácsonyfák betöltése egy körzetben (v0.1.107)
     push: {
         notifyUser: (user, msg) => (pushHooks ? pushHooks.notifyUser(user, msg) : Promise.resolve(0)),

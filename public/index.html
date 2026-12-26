@@ -1521,6 +1521,26 @@
         .sg-pf-show2 b { font: 800 19px/1.1 var(--sg-mono); color: #f3e6b8; white-space: nowrap; }
         .sg-pf-show2 b small { margin-left: 3px; font: 700 10px var(--sg-font); color: #b9ad86; }
         .sg-pf-show2 span { font: 700 9px var(--sg-font); letter-spacing: .1em; text-transform: uppercase; color: #9a957f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        /* v0.1.252: karakterlap */
+        .cs { margin: 12px 0 4px; border: 1px solid rgba(217,197,138,.35); border-radius: 6px; background: rgba(20,22,15,.55); padding: 8px 10px; }
+        .cs > summary { cursor: pointer; list-style: none; font: 800 13px var(--sg-font); letter-spacing: .16em; color: var(--sg-gold); }
+        .cs > summary::-webkit-details-marker { display: none; }
+        .cs > summary::after { content: '▾'; float: right; color: var(--sg-gold); }
+        .cs[open] > summary::after { content: '▴'; }
+        .cs > summary small { font: 400 10px var(--sg-font); letter-spacing: .04em; color: #a89f88; margin-left: 6px; }
+        .cs-sec { margin: 12px 0 6px; font: 800 10.5px var(--sg-font); letter-spacing: .16em; color: #c9b27a; border-bottom: 1px dashed rgba(217,197,138,.3); padding-bottom: 3px; }
+        .cs-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+        .cs-t { background: rgba(0,0,0,.28); border: 1px solid rgba(217,197,138,.16); border-radius: 4px; padding: 5px 7px; min-width: 0; }
+        .cs-t.w { grid-column: 1 / 3; }
+        .cs-t small { display: block; font-size: 9.5px; letter-spacing: .05em; text-transform: uppercase; color: #a89f88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cs-t b { font-size: 16px; color: #f0e6cc; }
+        .cs-t i { font-style: normal; font-size: 10px; color: #8fb35a; margin-left: 5px; }
+        .cs-r { border-bottom: 1px solid rgba(255,255,255,.05); }
+        .cs-r > summary { list-style: none; display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 4px 2px; cursor: pointer; }
+        .cs-r > summary::-webkit-details-marker { display: none; }
+        .cs-r > summary b { color: #8fb35a; }
+        .cs-r small { display: block; font-size: 10.5px; color: #a89f88; padding: 0 2px 5px; }
+        .cs-tip { font-size: 10px; color: #8a8370; margin-top: 8px; }
         .sg-pf-sec { margin: 14px 0 6px; font: 800 11px var(--sg-font); letter-spacing: .16em; color: var(--sg-gold); border-bottom: 1px solid rgba(217,197,138,.18); padding-bottom: 4px; }
         .sg-pf-stats2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
         .sg-pf-stats2 > div { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(21,23,15,.45); border: 1px solid rgba(217,197,138,.12); min-width: 0; }

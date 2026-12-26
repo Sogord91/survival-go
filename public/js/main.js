@@ -483,11 +483,32 @@ function itemFlavorText(desc) {
 }
 
 // A tárgy minden hatása a tárgy adataiból (ugyanazok az értékek, amikkel a szerver számol)
+// v0.1.251: a fegyver sebzése a játékos saját bónuszaival (képességek, étel/szer hatás, finomítás, kiegészítők, kritikus) – ugyanaz a képlet, mint a harcban
+function sgMyDamage(item, ref) {
+    if (!item || typeof item.dmg !== 'number' || !item.slot || typeof player === 'undefined' || !player) return null;
+    const slot = ref && ref.source === 'eq' && ref.slot ? ref.slot : (['weapon', 'secondary', 'melee'].includes(item.slot) ? item.slot : 'weapon');
+    const worn = !!ref && (ref.source === 'eq' || (player.equipment && player.equipment[slot] === ref.key));
+    let mult = 1;
+    if (worn) {
+        const rf = player.refine && player.refine[slot];
+        const refMult = rf && rf.key === ref.key ? 1 + 0.05 * Math.max(0, Math.min(3, Number(rf.lvl) || 0)) : 1;
+        mult = item.reqAmmo && window.SurvivalGunsmith ? SurvivalGunsmith.dmgMult(player, slot, refMult) : refMult;
+    }
+    const fx = window.SurvivalSkills ? SurvivalSkills.fxOf(player) : {};
+    const gx = worn && item.reqAmmo && window.SurvivalGunsmith ? SurvivalGunsmith.fxOf(player, slot) : {};
+    let k = 1 + ((item.reqAmmo ? fx.dmgRanged : fx.dmgMelee) || 0);
+    const b = window.SurvivalStats && SurvivalStats.buffSum ? SurvivalStats.buffSum(player, 'dmg') : 0; if (b) k *= 1 + Math.max(-0.35, Math.min(0.35, b));
+    const base = Math.round(item.dmg * mult);
+    const lo = Math.round(base * k), hi = Math.round((base + 4) * k);
+    const cc = Math.round((0.10 + (fx.critChance || 0) + (gx.crit || 0)) * 100), cm = 1.5 + (fx.critDmg || 0);
+    return { lo, hi, cc, cm, worn, critLo: Math.round(lo * cm), critHi: Math.round(hi * cm) };
+}
+
 function itemStatLines(item) {
     if (!item) return [];
     const lines = [];
     const signed = n => (n > 0 ? '+' : '') + n;
-    if (typeof item.dmg === 'number') lines.push(`Sebzés: ${item.dmg}`);
+    if (typeof item.dmg === 'number') lines.push(item.slot ? `Sebzés: ${item.dmg}–${item.dmg + 4}` : `Sebzés: ${item.dmg}`); // v0.1.251: a harcban +0…4 véletlen
     if (item.reqAmmo) lines.push(`Lőszer: ${(itemDatabase[item.reqAmmo] || {}).name || item.reqAmmo}`);
     if (item.def) lines.push(`${signed(item.def)} Védelem`);
     if (item.hpBonus) lines.push(`${signed(item.hpBonus)} Max HP`);
@@ -889,6 +910,7 @@ function renderItemSheet() {
         .map(line => broken
             ? `<span class="px-1.5 py-0.5 rounded bg-gray-900/80 border border-gray-700/60 text-[10px] font-bold text-gray-500 line-through">${escapeAttr(line)}</span>`
             : `<span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-[10px] font-bold text-emerald-200">${escapeAttr(line)}</span>`).join('');
+    { const md = !broken && sgMyDamage(item, ref); if (md) document.getElementById('item-sheet-stats').insertAdjacentHTML('beforeend', `<span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-700/60 text-[10px] font-bold text-amber-200" title="A képességeiddel, az étel/szer hatásával${md.worn ? ', a finomítással és a kiegészítőkkel' : ''} együtt">Neked: ${md.lo}–${md.hi} · krit ${md.cc}% (${md.critLo}–${md.critHi})${md.worn ? '' : ' · felszerelve pontos'}</span>`); }
     document.getElementById('item-sheet-dur').innerHTML = durabilityHtml(durSlot, item)
         + (broken ? `<div class="text-[10px] font-bold text-red-400 mt-1">💥 Tönkrement: amíg meg nem javítod, nem ad bónuszt.</div>` : '')
         + (repairInfo ? `<div class="text-[9px] mt-0.5 ${repairInfo.ok ? 'text-sky-300/90' : 'text-red-400/90'}">🔧 Javítás (+${repairInfo.percent}%): ${escapeAttr(repairInfo.text)}</div>` : '')
@@ -1774,4 +1796,12 @@ socket.on('lotto_ticket', (d) => {
         ${rows || '<p>Ezen a szelvényen nincs szám.</p>'}
         ${d.drawn ? `<p style="text-align:center;margin-top:8px">${d.won ? `<b style="color:#9fd36a">Nyertél: ${ft(d.won)}</b> (a bankszámládon van)` : 'Ezúttal nem nyertél.'}</p>` : '<p class="sg-gps-small" style="text-align:center">A nyeremény magától a bankszámládra kerül.</p>'}
         <button class="sg-gps-go" onclick="document.getElementById('sg-lotto-ticket').remove()">BEZÁR</button></div>`;
+});
+
+// v0.1.253: az admin gyűjtőpontot rakott melléd – azonnal frissül a térkép
+if (typeof socket !== 'undefined' && socket) socket.on('gather_refresh', (d) => {
+    const k = d && d.kind;
+    try { if (k === 'trench' && typeof trenchTick === 'function') trenchTick(); } catch (e) { }
+    try { if (k === 'tree' && typeof treeTick === 'function') treeTick(); } catch (e) { }
+    try { if (k === 'herb' && typeof herbTick === 'function') herbTick(); } catch (e) { }
 });

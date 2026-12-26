@@ -58,6 +58,7 @@ function profRender() {
           ${d.bug ? `<span class="sg-pf-chip sg-pf-bug" title="Hibavadász: ${d.bug} hasznos hibajelentés, amiből javítás lett">HIBAVADÁSZ · ${d.bug}</span>` : ''}<span class="sg-pf-chip">👥 ${d.friends} barát</span>${d.joined ? `<span class="sg-pf-chip">📅 ${new Date(d.joined).toLocaleDateString('hu-HU', { year: 'numeric', month: 'short' })} óta</span>` : ''}</div></div>`;
     if (profEdit) h += profEditHtml(d);
     else {
+        if (d.me) h += profCharSheetHtml(); // v0.1.252
         if (d.profile.bio) h += `<div class="sg-pf-bio">${pE(d.profile.bio).replace(/\n/g, '<br>')}</div>`;
         else if (d.me) h += `<div class="sg-pf-bio empty">Még nincs bemutatkozásod. Írj magadról pár sort a ✏️ szerkesztésnél!</div>`;
         if (d.stats) {
@@ -306,3 +307,67 @@ socket.on('profile_saved', (d) => {
     if (typeof showToast === 'function') showToast((d.success ? '' : '⚠️ ') + d.message);
     if (d.success && d.profile && profData && profData.me) { profData.profile = d.profile; profEdit = null; profRender(); }
 });
+
+// ===== KARAKTERLAP (v0.1.252): minden bónusz összesítve – képességek, könyvek, felszerelés, étel/szer, trófeafal, relikvia =====
+const CS_ROWS = [
+    // [kulcs, felirat, formátum, csoport]   formátum: pct = +x%, neg = −x%, m = +x m, n = +x, flag = van
+    ['flee', 'Menekülés esélye', 'pct', 'harc'], ['firstStrike', 'Rajtaütés (első ütés ×1,5)', 'flag', 'harc'], ['combatXp', 'Harci XP', 'pct', 'harc'], ['combatMoney', 'Harci pénz', 'pct', 'harc'],
+    ['winHeal', 'Gyógyulás győzelem után', 'pct', 'harc'], ['lastStand', 'Utolsó lehelet', 'flag', 'harc'], ['animalDmg', 'Sebzés állatok ellen', 'pct', 'harc'],
+    ['fatigueSave', 'Lassabb fáradás', 'pct', 'tul'], ['needSave', 'Étel- és víztakarékosság', 'pct', 'tul'], ['healPct', 'Erősebb gyógyszer', 'pct', 'tul'], ['foodPct', 'Táplálóbb étel', 'pct', 'tul'],
+    ['restPct', 'Gyorsabb pihenés', 'pct', 'tul'], ['regen', 'Sebgyógyulás', 'n', 'tul'], ['survivor', 'Túlélőművész', 'flag', 'tul'], ['addictSave', 'Lassabb függőség', 'pct', 'tul'],
+    ['extraLoot', 'Extra zsákmány esély', 'pct', 'fel'], ['emptySave', 'Kevesebb üres épület', 'pct', 'fel'], ['searchFast', 'Gyorsabb kutatás', 'pct', 'fel'], ['lootRange', 'Kutatási hatótáv', 'm', 'fel'],
+    ['walkXp', 'Séta XP', 'pct', 'fel'], ['exploreXp', 'Felfedezés XP', 'pct', 'fel'], ['questBonus', 'Küldetésjutalom', 'pct', 'fel'], ['encounterSave', 'Kevesebb támadás útközben', 'pct', 'fel'],
+    ['fleeAlways', 'Árnyékjáró (mindig elmenekülsz)', 'flag', 'fel'], ['trenchLuck', 'Lövészárok szerencse', 'pct', 'fel'], ['oreLuck', 'Érc szerencse', 'pct', 'fel'], ['cacheLuck', 'Rejtett kincs szerencse', 'pct', 'fel'],
+    ['craftDouble', 'Dupla barkács esély', 'pct', 'bark'], ['matSave', 'Anyagtakarékosság', 'pct', 'bark'], ['toolSave', 'Szerszámkímélés', 'pct', 'bark'], ['wearSave', 'Felszereléskímélés', 'pct', 'bark'],
+    ['repairPct', 'Jobb javítás', 'pct', 'bark'], ['pickSave', 'Zárfeltörés kímélés', 'pct', 'bark'], ['scrapFind', 'Hulladékgyűjtés', 'pct', 'bark'], ['casing', 'Hüvely-visszanyerés', 'pct', 'bark'],
+    ['reinfW', 'Fegyvererősítés', 'pct', 'bark'], ['reinfA', 'Páncélerősítés', 'pct', 'bark'], ['craftXp', 'Barkács XP', 'n', 'bark'],
+    ['huntQuiet', 'Csendesebb vadászat', 'pct', 'vad'], ['huntRange', 'Vadászat hatótáv', 'm', 'vad'], ['moreAnimals', 'Több vad', 'flag', 'vad'], ['skinBonus', 'Több bőr és hús', 'pct', 'vad'],
+    ['trophyChance', 'Trófea esély', 'pct', 'vad'], ['baitSave', 'Csalitakarékosság', 'pct', 'vad'], ['fishFast', 'Gyorsabb horgászat', 'pct', 'vad'], ['bigFish', 'Nagyobb hal', 'pct', 'vad'],
+    ['fishDouble', 'Dupla fogás', 'pct', 'vad'], ['rodSave', 'Horgászbot kímélés', 'pct', 'vad'], ['wildXp', 'Vadon XP', 'pct', 'vad'],
+    ['growFast', 'Gyorsabb növekedés', 'pct', 'kert'], ['harvestExtra', 'Bő termés', 'pct', 'kert'], ['seedChance', 'Mag visszanyerés', 'pct', 'kert'], ['gatherExtra', 'Több gyűjtött növény', 'pct', 'kert'],
+    ['brewDouble', 'Dupla főzet', 'pct', 'kert'], ['drugLong', 'Tartósabb szerhatás', 'pct', 'kert'], ['drugPerDay', 'Több adag naponta', 'n', 'kert'], ['sideShort', 'Rövidebb mellékhatás', 'pct', 'kert'],
+    ['waterSave', 'Víztakarékos kert', 'pct', 'kert'], ['vialSave', 'Fiolakímélés', 'pct', 'kert'], ['herbMaster', 'A Zóna patikusa', 'flag', 'kert']
+];
+const CS_GROUPS = { harc: 'HARC – EGYÉB', tul: 'TÚLÉLÉS', fel: 'FELFEDEZÉS', bark: 'BARKÁCS', vad: 'VADÁSZAT ÉS HORGÁSZAT', kert: 'KERT ÉS FŐZÉS' };
+function csFmt(f, v) {
+    if (f === 'flag') return 'van';
+    if (f === 'pct') return `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
+    if (f === 'm') return `+${Math.round(v)} m`;
+    return `${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}`;
+}
+// honnan jön egy bónusz: képességenként, könyvek, trófeafal/relikvia
+function csSources(key) {
+    const out = [], Sk = window.SurvivalSkills;
+    const ranks = (player.skills && player.skills.ranks) || {};
+    if (Sk) Sk.SKILLS.filter(s => s.fx === key && ranks[s.key]).forEach(s => out.push(`${s.name} ${ranks[s.key]}/${s.max}`));
+    const B = window.SurvivalBooks, R = window.SurvivalRelics;
+    const bv = B ? (B.fx(player)[key] || 0) : 0, rv = R ? (R.fx(player)[key] || 0) : 0;
+    const f = (CS_ROWS.find(r => r[0] === key) || [])[2] || 'n';
+    if (bv) out.push(`könyvek és magazin ${csFmt(f, bv)}`);
+    if (rv) out.push(`trófeafal / relikvia ${csFmt(f, rv)}`);
+    return out.join(' · ') || '–';
+}
+function profCharSheetHtml() {
+    if (typeof player === 'undefined' || !player || !window.SurvivalSkills) return '';
+    const fx = SurvivalSkills.fxOf(player), st = SurvivalStats.computeStats(player, itemDatabase);
+    const tile = (lbl, val, extra, wide) => `<div class="cs-t${wide ? ' w' : ''}"><small>${lbl}</small><b>${val}</b>${extra ? `<i>${extra}</i>` : ''}</div>`;
+    const wpn = (slot, lbl) => {
+        const k = player.equipment && player.equipment[slot], it = k && itemDatabase[k];
+        if (!it || typeof sgMyDamage !== 'function') return '';
+        const md = sgMyDamage(it, { source: 'eq', slot, key: k });
+        return md ? tile(`${lbl} · ${pE(it.name)}`, `${md.lo}–${md.hi}`, `krit ${md.cc}% · ×${Math.round(md.cm * 10) / 10}`, slot === 'weapon') : '';
+    };
+    let h = `<details class="cs"><summary>KARAKTERLAP <small>minden bónusz összesítve</small></summary>`;
+    h += `<div class="cs-sec">HARC</div><div class="cs-g">${wpn('weapon', 'Fő fegyver')}${wpn('secondary', 'Mellékfegyver')}${wpn('melee', 'Közelharc')}`;
+    h += tile('Védelem', st.defense, fx.defense ? `+${fx.defense} képesség` : '') + tile('Max élet', st.maxHp, fx.maxHp ? `+${fx.maxHp} bónusz` : '');
+    if (fx.dodge) h += tile('Kitérés', `${Math.round(Math.min(0.5, fx.dodge) * 100)}%`);
+    if (fx.critDmg) h += tile('Kritikus sebzés', `×${Math.round((1.5 + fx.critDmg) * 10) / 10}`);
+    h += `</div><div class="cs-g">${tile('Teherbírás', `${Math.round(st.maxWeight)} kg`)}${tile('Hátizsák hely', st.slots)}</div>`;
+    Object.entries(CS_GROUPS).forEach(([g, name]) => {
+        const rows = CS_ROWS.filter(r => r[3] === g && fx[r[0]]);
+        if (!rows.length) return;
+        h += `<div class="cs-sec">${name}</div>` + rows.map(([k, lbl, f]) => `<details class="cs-r"><summary><span>${lbl}</span><b>${csFmt(f, fx[k])}</b></summary><small>${pE(csSources(k))}</small></details>`).join('');
+    });
+    h += `<div class="cs-tip">Csak az látszik, amiben van bónuszod. Egy sorra koppintva megmutatja, honnan jön.</div></details>`;
+    return h;
+}

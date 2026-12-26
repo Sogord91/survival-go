@@ -852,7 +852,7 @@ function setup(c) {
         const targetRole = roleOf(u);
         if (!Roles.canActOn(req.role, targetRole)) return deny(res, `${name} rangja (${Roles.info(targetRole).name}) nem alacsonyabb a tiédnél, nem módosíthatod.`);
         const need = { ban: (num(body.hours, 0) > 0 && num(body.hours, 0) <= Roles.BAN_TEMP_MAX_HOURS) ? 'ban_temp' : 'ban_perm', unban: 'ban_temp', kick: 'kick',
-            password: 'edit_player', email: 'emails', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player', take: 'edit_player', empty: 'edit_player', kill: 'edit_player' }[action];
+            password: 'edit_player', email: 'emails', rename: 'edit_player', gift: 'edit_player', hunt: 'reports', heal: 'edit_player', set: 'edit_player', role: 'roles', restore: 'edit_player', take: 'edit_player', empty: 'edit_player', kill: 'edit_player', spawn: 'edit_player' }[action];
         if (need && !Roles.can(req.role, need)) return deny(res, need === 'ban_perm' ? `Legfeljebb ${Roles.BAN_TEMP_MAX_HOURS / 24} napra tilthatsz.` : 'Ehhez a művelethez nincs jogod.');
         if (action === 'hunt') { // v0.1.146: Hibavadász pont kézzel (pl. chatben vagy Discordon jelzett hibáért)
             const d = num(body.delta, 1) < 0 ? -1 : 1;
@@ -946,6 +946,14 @@ function setup(c) {
             const a = activePlayers[name]; if (a) io.to(a.socketId).emit('server_notice', { text: r.result.message });
             audit(req, 'restore', name, { reason, snapAt: snap.t });
             return res.json({ success: true, message: `${name} visszaállítva a ${new Date(snap.t).toLocaleString('hu-HU')} előtti állapotra.${bagNote}` });
+        }
+        if (action === 'spawn') { // v0.1.253: gyűjtőpont a játékos mellé (árok, kidőlt fa, növényfolt)
+            if (!ctx.spawnGather) return res.status(500).json({ success: false, message: 'Nem érhető el.' });
+            const kind = String(body.kind || '');
+            const r = ctx.spawnGather(name, kind);
+            if (r.error) return res.status(400).json({ success: false, message: r.error });
+            audit(req, 'spawn_gather', name, { kind, lat: r.lat, lng: r.lng });
+            return res.json({ success: true, message: r.message });
         }
         if (action === 'gift' || action === 'heal' || action === 'set' || action === 'take' || action === 'empty' || action === 'kill') {
             const r = await applyToPlayer(name, action, body);
