@@ -60,7 +60,19 @@ function stashCountClient(sh, key) { return sh ? SurvivalShelter.allLists(sh).fl
 function invCountClient(key) { return (player.inventory || []).reduce((n, s) => n + (s.key === key ? s.count : 0), 0); }
 
 // A menedék jelölője: ház alakú hímzett folt; a perem a fal anyaga (saját: arany)
-function shelterPatchSvg(levels, mine) {
+// v0.1.256: a saját feltört/sérült menedék repedt, kitört ajtóval; piros jel, amíg meg nem nézed (csak te látod így)
+function shelterPatchSvg(levels, mine, hurt, alert) {
+    if (mine && (hurt || alert)) {
+        return `<svg viewBox="0 0 46 50" aria-hidden="true"><path d="M23 2 L44 19 V47 H2 V19 Z" fill="#15170f"/><path d="M23 6 L41 20.5 V44 H5 V20.5 Z" fill="#b9a46e"/>`
+            + `<path d="M23 9.5 L38 21.7 V41 H8 V21.7 Z" fill="none" stroke="#15170f" stroke-opacity=".6" stroke-dasharray="1.5 1.8"/>`
+            + `<path d="M12 18 L16 24 L13 29 L18 33" fill="none" stroke="#15170f" stroke-width="1.4"/><path d="M33 15 L30 21 L35 25" fill="none" stroke="#15170f" stroke-width="1.4"/>`
+            + `<path d="M18 27 L28 27 L26 32 L28 36 L25 41 L18 41 L20 35 Z" fill="#15170f"/><path d="M28 27 L28 41 L25 41 L28 36 L26 32 Z" fill="#7a1f12" opacity=".8"/>`
+            + (alert ? `<circle cx="39" cy="9" r="6.5" fill="#c0392b" stroke="#15170f" stroke-width="1.5"/><rect x="38.1" y="5.2" width="1.8" height="4.8" fill="#fff"/><rect x="38.1" y="11.2" width="1.8" height="1.8" fill="#fff"/>` : '')
+            + `</svg>`;
+    }
+    return shelterPatchSvgPlain(levels, mine);
+}
+function shelterPatchSvgPlain(levels, mine) {
     const wall = (levels && levels.wall) || 0;
     const bg = mine ? '#d9c58a' : wall >= 2 ? '#77776f' : wall >= 1 ? '#7a5634' : '#3a3f2c';
     const th = mine ? '#15170f' : '#e9e3cf';
@@ -83,7 +95,9 @@ function renderShelterMarkers(me) {
     shelterList.forEach(sh => {
         alive.add(sh.owner);
         const mine = sh.owner === me || !!(sgHomeShelter && sh.owner === sgHomeShelter.owner); // v0.1.142
-        const html = `<div class="sg-shelter-marker${mine ? ' mine' : ''}">${shelterPatchSvg(sh.levels, mine)}<span>${escapeAttr(mine ? 'MENEDÉKED' : sh.owner)}</span></div>`;
+        const own = mine && player && player.shelter && !player.shelter.shared ? player.shelter : null; // v0.1.256
+        const hurt = !!(own && typeof SurvivalRaid !== 'undefined' && SurvivalRaid.curHp(own, SurvivalShelter) < SurvivalShelter.structureHp(own)), alertOn = !!(own && own.raidNew);
+        const html = `<div class="sg-shelter-marker${mine ? ' mine' : ''}">${shelterPatchSvg(sh.levels, mine, hurt, alertOn)}<span>${escapeAttr(mine ? 'MENEDÉKED' : sh.owner)}</span></div>`;
         const icon = L.divIcon({ className: 'sg-shelter-icon', html, iconSize: [46, 50], iconAnchor: [23, 46] });
         let m = shelterMarkers.get(sh.owner);
         if (!m) {
@@ -295,6 +309,7 @@ function shelterClaimToCraft() {
 
 // ---------- A menedék ablaka ----------
 function openShelterModal(tab) {
+    if (player && player.shelter && player.shelter.raidNew && typeof socket !== 'undefined') { player.shelter.raidNew = 0; socket.emit('shelter_raid_seen'); setTimeout(() => { try { renderShelterMarkers(player.username); } catch (e) { } }, 50); } // v0.1.256
     if (tab) shelterTab = tab;
     Object.keys(shGridMax).forEach(k => delete shGridMax[k]); // új megnyitáskor újra a tartalomhoz igazodik
     socket.emit('home_request'); // v0.1.142
@@ -552,8 +567,8 @@ function renderShelterModal() {
             const slot = inv[i];
             if (!slot) { bag += '<div class="inv-tile empty"></div>'; continue; }
             const item = itemDatabase[slot.key] || { name: slot.key, icon: '📦' };
-            const lk = typeof sgIsLocked === 'function' && sgIsLocked(slot.key); // v0.1.237
-            bag += `<button class="inv-tile${lk ? ' locked' : ''}" data-src="bag" data-index="${i}" ${shLockMode ? `onclick="socket.emit('inv_lock',{key:'${slot.key}'})"` : near && shCan(sh, 'put') && !lk ? `onclick="shelterTileClick('bag', ${i})"` : lk ? `onclick="logMessage('Rögzítve van – a RÖGZÍT gombbal oldhatod fel.')"` : 'disabled'} title="${escapeAttr(item.name)}${shLockMode ? (lk ? ' – feloldás' : ' – rögzítés') : lk ? ' – rögzítve' : ' – raktárba'}">${tileIconHtml(item)}${lk ? sgLockTag(slot.key) : ''}${typeof tileDurabilityHtml === 'function' ? tileDurabilityHtml(slot, item) : ''}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
+            const lk = typeof sgIsLocked === 'function' && sgIsLocked(slot.key, slot); // v0.1.237; v0.1.256: darabonként
+            bag += `<button class="inv-tile${lk ? ' locked' : ''}" data-src="bag" data-index="${i}" ${shLockMode ? `onclick="socket.emit('inv_lock',{key:'${slot.key}',index:${i}})"` : near && shCan(sh, 'put') && !lk ? `onclick="shelterTileClick('bag', ${i})"` : lk ? `onclick="logMessage('Rögzítve van – a RÖGZÍT gombbal oldhatod fel.')"` : 'disabled'} title="${escapeAttr(item.name)}${shLockMode ? (lk ? ' – feloldás' : ' – rögzítés') : lk ? ' – rögzítve' : ' – raktárba'}">${tileIconHtml(item)}${lk ? sgLockTag(slot.key) : ''}${typeof tileDurabilityHtml === 'function' ? tileDurabilityHtml(slot, item) : ''}${slot.count > 1 ? `<span class="tile-count">×${slot.count}</span>` : ''}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${typeof sgFreshTag === 'function' ? sgFreshTag(slot, item) : ''}</button>`;
         }
         html += `
             ${strip}<div class="sg-sh-sect"><span>${sh.shared && bin === 'stash' ? 'KÖZÖS RAKTÁR' : bin === 'all' ? `MINDEN TÁROLÓ · ${list.length} tárgy` : `${binTitle(bin).toUpperCase()} · ${list.length} / ${cap} hely`}</span><span class="mono">${!sh.shared && list.length && bin !== 'all' ? `<button class="sg-sh-sort" onclick="shUnpack('${bin}')" title="A tároló tartalma a hátizsákodba, amennyi elfér">▼ KIPAKOL</button> ` : ''}${list.length > 1 && bin !== 'all' ? `<button class="sg-sh-sort" onclick="sgSortMenu('stash', this)" title="Rendezés">⇅ RENDEZ</button>` : ''}</span></div>

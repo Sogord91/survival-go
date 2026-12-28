@@ -1028,6 +1028,7 @@ Object.assign(itemDatabase, {
     DB.ammo_762.desc = 'AK-lőszer (AK-47, AKMS, AMD-65, SKS, RPK)';
     DB.ammo_556.desc = 'NATO-lőszer (M4A1, 416-os, 36C, B2 Gépkarabély)';
     DB.ammo_sniper.desc = 'Teljes erejű puskalőszer (Mosin, SVD, SVT-40, DP-28, PKM, SV-98)';
+    DB.ammo_545.img = 'drawn_ammo_556'; // v0.1.255: amíg nincs saját képe, a hasonló 5.56-os képét kapja (eddig üres volt)
     if (DB.ammo_792) { DB.ammo_792.desc = 'Régi német puskalőszer (Mauser 98k, Gewehr 43, M48, MG 34, MG 42)'; DB.ammo_792.img = 'new/ammo_792l'; }
 
     // lőszeres dobozok: kibontva (Barkács → Szétszerelés, vagy a tárgy lapján) adnak egy doboznyi töltényt
@@ -1599,6 +1600,9 @@ Object.keys(itemDatabase).forEach(k => {
 if (typeof window !== 'undefined') window.ITEM_PLUS = { PLUS_MAX, PLUS_TYPES, PLUS_SKIP };
 
 // Szerver (Node.js) támogatás
+// v0.1.255: eddig kép nélküli tárgyak
+['detonator', 'c4_charge', 'pipe_bomb', 'lotto_ticket'].forEach(k => { if (itemDatabase[k]) itemDatabase[k].img = 'new/' + k; });
+
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = itemDatabase;
 }

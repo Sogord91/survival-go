@@ -34,7 +34,7 @@
     // az óra alatti címkék egymás alá kerülnek (étel, szer, függőség, olvasás, magazin)
     function layout() {
         let row = 0;
-        ['food-buff', 'herb-buff', 'addict-chip', 'book-chip', 'mag-chip'].forEach(id => {
+        ['food-buff', 'herb-buff', 'addict-chip', 'book-chip', 'mag-chip', 'courier-chip'].forEach(id => {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) { el.style.top = `calc(100% + ${30 + row * 22}px)`; row++; }
         });
@@ -59,6 +59,10 @@
         } else chip('book-chip', '', false);
         const m = st.mag && st.mag.until > now ? st.mag : null;
         chip('mag-chip', m ? `${Math.max(1, Math.ceil((m.until - now) / 60000))} p · ${String(B().BOOKS[m.key].name).toUpperCase()}` : '', !!m);
+        // v0.1.255: csapatfutár – mikor érkezik a következő csomag
+        const cq = Array.isArray(player.courier) ? player.courier.filter(c => c && c.at) : [];
+        if (cq.length) { const next = Math.min(...cq.map(c => c.at)), mins = Math.ceil((next - now) / 60000); chip('courier-chip', `FUTÁR${cq.length > 1 ? ' (' + cq.length + ')' : ''} · ${mins > 0 ? (mins >= 60 ? Math.floor(mins / 60) + ' ó ' + (mins % 60) + ' p' : mins + ' p') : 'ÉRKEZIK'}`, true); }
+        else chip('courier-chip', '', false);
         layout();
     }
     window.renderBookChips = renderBookChips;
@@ -66,6 +70,12 @@
         const r = B() && B().state(player).reading; if (!r) return;
         const left = Math.max(0, Math.ceil((r.until - Date.now()) / 60000));
         const msg = `${B().BOOKS[r.key].name}: még ${left} perc. Maradj ${B().READ_RANGE} méteren belül. Koppints a könyvre a Készletben, ha abba akarod hagyni.`;
+        if (typeof showToast === 'function') showToast(msg); else logMessage(msg);
+    };
+    window.courierChipInfo = function () { // v0.1.255
+        const cq = (player && Array.isArray(player.courier) ? player.courier : []).slice().sort((x, y) => x.at - y.at); if (!cq.length) return;
+        const it = (k) => (typeof itemDatabase !== 'undefined' && itemDatabase[k] && itemDatabase[k].name) || k;
+        const msg = 'Csapatfutár úton: ' + cq.map(c => `${c.count > 1 ? c.count + ' db ' : ''}${it(c.key)} (${Math.max(0, Math.ceil((c.at - Date.now()) / 60000))} p)`).join(', ') + '.';
         if (typeof showToast === 'function') showToast(msg); else logMessage(msg);
     };
     window.magChipInfo = function () {

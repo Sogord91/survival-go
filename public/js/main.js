@@ -448,8 +448,9 @@ function escapeAttr(text) {
 // Ikon a rácsba: kép az ikoncsomagból, ha nincs (vagy nem töltődik be), az emoji
 // v0.1.237: rögzített (lakatos) tárgyak – a BEPAKOL nem viszi el, nem adható el, nem dobható el
 const SG_LOCK_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="#d9c58a" stroke="#2a1d08" stroke-width="1"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="#d9c58a" stroke-width="1.8"/><circle cx="8" cy="10.8" r="1.1" fill="#2a1d08"/></svg>';
-function sgIsLocked(key) { return !!(typeof player !== 'undefined' && player && Array.isArray(player.invLocks) && player.invLocks.includes(key)); }
-function sgLockTag(key) { return sgIsLocked(key) ? `<span class="tile-lock" title="Rögzítve">${SG_LOCK_SVG}</span>` : ''; }
+// v0.1.256: a külön darabos tárgyaknál a lakat a darabon (slot.lk), a halmozhatóknál a fajtán
+function sgIsLocked(key, slot) { const it = typeof itemDatabase !== 'undefined' && itemDatabase[key]; if (it && !it.stackable) return !!(slot && slot.lk); return !!(typeof player !== 'undefined' && player && Array.isArray(player.invLocks) && player.invLocks.includes(key)); }
+function sgLockTag(key, slot) { return sgIsLocked(key, slot) ? `<span class="tile-lock" title="Rögzítve">${SG_LOCK_SVG}</span>` : ''; }
 socket.on('inv_lock_result', (d) => { if (d && d.message) { if (typeof showToast === 'function') showToast(d.message); else logMessage(d.message); } });
 
 function tileIconHtml(item) {
@@ -988,8 +989,8 @@ function renderItemSheet() {
             if (item.light.fuel === 'aa_batteries' && invCountClient('power_bank')) actions += btn('🔌 Powerbankkal', 'bg-sky-800 hover:bg-sky-700', `refuelLamp(${ref.index},'power_bank')`);
         }
         if (ref.key === 'shelter_kit' && ref.source === 'inv' && typeof startShelterClaim === 'function') actions += btn(player.shelter ? 'Menedékem' : 'Menedék lerakása', 'bg-green-800 hover:bg-green-700', player.shelter ? 'closeItemSheet();openShelterModal()' : 'closeItemSheet();startShelterClaim()'); // v0.1.248
-        const locked = sgIsLocked(ref.key); // v0.1.237
-        actions += btn(locked ? 'Feloldás' : 'Rögzítés', locked ? 'bg-amber-700 hover:bg-amber-600' : 'bg-stone-700 hover:bg-stone-600', `socket.emit('inv_lock',{key:'${ref.key}'});closeItemSheet()`);
+        const lockSlot = ref.source === 'inv' ? player.inventory[ref.index] : null, locked = sgIsLocked(ref.key, lockSlot); // v0.1.237; v0.1.256: darabonként
+        actions += btn(locked ? 'Feloldás' : 'Rögzítés', locked ? 'bg-amber-700 hover:bg-amber-600' : 'bg-stone-700 hover:bg-stone-600', `socket.emit('inv_lock',{key:'${ref.key}'${Number.isInteger(ref.index) ? `,index:${ref.index}` : ''}});closeItemSheet()`);
         if (!locked) scrapRecipesFor(ref.key).forEach(r => {
             const st = scrapStatus(r);
             actions += btn('🔧 Szétszed', `bg-amber-900 hover:bg-amber-800${st.ok ? '' : ' opacity-50'}`, `scrapItem('${r.key}')`);
@@ -1317,7 +1318,7 @@ function updateUI() {
         const brokenTile = item.wear && slot.dur !== undefined && slot.dur <= 0;
         const selected = dropMode && dropSelection.has(index);
         const click = dropMode ? `toggleDropSelect(${index})` : `openItemSheet('inv', ${index})`;
-        invHtml += `<button class="inv-tile${brokenTile ? ' broken' : ''}${selected ? ' selected' : ''}" data-src="inv" data-index="${index}" onclick="${click}" title="${escapeAttr(item.name)}${brokenTile ? ' (tönkrement)' : ''}">${tileIconHtml(item)}${sgLockTag(slot.key)}${count}${tileDurabilityHtml(slot, item)}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${sgFreshTag(slot, item)}${brokenTile ? '<span class="tile-broken">💥</span>' : ''}${selected ? '<span class="tile-check">❌</span>' : ''}</button>`;
+        invHtml += `<button class="inv-tile${brokenTile ? ' broken' : ''}${selected ? ' selected' : ''}" data-src="inv" data-index="${index}" onclick="${click}" title="${escapeAttr(item.name)}${brokenTile ? ' (tönkrement)' : ''}">${tileIconHtml(item)}${sgLockTag(slot.key, slot)}${count}${tileDurabilityHtml(slot, item)}${slot.kg && item.kg ? `<span class="sg-fish-kg">${sgKg(slot.kg)}</span>` : ''}${sgFreshTag(slot, item)}${brokenTile ? '<span class="tile-broken">💥</span>' : ''}${selected ? '<span class="tile-check">❌</span>' : ''}</button>`;
     }
     invGrid.innerHTML = invHtml;
     sgSearchApply();

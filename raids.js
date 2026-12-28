@@ -53,7 +53,7 @@ function setup(ctx) {
 
     // kár a tulajdonos menedékén; visszaadja az új állapotot
     async function damage(owner, raider, amount) {
-        let out = null;
+        let out = null, breached = false;
         await withPlayer(owner, (p) => {
             if (!p.shelter) return { save: false };
             const max = Shelter.structureHp(p.shelter);
@@ -62,11 +62,18 @@ function setup(ctx) {
             if (cur <= 0 && p.shelter.raidWk !== Raid.weekendKey(now())) {
                 p.shelter.raidWk = Raid.weekendKey(now());
                 p.shelter.raidLog = [...(p.shelter.raidLog || []), { t: now(), by: raider, a: 'breach', items: [] }].slice(-30);
+                p.shelter.raidNew = now(); // v0.1.256: az áldozat jelzést kap (térkép + belépéskori üzenet), név és tárgylista nélkül
+                breached = true;
             }
             out = { cur, max };
             updateShelterIndex(owner, p.shelter);
             return {};
         });
+        if (breached) {
+            const text = 'Betörtek a menedékedbe! A raktáradból elvihettek holmit. Nézd meg a Menedék ablakban, és javítsd meg a falat.';
+            if (queueNotice) queueNotice(owner, text);
+            if (!activePlayers[owner] && notifyPush) notifyPush(owner, '🚨 Betörtek a menedékedbe', text);
+        }
         return out;
     }
 

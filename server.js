@@ -721,7 +721,7 @@ function normalizeItemList(list) {
             const item = itemDatabase[s.key];
             if (item && !item.stackable) {
                 // nem stackelhető: darabonként; a kopó tárgyak (szerszámok) megtartják a tartósságukat
-                for (let i = 0; i < count; i++) { const ns = newSlot(s.key, s.dur); if (num(s.rep, 0) > 0) ns.rep = Math.min(REPAIR_WEAR.MAX, Math.round(num(s.rep, 0) * 1000) / 1000); if (item.kg && num(s.kg, 0) > 0) ns.kg = Math.round(num(s.kg, 0) * 100) / 100; if (item.shelfH && Number(s.exp) > 0) ns.exp = Number(s.exp); inventory.push(ns); }
+                for (let i = 0; i < count; i++) { const ns = newSlot(s.key, s.dur); if (s.lk) ns.lk = 1; /* v0.1.256: darabonkénti lakat */ if (num(s.rep, 0) > 0) ns.rep = Math.min(REPAIR_WEAR.MAX, Math.round(num(s.rep, 0) * 1000) / 1000); if (item.kg && num(s.kg, 0) > 0) ns.kg = Math.round(num(s.kg, 0) * 100) / 100; if (item.shelfH && Number(s.exp) > 0) ns.exp = Number(s.exp); inventory.push(ns); }
             } else {
                 const exp = item && item.shelfH && Number(s.exp) > 0 ? Number(s.exp) : 0; // romlandó étel lejárata (v0.1.52)
                 const existing = inventory.find(x => x.key === s.key && sameBatch(x, exp));
@@ -739,6 +739,21 @@ function normalizeItemList(list) {
     return inventory;
 }
 
+// v0.1.256: TÁRGY RÖGZÍTÉSE – a nem halmozható (külön darabos) tárgyaknál a lakat az adott darabon van (slot.lk),
+// a halmozhatóknál (lőszer, konzerv) továbbra is a fajtán (invLocks), mert azok úgyis egy halomba olvadnak.
+function slotLocked(p, slot) {
+    if (!slot) return false;
+    const it = itemDatabase[slot.key];
+    return it && !it.stackable ? !!slot.lk : (p.invLocks || []).includes(slot.key);
+}
+function migrateLocks(list, inventory) {
+    const keys = Array.isArray(list) ? [...new Set(list.filter(k => typeof k === 'string' && k.length < 80))] : [];
+    return keys.filter(k => {
+        const it = itemDatabase[k];
+        if (it && !it.stackable) { (inventory || []).forEach(s => { if (s && s.key === k) s.lk = 1; }); return false; }
+        return true;
+    }).slice(0, 80);
+}
 function normalizePlayerFields(p, equipment, inventory) {
     return {
         hp: num(p.hp, 100),
@@ -806,7 +821,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         relic: typeof p.relic === 'string' && SurvivalRelics.RELICS[p.relic] ? p.relic : null,
         keepsakeName: typeof p.keepsakeName === 'string' ? p.keepsakeName.slice(0, 24) : null,
         reinforce: normReinforce(p.reinforce),
-        invLocks: Array.isArray(p.invLocks) ? [...new Set(p.invLocks.filter(k => typeof k === 'string' && k.length < 80))].slice(0, 80) : [],
+        invLocks: migrateLocks(p.invLocks, inventory), // v0.1.256: a nem halmozható tárgyaknál a lakat darabonként (a tárgyhelyen), a régi fajta-lakat átkerül a darabokra
         trapWear: p.trapWear && typeof p.trapWear === 'object' ? Object.fromEntries(['fish_trap', 'rabbit_snare'].filter(k => Array.isArray(p.trapWear[k])).map(k => [k, p.trapWear[k].map(n => Math.max(1, Math.min(5, Math.floor(Number(n) || 0)))).filter(Boolean).slice(0, 20)])) : null,
         collector: p.collector && typeof p.collector === 'object' && typeof p.collector.week === 'string' ? { week: p.collector.week, done: (Array.isArray(p.collector.done) ? p.collector.done : []).slice(0, 3).map(Boolean), bonus: !!p.collector.bonus } : null,
         aidClaimed: Math.max(0, Math.floor(num(p.aidClaimed, 0))),
@@ -987,7 +1002,11 @@ async function raidTrust(username, owner) {
     if (born && now - born < 7 * 86400000) { why = 'új fiók'; msg = 'Betörni csak legalább 7 napos fiókkal lehet.'; }
     else if (now - (gpsFakeAt.get(username) || 0) < 30 * 60000 || fakeLike(gpsStats.get(username))) why = 'helyutánzó minta';
     else if (now - (gpsJumpAt.get(username) || 0) < 30 * 60000) why = 'GPS-ugrás az utolsó 30 percben';
-    else { const k = gpsStreak.get(username); if (!k || now - k.last > 60000 || now - k.start < 5 * 60000 || k.n < 20) { why = 'nem sétált oda'; msg = 'Betöréshez sétálj oda a menedékhez úgy, hogy közben nyitva van a játék.'; } }
+    else { // v0.1.255: álldogálva a telefon ritkán küld GPS-jelet – 3 percig elfogadjuk az utolsót, és megmondjuk, mi hiányzik
+        const k = gpsStreak.get(username);
+        if (!k || now - k.last > 3 * 60000) { why = 'nem sétált oda'; msg = 'Nem jött friss GPS-jel. Betöréshez sétálj oda a menedékhez úgy, hogy közben nyitva van a játék.'; }
+        else if (now - k.start < 5 * 60000 || k.n < 20) { why = 'nem sétált oda'; const left = Math.max(1, Math.ceil((5 * 60000 - (now - k.start)) / 60000)); msg = `Betöréshez legalább 5 perce nyitott játékkal kell járnod (még kb. ${left} perc). Ha közben újratöltötted az oldalt vagy lezártad a telefont, ez újraindul.`; }
+    }
     if (!why) return null;
     if (why !== 'nem sétált oda' && why !== 'új fiók') {
         Admin.logEvent('raid_block', username, { why, owner });
@@ -1646,6 +1665,7 @@ function normalizeShelter(raw) {
         stoveUntil: Math.max(0, num(raw.stoveUntil, 0)), // v0.1.153: meddig ég még a kályha
         dmg: Math.max(0, Math.floor(num(raw.dmg, 0))), // v0.1.213: betörésből maradt kár (szerkezeti pont)
         raidWk: typeof raw.raidWk === 'string' ? raw.raidWk.slice(0, 10) : null, // v0.1.213: melyik hétvégén törték fel
+        raidNew: Math.max(0, num(raw.raidNew, 0)), // v0.1.256: feltört menedék, amit a tulajdonos még nem nézett meg
         raidLog: (Array.isArray(raw.raidLog) ? raw.raidLog : []).filter(x => x && typeof x.by === 'string').slice(-30).map(x => ({ t: num(x.t, 0), by: String(x.by).slice(0, 40), a: String(x.a || '').slice(0, 8),
             items: (Array.isArray(x.items) ? x.items : []).filter(i => Array.isArray(i) && typeof i[0] === 'string').slice(-60).map(i => [i[0].slice(0, 60), Math.max(1, Math.floor(num(i[1], 1)))]) })),
         fridgeAt: Math.max(0, num(raw.fridgeAt, 0)), // v0.1.163: a hűtő utolsó „óraállása”
@@ -4286,7 +4306,16 @@ io.on('connection', (socket) => {
         if (itemDatabase[data.itemKey] && itemDatabase[data.itemKey].bound) return io.to(socket.id).emit('drop_result', { success: false, message: 'Ez egy emléktárgy, nem dobhatod el.' }); // v0.1.153
         let ground = null;
         withPlayer(username, freeOnly((p) => {
-            if ((p.invLocks || []).includes(data.itemKey)) return { save: false, error: 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' }; // v0.1.237
+            const dropIt = itemDatabase[data.itemKey];
+            if (dropIt && dropIt.stackable && (p.invLocks || []).includes(data.itemKey)) return { save: false, error: 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' }; // v0.1.237
+            if (Number.isInteger(data.index) && slotLocked(p, p.inventory[data.index])) return { save: false, error: 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' }; // v0.1.256
+            if (!Number.isInteger(data.index) && dropIt && !dropIt.stackable) { // v0.1.256: a lakatos darabokhoz nem nyúl
+                const free = p.inventory.filter(s => s.key === data.itemKey && !s.lk);
+                if (free.length < count) return { save: false, error: free.length ? `Csak ${free.length} nincs rögzítve ebből.` : 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' };
+                const gone = free.slice(0, count); p.inventory = p.inventory.filter(s => !gone.includes(s));
+                ground = gone.map(s => groundCopy(s, 1));
+                return { message: `Eldobtál ${count} db-ot: ${dropIt.name}` };
+            }
             // Ha a kliens megmondja, melyik helyről (pl. a kopott zseblámpát, nem az újat), pontosan azt dobjuk el
             if (Number.isInteger(data.index)) {
                 const slot = p.inventory[data.index];
@@ -4319,7 +4348,7 @@ io.on('connection', (socket) => {
                 const slot = p.inventory[x.index];
                 if (!slot || slot.key !== x.key) return { save: false, error: 'A leltár közben megváltozott, jelöld ki újra!' };
                 if (itemDatabase[slot.key] && itemDatabase[slot.key].bound) return { save: false, error: 'Az emléktárgyat nem dobhatod el.' };
-                if ((p.invLocks || []).includes(slot.key)) return { save: false, error: 'Kijelöltél egy rögzített (lakatos) tárgyat is. Előbb oldd fel.' }; // v0.1.237
+                if (slotLocked(p, slot)) return { save: false, error: 'Kijelöltél egy rögzített (lakatos) tárgyat is. Előbb oldd fel.' }; // v0.1.237
             }
             const dropped = data.slots.map(x => p.inventory[x.index]);
             p.inventory = p.inventory.filter(s => !dropped.includes(s));
@@ -5706,6 +5735,14 @@ io.on('connection', (socket) => {
     socket.on('shelter_quest_claim', () => {
         withPlayer(username, freeOnly((p) => claimShelterQuest(p))).then(reply('tutorial_result')).catch(logError('Hiba a menedék küldetés jutalmánál:'));
     });
+    // v0.1.256: a tulajdonos megnézte a feltört menedékét: eltűnik a piros jelzés
+    socket.on('shelter_raid_seen', () => {
+        withPlayer(username, (p) => {
+            if (!p.shelter || !p.shelter.raidNew) return { save: false };
+            p.shelter.raidNew = 0; if (p.markModified) p.markModified('shelter');
+            return {};
+        }).catch(logError('Betörés megnézve:'));
+    });
     socket.on('chain_claim', (data) => {
         const C = CHAINS[data && data.id];
         if (!C) return;
@@ -5897,6 +5934,15 @@ io.on('connection', (socket) => {
         const key = data && typeof data.key === 'string' ? data.key : '';
         if (!key || !itemDatabase[key]) return;
         withPlayer(username, (p) => {
+            if (!itemDatabase[key].stackable) { // v0.1.256: darabonként – a megjelölt darab (ha nincs index: az első, nem rögzített)
+                const name = itemDatabase[key].name || key;
+                let s = Number.isInteger(data.index) ? p.inventory[data.index] : null;
+                if (s && s.key !== key) return { save: false, error: 'A leltár közben megváltozott, próbáld újra.' };
+                if (!s) s = p.inventory.find(x => x.key === key && !x.lk) || p.inventory.find(x => x.key === key);
+                if (!s) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
+                if (s.lk) { delete s.lk; return { message: `Feloldva: ${name}` }; }
+                s.lk = 1; return { message: `Rögzítve: ${name} (csak ez a darab)` };
+            }
             const L = Array.isArray(p.invLocks) ? p.invLocks.slice() : [];
             const i = L.indexOf(key), name = itemDatabase[key].name || key;
             if (i >= 0) { L.splice(i, 1); p.invLocks = L; return { message: `Feloldva: ${name}` }; }
@@ -7479,7 +7525,7 @@ io.on('connection', (socket) => {
             let moved = 0, kinds = new Set(), full = false; const where = {};
             for (let i = p.inventory.length - 1; i >= 0; i--) {
                 const slot = p.inventory[i];
-                if (!slot || (itemDatabase[slot.key] || {}).bound || bindCheck(username, i) || (p.invLocks || []).includes(slot.key)) continue; // v0.1.237: a rögzített marad
+                if (!slot || (itemDatabase[slot.key] || {}).bound || bindCheck(username, i) || slotLocked(p, slot)) continue; // v0.1.237: a rögzített marad
                 const it = itemDatabase[slot.key];
                 // sorrend: ahol már van ilyen, aztán a hozzá illő tároló (ha van már ilyen a raktárban is, az elsőbbséget kap)
                 const order = bins.filter(b => holds(b, slot.key)).concat(bins.filter(b => b !== 'stash' && SurvivalShelter.BINS[b].fits(it, slot.key) && !holds(b, slot.key)));
@@ -7531,7 +7577,7 @@ io.on('connection', (socket) => {
             if (at.error) return { save: false, error: at.error };
             const slot = p.inventory[data.index];
             if (!slot) return { save: false, error: 'Ez a tárgy már nincs nálad.' };
-            if ((p.invLocks || []).includes(slot.key)) return { save: false, error: 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' }; // v0.1.237
+            if (slotLocked(p, slot)) return { save: false, error: 'Az a tárgy rögzítve van (lakat). Előbb oldd fel a hátizsákban.' }; // v0.1.237
             const count = Number.isInteger(data.count) && data.count > 0 ? Math.min(data.count, slot.count) : slot.count;
             let bin = binOf(p.shelter, data.bin); // v0.1.163: a kiválasztott tárolóba
             if (data.bin === 'auto') { // az ÖSSZES nézetből: ahol már van ilyen, vagy a hozzá illő tárolóba, különben a raktárba
