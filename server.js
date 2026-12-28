@@ -8434,7 +8434,7 @@ redzoneHooks = require('./redzone').setup({
     isStaff: (n) => (Admin.isStaffName ? Admin.isStaffName(n) : false),
     logEvent: (ev, who, data) => { try { Admin.logEvent(ev, who, data); } catch (e) { /* */ } },
     notifyPush: (n, title, body) => { if (pushHooks) pushHooks.notifyUser(n, { title, body, url: '/', tag: 'zone' }).catch(() => { }); },
-    discordPost: (title, text) => require('./deploy').discordPost(title, text),
+    discordPost: (title, text) => require('./deploy').discordPost(title, text, 'events'), // v0.1.256: események külön csatornába
     radioPost: (from, text) => (socialHooks && socialHooks.radio && socialHooks.radio.advert ? socialHooks.radio.advert(from, text, { toast: false }) : null), // v0.1.179
     zoneSeen: (n, z) => !!(naviHooks && naviHooks.pinSees(n, z)), // v0.1.179: koordinátával bejelölte
     placeName: async (lat, lng) => { // a legközelebbi település neve (Discordhoz, értesítéshez)

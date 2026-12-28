@@ -126,7 +126,7 @@ function setup(ctx) {
         }
         const coords = `${z.lat.toFixed(4)}, ${z.lng.toFixed(4)}`; // v0.1.179: koordinátával (Topográfiai Térképpel vagy GPS-szel bejelölhető)
         if (ctx.radioPost) Promise.resolve(ctx.radioPost('Zónariasztás', `Vörös zóna nyílt${z.place ? ' ' + z.place + ' közelében' : ''}! Koordináta: ${coords}. A közepén ${b.name} vár.`)).catch(() => { });
-        if (discordPost) discordPost('Vörös zóna nyílt', `**${z.place || 'Ismeretlen helyen'}**\nKoordináta: **${coords}**\nA zóna közepén **${b.name}** vár. A körön belül gyakoribbak a támadások, de jobb a zsákmány.\nNagyjából 8 óráig marad, vagy amíg le nem győzik.\n_Topográfiai Térképpel vagy GPS készülékkel beírhatod a koordinátát, és a zóna megjelenik a térképeden._`).catch(() => { });
+        if (discordPost) discordPost('Vörös zóna nyílt', `**${z.place || 'Ismeretlen helyen'}**\nKoordináta: **${coords}**\nA zóna közepén **${b.name}** vár. A körön belül gyakoribbak a támadások, de jobb a zsákmány.\nNagyjából 8 óráig marad, vagy amíg le nem győzik.\n_Topográfiai Térképpel vagy GPS készülékkel beírhatod a koordinátát, és a zóna megjelenik a térképeden._`, 'events').catch(() => { });
     }
     async function tick() {
         const t = now();
@@ -468,7 +468,7 @@ function setup(ctx) {
             if (B.trophy && itemDatabase[B.trophy] && Math.random() < (f.bossKey === 'colossus' ? 0.6 : 0.4)) items.push({ key: B.trophy, count: 1 });
             if (z && dropBag) dropBag(B.name, { lat: z.lat, lng: z.lng }, items);
             if (z) { z.defeatedAt = now(); z.winners = eligible; z.until = Math.min(z.until, now() + 30 * 60000); ZoneModel.updateOne({ _id: z._id }, { $set: { defeatedAt: z.defeatedAt, winners: eligible, until: z.until, hp: 0 } }).catch(() => { }); }
-            if (discordPost && eligible.length) discordPost(`${B.name} legyőzve`, `${z && z.place ? `**${z.place}** mellett ` : ''}${eligible.join(', ')} legyőzte: **${B.name}**.`).catch(() => { });
+            if (discordPost && eligible.length) discordPost(`${B.name} legyőzve`, `${z && z.place ? `**${z.place}** mellett ` : ''}${eligible.join(', ')} legyőzte: **${B.name}**.`, 'events').catch(() => { });
             if (logEvent) logEvent('boss_win', eligible[0] || null, { boss: f.bossKey, n: eligible.length, rounds: f.round, all: eligible });
         } else {
             say(f, how === 'lost' ? `${B.name} győzött.` : 'Mindenki elmenekült.', 'end');

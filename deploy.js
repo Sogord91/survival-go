@@ -220,8 +220,10 @@ function setup({ route, audit, io, SettingModel, noTimers }) {
 }
 
 // v0.1.178: egyszerű Discord-poszt (pl. vörös zóna)
-async function discordPost(title, text) {
-    const url = process.env.DISCORD_WEBHOOK_URL;
+// v0.1.256: a játékbeli események (vörös zóna, boss) külön csatornába mennek: DISCORD_EVENTS_WEBHOOK_URL.
+// Ha az nincs beállítva, nem posztolnak (a Fejlesztői naplóba csak a frissítések kerülnek).
+async function discordPost(title, text, channel) {
+    const url = channel === 'events' ? process.env.DISCORD_EVENTS_WEBHOOK_URL : process.env.DISCORD_WEBHOOK_URL;
     if (!url || !/^https:\/\/(canary\.|ptb\.)?(discord|discordapp)\.com\/api\/webhooks\//.test(url)) return false;
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: 'Survival GO', allowed_mentions: { parse: [] }, embeds: [{ title: String(title).slice(0, 200), description: String(text).slice(0, 3800), color: 0xb3261e, url: 'https://survivalgo.hu/' }] }) });
