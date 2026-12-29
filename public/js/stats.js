@@ -188,8 +188,10 @@
         return null;
     }
     // Az összes most ható étel- és szerhatás összege egy mezőre (pl. 'regen', 'night', 'calm')
+    // v0.2: edzés után 1 óráig (bérlettel 2 óráig) bemelegedve: +5% sebzés, lassabb fáradás
+    function gymBuff(player, now) { const b = player && player.gymBuff; return b && typeof b === 'object' && num(b.until, 0) > (now || Date.now()) ? b : null; }
     function buffSum(player, field, now) {
-        return [foodBuff(player, now), herbBuff(player, now), addictionPenalty(player, now)].reduce((s, b) => s + (b ? num(b[field], 0) : 0), 0);
+        return [foodBuff(player, now), herbBuff(player, now), addictionPenalty(player, now), gymBuff(player, now)].reduce((s, b) => s + (b ? num(b[field], 0) : 0), 0);
     }
     // ---- FÜGGŐSÉG (v0.1.96) ----
     // player.addiction = { pts, at }: a pontok maguktól fogynak (naponta ADDICT.DECAY). 50-től sóvárgás, 80-tól elvonás.
@@ -242,7 +244,7 @@
 
     // Fogyasztható: van legalább egy hatása (éhség, szomjúság, HP, fáradtság)
     function isConsumable(item) {
-        return !!(item && ((item.effects && EFFECT_KEYS.some(k => num(item.effects[k], 0) !== 0)) || item.herb || item.cure)); // v0.1.96: a hatás nélküli szer (Ködcsepp) is használható
+        return !!(item && ((item.effects && EFFECT_KEYS.some(k => num(item.effects[k], 0) !== 0)) || item.herb || item.cure || item.story)); // v0.2: a mellékszál tárgyát elolvasod // v0.1.96: a hatás nélküli szer (Ködcsepp) is használható
     }
 
     // Melyik felszerelési helyre való a tárgy (fegyvereknél a "slot" mező, egyébként a típusa)

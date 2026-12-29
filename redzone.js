@@ -174,9 +174,10 @@ function setup(ctx) {
         const key = fx.minions[Math.floor(Math.random() * fx.minions.length)];
         const base = Combat.ENEMIES[key];
         const threat = Combat.threatOf(p, itemDatabase) + fx.step;
-        const sc = Combat.scaleEnemy(base, threat, base.lvl);
+        const sc = Combat.matchEnemy(p, itemDatabase, base, Combat.scaleEnemy(base, threat, base.lvl), fx.step); // v0.2: igazított, plusz a zóna fokai
         const hp = Math.round(sc.hp * fx.hpMul), dmg = Math.round(sc.dmg * fx.dmgMul);
-        return { key, name: sc.name, avatar: base.avatar, lvl: sc.lvl + fx.step, hp, maxHp: hp, dmg, rank: sc.rank || undefined };
+        const e = { key, name: sc.name, avatar: base.avatar, lvl: sc.lvl + fx.step, hp, maxHp: hp, dmg, rank: sc.rank || undefined };
+        return Object.assign(e, Combat.xpTag(p, itemDatabase, e)); // v0.2: XP a valódi nehézség szerint
     }
 
     // ---- FŐELLENSÉG-HARC ----

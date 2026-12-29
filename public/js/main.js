@@ -1467,7 +1467,8 @@ const teamStationNear = () => {
 };
 // a menedék saját barkácsasztala / olvasztókemencéje (v0.1.48)
 function openHomeStation(station) {
-    craftStation = { home: true, list: ['workshop', 'bench', 'smelter', 'dryer', 'compost', 'distiller', 'lab'].filter(s => SurvivalShelter.hasStation(typeof myShelter === 'function' ? myShelter() : player.shelter, s)) }; // v0.1.142: a közös menedékben is; v0.1.178: munkapad
+    const all = ['workshop', 'bench', 'smelter', 'dryer', 'compost', 'distiller', 'lab'].filter(s => SurvivalShelter.hasStation(typeof myShelter === 'function' ? myShelter() : player.shelter, s)); // v0.1.142: a közös menedékben is; v0.1.178: munkapad
+    craftStation = { home: true, list: all.includes(station) ? [station] : all }; // v0.2: minden állomásnak saját ablaka (csak a saját receptjei)
     const modal = document.getElementById('crafting-modal');
     if (modal) modal.classList.remove('hidden');
     renderCraftList();
@@ -1542,7 +1543,8 @@ function renderCraftList() {
     const name = (key) => (itemDatabase[key] ? itemDatabase[key].name : key);
     const toolOptions = (entry) => (window.RecipeTools ? RecipeTools.toolOptions(entry) : (Array.isArray(entry) ? entry : [entry]));
     const fire = (window.RecipeTools && RecipeTools.FIRE_STARTERS) || ['matchbox', 'ferro_rod'];
-    const hasFire = (recipe) => !recipe.fire || fire.some(k => have(k) > 0) || have('camping_stove') > 0;
+    const fireOn = !!(player.campfire && player.campfire.until > Date.now()); // v0.2: égő tábortűz (a szerver a távolságot is nézi)
+    const hasFire = (recipe) => !recipe.fire || fireOn || fire.some(k => have(k) > 0) || have('camping_stove') > 0;
     const waters = (window.RecipeTools && RecipeTools.WATER_SOURCES) || ['dirty_water'];
     const hasWater = (recipe) => !recipe.water || waters.some(k => have(k) >= recipe.water + (recipe.req[k] || 0));
     const baseK = (k) => (window.ItemKeys ? ItemKeys.base(k) : k); // v0.1.156: a fejlesztett (+1..+5) szerszám is jó

@@ -19,7 +19,7 @@ const S = {
     MOTEL: 50, MOTEL_COOLDOWN_MS: 6 * 3600000,                         // motelszoba: 5 000 Ft, teljes pihenés, 6 óránként egyszer
     INTEL: 100, INTEL_MS: 24 * 3600000, INTEL_RADIUS: 2000,           // hírszerző: 10 000 Ft, 24 óráig él a tipp
     RADIO_AD: 50,                       // rádióhirdetés: 5 000 Ft
-    INSURANCE: 200, INSURANCE_MS: 7 * 24 * 3600000,                    // biztosítás: 20 000 Ft / hét
+    INSURANCE: 120, INSURANCE_MS: 7 * 24 * 3600000,                    // biztosítás: 12 000 Ft / hét (v0.2: 20 000 volt; a legjobb fegyvert védi)
     LOTTO_TICKET: 10, LOTTO_MAX: 50, LOTTO_SHARE: 0.8,                 // lottó: 1 000 Ft / szelvény, hetente legfeljebb 50, a befizetés 80%-a a nyeremény (régi, v0.1.136-ig)
     // v0.1.136: számhúzásos lottó (4 a 20-ból) a LOTTO2_FROM héttől. 2 találat = a szelvény ára vissza, 3 = fix nyeremény,
     // 4 = főnyeremény (a befizetés 40%-a + az előző hetekből átgördült összeg; ha senki nem talál, továbbmegy)
@@ -115,9 +115,12 @@ function setup(ctx) {
     function insuranceOnDeath(p) {
         if (!(num(p.insuredUntil, 0) > now()) || p.insuredKeep) return null;
         let best = null, bestV = -1;
+        // v0.2: elsősorban a legjobb fegyver (a legnagyobb sebzésű) marad meg; ha nincs fegyver, a legértékesebb felvett tárgy
+        const weapons = ['weapon', 'secondary', 'melee'].filter(sl => p.equipment && p.equipment[sl] && itemDatabase[p.equipment[sl]]);
         Object.entries(p.equipment || {}).forEach(([slot, key]) => {
             if (!key || !itemDatabase[key]) return;
-            const v = Market.valueOf(itemDatabase, { key });
+            if (weapons.length && !weapons.includes(slot)) return;
+            const v = weapons.length ? (Number(itemDatabase[key].dmg) || 0) * 1e6 + Market.valueOf(itemDatabase, { key }) : Market.valueOf(itemDatabase, { key });
             if (v > bestV) { best = { slot, key, dur: p.equipmentDur && p.equipmentDur[slot] }; bestV = v; }
         });
         if (!best) return null;
@@ -404,7 +407,7 @@ function setup(ctx) {
             await act((p) => {
                 const e = pay(p, S.INSURANCE, 'insurance'); if (e) return { save: false, error: e };
                 p.insuredUntil = Math.max(num(p.insuredUntil, 0), now()) + S.INSURANCE_MS;
-                return { message: `🛡 Biztosítás ${new Date(p.insuredUntil).toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'short', day: 'numeric' })}-ig: ha meghalsz, a legértékesebb felvett tárgyad megmarad. Fizettél: ${ftx(S.INSURANCE)}.` };
+                return { message: `🛡 Biztosítás ${new Date(p.insuredUntil).toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'short', day: 'numeric' })}-ig: ha meghalsz, a legjobb fegyvered megmarad. Fizettél: ${ftx(S.INSURANCE)}.` };
             });
         }));
 

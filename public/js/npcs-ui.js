@@ -51,7 +51,7 @@
         return q.steps.map((s, i) => {
             const done = a && i < a.s, now = a && i === a.s;
             let extra = '';
-            if (now && s.t === 'ev') { const p = Math.min(s.n, a.n || 0); extra = `<div class="npc-bar"><i style="width:${Math.round(p / s.n * 100)}%"></i><span>${s.kind === 'move' ? `${(p / 1000).toFixed(1)} / ${(s.n / 1000).toFixed(1)} km` : `${p} / ${s.n}`}</span></div>`; }
+            if (now && s.t === 'ev') { const p = Math.min(s.n, a.n || 0); extra = `<div class="npc-bar"><i style="width:${Math.round(p / s.n * 100)}%"></i><span>${s.kind === 'move' ? `${(p / 1000).toFixed(1)} / ${(s.n / 1000).toFixed(1)} km${s.noCombat ? ' harc nélkül' : ''}` : `${p} / ${s.n}`}</span></div>`; }
             if (now && s.t === 'bring') extra = `<div class="npc-have">${Object.entries(s.items).map(([key, n]) => `<span class="${cnt(key) >= n ? 'ok' : ''}">${E(N().anyName(key) || iname(key))}: ${Math.min(n, cnt(key))} / ${n}</span>`).join('')}</div>`;
             return `<div class="npc-st${done ? ' done' : ''}${now ? ' now' : ''}"><span>${done ? '✓' : i + 1}</span><div>${E(N().stepText(s, iname))}${extra}</div></div>`;
         }).join('');

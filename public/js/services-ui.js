@@ -9,7 +9,7 @@
     const BTN = 'flex-1 bg-gray-800 text-white py-2.5 rounded-lg text-xs font-bold';
     const ROWBTN = 'shrink-0 bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-emerald-100 px-3 py-1.5 rounded-lg text-[11px] font-bold';
     // az árak (egységben, a szerverrel egyezően: services.js S)
-    const P = { GYM: 150, PUB: 20, MOTEL: 50, INTEL: 100, AD: 50, INS: 200, LOTTO: 10, REFINE: [100, 250, 500], REFINE_REQ: [{ metal_scrap: 3, machine_oil: 1 }, { metal_scrap: 6, machine_oil: 1, duct_tape: 1 }, { metal_scrap: 10, machine_oil: 2, steel_plate: 1 }] };
+    const P = { GYM: 150, PUB: 20, MOTEL: 50, INTEL: 100, AD: 50, INS: 120, LOTTO: 10, REFINE: [100, 250, 500], REFINE_REQ: [{ metal_scrap: 3, machine_oil: 1 }, { metal_scrap: 6, machine_oil: 1, duct_tape: 1 }, { metal_scrap: 10, machine_oil: 2, steel_plate: 1 }] };
 
     function modal() {
         let m = document.getElementById('sv-modal');
@@ -168,7 +168,7 @@
         lottoB = b; socket.emit('lotto_state');
         const ins = (player.insuredUntil || 0) > Date.now();
         return `<div class="mk-sub" style="margin-top:10px">BIZTOSÍTÁS</div>
-            ${offer('🛡', ins ? `Érvényes még ${left(player.insuredUntil)}` : 'Heti biztosítás', `Ha meghalsz, a legértékesebb felvett tárgyad megmarad · ${ft(P.INS)} / hét`, ins ? 'Hosszabbít' : 'Megkötöm', `socket.emit('insurance_buy',{buildingId:'${J(b)}'})`)}
+            ${offer('🛡', ins ? `Érvényes még ${left(player.insuredUntil)}` : 'Heti biztosítás', `Ha meghalsz, a legjobb fegyvered megmarad (ha nincs fegyvered, a legértékesebb felvett tárgyad) · ${ft(P.INS)} / hét`, ins ? 'Hosszabbít' : 'Megkötöm', `socket.emit('insurance_buy',{buildingId:'${J(b)}'})`)}
             <div class="mk-sub" style="margin-top:10px">ZÓNA LOTTÓ <small>4 szám a 20-ból, hetente</small></div>
             <div id="sv-lotto">${lottoHtml()}</div>`;
     };

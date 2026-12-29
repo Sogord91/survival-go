@@ -51,6 +51,8 @@ const M = {
     DOCTOR_MIN: 5,
     DETOX_MIN: 20,              // méregtelenítés: 2000 Ft + függőségi pontonként 150 Ft (v0.1.96)
     DETOX_PER_PT: 1.5,              // orvos: legalább 500 Ft (életpontonként 100 Ft, v0.1.58)
+    INTEREST_RATE: 0.003,       // v0.2: napi kamat a bankszámlán (0,3%)
+    INTEREST_CAP: 20,           // v0.2: legfeljebb napi 2 000 Ft kamat
     WITHDRAW_FEE: 0.01,         // banki pénzfelvétel díja: 1%, legalább 100 Ft (v0.1.58)
     ATM_WITHDRAW_FEE: 0.02,     // v0.1.161: ATM-es pénzfelvétel díja: 2%, legalább 100 Ft (a bankban 1%)
     ATM_CRACK: { tools: ['crowbar', 'sledgehammer', 'demo_hammer'], boost: 'blowtorch', chance: 0.5, boostChance: 0.15, fatigue: 8, failFatigue: 10, failHp: 0.15,
@@ -519,8 +521,24 @@ function setup(ctx) {
             const n = await nearService(username, d.buildingId, 'money');
             if (n.error) return res('bank_view', { error: n.error });
             let opened = false;
-            const r = await withPlayer(username, (p) => { if (!p.bankOpened) { p.bankOpened = true; opened = true; } return { save: opened, view: bankView(p, n.b) }; }); // v0.1.144: az első bankos látogatás megnyitja a számlát
-            if (r) res('bank_view', opened ? { ...r.result.view, message: 'Megnyitottad a bankszámládat. Mostantól Zsibárus Kálmánnál is árulhatsz: az eladásaid pénze ide érkezik.' } : r.result.view);
+            let interest = 0;
+            const r = await withPlayer(username, (p) => {
+                if (!p.bankOpened) { p.bankOpened = true; opened = true; } // v0.1.144: az első bankos látogatás megnyitja a számlát
+                const npcCh = !!(ctx.npcEvent && SurvivalBuildings.isBank(n.b.type) && ctx.npcEvent(p, username, 'bank', { lat: n.b.lat, lng: n.b.lng })); // v0.2: Vendel csomagja
+                // v0.2: KAMAT – naponta 0,3% (legfeljebb napi 2 000 Ft, legfeljebb 30 napra visszamenőleg), a bankban (nem az ATM-nél) írják jóvá
+                const now = Date.now(), DAY = 86400000, isBank = SurvivalBuildings.isBank(n.b.type);
+                let touched = opened || npcCh;
+                if (!(Number(p.bankInt) > 0)) { p.bankInt = now; touched = true; }
+                else if (isBank && now - p.bankInt >= DAY) {
+                    const days = Math.floor((now - p.bankInt) / DAY), per = Math.min(M.INTEREST_CAP, Math.floor(Math.floor(p.bank || 0) * M.INTEREST_RATE));
+                    interest = Math.min(days, 30) * per;
+                    p.bankInt += days * DAY; touched = true;
+                    if (interest > 0) { p.bank = Math.floor(p.bank || 0) + interest; try { Admin.logEvent('money', username, { kind: 'bank_interest', amount: interest }); } catch (e) { /* */ } }
+                }
+                return { save: touched, view: bankView(p, n.b) };
+            });
+            const note = interest > 0 ? `Kamat jóváírva: ${ftx(interest)} (napi 0,3%, legfeljebb napi ${ftx(M.INTEREST_CAP)}).` : '';
+            if (r) res('bank_view', opened ? { ...r.result.view, message: 'Megnyitottad a bankszámládat. Mostantól Zsibárus Kálmánnál is árulhatsz: az eladásaid pénze ide érkezik. A számlán lévő pénz naponta 0,3% kamatot hoz.' } : note ? { ...r.result.view, message: note } : r.result.view);
         }));
         socket.on('bank_move', guard(async (d) => {
             const n = await nearService(username, d.buildingId, 'money');

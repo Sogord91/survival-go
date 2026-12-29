@@ -13,6 +13,8 @@ const Gunsmith = require('./public/js/gunsmith'); // fegyveralkatrészek és kie
 // nightWeight: éjjel ennyiszer gyakoribb (a ghoulok és a kutyák éjjel aktívak); redZoneOnly: csak a vörös zónákban (v0.2).
 // A kép: public/images/enemies/<kulcs>.webp (ha nincs, az avatar emoji látszik).
 const ENEMIES = {
+    // v0.2: UTÁNZÓ – a Csend után megjelent mutáns, lemásolja az ellenfele erejét (fegyver, páncél, élet). Nem lakik sehol: a 10. szinttől néha felbukkan.
+    mimic:          { name: 'Utánzó',                 avatar: '🎭', lvl: 10, hp: 400, dmg: 40, drops: ['old_battery', 'radio_parts', 'antirad_pills', 'silver_necklace'], mimic: true, habitat: [] },
     looter:         { name: 'Fosztogató',             avatar: '🧑', lvl: 1, hp: 70, dmg: 8,  drops: ['canned_food', 'rag', 'water_bottle', 'copper_coins'],
                       habitat: ['household', 'grocery', 'smallgoods', 'drinks', 'kitchen', 'office', 'culture', 'sport', 'medical'] },
     rats:           { name: 'Patkányraj',             avatar: '🐀', lvl: 1, hp: 60, dmg: 6,  drops: ['rag', 'mutant_steak'],
@@ -108,7 +110,7 @@ function enemyPoolFor(buildingInfo, opts) {
 
     const candidates = Object.keys(ENEMIES).filter(key => {
         const e = ENEMIES[key];
-        if (e.redZoneOnly) return false;
+        if (e.redZoneOnly || e.mimic) return false;
         if (e.night) return night;
         return e.habitat.some(g => groups.has(g));
     });
@@ -144,7 +146,7 @@ function enemyPoolFor(buildingInfo, opts) {
 // A hely (épület) legerősebb, nem éjszakai ellenségének szintje
 function habitatTop(buildingInfo) {
     const groups = new Set((buildingInfo && buildingInfo.groups) || []);
-    const lv = Object.keys(ENEMIES).filter(k => { const e = ENEMIES[k]; return !e.redZoneOnly && !e.night && !e.animal && e.habitat.some(g => groups.has(g)); }).map(k => ENEMIES[k].lvl);
+    const lv = Object.keys(ENEMIES).filter(k => { const e = ENEMIES[k]; return !e.redZoneOnly && !e.mimic && !e.night && !e.animal && e.habitat.some(g => groups.has(g)); }).map(k => ENEMIES[k].lvl);
     return lv.length ? Math.max(...lv) : 2;
 }
 
@@ -201,7 +203,7 @@ function createHunt(animal) {
 // ===== FENYEGETETTSÉG (v0.1.91, titkos) =====
 // A játékos valódi ereje: a szint, a legerősebb használható fegyvere és a védelme együtt. Ebből dől el, milyen
 // erős ellenség jön. A kezdőknek (6. szintig) a szint dönt, utána a szint lassabban számít, a felszerelés egyre jobban.
-const THREAT = { LEVEL_W: 0.55, WEAPON_W: 0.30, DEF_W: 0.15, DMG_PER_TIER: 12, DEF_PER_TIER: 4, MAX: 30, SAFE: 4, HP_STEP: 0.25, DMG_STEP: 0.15 }; // v0.1.133: SAFE 6 → 4, DMG_STEP 0,12 → 0,15
+const THREAT = { LEVEL_W: 0.35, WEAPON_W: 0.40, DEF_W: 0.25, DMG_PER_TIER: 8, DEF_PER_TIER: 3, MAX: 30, SAFE: 4, HP_STEP: 0.25, DMG_STEP: 0.15 }; // v0.1.133: SAFE 6 → 4, DMG_STEP 0,12 → 0,15
 function threatOf(p, itemDatabase) {
     const level = Math.max(1, Math.floor(Number(p && p.level) || 1));
     const tierL = Math.min(level, 6) + Math.max(0, level - 6) / 4;
@@ -236,22 +238,112 @@ function scaleEnemy(base, threat, topLvl) {
     };
 }
 
+// v0.2: IGAZÍTOTT ELLENFÉL – a 10. szinttől az ellenség a játékos valódi erejéhez igazodik (fegyver, élet, páncél, kitérés),
+// így minden jól felszerelt és gyengébben felszerelt játékosnak nagyjából ugyanolyan nehéz: kb. 5–6 kör, és a harcok
+// kb. 4%-a elveszhet (gyógyítással, menekülés nélkül). A régi lépcsős erősítés ugrásszerű volt (egy pont 0% → 33%).
+// A szint és a rang ("Veterán", "Elit"…) továbbra is a fenyegetettségből jön (a jutalom ehhez igazodik).
+const MATCH = { LEVEL: 10, ROUNDS: 5.5, ROUND_VAR: 0.25, TAKE: 0.73, STEP_TAKE: 0.04, STEP_ROUNDS: 0.4,
+    // v0.2: FÉLIG IGAZODIK – az ellenség a szinthez illő „átlagos” felszereléshez méretez, és a játékos ezen felüli
+    // (vagy alatti) erejének csak a FOLLOW részét (70%) követi. Jobb fegyver / páncél / képesség így érezhetően könnyít.
+    FOLLOW: 0.7, REF_DMG: (l) => 12 + 3 * l, REF_DEF: (l) => 5 + 1.5 * l, BASE_PULL: 0.15, TAKE_VAR: 0.42 };
+function powerOf(p, itemDatabase) {
+    let best = RULES.UNARMED_DMG, ranged = false;
+    WEAPON_SLOTS.forEach(slot => {
+        const key = p.equipment && p.equipment[slot], w = key && itemDatabase[key];
+        if (!w || SurvivalStats.isBroken(p, slot)) return;
+        if (w.reqAmmo && !(p.inventory || []).some(s => s.key === w.reqAmmo && s.count > 0)) return;
+        let fx = null; try { fx = Gunsmith.fxOf(p, slot); } catch (e) { fx = null; }
+        const d = (Number(w.dmg) || 0) * (fx ? (1 + (fx.attDmg || 0)) * (1 + (fx.crit || 0) * 0.5) : 1);
+        if (d > best) { best = d; ranged = !!w.reqAmmo; }
+    });
+    let st = { maxHp: 100, defense: 0 };
+    try { st = SurvivalStats.computeStats(p, itemDatabase) || st; } catch (e) { /* alap */ }
+    let sk = {}; try { sk = Skills.fxOf(p) || {}; } catch (e) { sk = {}; }
+    const dpr = (best + RULES.DMG_RANDOM / 2) * (1 + ((ranged ? sk.dmgRanged : sk.dmgMelee) || 0)) * (1 + (RULES.CRIT_CHANCE + (sk.critChance || 0)) * (RULES.CRIT_MULT - 1));
+    const mit = 1 - Math.min(RULES.DEFENSE_CAP, (st.defense || 0) * RULES.DEFENSE_PER_POINT);
+    const dodge = Math.min(0.5, sk.dodge || 0);
+    return { dpr, maxHp: st.maxHp || 100, mit, dodge };
+}
+// sc: a scaleEnemy eredménye; extraSteps: vörös zóna, éjszaka stb. plusz nehézség
+function matchEnemy(p, itemDatabase, base, sc, extraSteps, random, o) {
+    o = o || {}; // v0.2: o.follow (mennyire követi a felszerelést), o.take (mekkora harc), o.mult (az ellenségfajta ereje)
+    if (!p || !itemDatabase || (Number(p.level) || 1) < MATCH.LEVEL) return sc;
+    random = random || Math.random;
+    const real = powerOf(p, itemDatabase), x = Math.max(0, Number(extraSteps) || 0), L = Number(p.level) || 1;
+    const refDpr = (MATCH.REF_DMG(L) + RULES.DMG_RANDOM / 2) * (1 + RULES.CRIT_CHANCE * (RULES.CRIT_MULT - 1));
+    const refMit = 1 - Math.min(RULES.DEFENSE_CAP, MATCH.REF_DEF(L) * RULES.DEFENSE_PER_POINT);
+    const F = typeof o.follow === 'number' ? o.follow : MATCH.FOLLOW;
+    const pw = { ...real, maxHp: 100 + (F >= 1 ? real.maxHp - 100 : 5 * (L - 1)) + F * (real.maxHp - 100 - 5 * (L - 1)) * (F >= 1 ? 0 : 1), dpr: refDpr + F * (real.dpr - refDpr), mit: refMit + F * (real.mit - refMit), dodge: real.dodge * F };
+    const rounds = (MATCH.ROUNDS + MATCH.STEP_ROUNDS * x) * (1 - MATCH.ROUND_VAR + 2 * MATCH.ROUND_VAR * random());
+    const take = ((typeof o.take === 'number' ? o.take : MATCH.TAKE) + MATCH.STEP_TAKE * x) * (1 - MATCH.TAKE_VAR + 2 * MATCH.TAKE_VAR * random()); // v0.2: nem minden harc egyforma kemény
+    const k = typeof o.mult === 'number' ? o.mult : 1;
+    const hp = Math.round(pw.dpr * rounds * k);
+    const dmg = Math.round(take * pw.maxHp * k / (rounds * pw.mit * (1 - pw.dodge)));
+    // v0.2: az erősebb fajta ellenség (dezertőr, rozsdavadász…) alapértéke nem írja felül az igazítást, csak kicsit erősít rajta (max +25%)
+    const up = (b, m) => Math.round(m + Math.min(0.25 * m, Math.max(0, MATCH.BASE_PULL * (b - m))));
+    if (o.noPull) return { ...sc, hp, dmg, matched: true };
+    return { ...sc, hp: up(base.hp, hp), dmg: up(base.dmg, dmg), matched: true };
+}
+
+// v0.2: a sima ellenség a 10. szinttől FIX erős a szintedhez: egy szintedhez illő átlagos felszerelésű túlélőre méretezve
+// (a valódi felszerelésedet nem követi). Az erősebb fajták (magasabb alapszint) erősebbek, több XP-t adnak.
+const FIXED = { TAKE: 0.4, TYPE_STEP: 0.05, TYPE_MID: 5, TYPE_MIN: 0.85, TYPE_MAX: 1.35 };
+function fixedEnemy(p, itemDatabase, base, sc, extraSteps, random) {
+    if (!p || !itemDatabase || (Number(p.level) || 1) < MATCH.LEVEL) return sc;
+    const mult = Math.max(FIXED.TYPE_MIN, Math.min(FIXED.TYPE_MAX, 1 + FIXED.TYPE_STEP * ((base.lvl || 1) - FIXED.TYPE_MID)));
+    return matchEnemy(p, itemDatabase, base, sc, extraSteps, random, { follow: 0, take: FIXED.TAKE, mult, noPull: true });
+}
+// v0.2 VEGYES RENDSZER: a sima ellenség a SZINTEDHEZ igazodik (mintha a szintedhez illő átlagos felszerelésed lenne),
+// a felszerelésedhez nem. Jobb fegyverrel / páncéllal / képességgel így tényleg könnyebb. Az XP a harc valódi nehézségét követi.
+function levelThreat(p) {
+    const L = Math.max(1, Math.floor(Number(p && p.level) || 1));
+    const tierL = Math.min(L, 6) + Math.max(0, L - 6) / 4;
+    const t = THREAT.LEVEL_W * tierL + THREAT.WEAPON_W * (MATCH.REF_DMG(L) / THREAT.DMG_PER_TIER) + THREAT.DEF_W * (MATCH.REF_DEF(L) / THREAT.DEF_PER_TIER);
+    return Math.max(1, Math.min(THREAT.MAX, Math.max(t, Math.min(L, 6))));
+}
+// XP-szorzó: mennyire volt nehéz a harc (a várható elvesztett élet aránya), a "normál" harchoz mérve. 1/3 … 2.
+const XPD = { NORM: 0.35, EXP: 0.8, MIN: 0.33, MAX: 2, BIG: 2 };
+function xpMultFor(p, itemDatabase, enemy) {
+    if (!itemDatabase || !enemy) return 1;
+    let pw; try { pw = powerOf(p, itemDatabase); } catch (e) { return 1; }
+    const c = (enemy.hp / Math.max(1, pw.dpr)) * enemy.dmg * pw.mit * (1 - pw.dodge) / Math.max(1, pw.maxHp);
+    let m = Math.pow(c / XPD.NORM, XPD.EXP);
+    if ((Number(p.level) || 1) < MATCH.LEVEL) m = Math.max(1, m); // a kezdőktől nem veszünk el XP-t
+    m = Math.max(XPD.MIN, Math.min(XPD.MAX, m));
+    return { xm: Math.round(m * 100) / 100, big: c >= XPD.BIG * XPD.NORM };
+}
+const MIMIC = { LEVEL: 10, DAY: 0.05, NIGHT: 0.10, DANGER: 2, XP: 1.25 };
+function xpTag(p, itemDb, enemy) {
+    const r = xpMultFor(p, itemDb, enemy);
+    if (typeof r !== 'object') return {};
+    return { xm: enemy.mimic ? Math.round(Math.max(r.xm, 1) * MIMIC.XP * 100) / 100 : r.xm, big: r.big || !!enemy.mimic || undefined };
+}
+function mimicEnemy(p, itemDatabase, random) {
+    const base = ENEMIES.mimic, L = Math.max(base.lvl, Number(p.level) || 1);
+    const sc = matchEnemy(p, itemDatabase, base, { name: base.name, lvl: L, hp: base.hp, dmg: base.dmg }, 0, random);
+    return { key: 'mimic', name: base.name, avatar: base.avatar, lvl: L, hp: sc.hp, maxHp: sc.hp, dmg: sc.dmg, mimic: true };
+}
 function createCombat(p, building, buildingInfo, random, opts) {
     random = random || Math.random;
     const itemDb = opts && opts.itemDatabase;
-    const threat = itemDb ? threatOf(p, itemDb) : (p.level || 1);
-    const key = pickWeighted(enemyPoolFor(buildingInfo, { night: !!(opts && opts.night), playerLevel: Math.round(threat) }), random);
-    const base = ENEMIES[key];
-    const sc = scaleEnemy(base, threat, base.night ? base.lvl : habitatTop(buildingInfo));
+    const threat = (Number(p.level) || 1) >= MATCH.LEVEL ? levelThreat(p) : (itemDb ? threatOf(p, itemDb) : (p.level || 1)); // v0.2: a 10. szinttől a szinthez, nem a felszereléshez
+    const night = !!(opts && opts.night);
+    const dangerous = (typeof (buildingInfo || {}).encounter === 'number' ? buildingInfo.encounter : 0) >= DANGEROUS_ENCOUNTER;
+    let enemy;
+    if (itemDb && (Number(p.level) || 1) >= MIMIC.LEVEL && random() < (night ? MIMIC.NIGHT : MIMIC.DAY) * (dangerous ? MIMIC.DANGER : 1)) {
+        enemy = mimicEnemy(p, itemDb, random); // v0.2: Utánzó
+    } else {
+        const key = pickWeighted(enemyPoolFor(buildingInfo, { night, playerLevel: Math.round(threat) }), random);
+        const base = ENEMIES[key];
+        const sc = fixedEnemy(p, itemDb, base, scaleEnemy(base, threat, base.night ? base.lvl : habitatTop(buildingInfo)), 0, random);
+        enemy = { key, name: sc.name, avatar: base.avatar, lvl: sc.lvl, hp: sc.hp, maxHp: sc.hp, dmg: sc.dmg, rank: sc.rank || undefined };
+    }
+    Object.assign(enemy, xpTag(p, itemDb, enemy));
     return {
         buildingId: building.id,
         buildingName: building.name,
         buildingType: building.type,
-        enemy: {
-            key, name: sc.name, avatar: base.avatar, lvl: sc.lvl,
-            hp: sc.hp, maxHp: sc.hp,
-            dmg: sc.dmg, rank: sc.rank || undefined
-        },
+        enemy,
         round: 1,
         startedAt: Date.now()
     };
@@ -442,9 +534,11 @@ function rewards(combat, random) {
     const base = ENEMIES[combat.enemy.key];
     const lvl = combat.enemy.lvl;
     if (base.animal) return { xp: 8 + 8 * lvl, money: 0, drop: null }; // vadászat: a jutalom a tetem
-    const drop = random() < RULES.DROP_CHANCE ? pick(base.drops, random) : null;
+    const big = !!combat.enemy.big; // v0.2: a sokkal erősebb ellenfélnél (és az Utánzónál) mindig van zsákmány, és több pénz
+    const xm = Number(combat.enemy.xm) > 0 ? Number(combat.enemy.xm) : 1; // v0.2: a harc valódi nehézsége
+    const drop = random() < (big ? 1 : RULES.DROP_CHANCE) ? pick(base.drops, random) : null;
     const trophy = base.trophy && random() < base.trophy[1] ? base.trophy[0] : null; // v0.1.152: ritka szörnytrófea
-    return { xp: 15 + 10 * lvl, money: 5 * lvl + Math.floor(random() * 11), drop, trophy };
+    return { xp: Math.max(1, Math.round((15 + 10 * lvl) * xm)), money: Math.round((5 * lvl + Math.floor(random() * 11)) * (big ? 1.5 : 1)), drop, trophy, xm };
 }
 
-module.exports = { enemyPhase, fatigueDmg, ENEMIES, RULES, WEAPON_SLOTS, THREAT, threatOf, scaleEnemy, habitatTop, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };
+module.exports = { fixedEnemy, FIXED, levelThreat, xpMultFor, xpTag, mimicEnemy, MIMIC, XPD, enemyPhase, fatigueDmg, ENEMIES, RULES, WEAPON_SLOTS, THREAT, MATCH, threatOf, scaleEnemy, matchEnemy, powerOf, habitatTop, enemyPoolFor, levelWeight, fatiguePenalty, createCombat, createHunt, weaponInfo, attack, heal, flee, throwItem, modOf, magSaves, rewards };

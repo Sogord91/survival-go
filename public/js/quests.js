@@ -163,9 +163,15 @@
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
     }
+    // v0.2: a halas, a növényes és a „másik település fája” feladatot cserélték le a legtöbbször: ezek ritkábban jönnek (a súlyuk 0,3)
+    const RARE_KINDS = { d_fish: 0.3, d_herb: 0.3, tree_far: 0.3, w_fish: 0.3, w_herb: 0.3 };
     function pickN(list, n, rand) {
         const pool = list.slice(), out = [];
-        while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+        while (out.length < n && pool.length) {
+            const ws = pool.map(k => RARE_KINDS[k] || 1), tot = ws.reduce((a, b) => a + b, 0);
+            let r = rand() * tot, i = 0; while (i < pool.length - 1 && r >= ws[i]) { r -= ws[i]; i++; }
+            out.push(pool.splice(i, 1)[0]);
+        }
         return out;
     }
 

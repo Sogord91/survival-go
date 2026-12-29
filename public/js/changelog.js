@@ -2,6 +2,27 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.2.0', date: '2027-01-01', title: 'Survival GO 0.2 – Első rész', items: [
+        'Prológus: az új túlélők megtudják, mi történt a Zónában (A Csend).',
+        'A rádió: az Első lépések után egy ismeretlen hang szól az adó-vevődből. Beszélgetni lehet vele: elmondja, mit kér, visszakérdezhetsz, és te döntöd el, elvállalod-e. Végigvezet az első napokon. A térképen megjelöl egy közeli épületet egy elrejtett táskával, másnap egy távolabbit egy futár csomagjával, aztán jön a séta, a menedék, a fekhely, a tűzhely és az első főzés. Minden lépésért jutalom jár (nagyobb táska, menedékalapító csomag, ládák). Nem kötelező, a Küldetés gomb alatt bármikor folytathatod.',
+        'Mellékszálak: ritkán egy megsárgult levelet, egy katona naplóját vagy egy üzenetes fényképet találsz. Ha elolvasod, egy rövid történet indul, a végén jutalommal.',
+        'A halas, a növényes és a „másik település fája” napi feladat ritkábban jön.',
+        'Új zsákmány: bármi bárhol előfordulhat, csak az épületnek megfelelő eséllyel. A házakban több a változatosság, kevesebb a mindig ugyanaz. A katonai helyeken kicsit több a jobb fegyver, és a katonai felszerelés ritkán, de máshol is felbukkanhat.',
+        'Konyhai alapanyagok: hagyma, pirospaprika, zsír, tojás, liszt, tejföl és társaik most a házak konyhájában és kamrájában is akadnak. A bogrács is gyakoribb.',
+        'Új tűzhely: egyszer gyújtsd be tűzifával, utána egyszerre négy ételt is feltehetsz, mindegyik a saját idejével. Közben elmehetsz, és később kiveheted. A tűzhelynek saját edénye van: bogrács és tűzrakás nem kell hozzá.',
+        'Tábortűz: ha a menedéken kívül tüzet gyújtasz, 15 percig ég, és mellette gyufa nélkül főzhetsz tovább.',
+        'Új harcrendszer: a 10. szinttől a helyek ellenségei a szintedhez igazodnak, a felszerelésedhez nem. Ahogy jobb fegyvert, páncélt vagy képességet szerzel, tényleg könnyebben elbánsz velük.',
+        'Az XP a harc valódi nehézségét követi: a nálad sokkal gyengébb ellenfélért kevesebb jár, a keményebbért több, akár dupla. A sokkal erősebb ellenfélnél mindig van zsákmány.',
+        'Új ellenfél: az Utánzó. A Csend után megjelent mutáns, amely lemásolja a fegyveredet, a páncélodat és az életedet. A 10. szinttől néha felbukkan, éjjel és a veszélyes helyeken gyakrabban. Vele mindig kemény a harc, de jól megéri.',
+        'Hordós Vendel nyolc új megbízást ad: krumpli, három üveg, friss tej, csendes út harc nélkül, 9 mm-es lőszer, banditák, egy kocsmaasztal a műhelyből és egy lepecsételt csomag, amit egy távoli bankba kell vinni.',
+        'A kacatok új haszna: vodkás és pálinkás kötés, molotov, vodka lepárlása, gyertyás fáklya, újságos tűzrakás, zacskós lebbencs és babgulyás, főtt zabkása.',
+        'Januári szezonbérlet: 50 szint. Az első 10 gyorsan megy, a 20. szintig felszerelés-ládák, feljebb Rozsdás kiadású tárgyak, anyagok és pénz. Ingyen a 40. és 50. szinten Fagyos szett darab. A sétáért 50%-kal több szezonpont jár.',
+        'Havi ranglista: az 1. helyezett teljes Rozsdás szettet kap, a 2. két, a 3. egy darabot.',
+        'Bank: a számládon lévő pénz naponta 0,3% kamatot hoz (a bankban írják jóvá).',
+        'Olcsóbb biztosítás (12 000 Ft / hét): halálkor a legjobb fegyvered marad meg.',
+        'Edzés után 1 óráig (bérlettel 2 óráig) bemelegedve: +5% sebzés, lassabban fáradsz.',
+        'A menedék állomásainak saját ablaka van: a műhely, a kohó, a szárító és a többi csak a saját receptjeit mutatja.'
+    ] },
     { v: '0.1.257', date: '2026-12-29', title: 'Bútor a menedékben', items: [
         'Ha a menedékben nagy bútort barkácsolsz (például kanapét), kocsi nélkül is elkészül, és egyenesen a menedék raktárába kerül.'
     ] },

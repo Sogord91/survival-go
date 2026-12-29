@@ -146,6 +146,12 @@ function setup(ctx) {
         const st = state(p), notes = [];
         let changed = false;
         const groups = kind === 'loot' && data && data.type ? ((SurvivalBuildings.typeInfo(data.type) || {}).groups || []) : [];
+        if (kind === 'fight') { // v0.2: a "harc nélkül" séta elölről kezdődik, ha harcba keveredtél
+            Object.keys(st.a).forEach(npc => { const q = st.a[npc], quest = N.questOf(npc, q), step = quest && quest.steps[q.s];
+                if (step && step.t === 'ev' && step.kind === 'move' && step.noCombat && q.n > 0) { q.n = 0; changed = true; notes.push(`${N.NPCS[npc].name}: harcba keveredtél, a csendes utat elölről kell kezdened.`); } });
+            notes.forEach(t => queueNotice(username, '💬 ' + t));
+            return changed;
+        }
         Object.keys(st.a).forEach(npc => {
             const q = st.a[npc], quest = N.questOf(npc, q), step = quest && quest.steps[q.s];
             if (!step || step.t !== 'ev' || step.kind !== kind) return;
@@ -154,6 +160,9 @@ function setup(ctx) {
             if (step.enemies && !(data && step.enemies.includes(data.enemy))) return;
             if (step.animals && !(data && step.animals.includes(data.enemy))) return;
             if (step.night && !(data && data.night)) return;
+            if (step.minDist && !(data && Number.isFinite(data.lat) && Number.isFinite(q.lat) && distanceMeters({ lat: data.lat, lng: data.lng }, { lat: q.lat, lng: q.lng }) >= step.minDist)) { if (kind === 'bank' && step.need && cnt(p, step.need) > 0) notes.push(`${N.NPCS[npc].name}: ez a bank túl közel van. Legalább ${N.fmtKm(step.minDist)}-re kell vinned a csomagot onnan, ahol elvállaltad.`); return; } // v0.2
+            if (step.need && cnt(p, step.need) < 1) return; // v0.2: a tárgynak nálad kell lennie
+            if (step.need) rem(p, step.need, 1); // v0.2: leadod
             const add = kind === 'move' ? Math.max(0, num(data && data.meters, 0)) : Math.max(1, Math.floor(num(data && data.count, 1)));
             if (!add) return;
             q.n = Math.min(step.n, q.n + add); changed = true;
@@ -217,6 +226,11 @@ function setup(ctx) {
                 const off = offerFor(p, d.npc);
                 if (!off || !off.ref) return { save: false, error: off && off.lvl ? `Ehhez legalább ${off.lvl}. szint kell.` : 'Most nincs megbízás.' };
                 const quest = N.questOf(d.npc, off.ref);
+                if (quest.give) { // v0.2: a megbízás tárgyat ad (pl. lepecsételt csomag)
+                    const trial = { ...p, inventory: (p.inventory || []).map(s => ({ ...s })) };
+                    for (const [k, n] of Object.entries(quest.give)) { const r = addItem(trial, k, n); if (!r.ok) return { save: false, error: `${capacityMessages[r.reason] || 'Nincs hely.'} Csinálj helyet a csomagnak.` }; }
+                    Object.entries(quest.give).forEach(([k, n]) => addItem(p, k, n));
+                }
                 state(p).a[d.npc] = { r: off.ref.r, i: off.ref.i, s: 0, n: 0, t: now(), lat: pr.e.lat, lng: pr.e.lng };
                 if (off.ref.k) state(p).a[d.npc].k = off.ref.k; // v0.1.129: a megbízás mérete rögzül az elvállaláskor
                 if (off.ref.g) { state(p).a[d.npc].g = 1; state(p).a[d.npc].d = off.ref.d || 0; }
