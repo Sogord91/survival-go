@@ -17,6 +17,9 @@ const BRANCH = 'main';
 // 20:00 és 01:00 között („éjfélkor” gombbal) feltöltött frissítés a `next` ágra kerül, amit a szerver hajnali 1 után
 // beolvaszt a main ágba – így másnap 20:00-kor kap előzetest, és másnap éjfélkor kerül ki. A „most” gomb mindig azonnal megy.
 const NEXT = 'next';
+// v0.1.258: IDŐZÍTETT NAGY KIADÁS – a megadott napon 19:50 után a szerver beolvasztja a kiadás ágát a main ágba (GitHubon),
+// így 20:00-kor a Discord-előzetes már a nagy frissítést hirdeti, és éjfélkor a szokásos éjféli frissítés kiviszi.
+const RELEASE = { day: '2026-12-31', h: 19, m: 50, branch: 'v0.2' };
 const CUTOFF_H = 20;
 const afterCutoff = (t) => { const h = hourOf(t || Date.now()); return h >= CUTOFF_H || h < 1; };
 const minuteOf = (t) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', minute: '2-digit' }).format(new Date(t || Date.now())));
@@ -121,6 +124,18 @@ function setup({ route, audit, io, SettingModel, noTimers }) {
         try { await gh('POST', '/merges', { base: BRANCH, head: NEXT, commit_message: 'A tegnap esti feltöltés (next) a mai csomagba' }); await setS('nextMergeError', null); }
         catch (e) { console.error('next beolvasztás hiba:', e.message); await setS('nextMergeError', e.message); }
     }
+    async function mergeRelease() {
+        const key = 'releaseMerged_' + RELEASE.branch;
+        if (await getS(key)) return;
+        await setS(key, Date.now());
+        try {
+            const c = await gh('GET', `/compare/${BRANCH}...${RELEASE.branch}`);
+            if (!c.ahead_by) return;
+            await gh('POST', '/merges', { base: BRANCH, head: RELEASE.branch, commit_message: `Kiadás: ${RELEASE.branch} beolvasztva a main ágba` });
+            await setS('releaseError', null);
+            console.log(`Kiadás: ${RELEASE.branch} beolvasztva a main ágba`);
+        } catch (e) { console.error('kiadás beolvasztás hiba:', e.message); await setS('releaseError', e.message); }
+    }
     async function announceBoot() {
         const CL = require('./public/js/changelog.js');
         const last = await getS('discordLastV');
@@ -134,6 +149,7 @@ function setup({ route, audit, io, SettingModel, noTimers }) {
         setTimeout(() => announceBoot().catch(e => console.error('Discord (frissült) hiba:', e.message)), 90000);
         setInterval(() => {
             const h = hourOf(Date.now()), m = minuteOf();
+            if (dayKey(Date.now()) === RELEASE.day && h === RELEASE.h && m >= RELEASE.m && process.env.GITHUB_DEPLOY_TOKEN) mergeRelease().catch(e => console.error('kiadás hiba:', e.message));
             if (h === CUTOFF_H && m < 15 && process.env.GITHUB_DEPLOY_TOKEN) teaser().catch(e => console.error('Discord (előzetes) hiba:', e.message));
             if (h === 1 && m >= 5 && m < 30 && process.env.GITHUB_DEPLOY_TOKEN) mergeNext().catch(e => console.error('next hiba:', e.message));
         }, 60000);
