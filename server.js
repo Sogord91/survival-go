@@ -4715,7 +4715,14 @@ io.on('connection', (socket) => {
             }
             // nyúzás vadászkéssel: +1 hús (v0.1.42)
             if (recipe.cat === 'Vadászat' && usedTools.some(sl => baseKeyOf(sl.key) === 'hunting_knife') && recipe.extra) count += 1;
-            const added = addItem(p, result, count);
+            let added = addItem(p, result, count);
+            // v0.1.257: a menedékben készült nagy, nehéz holmi (kanapé, szekrény) kocsi nélkül a menedék raktárába kerül
+            let toStash = false;
+            if (!added.ok && added.reason === 'cart' && p.shelter && atShelter(activePlayers[username], p.shelter).ok) {
+                for (let i = 0; i < count; i++) { if (!stashPut(p.shelter, newSlot(result))) { for (let j = 0; j < i; j++) takeFromStash(p.shelter, result, 1); return { save: false, error: 'Nincs hely a menedék raktárában ennek a nagy tárgynak.' }; } }
+                if (p.markModified) p.markModified('shelter');
+                added = { ok: true }; toStash = true;
+            }
             if (!added.ok) return { save: false, error: CAPACITY_MESSAGES[added.reason] };
             // több termék egy receptből (pl. nyúzás: hús + bőr + csont)
             const extraGot = [], extraLost = [];
@@ -4770,6 +4777,7 @@ io.on('connection', (socket) => {
             if (broken.length > 0) message += ` Eltört: ${broken.join(', ')}.`;
             if (eqWear.length > 0) message += ' ' + eqWear.join(' ');
             if (reserved) message += ' (A közös raktárból is.)';
+            if (typeof toStash !== 'undefined' && toStash) message += ' Nagy tárgy: a menedék raktárába tettem, kocsi nélkül nem tudod magaddal vinni.';
             return { message, payload: { broken } };
         }
     });

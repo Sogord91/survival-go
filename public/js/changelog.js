@@ -2,6 +2,9 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.1.257', date: '2026-12-29', title: 'Bútor a menedékben', items: [
+        'Ha a menedékben nagy bútort barkácsolsz (például kanapét), kocsi nélkül is elkészül, és egyenesen a menedék raktárába kerül.'
+    ] },
     { v: '0.1.255', date: '2026-12-27', title: 'Hiányzó képek, betörés javítás', items: [
         'Tárgyak rögzítése darabonként: ha két egyforma szerszámod, fegyvered vagy ruhád van, és az egyiket rögzíted, a másik szabad marad. A lőszer és a többi halmozható tárgy továbbra is fajtánként rögzül.',
         'Ha betörtek a menedékedbe, a térképen repedt lesz a menedéked egy piros jelzéssel, és belépéskor üzenetet kapsz róla, riasztó nélkül is.','Javítva: az 5.45x39mm-es lőszernek nem volt képe (köszönjük, KodSarkany).', 'Betörés: ha állsz a menedék mellett, a játék most 3 percig elfogadja az utolsó GPS-jelet, és megmondja, mennyi séta hiányzik még.', 'Az óra alatt látszik, mikor érkezik a csapatfutár (koppints rá a részletekért; köszönjük, Janianagy).', 'Saját képet kapott a Detonátor, a C4 plasztik töltet, a Házi robbanótöltet, a Lottószelvény, a Fegyverkovács kézikönyv és a Szabó- és bőrösmesterség könyv.'] },
