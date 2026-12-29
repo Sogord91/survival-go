@@ -1411,7 +1411,7 @@ function toggleExplore() {
     const b = document.getElementById('btn-explore'); if (b) b.classList.toggle('on', exploreOn);
     const lg = document.getElementById('explore-legend'); if (lg) lg.classList.toggle('hidden', !exploreOn);
     clearInterval(exploreTimer);
-    if (exploreOn) { socket.emit('explore_cells'); exploreTimer = setInterval(() => socket.emit('explore_cells'), 90000); }
+    if (exploreOn) { exploreAsk(true); exploreTimer = setInterval(() => exploreAsk(true), 90000); }
     else if (exploreLayer) { exploreLayer.remove(); exploreLayer = null; }
 }
 function exploreDraw() {
@@ -1426,12 +1426,23 @@ function exploreDraw() {
     (d.team || []).forEach(c => rect(c, '#60a5fa', 0.14));
     (d.mine || []).forEach(c => rect(c, '#6ee7b7', 0.2));
     const lg = document.getElementById('explore-legend');
-    if (lg) lg.innerHTML = `MA: ${d.today} / ${d.max} ÚJ TERÜLET${d.today >= d.max ? ' (XP már nem jár)' : ''}<br><i style="background:#6ee7b7"></i>saját (${d.total})${(d.team || []).length ? `<i style="background:#60a5fa"></i>csapat` : ''}`;
+    if (lg) lg.innerHTML = `MA: ${d.today} / ${d.max} ÚJ TERÜLET${d.today >= d.max ? ' (XP már nem jár)' : ''}<br><i style="background:#6ee7b7"></i>saját (${d.total})${(d.team || []).length ? `<i style="background:#60a5fa"></i>csapat` : ''}${d.capped ? '<br>Túl sok terület: közelíts a térképen' : ''}`;
+}
+// v0.1.259: a térkép látott részére kérjük (kicsit nagyobb körzetre), és ha kimozdulsz belőle, újra
+let exploreAskT = null;
+function exploreAsk(force) {
+    if (!exploreOn) return;
+    if (typeof map === 'undefined' || !map || !map.getBounds) { socket.emit('explore_cells'); return; }
+    const b = map.getBounds(), v = exploreData && exploreData.vb;
+    if (!force && v && b.getSouth() >= v.s && b.getNorth() <= v.n && b.getWest() >= v.w && b.getEast() <= v.e) return;
+    const p = b.pad(0.5);
+    clearTimeout(exploreAskT);
+    exploreAskT = setTimeout(() => socket.emit('explore_cells', { s: p.getSouth(), w: p.getWest(), n: p.getNorth(), e: p.getEast() }), force ? 0 : 1600);
 }
 socket.on('explore_cells', (d) => { exploreData = d; exploreDraw(); });
 setTimeout(() => {
     try { if (localStorage.getItem('sgExplore') === '1') toggleExplore(); } catch (e) { }
-    const hook = () => { if (typeof map !== 'undefined' && map && map.on) map.on('moveend', exploreDraw); else setTimeout(hook, 1500); }; hook();
+    const hook = () => { if (typeof map !== 'undefined' && map && map.on) map.on('moveend', () => { exploreDraw(); exploreAsk(false); }); else setTimeout(hook, 1500); }; hook();
 }, 1500);
 
 
