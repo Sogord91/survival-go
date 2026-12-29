@@ -3593,11 +3593,15 @@ function landOf(b) {
 }
 
 const HIGH_LVL_WEAPON = { level: 50, places: ['Rendőrség', 'Katonai bázis', 'Kormányzati Bunker / Óvóhely', 'Elhagyatott Katonai Ellenőrzőpont / Blokád', 'Katasztrófavédelmi / Vegyvédelmi Központ', 'Bunker'] };
+// v0.1.260: VÖRÖS ZÓNA – a saját üres-épület bónusza összeadódik a többivel, és minden kutatásnál esély egy
+// „zóna-leletre”: egy plusz tárgy a katonai / bunkerkészletből (lőszer, gyógyszer, antirad, katonai felszerelés…)
+const RZ_LOOT = { EMPTY_SAVE: 0.12, FIND: 0.3, FROM: 'Kormányzati Bunker / Óvóhely', TYPES: ['medicine', 'weapon', 'helmet', 'torso', 'legs', 'shoes', 'armor', 'backpack', 'artifact', 'valuable', 'tool', 'mod', 'ammo'] };
+if (process.env.SG_TEST) global.__rollLoot = (...a) => rollBuildingLoot(...a);
 function rollBuildingLoot(building, emptyFactor, fx) {
     fx = fx || {};
     // event: zsákmány szorzó – v0.1.223: csak az esélyt növeli (kevesebb az üres épület), a darabszámot nem duplázza
     const mult = Admin.lootMultiplier();
-    emptyFactor = emptyFactor * (1 - Math.min(0.6, (fx.emptySave || 0) + (fx.lucky ? 0.1 : 0) + (fx.teamLoot || 0))); // Éles szem (Felderítő), kéményseprő, csapat (v0.1.69)
+    emptyFactor = emptyFactor * (1 - Math.min(0.7, (fx.emptySave || 0) + (fx.lucky ? 0.1 : 0) + (fx.rz ? RZ_LOOT.EMPTY_SAVE : 0) + (fx.teamLoot || 0))); // Éles szem (Felderítő), kéményseprő, csapat (v0.1.69), vörös zóna külön (v0.1.260)
     const land = landOf(building); // v0.1.168
     const roll = () => SurvivalBuildings.rollLoot(building.type, itemDatabase, Math.random, { emptyFactor: emptyFactor / mult, land });
     const rep = Math.max(0, Math.min(4, Number(fx.repeat) || 0)); // v0.1.166: kifosztottság
@@ -5015,11 +5019,22 @@ io.on('connection', (socket) => {
             }
 
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
-            const lootOpts = { ...skillFx(p), lucky: !!rzFx || check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id), level: lvlOf(p), rz: !!rzFx };
+            const lootOpts = { ...skillFx(p), lucky: check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id), level: lvlOf(p), rz: !!rzFx };
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
                 : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), lootOpts);
             // v0.1.177: KÖZÖS KUTATÁS – ha egy jogosult partytárs is ott áll, több a zsákmány (egy második sorsolás fele) és fele a fáradtság
             const helpers = (!partner && partyHooks) ? await partyHooks.helpersAt(username, building, SurvivalBuildings.distanceToBuilding).catch(() => []) : [];
+            let rzFind = null;
+            if (rzFx && !partner && Math.random() < RZ_LOOT.FIND) { // v0.1.260: zóna-lelet
+                let good = [];
+                for (let i = 0; i < 4 && !good.length; i++) { // csak értékes fajta: nem étel, nem anyag
+                    const pool = rollBuildingLoot({ id: 'rz-' + building.id, type: RZ_LOOT.FROM, name: building.name, lat: building.lat, lng: building.lng }, 0, { level: lootOpts.level, rz: true });
+                    good = pool.filter(x => itemDatabase[x.key] && RZ_LOOT.TYPES.includes(itemDatabase[x.key].type));
+                }
+                const it = good.length ? good[Math.floor(Math.random() * good.length)] : null;
+                if (it && itemDatabase[it.key] && found.length < PARTY_MAX_STACKS) { const prev = found.find(f => f.key === it.key); if (prev) prev.count += it.count; else found.push({ ...it }); rzFind = it; }
+            }
+            if (rzFind) { const e0 = activePlayers[username]; if (e0) io.to(e0.socketId).emit('server_notice', { text: `Zóna-lelet: ${itemDatabase[rzFind.key].name}${rzFind.count > 1 ? ` ×${rzFind.count}` : ''}. A vörös zónában értékesebb holmi is akad.` }); }
             if (rzFx && !partner && Math.random() < 0.5) { // v0.1.178: a vörös zónában több holmi
                 rollBuildingLoot(building, pick.factor, lootOpts).forEach(it => { const prev = found.find(f => f.key === it.key); if (prev) prev.count += it.count; else if (found.length < PARTY_MAX_STACKS) found.push(it); });
             }
@@ -5980,13 +5995,16 @@ io.on('connection', (socket) => {
     });
     // v0.1.164: FELFEDEZETT TERÜLETEK a térképre – a sajátod és a csapattársaidé (a környéken), meg a mai számláló
     let exploreAt = 0;
-    socket.on('explore_cells', async () => {
-        if (Date.now() - exploreAt < 4000) return; exploreAt = Date.now();
+    socket.on('explore_cells', async (dq) => {
+        if (Date.now() - exploreAt < 1500) return; exploreAt = Date.now();
         try {
             const e = activePlayers[username]; if (!e) return;
             const u = await PlayerModel.findOne({ username }, { 'playerData.quests': 1, team: 1 }).lean();
             const q = (u && u.playerData && u.playerData.quests) || {};
-            const near = (c) => { if (e.lat == null) return true; const [a, b] = c.split(':').map(Number); return Math.abs((a + 0.5) * SurvivalQuests.CELL_LAT - e.lat) < 0.2 && Math.abs((b + 0.5) * SurvivalQuests.CELL_LNG - e.lng) < 0.3; };
+            // v0.1.259: a térkép látott része szerint (nem csak a játékos körül), így messzebbre és kisebb nagyításon is látszik
+            const vb = dq && [dq.s, dq.w, dq.n, dq.e].every(v => Number.isFinite(Number(v))) ? { s: Math.max(44, +dq.s), w: Math.max(14, +dq.w), n: Math.min(50, +dq.n), e: Math.min(25, +dq.e) } : null;
+            const near = vb ? (c) => { const [a, b] = c.split(':').map(Number); const la = (a + 0.5) * SurvivalQuests.CELL_LAT, lo = (b + 0.5) * SurvivalQuests.CELL_LNG; return la >= vb.s && la <= vb.n && lo >= vb.w && lo <= vb.e; }
+                : (c) => { if (e.lat == null) return true; const [a, b] = c.split(':').map(Number); return Math.abs((a + 0.5) * SurvivalQuests.CELL_LAT - e.lat) < 0.2 && Math.abs((b + 0.5) * SurvivalQuests.CELL_LNG - e.lng) < 0.3; };
             const mine = (q.cells || []).filter(near);
             let team = [];
             if (u && u.team && mongoose.models.SurvivalTeam) {
@@ -5996,11 +6014,11 @@ io.on('connection', (socket) => {
                     const rows = await PlayerModel.find({ username: { $in: others } }, { 'playerData.quests.cells': 1 }).lean();
                     const set = new Set(mine), out = new Set();
                     rows.forEach(r => ((r.playerData && r.playerData.quests && r.playerData.quests.cells) || []).forEach(c => { if (!set.has(c) && near(c)) out.add(c); }));
-                    team = [...out].slice(0, 6000);
+                    team = [...out].slice(0, 12000);
                 }
             }
             const today = q.day === SurvivalQuests.dayKey(Date.now()) ? Math.min(SurvivalQuests.EXPLORE_XP_DAILY_MAX, q.exploreXp || 0) : 0;
-            io.to(socket.id).emit('explore_cells', { mine, team, today, max: SurvivalQuests.EXPLORE_XP_DAILY_MAX, total: (q.cells || []).length, cellLat: SurvivalQuests.CELL_LAT, cellLng: SurvivalQuests.CELL_LNG });
+            io.to(socket.id).emit('explore_cells', { mine, team, capped: team.length >= 12000 || undefined, vb: vb || undefined, today, max: SurvivalQuests.EXPLORE_XP_DAILY_MAX, total: (q.cells || []).length, cellLat: SurvivalQuests.CELL_LAT, cellLng: SurvivalQuests.CELL_LNG });
         } catch (err) { console.error('Felfedezés hiba:', err.message); }
     });
     socket.on('refuel_light', (data) => {

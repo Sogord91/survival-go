@@ -294,8 +294,9 @@ function setup(ctx) {
         }) });
         const a = pub('a'), b = pub('b');
         const rm = t.remote ? { hours: t.hours, km: Math.round(t.km || 0), fee: REMOTE.FEE, minFee: REMOTE.MIN_FEE } : null;
-        emitTo(t.a, 'trade_state', { id: t.id, me: a, other: b, remote: rm });
-        emitTo(t.b, 'trade_state', { id: t.id, me: b, other: a, remote: rm });
+        const chat = t.chat || []; // v0.1.260: csere közbeni üzenetek (nem mentjük el sehova)
+        emitTo(t.a, 'trade_state', { id: t.id, me: a, other: b, remote: rm, chat });
+        emitTo(t.b, 'trade_state', { id: t.id, me: b, other: a, remote: rm, chat });
     }
     function closeTrade(t, msg) {
         trades.delete(t.id); tradeOf.delete(t.a); tradeOf.delete(t.b);
@@ -1186,6 +1187,16 @@ function setup(ctx) {
                 const r = await execute(t);
                 if (r.error) [t.a, t.b].forEach(n => emitTo(n, 'trade_error', { message: r.error }));
             } else await tradeState(t);
+        }));
+        // v0.1.260: ÜZENET CSERE KÖZBEN – csak a két fél látja, a csere végén eltűnik (nem mentjük el)
+        let sayAt = 0;
+        socket.on('trade_say', guard(async (d) => {
+            const t = trades.get(tradeOf.get(username)); if (!t) return;
+            const text = String((d && d.text) || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+            if (!text || now() - sayAt < 800) return; sayAt = now();
+            t.chat = (t.chat || []).concat({ from: username, text, t: now() }).slice(-30);
+            touch(t);
+            [t.a, t.b].forEach(n => emitTo(n, 'trade_chat', { id: t.id, chat: t.chat }));
         }));
         socket.on('trade_cancel', guard(async () => {
             const t = trades.get(tradeOf.get(username)); if (!t || t.busy) return;

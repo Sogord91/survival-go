@@ -534,6 +534,26 @@
         if (d && d.done && typeof playSound === 'function') try { playSound('loot'); } catch (e) { /* */ }
     });
     socket.on('trade_error', (d) => toast(d && d.message));
+    // v0.1.260: üzenet csere közben
+    function tradeChatHtml() {
+        const me = (typeof player !== 'undefined' && player && player.username) || '';
+        const list = (trade && trade.chat) || [];
+        return list.length ? list.map(m => `<div style="margin:2px 0"><b style="color:${m.from === me ? '#b9d07a' : '#f0b84a'}">${m.from === me ? 'Te' : E(m.from)}:</b> ${E(m.text)}</div>`).join('')
+            : '<div style="color:#8f8a72">Itt írhattok egymásnak a csere közben. Csak ti ketten látjátok, és a csere végén eltűnik.</div>';
+    }
+    function tradeChatScroll() { const c = document.getElementById('tw-chat-list'); if (c) c.scrollTop = c.scrollHeight; }
+    window.mkTradeSay = function () {
+        const el = document.getElementById('tw-chat-in'); const v = el && el.value.trim(); if (!v) return;
+        socket.emit('trade_say', { text: v }); el.value = ''; el.focus();
+    };
+    socket.on('trade_chat', (d) => {
+        if (!trade || !d || d.id !== trade.id) return;
+        const isNew = (d.chat || []).length > ((trade.chat || []).length);
+        trade.chat = d.chat || [];
+        const c = document.getElementById('tw-chat-list'); if (c) { c.innerHTML = tradeChatHtml(); tradeChatScroll(); }
+        const last = trade.chat[trade.chat.length - 1], me = (typeof player !== 'undefined' && player && player.username) || '';
+        if (isNew && last && last.from !== me && navigator.vibrate) try { navigator.vibrate(40); } catch (e) { /* */ }
+    });
 
     // v0.1.100: CSEREABLAK két rácsos oldallal (bal: amit te adsz, jobb: amit ő ad), oldalanként 12 hely,
     // alattuk a pénz és a „kész” jelző. A saját tárgyadra koppintva visszaveszed, a másikéra a leírását látod.
@@ -560,6 +580,7 @@
         // v0.1.118: gépelés közben a pénzmezőt nem rajzoljuk újra (a régi mező marad a helyén: nem ugrik a billentyűzet, nem vész el a fókusz)
         const oldIn = document.getElementById('mk-tmoney'), focused = !!(oldIn && document.activeElement === oldIn);
         const oldQ = document.getElementById('mk-tqty'), qFocused = !!(oldQ && document.activeElement === oldQ);
+        const oldC = document.getElementById('tw-chat-in'), cFocused = !!(oldC && document.activeElement === oldC), cText = oldC ? oldC.value : ''; // v0.1.260
         // v0.1.117: frissítéskor ne ugorjon vissza a hátizsák (és az ablak) a tetejére
         const keep = ['.mk-pick', '#mk-body', '.mk-card'].map(q => { const el = document.querySelector('#mk-modal ' + q) || (q === '#mk-body' ? document.getElementById('mk-body') : null); return [q, el ? el.scrollTop : 0]; });
         const inv = (typeof player !== 'undefined' && player.inventory) || [];
@@ -575,6 +596,10 @@
                     <button class="tw-ok${mine.ready ? ' on' : ''}" onclick="socket.emit('trade_ready',{ready:${mine.ready ? 'false' : 'true'}})">${mine.ready ? 'Mégse kész' : 'Kész, mehet'}</button>
                     <button class="tw-no" onclick="socket.emit('trade_cancel')">Lemondom</button>
                 </div>
+                <div class="tw-chat" style="margin:6px 0;border:1px solid rgba(240,214,138,.3);border-radius:8px;background:rgba(0,0,0,.35);padding:6px">
+                    <div id="tw-chat-list" style="max-height:92px;overflow-y:auto;font-size:12px;line-height:1.35">${tradeChatHtml()}</div>
+                    <div style="display:flex;gap:6px;margin-top:6px"><input id="tw-chat-in" maxlength="200" placeholder="Üzenet ${E(other.name)} részére…" autocomplete="off" enterkeyhint="send" onkeydown="if(event.key==='Enter'){event.preventDefault();mkTradeSay()}" style="flex:1;min-width:0;background:#0d0f0c;border:1px solid #4b513d;color:#e9e3cf;border-radius:6px;padding:7px;font-size:13px"><button onclick="mkTradeSay()" style="background:#3f4a2a;border:1px solid #59652f;color:#e9e3cf;border-radius:6px;padding:0 12px;font-weight:800;font-size:12px">KÜLD</button></div>
+                </div>
                 ${trade.remote ? `<div class="tw-note" style="border:1px solid rgba(240,214,138,.45);border-radius:8px;padding:6px 8px;margin-bottom:6px"><b>Futáros csere</b> (${trade.remote.km} km): amit kapsz, kb. ${trade.remote.hours} óra múlva érkezik, és bármelyik kereskedőnél vagy a menedékedben átveheted (Csomagjaim). A futár díja a küldött holmi értékének 2%-a (legalább 100 Ft), a pénz azonnal a bankszámlára megy.</div>` : ''}
                 <div class="tw-note">${other.ready ? `<b>${E(other.name)} már jóváhagyta.</b> ` : ''}A saját tárgyadra koppintva visszaveszed, a másikéra a leírását látod. Ha bárki módosít, újra jóvá kell hagyni. Nálad: ${ft((player && player.money) || 0)}.</div>
             </div>
@@ -583,6 +608,9 @@
         keep.forEach(([q, top]) => { if (!top) return; const el = q === '#mk-body' ? document.getElementById('mk-body') : document.querySelector('#mk-modal ' + q); if (el) el.scrollTop = top; });
         if (focused) { const el = document.getElementById('mk-tmoney'); if (el && el !== oldIn) el.replaceWith(oldIn); }
         if (qFocused) { const el = document.getElementById('mk-tqty'); if (el && el !== oldQ) el.replaceWith(oldQ); }
+        if (cFocused) { const el = document.getElementById('tw-chat-in'); if (el && el !== oldC) el.replaceWith(oldC); }
+        else if (cText) { const el = document.getElementById('tw-chat-in'); if (el) el.value = cText; }
+        tradeChatScroll();
     }
     // v0.1.152: darabszám beírása (a halmokra koppintva jön fel, nem kell darabonként kattintani)
     let qtyIdx = null;
