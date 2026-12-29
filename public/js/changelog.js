@@ -11,6 +11,8 @@
         'Konyhai alapanyagok: hagyma, pirospaprika, zsír, tojás, liszt, tejföl és társaik most a házak konyhájában és kamrájában is akadnak. A bogrács is gyakoribb.',
         'Új tűzhely: egyszer gyújtsd be tűzifával, utána egyszerre négy ételt is feltehetsz, mindegyik a saját idejével. Közben elmehetsz, és később kiveheted. A tűzhelynek saját edénye van: bogrács és tűzrakás nem kell hozzá.',
         'Tábortűz: ha a menedéken kívül tüzet gyújtasz, 15 percig ég, és mellette gyufa nélkül főzhetsz tovább.',
+        'Új rádió adó-vevő formában: az országos csatornán mostantól mindenki beszélhet, rádió nélkül is (a 3. szinttől). Adó-vevővel vagy Tábori Rádióval a csapatodnak saját csatornája van, és bárki nyithat saját, kódos csatornát: a játék ad frekvenciát, a kódot te választod, és bárhonnan beszélhettek.',
+        'Egyszerre három különböző ételhatás is hathat. Az azonos fajta hatás frissül, a negyedik ételnél a legrégebbi lejár.',
         'Új harcrendszer: a 10. szinttől a helyek ellenségei a szintedhez igazodnak, a felszerelésedhez nem. Ahogy jobb fegyvert, páncélt vagy képességet szerzel, tényleg könnyebben elbánsz velük.',
         'Az XP a harc valódi nehézségét követi: a nálad sokkal gyengébb ellenfélért kevesebb jár, a keményebbért több, akár dupla. A sokkal erősebb ellenfélnél mindig van zsákmány.',
         'Új ellenfél: az Utánzó. A Csend után megjelent mutáns, amely lemásolja a fegyveredet, a páncélodat és az életedet. A 10. szinttől néha felbukkan, éjjel és a veszélyes helyeken gyakrabban. Vele mindig kemény a harc, de jól megéri.',

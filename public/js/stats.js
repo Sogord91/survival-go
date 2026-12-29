@@ -175,9 +175,31 @@
     function usedSlots(player, itemDatabase) { return (Array.isArray(player && player.inventory) ? player.inventory.length : 0) + cashSlots(player, itemDatabase); }
 
     // A most ható ételhatás (v0.1.92), vagy null: { key, name, until, maxHp, regen, fatigue, needs, dmg, night }
+    // v0.2: egyszerre legfeljebb FOOD_MAX különböző ételhatás (player.foodBuff tömb; a régi mentésben egyetlen objektum)
+    const FOOD_MAX = 3, FOOD_META = ['key', 'name', 'until', 'at'];
+    function foodBuffs(player, now) {
+        const raw = player && player.foodBuff, t = now || Date.now();
+        const list = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? [raw] : []);
+        return list.filter(b => b && typeof b === 'object' && num(b.until, 0) > t);
+    }
+    // az összes ható ételhatás összevonva (a mezők összeadódnak); a név: egy hatásnál az étel neve
     function foodBuff(player, now) {
-        const b = player && player.foodBuff;
-        return b && typeof b === 'object' && num(b.until, 0) > (now || Date.now()) ? b : null;
+        const list = foodBuffs(player, now);
+        if (!list.length) return null;
+        if (list.length === 1) return list[0];
+        const out = { name: list.length + ' ételhatás', until: Math.min(...list.map(b => num(b.until, 0))), list };
+        list.forEach(b => Object.keys(b).forEach(k => { if (!FOOD_META.includes(k) && typeof b[k] === 'number') out[k] = (out[k] || 0) + b[k]; else if (!FOOD_META.includes(k) && b[k] === true) out[k] = true; }));
+        return out;
+    }
+    // új ételhatás: az azonos fajta (ugyanazt a mezőt adó, vagy ugyanaz az étel) lecserélődik, és ha több lenne FOOD_MAX-nál, a legrégebbi kiesik
+    function addFoodBuff(player, nb, now) {
+        const fields = Object.keys(nb).filter(k => !FOOD_META.includes(k));
+        let list = foodBuffs(player, now).filter(b => b.key !== nb.key && !fields.some(k => k in b));
+        list.push({ ...nb, at: now || Date.now() });
+        list.sort((a, b) => num(a.at, 0) - num(b.at, 0));
+        while (list.length > FOOD_MAX) list.shift();
+        player.foodBuff = list;
+        return list;
     }
     // Szerhatás (v0.1.93): { key, name, until, ...hatás, after: { until, ...mellékhatás } }. A mellékhatás a hatás után jön.
     function herbBuff(player, now) {
@@ -296,7 +318,7 @@
         return null;
     }
 
-    const api = { SETS, SET_TEXT, foodBuff, herbBuff, buffSum, ADDICT, addictionPts, addictionLevel, addictionPenalty,
+    const api = { SETS, SET_TEXT, foodBuff, foodBuffs, addFoodBuff, FOOD_MAX, herbBuff, buffSum, ADDICT, addictionPts, addictionLevel, addictionPenalty,
         BASE, EQUIPMENT_SLOTS, HP_PER_LEVEL, OVERWEIGHT_FACTOR, OVERWEIGHT_HARD_CAP, EFFECT_KEYS,
         BELT_SIZE, BELT_KEYS, isBeltItem, beltList, beltHas,
         num, collectBonuses, carriedWeight, slotWeight, cashParts, walletParts, walletMoney, cashWeight, cashSlots, walletOf, usedSlots, CASH_KG, TRAIN, trainingKg, trainGain, computeStats, overweightMultiplier,

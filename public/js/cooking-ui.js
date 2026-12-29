@@ -45,6 +45,11 @@ function addictInfo() {
 function foodBuffInfo(fn) {
     const b = SurvivalStats[fn || 'foodBuff'] && SurvivalStats[fn || 'foodBuff'](player);
     if (!b) return;
+    if (b.list && b.list.length > 1) { // v0.2: több ételhatás egyszerre
+        const msg = b.list.map(x => `${x.name}: ${foodBuffText(x) || 'nincs további hatása'} (még ${Math.max(1, Math.ceil((x.until - Date.now()) / 60000))} p)`).join(' · ');
+        if (typeof showToast === 'function') showToast(msg); else logMessage(msg);
+        return;
+    }
     const what = foodBuffText(b) || 'nincs további hatása';
     const msg = `${b.name}${b.phase === 'after' ? ' utóhatása' : ''}: ${what} (még ${Math.max(1, Math.ceil((b.until - Date.now()) / 60000))} percig)`;
     if (typeof showToast === 'function') showToast(msg); else logMessage(msg);

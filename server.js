@@ -803,7 +803,7 @@ function normalizePlayerFields(p, equipment, inventory) {
         shelterQuest: normalizeShelterQuest(p.shelterQuest),
         rescue: normalizeRescue(p.rescue),
         avatarChanges: Math.max(0, Math.floor(num(p.avatarChanges, 0))),
-        foodBuff: SurvivalStats.foodBuff(p) ? p.foodBuff : null,
+        foodBuff: SurvivalStats.foodBuffs(p).length ? SurvivalStats.foodBuffs(p) : null,
         herbBuff: SurvivalStats.herbBuff(p) ? p.herbBuff : null,
         addiction: SurvivalStats.addictionPts(p) > 0.5 ? { pts: Math.round(SurvivalStats.addictionPts(p) * 10) / 10, at: Date.now() } : null,
         books: normalizeBooks(p.books),
@@ -4186,8 +4186,11 @@ io.on('connection', (socket) => {
                 const extra = [...new Set(SurvivalStats.beltList(p).map(sl => sl.key))].reduce((m, k) => m + ((itemDatabase[k] && itemDatabase[k].mealBonus) || 0), 0);
                 const ms = Math.round(itemConfig.buff.min * 60000 * (1 + Math.min(0.2, extra)));
                 const { min, ...b } = itemConfig.buff;
-                p.foodBuff = { key: data.itemKey, name: itemConfig.name, until: Date.now() + ms, ...b };
-                buffNote = ` Ételhatás ${Math.round(ms / 60000)} percig.`;
+                const before = SurvivalStats.foodBuffs(p).length;
+                SurvivalStats.addFoodBuff(p, { key: data.itemKey, name: itemConfig.name, until: Date.now() + ms, ...b }); // v0.2: több ételhatás egyszerre
+                if (p.markModified) p.markModified('foodBuff');
+                const nowN = SurvivalStats.foodBuffs(p).length;
+                buffNote = ` Ételhatás ${Math.round(ms / 60000)} percig.${nowN > 1 ? ` Egyszerre ${nowN} ételhatás hat (legfeljebb ${SurvivalStats.FOOD_MAX}).` : ''}${before >= SurvivalStats.FOOD_MAX && nowN === SurvivalStats.FOOD_MAX ? ' A legrégebbi ételhatás lejárt helyette.' : ''}`;
             }
             // szerhatás (v0.1.93): külön az ételhatástól; az újabb szer felülírja a régit (a mellékhatásával együtt)
             // v0.1.96: függőség, napi korlát, Füvesember képességek, ellenszer
