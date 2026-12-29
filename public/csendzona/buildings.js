@@ -469,10 +469,73 @@
             return [key, w * f];
         });
     }
+    // v0.2: BÁRMI BÁRHOL – minden épületben bármelyik tárgy előfordulhat, csak az épületnek megfelelő eséllyel.
+    // A saját lista adja a találatok zömét (a túl gyakori holmi súlya le van korlátozva, hogy ne mindig ugyanaz jöjjön),
+    // mellé a rokon épületek tárgyai, ritkán bármi más, és nagyon ritkán a katonai/rendőrségi felszerelés.
+    const MIX = {
+        general: { own: 0.85, related: 0.12, other: 0.03 },   // lakóházak, általános boltok
+        special: { own: 0.94, related: 0.05, other: 0.01 },   // szakboltok, intézmények: szigorúbb készlet
+        rarePerFind: 0.00007,  // a ritka katonai holmi esélye egy találatban (kb. 0,004% átkutatásonként, ~45% üres mellett)
+        capMult: 4             // a saját lista egy tárgyának súlya legfeljebb a medián négyszerese
+    };
+    const RELATED = {
+        household: ['kitchen', 'culture', 'hardware', 'smallgoods', 'office', 'sport', 'pantry', 'tools'],
+        kitchen: ['household', 'grocery', 'pantry', 'drinks'], grocery: ['kitchen', 'drinks', 'pantry', 'smallgoods'],
+        drinks: ['grocery', 'kitchen'], smallgoods: ['grocery', 'household', 'office'], pantry: ['kitchen', 'grocery', 'farm'],
+        hardware: ['tools', 'industrial', 'household', 'auto'], tools: ['hardware', 'industrial', 'auto'],
+        industrial: ['hardware', 'tools', 'warehouse', 'scrap', 'utility'], warehouse: ['industrial', 'hardware', 'scrap'],
+        scrap: ['industrial', 'auto', 'hardware'], auto: ['tools', 'hardware', 'scrap'], utility: ['industrial', 'hardware'],
+        farm: ['pantry', 'tools', 'household', 'barn', 'shed', 'sty'], barn: ['farm', 'tools'], shed: ['farm', 'tools', 'hardware'], sty: ['farm'],
+        greenhouse: ['farm', 'tools'], office: ['culture', 'smallgoods', 'household'], culture: ['office', 'household', 'school', 'museum'],
+        school: ['culture', 'office', 'sport'], museum: ['culture', 'church'], church: ['culture', 'cemetery'], cemetery: ['church'],
+        sport: ['household', 'medical'], medical: ['hospital', 'household'], hospital: ['medical', 'hazmat'], hazmat: ['hospital', 'industrial'],
+        fire: ['tools', 'medical', 'hardware'], police: ['office', 'medical'], military: ['police', 'tools'], bunker: ['military', 'hazmat'],
+        valuables: ['office', 'household'], caravan: ['household', 'kitchen'], boathouse: ['tools', 'sport'], beach: ['sport', 'drinks'], manor: ['household', 'culture', 'valuables']
+    };
+    const RARE_GROUPS = ['military', 'police', 'bunker', 'hazmat'];
+    const RARE_TYPES = ['weapon', 'ammo', 'armor', 'torso', 'helmet', 'legs', 'gloves', 'shoes', 'attachment', 'throwable', 'backpack'];
+    function isRareGear(it) { // csak veszélyes helyen terem, és felszerelés (fegyver, páncél, lőszer…)
+        const gs = Object.keys(it.loot || {}).filter(g => Number(it.loot[g]) > 0);
+        return gs.length > 0 && gs.every(g => RARE_GROUPS.includes(g)) && (RARE_TYPES.includes(it.type) || (it.tier || 0) >= 3);
+    }
+    const mixCache = new Map();
+    function mixedTable(type, itemDatabase, land) {
+        const ck = type + '|' + (land || '');
+        if (mixCache.has(ck)) return mixCache.get(ck);
+        const info = typeInfo(type);
+        const own = (land ? landTable(type, itemDatabase, land) : lootTable(type, itemDatabase)).slice();
+        if (!own.length) { mixCache.set(ck, own); return own; }
+        const ws = own.map(([, w]) => w).sort((x, y) => x - y), cap = ws[Math.floor(ws.length / 2)] * MIX.capMult;
+        const armed = (info.groups || []).some(g => ['military', 'police', 'bunker'].includes(g)); // v0.2: katonai helyeken kicsit több jobb fegyver
+        const ownT = own.map(([k, w]) => { const it = itemDatabase[k] || {}; return [k, Math.min(w, cap) * (armed && it.type === 'weapon' && (it.tier || 1) >= 3 ? 1.1 : 1)]; });
+        const T = ownT.reduce((a, [, w]) => a + w, 0);
+        const cfg = LAND_TYPES.includes(type) ? MIX.general : MIX.special;
+        const ownKeys = new Set(ownT.map(([k]) => k));
+        const rel = new Set(); (info.groups || []).forEach(g => (RELATED[g] || []).forEach(x => rel.add(x)));
+        const relP = [], othP = [], rareP = [];
+        for (const key in itemDatabase) {
+            if (ownKeys.has(key)) continue;
+            const it = itemDatabase[key]; const loot = it && it.loot;
+            if (!loot || it.plus || it.eventLoot) continue;
+            const gun = it.reqAmmo || it.type === 'ammo' || it.type === 'throwable';
+            if (info.noGuns && gun) continue;
+            if (info.onlyTypes && gun) continue;
+            const base = Object.keys(loot).reduce((a, g) => a + (Number(loot[g]) || 0), 0);
+            if (!(base > 0)) continue;
+            if (isRareGear(it)) { rareP.push([key, base]); continue; }
+            const rw = [...rel].reduce((a, g) => a + (Number(loot[g]) || 0), 0);
+            if (rw > 0) relP.push([key, rw]); else othP.push([key, base]);
+        }
+        const scale = (pool, share) => { const s = pool.reduce((a, [, w]) => a + w, 0); return s > 0 ? pool.map(([k, w]) => [k, w / s * T * share / cfg.own]) : []; };
+        const table = ownT.concat(scale(relP, cfg.related), scale(othP, cfg.other), scale(rareP, MIX.rarePerFind));
+        mixCache.set(ck, table);
+        return table;
+    }
+
     function rollLoot(type, itemDatabase, random, opts) {
         random = random || Math.random;
         const info = typeInfo(type);
-        const table = opts && opts.land ? landTable(type, itemDatabase, opts.land) : lootTable(type, itemDatabase);
+        const table = opts && opts.mix === false ? (opts.land ? landTable(type, itemDatabase, opts.land) : lootTable(type, itemDatabase)) : mixedTable(type, itemDatabase, opts && opts.land); // v0.2: bármi bárhol
         const emptyFactor = opts && typeof opts.emptyFactor === 'number' ? opts.emptyFactor : 1;
         if (table.length === 0 || random() < info.empty * emptyFactor) return [];
         const picks = weightedPick(LOOT_COUNT_WEIGHTS, random);
@@ -570,7 +633,7 @@
         BUILDING_TYPES, DEFAULT_TYPE, LOOT_COUNT_WEIGHTS, FENCED_TYPES, FENCE_BONUS_M, isFenced, cleanSite, inPolygon, distanceToSite,
         RETAIL_TYPES, MALL_TYPE, MALL_MIN_SHOPS, canAdoptShop, typeFromShops, isRetailType,
         buildingId, parseBuildingId, classifyBuilding, displayName, ZONE_LANDUSE, zoneEligible, zoneType, typeInfo, STATION_LABELS, stationsOf, stationsAt, isGym, stationTypes, TRADER_CHANCE, BANK_ZONE_METERS, serviceZoneR, traderAt, TRADER_IDS, TRADER_SPACING_M, TRADER_RANK, isTraderCandidate, idHash, isBank, isAtm, atmBroken, isHospital, SERVICE_ZONE_METERS, haversine, cleanBounds, elementPosition, distanceToBuilding,
-        weightedPick, lootTable, rollLoot, searchSeconds,
+        weightedPick, lootTable, mixedTable, MIX, rollLoot, searchSeconds,
         CELL_LAT, CELL_LNG, cellOf, parseCellId, cellCenter, cellsAround, cellDistance, FAMILIES, FAMILY_OF, familyOf
     };
 
