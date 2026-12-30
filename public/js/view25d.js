@@ -8,7 +8,7 @@
 // Bekapcsolás: Menü → „2,5D térkép (próba)”. Egyelőre csak a stábnak (window.SG_25D_PUBLIC = true esetén mindenkinek).
 (function () {
     const TILES = '/tiles/hungary.pmtiles', Z = 15;
-    const VIEW_M = 600;       // csak a játékos 600 méteres körzetében lévő házak látszanak (mint a játékban)
+    const VIEW_M = 400;       // nappal a játékos 400 méteres körzetében lévő házak látszanak (ennyire tölti be a játék az épületeket: 3×3 kb. 200 m-es cella)
     const MIN_ZOOM = 16;      // ennél kisebb nagyításon nincs térbeli rajz
     const EX = 1.6;           // a magasságok nagyítása a 16–17-es nagyításon, hogy ott is látsszanak (közelebb a valódi arány)
     const VK = 0.74;          // a talaj lapítása (ferdén felülről nézve, perspektíva nélkül, mint a Csendzónában)
@@ -158,6 +158,14 @@
             fillP([[x - r, y], [x - r * 0.3, y - r * 0.9], [x + r, y - r * 0.4], [x + r * 0.6, y + r * 0.3]], k % 3 ? '#6b665c' : '#7a5a40'); }
     }
 
+    // konvex burok (a koppintás vizsgálatához: a ház teljes látható alakja)
+    function hull(pts) {
+        const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+        for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+        for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+        return lo.slice(0, -1).concat(up.slice(0, -1));
+    }
+    const inPoly = (R, x, y) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const a = R[i], b = R[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
     function building(b, P, sc) {
         const o = gameOf(b), K = kindOf(o && o.type, b.A), S = SPEC[K], n = b.h, done = o && o.state === 'locked';
         const burnt = rnd(n, 1) < 0.12, moss = rnd(n, 2) < 0.4, holeOn = rnd(n, 3) < 0.38, k = (done ? 0.68 : 1) * (burnt ? 0.62 : 1);
@@ -227,6 +235,7 @@
         }
         if (!slopes) roof();
         if (det && front.length && (burnt || holeOn || rnd(n, 7) < 0.5)) rubble(P, front, n, sc);
+        b._hit = hull(P.concat(U, Rg ? Object.values(Rg) : []));
         if (K === 'church') tower(P, U, H, s0, sg, sc, W, n, burnt);
         if (K === 'factory') chimney(P, U, H, sc, n);
         if (K === 'gas') canopy(b, P, sc, n);
@@ -283,6 +292,7 @@
     // Ezért a térkép nagyobb a képernyőnél (D×D), hogy forgatva is mindenhol kitöltse.
     // Az épületeket KÉPERNYŐ-koordinátákban számoljuk (így a falak mindig függőlegesek), a vászon pedig
     // a fordított átalakítással rajzol, hogy a forgatott térképen pont a helyükre kerüljenek.
+    let drawn = [];
     let th = 0, thT = 0, manualUntil = 0, W0 = 0, H0 = 0, D = 0;
     function ppm() { const c = map.getCenter(); return 256 * Math.pow(2, map.getZoom()) / (40075016.686 * Math.cos(c.lat * Math.PI / 180)); }
     const toS = (c) => { const o = D / 2, x = c.x - o, y = c.y - o, cs = Math.cos(th), sn = Math.sin(th); return [o + x * cs - y * sn, o + (x * sn + y * cs) * VK]; }; // térképpont -> képernyő (a doboz saját keretében)
@@ -311,22 +321,35 @@
         const x0 = (D - W0) / 2 - 80, x1 = (D + W0) / 2 + 80, y0 = (D - H0) / 2 - 40, y1 = (D + H0) / 2 + 200; // a látható képernyő (a doboz keretében)
         const all = test ? [test] : [...tiles.values()].filter(t => t.ok).map(t => t.b);
         const me0 = typeof playerMarker !== 'undefined' && playerMarker ? playerMarker.getLatLng() : null, kx = me0 ? 111320 * Math.cos(me0.lat * Math.PI / 180) : 0;
+        // éjjel fényforrás nélkül csak a közvetlen környezet látszik (mint a jelölőknél)
+        const dark = typeof nightState !== 'undefined' && nightState.night && !nightState.light, VM = dark && typeof nightMeters === 'function' ? nightMeters() + 10 : VIEW_M, FD = dark ? 10 : 60;
         for (const arr of all) for (const bb of arr) {
-            if (me0) { const dm = Math.hypot((bb.c[0] - me0.lat) * 110540, (bb.c[1] - me0.lng) * kx); if (dm > VIEW_M) continue; bb.fade = dm > VIEW_M - 60 ? (VIEW_M - dm) / 60 : 1; } else bb.fade = 1;
+            if (me0) { const dm = Math.hypot((bb.c[0] - me0.lat) * 110540, (bb.c[1] - me0.lng) * kx); if (dm > VM) continue; bb.fade = dm > VM - FD ? (VM - dm) / FD : 1; } else bb.fade = 1;
             const q = toS(map.latLngToContainerPoint(bb.c)); if (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) continue;
             const P = bb.R.map(ll => toS(map.latLngToContainerPoint(ll)));
             if (P.length > 1 && (P[0][0] !== P[P.length - 1][0] || P[0][1] !== P[P.length - 1][1])) P.push(P[0].slice());
             list.push([Math.max(...P.map(p => p[1])), bb, P]);
         }
-        list.sort((m, n) => m[0] - n[0]);
+        list.sort((m, n) => m[0] - n[0]); drawn = list;
         g.lineJoin = 'round';
         for (const [, bb, P] of list) { try { g.globalAlpha = bb.fade; building(bb, P, sc); } catch (e) { /* egy hibás körvonal ne állítsa meg */ } }
         g.globalAlpha = 1;
     }
     const Layer = L.Layer.extend({
-        onAdd(m) { cv = L.DomUtil.create('canvas', 'sg25d-canvas'); cv.style.position = 'absolute'; cv.style.pointerEvents = 'none'; g = cv.getContext('2d'); m.getPane('sg25d').appendChild(cv); m.on('moveend zoomend resize viewreset', redraw); m.on('zoomstart', hideCv); m.on('zoomend', showCv); redraw(); },
-        onRemove(m) { m.off('moveend zoomend resize viewreset', redraw); m.off('zoomstart', hideCv); m.off('zoomend', showCv); cv.remove(); cv = null; }
+        onAdd(m) { cv = L.DomUtil.create('canvas', 'sg25d-canvas'); cv.style.position = 'absolute'; cv.style.pointerEvents = 'none'; g = cv.getContext('2d'); m.getPane('sg25d').appendChild(cv); m.on('moveend zoomend resize viewreset', redraw); m.on('zoomstart', hideCv); m.on('zoomend', showCv); m.on('click', onTap); redraw(); },
+        onRemove(m) { m.off('moveend zoomend resize viewreset', redraw); m.off('zoomstart', hideCv); m.off('zoomend', showCv); m.off('click', onTap); cv.remove(); cv = null; }
     });
+    // a rajzolt házra koppintva is megnyílik az épület (a legfelül látszó házat választjuk)
+    function onTap(e) {
+        if (!on || !e || !e.containerPoint || map.getZoom() < MIN_ZOOM) return;
+        const [x, y] = toS(e.containerPoint);
+        for (let i = drawn.length - 1; i >= 0; i--) {
+            const bb = drawn[i][1]; if (!bb._hit || !inPoly(bb._hit, x, y)) continue;
+            const o = gameOf(bb); if (!o || !o.id || typeof interactWithBuilding !== 'function') return;
+            if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return;
+            interactWithBuilding(o); return;
+        }
+    }
     const hideCv = () => { if (cv) cv.style.visibility = 'hidden'; }, showCv = () => { if (cv) cv.style.visibility = ''; };
 
     // ===== BEMENET a forgatott térképen: a koppintás és a húzás képernyő-pontját visszaforgatjuk =====
@@ -411,6 +434,8 @@ body.sg25d .leaflet-marker-icon>*,body.sg25d .leaflet-tooltip{transform:rotate(c
 body.sg25d .leaflet-popup{transform:rotate(calc(-1 * var(--sgr, 0rad))) scaleY(${inv});transform-origin:50% 100%}
 body.sg25d .custom-icon>.sg-poi{transform:rotate(calc(-1 * var(--sgr, 0rad))) translateY(-22px) scaleY(${inv})}
 body.sg25d #map .leaflet-control-container{display:none}
+body.sg25d .leaflet-marker-icon:has(.sg-shelter-marker){z-index:1!important}
+body.sg25d .sg-shelter-marker{scale:.72;opacity:.9}
 #sg25d-attr{position:fixed;right:0;bottom:calc(env(safe-area-inset-bottom, 0px) + 64px);z-index:3;font-size:9px;line-height:1.3;background:rgba(255,255,255,.7);padding:0 5px;opacity:.75}
 #sg25d-attr a{color:#0078a8}`;
         document.head.appendChild(s);
