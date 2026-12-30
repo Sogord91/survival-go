@@ -319,8 +319,8 @@
   g.fillStyle = C.path; for (const [r, P] of seen) if (r.w < 3) ribbon(r, P, 'f');
   g.fillStyle = C.edge; for (const [r, P] of seen) if (r.w > 3) ribbon(r, P, 'e');
   for (const [r, P] of seen) if (r.w > 3) { g.fillStyle = r.w >= 8 ? C.main : r.w > 5 ? C.road : C.small; ribbon(r, P, 'f'); }
-        // a hatótávod köre a földön
-        { let rr = 45; try { rr = (typeof myReachRing !== 'undefined' && myReachRing) ? myReachRing.getRadius() : 45; } catch (e) { } g.beginPath(); for (let i = 0; i <= 56; i++) { const q = pr(me.x + Math.cos(i / 56 * 6.2832) * rr, me.y + Math.sin(i / 56 * 6.2832) * rr); if (q) i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } g.fillStyle = 'rgba(124,196,255,.07)'; g.fill(); g.strokeStyle = 'rgba(124,196,255,.55)'; g.lineWidth = 1.6; g.stroke(); }
+        // a térkép körei és területei a földön (biztonságos zóna, vörös zóna, hatótáv, események, csapatbázis…)
+        zones();
         // házak: a 400 m-es körzeten belül (éjjel fény nélkül csak a közvetlen környezet), hátulról előre
         gameGrid();
         const dark = typeof nightState !== 'undefined' && nightState.night && !nightState.light, VM = dark && typeof nightMeters === 'function' ? nightMeters() + 10 : VIEW_M, FD = dark ? 10 : 60;
@@ -336,6 +336,24 @@
         const f = a => `rgba(${C.fog},${a})`; let gr = g.createLinearGradient(0, 0, 0, VH * .38); gr.addColorStop(0, f(1)); gr.addColorStop(.16, f(.88)); gr.addColorStop(.45, f(.5)); gr.addColorStop(1, f(0)); g.fillStyle = gr; g.fillRect(0, 0, VW, VH * .38);
         gr = g.createLinearGradient(0, VH, 0, VH * .73); gr.addColorStop(0, f(.95)); gr.addColorStop(.44, f(.66)); gr.addColorStop(1, f(0)); g.fillStyle = gr; g.fillRect(0, VH * .73, VW, VH * .27);
         drawMe(g, OX, OY, 66);
+    }
+    // a Leaflet-térkép köreit és sokszögeit (amik a 2,5D nézetben rejtve vannak) a földre rajzoljuk, ugyanazzal a színnel és szaggatással
+    function zones() {
+        const lays = []; map.eachLayer(l => { if (l instanceof L.Circle || (l instanceof L.Polygon && !(l.options && l.options.renderer))) lays.push(l); });
+        for (const l of lays) {
+            const o = l.options || {}; let rings = []; const pn = map.getPane(o.pane || 'overlayPane'); if (pn && pn.style.display === 'none') continue; // kikapcsolt réteg (pl. a biztonságos zónák)
+            if (l instanceof L.Circle) {
+                const c = l.getLatLng(), [cx, cy] = toLocal(c.lat, c.lng), r = l.getRadius(); if (Math.hypot(cx - me.x, cy - me.y) - r > 600) continue;
+                const R = []; for (let i = 0; i < 64; i++) R.push([cx + Math.cos(i / 64 * 6.2832) * r, cy + Math.sin(i / 64 * 6.2832) * r]); rings = [R];
+            } else {
+                let ll = l.getLatLngs(); while (ll.length && Array.isArray(ll[0]) && Array.isArray(ll[0][0])) ll = ll[0];
+                const arr = Array.isArray(ll[0]) ? ll : [ll]; rings = arr.map(r => r.map(p => toLocal(p.lat, p.lng)));
+                if (!rings.length || !rings[0].length || rings[0].every(p => Math.hypot(p[0] - me.x, p[1] - me.y) > 900)) continue;
+            }
+            g.beginPath(); if (!shape(rings)) continue;
+            if (o.fill !== false && o.fillOpacity) { g.globalAlpha = Math.min(1, o.fillOpacity) * (o.pane === 'sgSafeFill' ? 0.14 : 1); g.fillStyle = o.fillColor || o.color || '#3388ff'; g.fill('evenodd'); g.globalAlpha = 1; }
+            if (o.stroke !== false) { g.strokeStyle = o.color || '#3388ff'; g.globalAlpha = o.opacity == null ? 1 : o.opacity; g.lineWidth = (o.weight || 2) * 1.2; g.setLineDash(o.dashArray ? String(o.dashArray).split(/[ ,]+/).map(Number).filter(n => n > 0) : []); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+        }
     }
     // a játék jelölői a nézet szerinti helyükre
     function placeMarkers() {
@@ -406,8 +424,9 @@
         if (document.getElementById('sg25d-css')) return;
         const s = document.createElement('style'); s.id = 'sg25d-css';
         s.textContent = `
-body.sg25d #map .leaflet-tile-pane,body.sg25d #map .leaflet-overlay-pane,body.sg25d #map .leaflet-shadow-pane{visibility:hidden}
+body.sg25d #map .leaflet-map-pane>.leaflet-pane:not(.leaflet-marker-pane):not(.leaflet-popup-pane):not(.leaflet-tooltip-pane):not(.leaflet-sg25d-pane){visibility:hidden}
 body.sg25d #map .leaflet-control-zoom{display:none}
+body.sg25d #map,body.sg25d #map *{touch-action:none!important}
 body.sg25d #map{background:#1d2718}`;
         document.head.appendChild(s);
     }
