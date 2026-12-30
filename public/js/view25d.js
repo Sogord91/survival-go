@@ -358,10 +358,14 @@
     // a játék jelölői a nézet szerinti helyükre
     function placeMarkers() {
         const off = map.containerPointToLayerPoint([0, 0]);
+        // az épületjelölők csak a közelben (mint a Csendzónában): távolabb a rajzolt ház elég, különben ellepik a képet
+        const bm = new Map(); if (typeof markerById !== 'undefined') markerById.forEach(o => { if (o.marker) bm.set(o.marker, o); });
+        const ICON_M = 170 * Math.max(0.7, Math.min(1.6, PXM / 4));
         map.eachLayer(l => {
             const el = l._icon; if (!el || !l._latlng) return;
             if (typeof playerMarker !== 'undefined' && l === playerMarker) { el.style.opacity = '0'; return; }
             const q = llPr(l._latlng); l._sg25 = 1;
+            const bo = bm.get(l); if (bo && !(l.options && l.options.zIndexOffset > 0) && bo._lx != null && Math.hypot(bo._lx - me.x, bo._ly - me.y) > ICON_M) { el.style.visibility = 'hidden'; return; }
             if (!q || q[0] < -60 || q[0] > VW + 60 || q[1] < 30 || q[1] > VH + 60) { el.style.visibility = 'hidden'; return; }
             el.style.visibility = '';
             L.DomUtil.setPosition(el, L.point(q[0] + off.x, q[1] + off.y)); el.style.zIndex = String(Math.round(q[1]) + ((l.options && l.options.zIndexOffset) || 0));
@@ -386,6 +390,7 @@
             const c = map.getCenter(); if (Math.abs(c.lat - ll.lat) > 0.00012 || Math.abs(c.lng - ll.lng) > 0.00018 || map.getZoom() !== 19) map.setView(ll, 19, { animate: false });
         }
         C = (typeof nightState !== 'undefined' && nightState.night) ? PAL.ejjel : PAL.zold;
+        if (window.scrollY || window.scrollX) window.scrollTo(0, 0); // ha mégis elgördült volna az oldal
         if (org) { draw(); placeMarkers(); }
         loopId = requestAnimationFrame(frame);
     }
@@ -417,6 +422,7 @@
     // két ujj: érintés-eseményekből (a telefonokon ez a megbízható), a mutató-események közben nem forgatnak
     let tp = null, touching2 = false;
     function tmove(e) {
+        if (on && e.touches && e.touches.length === 1 && e.type === 'touchmove' && inMap(e) && e.cancelable) e.preventDefault(); // egy ujjal se görgessen az oldal
         if (!on || !e.touches || e.touches.length !== 2 || !inMap(e)) { if (e.touches && e.touches.length < 2) { tp = null; touching2 = false; } return; }
         touching2 = true; moved = 99; pt.clear();
         const a = e.touches[0], b = e.touches[1], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), an = Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX);
@@ -447,6 +453,7 @@ body.sg25d #map .leaflet-map-pane>.leaflet-pane:not(.leaflet-marker-pane):not(.l
 body.sg25d #map .leaflet-control-zoom{display:none}
 body.sg25d #map,body.sg25d #map *{touch-action:none!important}
 body.sg25d #map{background:#1d2718}
+html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!important}
 #sg25d-zoom{position:fixed;right:14px;top:calc(env(safe-area-inset-top) + 380px);z-index:1200;display:flex;flex-direction:column;gap:8px}
 #sg25d-zoom button{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#3a3f2c,#1b1d15 80%);border:2px solid #d9c58a;color:#f0e6c4;font:800 24px/1 sans-serif;box-shadow:0 3px 10px #0008}`;
         document.head.appendChild(s);
@@ -454,7 +461,7 @@ body.sg25d #map{background:#1d2718}
     function apply() {
         const want = allowed() && wanted();
         if (want === on || typeof map === 'undefined' || !map) { syncToggle(); return; }
-        on = want; css(); document.body.classList.toggle('sg25d', on);
+        on = want; css(); document.body.classList.toggle('sg25d', on); document.documentElement.classList.toggle('sg25d-on', on);
         const el = map.getContainer();
         if (on) {
             if (!map.getPane('sg25d')) { const p = map.createPane('sg25d'); p.style.zIndex = 350; p.style.pointerEvents = 'none'; }
@@ -462,7 +469,7 @@ body.sg25d #map{background:#1d2718}
             HANDLERS.forEach(h => { if (map[h]) { hOn[h] = map[h].enabled(); map[h].disable(); } });
             window.addEventListener('pointerdown', pdown, true); window.addEventListener('pointermove', pmove, true); window.addEventListener('pointerup', pup, true); window.addEventListener('pointercancel', pup, true);
             el.addEventListener('wheel', wheel, { passive: true }); document.addEventListener('keydown', keyRot);
-            document.addEventListener('touchstart', tmove, { passive: false, capture: true }); document.addEventListener('touchmove', tmove, { passive: false, capture: true }); document.addEventListener('touchend', tend, true); document.addEventListener('touchcancel', tend, true); zoomBtns(true);
+            document.addEventListener('touchstart', tmove, { passive: false, capture: true }); document.addEventListener('touchmove', tmove, { passive: false, capture: true }); document.addEventListener('touchend', tend, true); document.addEventListener('touchcancel', tend, true); 
             me.ready = false; if (!noLoad) org = null; loopId = requestAnimationFrame(frame);
         } else {
             cancelAnimationFrame(loopId); loopId = 0; if (cv) { cv.remove(); cv = null; }
