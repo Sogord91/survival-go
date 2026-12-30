@@ -1,21 +1,25 @@
 // view25d.js
-// 2,5D TÉRKÉP (próba, csak a stábnak): az épületek a valódi körvonalukból, térbeli tömbként rajzolódnak a térképre
-// (ferdén felülről, perspektíva nélkül, ahogy a Csendzónában), romos kinézettel: beszakadt tető szarufákkal, repedések,
-// betört vagy bedeszkázott ablakok, korom, moha, törmelék. Minden épületfajta saját rajzot kap (templom toronnyal,
-// bolt előtetővel, benzinkút tetővel és kutakkal, panelház erkélyekkel, gyár kéménnyel, pajta deszkákkal stb.).
-// A romos részletek épületenként állandók (az épület helyéből számolva). A játékost a Csendzóna lépkedő alakja mutatja.
-// A kamera csak kézzel forog: két ujjal tekerve (asztali gépen Q / E). Magától nem fordul el.
+// 2,5D TÉRKÉP (próba, csak a stábnak) – a Csendzóna nézete a sétálós Survival GO-ban.
+// A világot egy saját vászon rajzolja, pontosan úgy, mint a Csendzóna: ferdén felülről (42°, enyhe mélység), saját színekkel
+// rajzolt talaj, fűcsomók, széles utak utcanevekkel, és a valódi alaprajzú, romos házak (fajtánként saját rajz: templom,
+// bolt, benzinkút, panelház, gyár, pajta stb.; beszakadt tetők, repedések, betört vagy bedeszkázott ablakok, korom, moha, törmelék).
+// A kamera a játékoson áll. Egy ujjal oldalra húzva vagy két ujjal tekerve forog, két ujjal csípve nagyít (asztali gépen görgő, Q / E).
+// A játék jelölői (épületek, menedék, más játékosok…) a helyükön maradnak: minden képkockán a nézet szerint tesszük őket a helyükre.
+// Csak a 400 méteres körzet házai látszanak (éjjel fény nélkül csak a közvetlen környezet). Házra koppintva megnyílik az épület.
 // Bekapcsolás: Menü → „2,5D térkép (próba)”. Egyelőre csak a stábnak (window.SG_25D_PUBLIC = true esetén mindenkinek).
 (function () {
+    'use strict';
     const TILES = '/tiles/hungary.pmtiles', Z = 15;
-    const VIEW_M = 400;       // nappal a játékos 400 méteres körzetében lévő házak látszanak (ennyire tölti be a játék az épületeket: 3×3 kb. 200 m-es cella)
-    const MIN_ZOOM = 16;      // ennél kisebb nagyításon nincs térbeli rajz
-    const EX = 1.6;           // a magasságok nagyítása a 16–17-es nagyításon, hogy ott is látsszanak (közelebb a valódi arány)
-    const VK = 0.74;          // a talaj lapítása (ferdén felülről nézve, perspektíva nélkül, mint a Csendzónában)
-    const PAD = 0.25;         // a rajzvászon ennyivel nagyobb a képernyőnél (húzáskor ne legyen üres a széle)
-    let on = false, layer = null, cv = null, g = null, fig = null, fg = null, pm = null, raf = 0, figRaf = 0;
-    const tiles = new Map();  // 'x/y' -> { ok, b: [ { R: [[lat,lng],..], c: [lat,lng], A, h } ] }
-    let test = null;          // próbához: kézzel megadott épületek
+    const VIEW_M = 400;
+    const TILT = 42 * Math.PI / 180, PP = 900, SIN = Math.sin(TILT), COS = Math.cos(TILT);
+    const PAL = {
+        zold: { g: '#1d2718', main: '#6f9152', road: '#527340', small: '#466337', edge: '#0f150b', path: '#34452a', t1: '#2f3f25', t2: '#141c10', park: '#1c3020', water: '#152a30', lab: '#cfe3b4', fog: '10,14,8' },
+        ejjel: { g: '#18212b', main: '#5b7083', road: '#465869', small: '#3b4b5a', edge: '#0b1016', path: '#2a3643', t1: '#263441', t2: '#101720', park: '#182b2c', water: '#10283d', lab: '#cfdfee', fog: '7,10,15' }
+    };
+    let C = PAL.zold;
+    let on = false, cv = null, g = null, pm = null, loopId = 0, VW = 0, VH = 0, OX = 0, OY = 0, DPR = 1, PXM = 4, cs = 1, sn = 0;
+    const me = { x: 0, y: 0, tx: 0, ty: 0, cam: 0, face: 0, anim: 0, gait: 0, fast: 0, view: 0, until: 0, t: 0, ready: false };
+    const tiles = new Map();
 
     const allowed = () => !!(window.SG_25D_PUBLIC || (typeof player !== 'undefined' && player && player.staffRole));
     const wanted = () => { try { return localStorage.getItem('sg_25d') === 'on'; } catch (e) { return false; } };
@@ -24,7 +28,7 @@
     const dim = (h, k) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
     const rad = d => d * Math.PI / 180, norm = a => Math.atan2(Math.sin(a), Math.cos(a));
     const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    const bil = (q, u, v) => lerp(lerp(q[0], q[1], u), lerp(q[3], q[2], u), v); // négyszög belső pontja (u: az eresz mentén, v: felfelé)
+    const bil = (q, u, v) => lerp(lerp(q[0], q[1], u), lerp(q[3], q[2], u), v);
 
     // ===== ÉPÜLETFAJTÁK =====
     function kindOf(t, A) {
@@ -60,61 +64,66 @@
         block: { h: () => 7, gable: false, wall: [['#9e9789', '#78736a']], roof: [['#5b5a55', '#464541']] }
     };
 
-    // ===== CSEMPÉK (a szerver saját térképéből, ugyanaz, mint a Csendzónában) =====
-    const tileLL = (tx, ty, x, y, ext) => { const n = 2 ** Z, X = (tx + x / ext) / n, Y = (ty + y / ext) / n; return [Math.atan(Math.sinh(Math.PI * (1 - 2 * Y))) * 180 / Math.PI, X * 360 - 180]; };
-    function loadScript() {
-        return new Promise((ok, no) => { if (window.CZ) return ok(); const s = document.createElement('script'); s.src = 'js/czpm.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+
+    // ===== TÉRKÉP: helyi méterek (x kelet, y dél), a csempék a szerver saját térképéből (mint a Csendzónában) =====
+    const CIRC = 40075016.686; let org = null, K = 1, tileM = 0, orgV = 0;
+    const merc = (lat, lng) => { const s = Math.sin(lat * Math.PI / 180); return [(lng + 180) / 360, .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)]; };
+    function setOrigin(lat, lng) { tiles.clear(); org = merc(lat, lng); K = CIRC * Math.cos(lat * Math.PI / 180); tileM = K / 2 ** Z; orgV++; }
+    const toLocal = (lat, lng) => { const m = merc(lat, lng); return [(m[0] - org[0]) * K, (m[1] - org[1]) * K]; };
+    const WAY = { highway: null, major_road: 9, medium_road: 8, minor_road: 6, path: 2.5, other: 4 };
+    function side(o, k, h) { const P = o.p, l = [], r = []; for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d * h, ny = (b[0] - a[0]) / d * h; l.push([P[i][0] + nx, P[i][1] + ny]); r.push([P[i][0] - nx, P[i][1] - ny]); } o[k] = [l, r, h]; }
+    function loadScript() { return new Promise((ok, no) => { if (window.CZ && window.CZ.PMTiles) return ok(); const s = document.createElement('script'); s.src = 'js/czpm.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+    let noLoad = false; // próbához
+    function loadAround(x, y) {
+        if (noLoad) return;
+        const R = 470, tx = v => Math.floor(org[0] * 2 ** Z + v / tileM), ty = v => Math.floor(org[1] * 2 ** Z + v / tileM);
+        for (let a = tx(x - R); a <= tx(x + R); a++) for (let b = ty(y - R); b <= ty(y + R); b++) { const k = a + '/' + b; if (!tiles.has(k)) { tiles.set(k, { ok: 0 }); loadTile(a, b, k, orgV); } }
     }
-    async function loadTile(tx, ty, k) {
+    async function loadTile(tx, ty, k, v) {
         try {
             await loadScript(); pm = pm || new CZ.PMTiles(TILES);
-            const r = await pm.getZxy(Z, tx, ty), t = { ok: 1, b: [] };
+            const r = await pm.getZxy(Z, tx, ty); if (v !== orgV) return; const t = { ok: 1, roads: [], b: [], area: [] };
             if (r) {
-                const vt = new CZ.VectorTile(new CZ.Pbf(new Uint8Array(r.data))), L0 = vt.layers.buildings;
-                if (L0) for (let i = 0; i < L0.length; i++) {
-                    const f = L0.feature(i); if (f.type !== 3) continue;
-                    const G = f.loadGeometry(), ring = G[0]; if (!ring || ring.length < 4) continue;
-                    const R = ring.map(p => tileLL(tx, ty, p.x, p.y, L0.extent));
-                    const b = mk(R, f.properties || {}); if (b && b.A >= 6) t.b.push(b);
-                }
+                const vt = new CZ.VectorTile(new CZ.Pbf(new Uint8Array(r.data))), ox = (tx - org[0] * 2 ** Z) * tileM, oy = (ty - org[1] * 2 ** Z) * tileM;
+                const each = (n, f) => { const L0 = vt.layers[n]; if (!L0) return; for (let i = 0; i < L0.length; i++) { const q = L0.feature(i), s = tileM / L0.extent; f(q, q.loadGeometry().map(r => r.map(p => [ox + p.x * s, oy + p.y * s])), q.properties || {}); } };
+                each('landuse', (q, G, p) => { if (q.type === 3 && /park|forest|wood|grass|meadow|cemetery|pitch|garden|scrub/.test(p.kind || '')) t.area.push(['park', G]); });
+                each('water', (q, G) => { if (q.type === 3) t.area.push(['water', G]); });
+                each('roads', (q, G, p) => {
+                    let w = WAY[p.kind]; if (q.type !== 2 || !w || p.kind_detail === 'ferry' || p.kind_detail === 'pier') return;
+                    if (p.kind === 'minor_road' && p.kind_detail === 'service') w = 4;
+                    for (const L1 of G) { const o = { w, p: [], n: p.name || '' };
+                        for (let i = 0; i < L1.length; i++) { if (i) { const [a, b] = [L1[i - 1], L1[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(d / 8); for (let j = 1; j < m; j++) o.p.push([a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m]); } o.p.push(L1[i]); }
+                        if (o.p.length > 1) { side(o, 'e', w / 2 + (w < 3 ? 0 : .8)); side(o, 'f', w / 2); t.roads.push(o); } }
+                });
+                const inside = (x, y) => x >= ox && y >= oy && x < ox + tileM && y < oy + tileM;
+                each('buildings', (q, G, p) => { if (q.type !== 3) return; const P = G[0]; if (!P || P.length < 4) return; let A = 0, cx = 0, cy = 0;
+                    for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const c = P[j][0] * P[i][1] - P[i][0] * P[j][1]; A += c; cx += (P[j][0] + P[i][0]) * c; cy += (P[j][1] + P[i][1]) * c; }
+                    if (Math.abs(A) < 1) return; cx /= 3 * A; cy /= 3 * A; if (!inside(cx, cy)) return; // a csempe szélén átlógó ház csak egyszer
+                    if (P[0][0] !== P[P.length - 1][0] || P[0][1] !== P[P.length - 1][1]) P.push(P[0].slice());
+                    t.b.push(mkB(P, cx, cy, Math.abs(A / 2), Number(p.height) || 0)); });
             }
-            tiles.set(k, t); redraw();
-        } catch (e) { console.warn('2,5D csempe hiba', e); setTimeout(() => tiles.delete(k), 5000); }
+            tiles.set(k, t);
+        } catch (e) { console.warn('2,5D csempe hiba', e); setTimeout(() => tiles.delete(k), 4000); }
     }
-    // épület: körvonal (lat,lng), közép, alapterület (m²), állandó véletlenszám
-    function mk(R, props) {
-        const la0 = R[0][0], cx = Math.cos(la0 * Math.PI / 180) * 111320, cy = 110540;
-        let A = 0, x = 0, y = 0;
-        for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const ax = R[j][1] * cx, ay = R[j][0] * cy, bx = R[i][1] * cx, by = R[i][0] * cy, c = ax * by - bx * ay; A += c; x += (ax + bx) * c; y += (ay + by) * c; }
-        if (Math.abs(A) < 1e-6) return null;
-        const c = [y / (3 * A) / cy, x / (3 * A) / cx];
-        return { R, c, A: Math.abs(A / 2), h: hash(c[0] * 1e5, c[1] * 1e5), lv: Number(props.height) || 0 };
-    }
-    function need() {
-        const bd = map.getBounds().pad(0.15), n = 2 ** Z;
-        const tx = lng => Math.floor((lng + 180) / 360 * n), ty = lat => { const s = Math.sin(lat * Math.PI / 180); return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); };
-        for (let a = tx(bd.getWest()); a <= tx(bd.getEast()); a++) for (let b = ty(bd.getNorth()); b <= ty(bd.getSouth()); b++) {
-            const k = a + '/' + b; if (!tiles.has(k)) { tiles.set(k, { ok: 0, b: [] }); loadTile(a, b, k); }
-        }
-    }
+    const mkB = (P, x, y, A, lv) => ({ P, x, y, A, h: hash(x * 10, y * 10), lv });
 
-    // a játék épületei (fajta, kifosztott-e): az épület körvonalán belüli vagy legközelebbi (15 m) játékbeli pont
-    let gridV = -1, grid = new Map();
+    // a játék épületei (fajta, kifosztott-e): a ház alaprajzán belüli vagy legközelebbi (15 m) játékbeli pont
+    let gridV = '', ggrid = new Map();
+    const pipM = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
     function gameGrid() {
-        const list = typeof markerById !== 'undefined' ? [...markerById.values()] : (typeof savedBuildings !== 'undefined' ? savedBuildings : []);
-        const v = list.length + ':' + list.reduce((s, o) => s + (o.state === 'locked' ? 1 : 0), 0);
-        if (v === gridV) return; gridV = v; grid = new Map();
-        list.forEach(o => { if (typeof o.lat !== 'number') return; const k = Math.round(o.lat * 2000) + ':' + Math.round(o.lng * 2000); (grid.get(k) || grid.set(k, []).get(k)).push(o); });
-        tiles.forEach(t => t.b.forEach(b => { b.g = undefined; }));
-        if (test) test.forEach(b => { b.g = undefined; });
+        const list = typeof markerById !== 'undefined' ? [...markerById.values()] : [];
+        const v = orgV + ':' + list.length + ':' + list.reduce((s, o) => s + (o.state === 'locked' ? 1 : 0), 0);
+        if (v === gridV) return; gridV = v; ggrid = new Map();
+        list.forEach(o => { if (typeof o.lat !== 'number') return; const [x, y] = toLocal(o.lat, o.lng); o._lx = x; o._ly = y; const k = Math.floor(x / 25) + ':' + Math.floor(y / 25); (ggrid.get(k) || ggrid.set(k, []).get(k)).push(o); });
+        tiles.forEach(t => (t.b || []).forEach(b => { b.g = undefined; }));
     }
-    function pip(R, la, ln) { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const a = R[i], b = R[j]; if ((a[0] > la) !== (b[0] > la) && ln < (b[1] - a[1]) * (la - a[0]) / (b[0] - a[0]) + a[1]) c = !c; } return c; }
     function gameOf(b) {
         if (b.g !== undefined) return b.g;
-        const k0 = Math.round(b.c[0] * 2000), k1 = Math.round(b.c[1] * 2000); let best = null, bd = 15;
-        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) (grid.get((k0 + i) + ':' + (k1 + j)) || []).forEach(o => {
-            if (pip(b.R, o.lat, o.lng)) { best = o; bd = -1; return; }
-            const d = Math.hypot((o.lat - b.c[0]) * 110540, (o.lng - b.c[1]) * 111320 * Math.cos(o.lat * Math.PI / 180)); if (d < bd) { bd = d; best = o; }
+        const kx = Math.floor(b.x / 25), ky = Math.floor(b.y / 25); let best = null, bd = 15;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) (ggrid.get((kx + i) + ':' + (ky + j)) || []).forEach(o => {
+            if (bd < 0) return;
+            if (pipM(b.P, o._lx, o._ly)) { best = o; bd = -1; return; }
+            const d = Math.hypot(o._lx - b.x, o._ly - b.y); if (d < bd) { bd = d; best = o; }
         });
         return (b.g = best);
     }
@@ -287,128 +296,170 @@
     }
 
 
-    // ===== RÉTEG A TÉRKÉPEN =====
-    // A térkép (#map) ferdén döntve és elforgatva látszik: transform: scaleY(VK) rotate(θ), a közepe körül.
-    // Ezért a térkép nagyobb a képernyőnél (D×D), hogy forgatva is mindenhol kitöltse.
-    // Az épületeket KÉPERNYŐ-koordinátákban számoljuk (így a falak mindig függőlegesek), a vászon pedig
-    // a fordított átalakítással rajzol, hogy a forgatott térképen pont a helyükre kerüljenek.
+
+    // ===== NÉZET (a Csendzónáéval azonos vetítés) =====
+    function pr(x, y) { const Q = PXM, a = (x - me.x) * Q, b = (y - me.y) * Q, X = a * cs + b * sn, Y = -a * sn + b * cs; if (Y > 700 || Y < -2100) return null; const s = PP / (PP - Y * SIN); return [OX + X * s, OY + Y * COS * s, s]; }
+    function shape(rings) { let any = false; for (const R of rings) { let f = true; for (const p of R) { let q = pr(p[0], p[1]); if (!q) { const a = (p[0] - me.x) * PXM, b = (p[1] - me.y) * PXM, X = a * cs + b * sn, Y = Math.max(-2100, Math.min(700, -a * sn + b * cs)), s = PP / (PP - Y * SIN); q = [OX + X * s, OY + Y * COS * s]; } else any = true; f ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); f = false; } g.closePath(); } return any; }
+    const llPr = (ll) => { const p = toLocal(ll.lat, ll.lng); return pr(p[0], p[1]); };
     let drawn = [];
-    let th = 0, thT = 0, manualUntil = 0, W0 = 0, H0 = 0, D = 0;
-    function ppm() { const c = map.getCenter(); return 256 * Math.pow(2, map.getZoom()) / (40075016.686 * Math.cos(c.lat * Math.PI / 180)); }
-    const toS = (c) => { const o = D / 2, x = c.x - o, y = c.y - o, cs = Math.cos(th), sn = Math.sin(th); return [o + x * cs - y * sn, o + (x * sn + y * cs) * VK]; }; // térképpont -> képernyő (a doboz saját keretében)
-    function layout() {
-        const el = map.getContainer(); W0 = window.innerWidth; H0 = window.innerHeight;
-        const nd = Math.ceil(Math.hypot(W0, H0 / VK)) + 8;
-        if (nd !== D) { D = nd; el.style.inset = 'auto'; Object.assign(el.style, { right: 'auto', bottom: 'auto', left: ((W0 - D) / 2) + 'px', top: ((H0 - D) / 2) + 'px', width: D + 'px', height: D + 'px', transformOrigin: '50% 50%' }); map.invalidateSize({ pan: false }); }
-        el.style.transform = `scaleY(${VK}) rotate(${th}rad)`;
-        document.body.style.setProperty('--sgr', th + 'rad');
+    function size() {
+        const el = map.getContainer(); VW = el.clientWidth; VH = el.clientHeight; DPR = Math.min(2, window.devicePixelRatio || 1); OX = VW / 2; OY = VH * .62;
+        if (cv.width !== Math.round(VW * DPR) || cv.height !== Math.round(VH * DPR)) { cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; }
     }
-    function setRot(v) { th = norm(v); if (on) { layout(); redraw(); } }
-    function redraw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawAll(); }); }
-    function drawAll() {
-        if (!on || !cv) return;
-        const pd = 40, w = D + 2 * pd, h = D + 2 * pd, dpr = Math.min(1.5, window.devicePixelRatio || 1);
-        if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
-        L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([-pd, -pd]));
-        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-        if (map.getZoom() < MIN_ZOOM) return;
-        // képernyő -> vászon: A = R(-θ)·diag(1, 1/VK), a doboz közepe körül, majd a vászon eltolása
-        const cs = Math.cos(th), sn = Math.sin(th), o = D / 2, a = cs, b = -sn, c = sn / VK, d = cs / VK;
-        g.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * (o - (a * o + c * o) + pd), dpr * (o - (b * o + d * o) + pd));
-        if (!test) need();
+    function draw() {
+        size(); L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));
+        cs = Math.cos(me.cam); sn = Math.sin(me.cam); g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = C.g; g.fillRect(0, 0, VW, VH);
+        const T = [...tiles.values()].filter(t => t.ok), far = 540;
+        for (const t of T) for (const [c, G] of t.area) { g.beginPath(); shape(G); g.fillStyle = C[c]; g.fill('evenodd'); }
+        { const D = 7, n = Math.ceil(95 / D), bx = Math.floor(me.x / D), by = Math.floor(me.y / D); for (let a = bx - n; a <= bx + n; a++) for (let b = by - n; b <= by + n; b++) { const h = hash(a, b + 9999); if (h % 5 > 2) continue; const q = pr((a + (h >> 4 & 15) / 16) * D, (b + (h >> 8 & 15) / 16) * D); if (!q || q[0] < 0 || q[0] > VW || q[1] > VH) continue; const z = 3.4 * q[2]; g.strokeStyle = h & 4096 ? C.t1 : C.t2; g.lineWidth = 1.3 * q[2]; g.beginPath(); g.moveTo(q[0] - z * .6, q[1] - z); g.lineTo(q[0], q[1]); g.lineTo(q[0] + z * .6, q[1] - z * 1.1); g.stroke(); } }
+        g.lineJoin = 'round'; const seen = [];
+        for (const t of T) for (const r of t.roads) { let any = false; const P = r.p.map(p => { const q = Math.abs(p[0] - me.x) < far && Math.abs(p[1] - me.y) < far ? pr(p[0], p[1]) : null; if (q && q[0] > -160 && q[0] < VW + 160 && q[1] < VH + 160) any = true; return q; }); if (any) seen.push([r, P]); }
+        seen.sort((a, b) => a[0].w - b[0].w);
+  const ribbon = (r, P, k) => { const [L, R, h] = r[k]; let i = 0; while (i < P.length) { while (i < P.length && !P[i]) i++; let j = i; while (j < P.length && P[j]) j++; if (j - i > 1) { g.beginPath(); let f = 1; for (let n = i; n < j; n++) { const q = pr(L[n][0], L[n][1]) || P[n]; f ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); f = 0; } for (let n = j - 1; n >= i; n--) { const q = pr(R[n][0], R[n][1]) || P[n]; g.lineTo(q[0], q[1]); } g.fill(); for (const n of [i, j - 1]) { g.beginPath(); g.ellipse(P[n][0], P[n][1], h * PXM * P[n][2], h * PXM * P[n][2] * P[n][2] * COS, 0, 0, 7); g.fill(); } } i = j + 1; } };
+  g.fillStyle = C.path; for (const [r, P] of seen) if (r.w < 3) ribbon(r, P, 'f');
+  g.fillStyle = C.edge; for (const [r, P] of seen) if (r.w > 3) ribbon(r, P, 'e');
+  for (const [r, P] of seen) if (r.w > 3) { g.fillStyle = r.w >= 8 ? C.main : r.w > 5 ? C.road : C.small; ribbon(r, P, 'f'); }
+        // a hatótávod köre a földön
+        { let rr = 45; try { rr = (typeof myReachRing !== 'undefined' && myReachRing) ? myReachRing.getRadius() : 45; } catch (e) { } g.beginPath(); for (let i = 0; i <= 56; i++) { const q = pr(me.x + Math.cos(i / 56 * 6.2832) * rr, me.y + Math.sin(i / 56 * 6.2832) * rr); if (q) i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } g.fillStyle = 'rgba(124,196,255,.07)'; g.fill(); g.strokeStyle = 'rgba(124,196,255,.55)'; g.lineWidth = 1.6; g.stroke(); }
+        // házak: a 400 m-es körzeten belül (éjjel fény nélkül csak a közvetlen környezet), hátulról előre
         gameGrid();
-        const z = map.getZoom(), sc = ppm() * (z >= 19 ? 0.72 : z >= 18 ? 0.9 : EX), list = [];
-        const x0 = (D - W0) / 2 - 80, x1 = (D + W0) / 2 + 80, y0 = (D - H0) / 2 - 40, y1 = (D + H0) / 2 + 200; // a látható képernyő (a doboz keretében)
-        const all = test ? [test] : [...tiles.values()].filter(t => t.ok).map(t => t.b);
-        const me0 = typeof playerMarker !== 'undefined' && playerMarker ? playerMarker.getLatLng() : null, kx = me0 ? 111320 * Math.cos(me0.lat * Math.PI / 180) : 0;
-        // éjjel fényforrás nélkül csak a közvetlen környezet látszik (mint a jelölőknél)
         const dark = typeof nightState !== 'undefined' && nightState.night && !nightState.light, VM = dark && typeof nightMeters === 'function' ? nightMeters() + 10 : VIEW_M, FD = dark ? 10 : 60;
-        for (const arr of all) for (const bb of arr) {
-            if (me0) { const dm = Math.hypot((bb.c[0] - me0.lat) * 110540, (bb.c[1] - me0.lng) * kx); if (dm > VM) continue; bb.fade = dm > VM - FD ? (VM - dm) / FD : 1; } else bb.fade = 1;
-            const q = toS(map.latLngToContainerPoint(bb.c)); if (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) continue;
-            const P = bb.R.map(ll => toS(map.latLngToContainerPoint(ll)));
-            if (P.length > 1 && (P[0][0] !== P[P.length - 1][0] || P[0][1] !== P[P.length - 1][1])) P.push(P[0].slice());
-            list.push([Math.max(...P.map(p => p[1])), bb, P]);
-        }
-        list.sort((m, n) => m[0] - n[0]); drawn = list;
-        g.lineJoin = 'round';
-        for (const [, bb, P] of list) { try { g.globalAlpha = bb.fade; building(bb, P, sc); } catch (e) { /* egy hibás körvonal ne állítsa meg */ } }
+        const HS = []; for (const t of T) for (const b of t.b) { const dm = Math.hypot(b.x - me.x, b.y - me.y); if (dm > VM) continue; const q = pr(b.x, b.y); if (!q || q[0] < -90 || q[0] > VW + 90 || q[1] < 10 || q[1] > VH + 120) continue; b.fade = dm > VM - FD ? (VM - dm) / FD : 1; HS.push([q[1], b, q[2]]); }
+        HS.sort((a, b) => a[0] - b[0]); drawn = HS;
+        for (const [, b, s] of HS) { const P = b.P.map(p => pr(p[0], p[1])); if (P.some(p => !p)) { b._hit = null; continue; } g.globalAlpha = b.fade; try { building(b, P, PXM * SIN * s); } catch (e) { } }
         g.globalAlpha = 1;
+  // utcanevek
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const LB = [];
+  for (const [r, P] of seen) { if (!r.n || P.length < 4) continue; for (let i = 2; i < P.length - 1; i += 4) { const a = P[i - 1], b = P[i], c = P[i]; if (!a || !b || c[0] < 40 || c[0] > VW - 40 || c[1] < 110 || c[1] > VH - 90 || LB.some(l => Math.hypot(l[0] - c[0], l[1] - c[1]) < (l[2] === r.n ? 260 : 60))) continue; LB.push([c[0], c[1], r.n]);
+    let an = Math.atan2(b[1] - a[1], b[0] - a[0]); if (an > Math.PI / 2) an -= Math.PI; if (an < -Math.PI / 2) an += Math.PI; g.save(); g.translate(c[0], c[1]); g.rotate(an); g.font = `600 ${Math.max(11, Math.min(16, 15 * c[2]))}px "Barlow Condensed","Roboto Condensed",sans-serif`; g.strokeStyle = C.edge; g.lineWidth = 3.5; g.strokeText(r.n, 0, 0); g.fillStyle = C.lab; g.fillText(r.n, 0, 0); g.restore(); } }
+        // köd fent és lent, mint a Csendzónában
+        const f = a => `rgba(${C.fog},${a})`; let gr = g.createLinearGradient(0, 0, 0, VH * .38); gr.addColorStop(0, f(1)); gr.addColorStop(.16, f(.88)); gr.addColorStop(.45, f(.5)); gr.addColorStop(1, f(0)); g.fillStyle = gr; g.fillRect(0, 0, VW, VH * .38);
+        gr = g.createLinearGradient(0, VH, 0, VH * .73); gr.addColorStop(0, f(.95)); gr.addColorStop(.44, f(.66)); gr.addColorStop(1, f(0)); g.fillStyle = gr; g.fillRect(0, VH * .73, VW, VH * .27);
+        drawMe(g, OX, OY, 66);
     }
-    const Layer = L.Layer.extend({
-        onAdd(m) { cv = L.DomUtil.create('canvas', 'sg25d-canvas'); cv.style.position = 'absolute'; cv.style.pointerEvents = 'none'; g = cv.getContext('2d'); m.getPane('sg25d').appendChild(cv); m.on('moveend zoomend resize viewreset', redraw); m.on('zoomstart', hideCv); m.on('zoomend', showCv); m.on('click', onTap); redraw(); },
-        onRemove(m) { m.off('moveend zoomend resize viewreset', redraw); m.off('zoomstart', hideCv); m.off('zoomend', showCv); m.off('click', onTap); cv.remove(); cv = null; }
-    });
-    // a rajzolt házra koppintva is megnyílik az épület (a legfelül látszó házat választjuk)
-    function onTap(e) {
-        if (!on || !e || !e.containerPoint || map.getZoom() < MIN_ZOOM) return;
-        const [x, y] = toS(e.containerPoint);
+    // a játék jelölői a nézet szerinti helyükre
+    function placeMarkers() {
+        const off = map.containerPointToLayerPoint([0, 0]);
+        map.eachLayer(l => {
+            const el = l._icon; if (!el || !l._latlng) return;
+            if (typeof playerMarker !== 'undefined' && l === playerMarker) { el.style.opacity = '0'; return; }
+            const q = llPr(l._latlng); l._sg25 = 1;
+            if (!q || q[0] < -60 || q[0] > VW + 60 || q[1] < 30 || q[1] > VH + 60) { el.style.visibility = 'hidden'; return; }
+            el.style.visibility = '';
+            L.DomUtil.setPosition(el, L.point(q[0] + off.x, q[1] + off.y)); el.style.zIndex = String(Math.round(q[1]) + ((l.options && l.options.zIndexOffset) || 0));
+        });
+    }
+    function restoreMarkers() { map.eachLayer(l => { if (!l._icon || !l._sg25) return; l._icon.style.visibility = ''; l._sg25 = 0; try { l.update(); } catch (e) { } }); }
+
+    // ===== A JÁTÉKOS KÖVETÉSE, KÉPKOCKÁNKÉNT =====
+    function frame(t) {
+        loopId = 0; if (!on) return;
+        const dt = Math.min(0.05, ((t || 0) - me.t) / 1000 || 0); me.t = t || 0;
+        if (typeof playerMarker !== 'undefined' && playerMarker) {
+            const ll = playerMarker.getLatLng();
+            if (!org || Math.hypot(...toLocal(ll.lat, ll.lng)) > 3000) { if (!noLoad) setOrigin(ll.lat, ll.lng); me.ready = false; }
+            const [tx, ty] = toLocal(ll.lat, ll.lng);
+            if (!me.ready) { me.x = me.tx = tx; me.y = me.ty = ty; me.ready = true; }
+            if (Math.hypot(tx - me.tx, ty - me.ty) > 0.6) { me.face = Math.atan2(tx - me.tx, -(ty - me.ty)); me.until = performance.now() + 1500; me.tx = tx; me.ty = ty; }
+            const k = 1 - Math.exp(-dt * 3); me.x += (me.tx - me.x) * k; me.y += (me.ty - me.y) * k; // lágyan követi a GPS ugrásait
+            const moving = performance.now() < me.until; me.gait += ((moving ? 1 : 0) - me.gait) * (1 - Math.exp(-dt * 9)); if (me.gait > 0.02) me.anim += dt * 1.6;
+            loadAround(me.x, me.y);
+            // a Leaflet-térkép a játékoson áll (a jelölők és a cellák betöltése miatt)
+            const c = map.getCenter(); if (Math.abs(c.lat - ll.lat) > 0.00012 || Math.abs(c.lng - ll.lng) > 0.00018 || map.getZoom() !== 19) map.setView(ll, 19, { animate: false });
+        }
+        C = (typeof nightState !== 'undefined' && nightState.night) ? PAL.ejjel : PAL.zold;
+        if (org) { draw(); placeMarkers(); }
+        loopId = requestAnimationFrame(frame);
+    }
+
+    // ===== KEZELÉS: egy ujjal oldalra húzva forog, két ujjal csípve nagyít és tekerve forog; koppintás a házra =====
+    const pt = new Map(); let pdist = 0, pang = 0, moved = 0;
+    const zoomTo = z => { PXM = Math.max(1.6, Math.min(7, z)); };
+    const onUi = e => !!(e.target && e.target.closest && e.target.closest('.leaflet-marker-icon,.leaflet-popup,.leaflet-control'));
+    const inMap = e => { const el = map.getContainer(); return e.target === el || (e.target && el.contains(e.target)); };
+    function pdown(e) { if (!on || !inMap(e) || onUi(e)) return; pt.set(e.pointerId, [e.clientX, e.clientY]); pdist = 0; if (pt.size === 1) moved = 0; }
+    function pmove(e) {
+        if (!on) return; const o = pt.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0]; pt.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pt.size === 1) { moved += Math.abs(dx); if (moved > 4) me.cam = norm(me.cam - dx * .0065); }
+        else if (pt.size === 2) { moved = 99; const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]); if (pdist) { zoomTo(PXM * d / pdist); me.cam = norm(me.cam - norm(an - pang)); } pdist = d; pang = an; }
+    }
+    function pup(e) {
+        if (!pt.has(e.pointerId)) return; const single = pt.size === 1; pt.delete(e.pointerId); pdist = 0;
+        if (single && moved <= 6 && on) tapAt(e);
+    }
+    function tapAt(e) {
+        const r = map.getContainer().getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
         for (let i = drawn.length - 1; i >= 0; i--) {
-            const bb = drawn[i][1]; if (!bb._hit || !inPoly(bb._hit, x, y)) continue;
-            const o = gameOf(bb); if (!o || !o.id || typeof interactWithBuilding !== 'function') return;
+            const b = drawn[i][1]; if (!b._hit || !inPoly(b._hit, x, y)) continue;
+            const o = gameOf(b); if (!o || !o.id || typeof interactWithBuilding !== 'function') return;
             if (typeof shelterSwallowClick === 'function' && shelterSwallowClick()) return;
             interactWithBuilding(o); return;
         }
     }
-    const hideCv = () => { if (cv) cv.style.visibility = 'hidden'; }, showCv = () => { if (cv) cv.style.visibility = ''; };
+    const wheel = e => { if (on && !onUi(e)) zoomTo(PXM * Math.exp(-e.deltaY * .001)); };
+    const keyRot = e => { if (!on || /input|textarea/i.test((e.target && e.target.tagName) || '')) return; if (e.key === 'q' || e.key === 'e') me.cam = norm(me.cam + (e.key === 'q' ? -0.2 : 0.2)); };
 
-    // ===== BEMENET a forgatott térképen: a koppintás és a húzás képernyő-pontját visszaforgatjuk =====
-    const unrot = (dx, dy) => { const y = dy / VK, cs = Math.cos(-th), sn = Math.sin(-th); return [dx * cs - y * sn, dx * sn + y * cs]; };
-    (function patch() {
-        if (typeof L === 'undefined') return setTimeout(patch, 500);
-        const m0 = L.Map.prototype.mouseEventToContainerPoint;
-        L.Map.prototype.mouseEventToContainerPoint = function (e) {
-            if (!on || this !== map) return m0.call(this, e);
-            const r = this._container.getBoundingClientRect(), [x, y] = unrot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
-            return L.point(x + this._container.offsetWidth / 2, y + this._container.offsetHeight / 2);
-        };
-        const u0 = L.Draggable.prototype._updatePosition;
-        L.Draggable.prototype._updatePosition = function () {
-            if (on && typeof map !== 'undefined' && map && this._element === map.getPane('mapPane') && this._lastEvent && this._startPoint) {
-                const e = this._lastEvent, f = e.touches && e.touches.length ? e.touches[0] : e, [x, y] = unrot(f.clientX - this._startPoint.x, f.clientY - this._startPoint.y);
-                this._newPos = this._startPos.add(L.point(x, y));
-            }
-            return u0.call(this);
-        };
-    })();
-    // két ujjal tekerve forgatható
-    let tw = null;
-    function twist(e) {
-        if (!on || !e.touches || e.touches.length !== 2) { tw = null; return; }
-        const a = Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX);
-        if (tw !== null) { const dlt = norm(a - tw); if (Math.abs(dlt) < 0.5) { setRot(th + dlt); thT = th; manualUntil = performance.now() + 20000; } }
-        tw = a;
+    // ===== BE / KI =====
+    const HANDLERS = ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard'];
+    const hOn = {};
+    function css() {
+        if (document.getElementById('sg25d-css')) return;
+        const s = document.createElement('style'); s.id = 'sg25d-css';
+        s.textContent = `
+body.sg25d #map .leaflet-tile-pane,body.sg25d #map .leaflet-overlay-pane,body.sg25d #map .leaflet-shadow-pane{visibility:hidden}
+body.sg25d #map .leaflet-control-zoom{display:none}
+body.sg25d #map{background:#1d2718}`;
+        document.head.appendChild(s);
     }
-    document.addEventListener('touchstart', twist, { passive: true }); document.addEventListener('touchmove', twist, { passive: true }); document.addEventListener('touchend', () => { tw = null; }, { passive: true });
-    // asztali gépen: Q / E forgat
-    document.addEventListener('keydown', (e) => { if (!on || /input|textarea/i.test((e.target && e.target.tagName) || '')) return; if (e.key === 'q' || e.key === 'e') { setRot(th + (e.key === 'q' ? -0.2 : 0.2)); thT = th; manualUntil = performance.now() + 20000; } });
-
-    // ===== A JÁTÉKOS: a Csendzóna lépkedő alakja (hátulról, oldalról, szemből) =====
-    const strip = new Image(); strip.src = '/images/map25d/alak.webp';
-    const me = { anim: 0, gait: 0, face: 0, fast: 0, view: 0, last: null, until: 0, t: 0 };
-    function figure(t) {
-        figRaf = 0; if (!on || !fig) return;
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
-        if (fig.width !== Math.round(W0 * dpr) || fig.height !== Math.round(H0 * dpr)) { fig.width = Math.round(W0 * dpr); fig.height = Math.round(H0 * dpr); fig.style.width = W0 + 'px'; fig.style.height = H0 + 'px'; }
-        fg.setTransform(dpr, 0, 0, dpr, 0, 0); fg.clearRect(0, 0, W0, H0);
-        const dt = Math.min(0.05, ((t || 0) - me.t) / 1000 || 0); me.t = t || 0;
-        if (typeof playerMarker !== 'undefined' && playerMarker) {
-            const ll = playerMarker.getLatLng();
-            if (me.last) { const dx = (ll.lng - me.last.lng) * Math.cos(ll.lat * Math.PI / 180), dy = ll.lat - me.last.lat; if (Math.hypot(dx, dy) > 3e-7) { me.face = Math.atan2(dx, dy); me.until = performance.now() + 1400; } }
-            me.last = ll;
-            const moving = performance.now() < me.until; me.gait += ((moving ? 1 : 0) - me.gait) * (1 - Math.exp(-dt * 9)); if (me.gait > 0.02) me.anim += dt * 1.6;
-            const dd = norm(thT - th); if (Math.abs(dd) > 0.003) setRot(th + dd * (1 - Math.exp(-dt * 2.2)));
-            const el = playerMarker.getElement && playerMarker.getElement(); if (el) el.style.opacity = '0';
-            if (!me.drawnAt || Math.abs(ll.lat - me.drawnAt.lat) > 0.00018 || Math.abs(ll.lng - me.drawnAt.lng) > 0.00026) { me.drawnAt = ll; redraw(); } // kb. 20 m-enként frissül a 600 m-es kör
-            const s = toS(map.latLngToContainerPoint(ll)), z = map.getZoom();
-            drawMe(fg, s[0] + (W0 - D) / 2, s[1] + (H0 - D) / 2 + 4, z >= 19 ? 70 : z >= 18 ? 58 : z >= 17 ? 46 : 38);
+    function apply() {
+        const want = allowed() && wanted();
+        if (want === on || typeof map === 'undefined' || !map) { syncToggle(); return; }
+        on = want; css(); document.body.classList.toggle('sg25d', on);
+        const el = map.getContainer();
+        if (on) {
+            if (!map.getPane('sg25d')) { const p = map.createPane('sg25d'); p.style.zIndex = 350; p.style.pointerEvents = 'none'; }
+            cv = document.createElement('canvas'); cv.className = 'sg25d-canvas'; cv.style.position = 'absolute'; cv.style.pointerEvents = 'none'; g = cv.getContext('2d', { alpha: false }); map.getPane('sg25d').appendChild(cv);
+            HANDLERS.forEach(h => { if (map[h]) { hOn[h] = map[h].enabled(); map[h].disable(); } });
+            window.addEventListener('pointerdown', pdown, true); window.addEventListener('pointermove', pmove, true); window.addEventListener('pointerup', pup, true); window.addEventListener('pointercancel', pup, true);
+            el.addEventListener('wheel', wheel, { passive: true }); document.addEventListener('keydown', keyRot);
+            me.ready = false; if (!noLoad) org = null; loopId = requestAnimationFrame(frame);
+        } else {
+            cancelAnimationFrame(loopId); loopId = 0; if (cv) { cv.remove(); cv = null; }
+            HANDLERS.forEach(h => { if (map[h] && hOn[h]) map[h].enable(); });
+            window.removeEventListener('pointerdown', pdown, true); window.removeEventListener('pointermove', pmove, true); window.removeEventListener('pointerup', pup, true); window.removeEventListener('pointercancel', pup, true);
+            el.removeEventListener('wheel', wheel); document.removeEventListener('keydown', keyRot);
+            restoreMarkers(); const pm2 = typeof playerMarker !== 'undefined' && playerMarker && playerMarker.getElement && playerMarker.getElement(); if (pm2) pm2.style.opacity = '';
+            tiles.clear(); org = null;
         }
-        figRaf = requestAnimationFrame(figure);
+        syncToggle();
     }
+    window.toggle25d = function (v) { try { localStorage.setItem('sg_25d', v ? 'on' : 'off'); } catch (e) { } apply(); };
+    function syncToggle() {
+        const base = document.getElementById('safe-zone-toggle'); if (!base) return;
+        let lab = document.getElementById('sg25d-row');
+        if (!allowed()) { if (lab) lab.remove(); return; }
+        if (!lab) {
+            lab = document.createElement('label'); lab.className = 'sg-mchk'; lab.id = 'sg25d-row';
+            lab.innerHTML = `<input type="checkbox" id="sg25d-toggle" onchange="toggle25d(this.checked)"> 2,5D térkép (próba)${window.SG_25D_PUBLIC ? '' : ' · csak a stábnak'}`;
+            base.closest('label').after(lab);
+        }
+        const cb = document.getElementById('sg25d-toggle'); if (cb) cb.checked = on;
+    }
+    setInterval(() => { if (typeof map !== 'undefined' && map) apply(); }, 2000);
+    window.sg25dCam = (deg, pxm) => { me.cam = rad(deg); if (pxm) PXM = pxm; };
+    // próbához: kézzel megadott utak és házak (helyi méterben, a megadott középponttól), a valódi térkép helyett
+    window.sg25dTest = (lat, lng, roads, houses) => {
+        noLoad = true; setOrigin(lat, lng); tiles.clear();
+        const t = { ok: 1, area: [], roads: roads.map(([pts, w, n]) => { const o = { w, p: [], n: n || '' }; for (let i = 0; i < pts.length; i++) { if (i) { const a = pts[i - 1], b = pts[i], m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8); for (let j = 1; j < m; j++) o.p.push([a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m]); } o.p.push(pts[i]); } side(o, 'e', w / 2 + .8); side(o, 'f', w / 2); return o; }),
+            b: houses.map(P => { const Q = P.concat([P[0]]); let A = 0, cx = 0, cy = 0; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const c = Q[j][0] * Q[i][1] - Q[i][0] * Q[j][1]; A += c; cx += (Q[j][0] + Q[i][0]) * c; cy += (Q[j][1] + Q[i][1]) * c; } return mkB(Q, cx / (3 * A), cy / (3 * A), Math.abs(A / 2), 0); }) };
+        tiles.set('teszt', t); gridV = '';
+    };
+    // ===== A JÁTÉKOS: a Csendzóna lépkedő alakja =====
+    const strip = new Image(); strip.src = '/images/map25d/alak.webp';
     function drawMe(g, x, y, H) {
         if (!strip.complete || !strip.width) return; const sw = strip.width / 7, sh = strip.height, k = H / sh, W = sw * k, G = me.gait, F = (me.fast || 0) * G, ph = me.anim * 2 * Math.PI, hip = .585 * H, mix = (a, b) => (a + (b - a) * F) * G;
         const bob = -Math.abs(Math.sin(ph)) * mix(1.5, 4.6), top = y - H + 3, sway = Math.sin(ph) * G;
-        const rel = norm(me.face + th), ar = Math.abs(rel), was = me.view || 0, b1 = rad(was === 0 ? 58 : 46), b2 = rad(was === 2 ? 122 : 134), v = me.view = ar < b1 ? 0 : ar > b2 ? 2 : 1;
+        const rel = norm(me.face - me.cam), ar = Math.abs(rel), was = me.view || 0, b1 = rad(was === 0 ? 58 : 46), b2 = rad(was === 2 ? 122 : 134), v = me.view = ar < b1 ? 0 : ar > b2 ? 2 : 1;
         g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x, y, 16 + bob * .6, 5.5 + bob * .25, 0, 0, 7); g.fill();
         const band = (i, y0, y1, px, py, ry, a) => { g.save(); g.translate(px, py); g.rotate(a); g.drawImage(strip, i * sw, y0 * sh, sw, (y1 - y0) * sh, -W / 2, (y0 - ry) * H, W, (y1 - y0) * H); g.restore(); };
         const joint = (i, y0, ym, y1, px, py, a, b) => { const l = (ym - y0) * H, kx = px - Math.sin(a) * l, ky = py + Math.cos(a) * l; band(i, ym - .012, y1, kx, ky, ym, a + b); band(i, y0 - .03, ym + .012, px, py, y0, a); };
@@ -426,63 +477,4 @@
     }
 
 
-    function css() {
-        if (document.getElementById('sg25d-css')) return;
-        const s = document.createElement('style'); s.id = 'sg25d-css'; const inv = (1 / VK).toFixed(4);
-        s.textContent = `
-body.sg25d .leaflet-marker-icon>*,body.sg25d .leaflet-tooltip{transform:rotate(calc(-1 * var(--sgr, 0rad))) scaleY(${inv});transform-origin:50% 50%}
-body.sg25d .leaflet-popup{transform:rotate(calc(-1 * var(--sgr, 0rad))) scaleY(${inv});transform-origin:50% 100%}
-body.sg25d .custom-icon>.sg-poi{transform:rotate(calc(-1 * var(--sgr, 0rad))) translateY(-22px) scaleY(${inv})}
-body.sg25d #map .leaflet-control-container{display:none}
-body.sg25d .leaflet-marker-icon:has(.sg-shelter-marker){z-index:1!important}
-body.sg25d .sg-shelter-marker{scale:.72;opacity:.9}
-#sg25d-attr{position:fixed;right:0;bottom:calc(env(safe-area-inset-bottom, 0px) + 64px);z-index:3;font-size:9px;line-height:1.3;background:rgba(255,255,255,.7);padding:0 5px;opacity:.75}
-#sg25d-attr a{color:#0078a8}`;
-        document.head.appendChild(s);
-    }
-    let mvc0 = null;
-    function apply() {
-        const want = allowed() && wanted();
-        if (want === on || typeof map === 'undefined' || !map) { syncToggle(); return; }
-        on = want; css();
-        document.body.classList.toggle('sg25d', on);
-        const el = map.getContainer();
-        if (on) {
-            if (!map.getPane('sg25d')) { const p = map.createPane('sg25d'); p.style.zIndex = 450; p.style.pointerEvents = 'none'; }
-            // a játékos a képernyő közepén legyen (forgatva a régi eltolás félremenne)
-            if (typeof mapViewCenter === 'function' && !mvc0) { mvc0 = mapViewCenter; window.mapViewCenter = (lat, lng) => (on ? L.latLng(lat, lng) : mvc0(lat, lng)); try { mapViewCenter = window.mapViewCenter; } catch (e) { } }
-            D = 0; layout(); if (map.getZoom() < 19) map.setZoom(19);
-            layer = new Layer(); layer.addTo(map);
-            fig = document.createElement('canvas'); fig.className = 'sg25d-fig'; fig.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2';
-            fg = fig.getContext('2d'); document.body.appendChild(fig); me.last = null; figRaf = requestAnimationFrame(figure);
-            const at = document.createElement('div'); at.id = 'sg25d-attr'; const src = el.querySelector('.leaflet-control-attribution'); at.innerHTML = src ? src.innerHTML : '© OpenStreetMap'; document.body.appendChild(at);
-            if (typeof playerMarker !== 'undefined' && playerMarker) map.setView(playerMarker.getLatLng(), map.getZoom(), { animate: false });
-        } else {
-            if (layer) { map.removeLayer(layer); layer = null; }
-            if (fig) { fig.remove(); fig = null; } cancelAnimationFrame(figRaf); figRaf = 0;
-            const at = document.getElementById('sg25d-attr'); if (at) at.remove();
-            th = thT = 0; D = 0; ['left', 'top', 'width', 'height', 'right', 'bottom', 'inset', 'transform', 'transformOrigin'].forEach(k => { el.style[k] = ''; });
-            document.body.style.removeProperty('--sgr'); setTimeout(() => map.invalidateSize(), 30);
-            const pm2 = typeof playerMarker !== 'undefined' && playerMarker && playerMarker.getElement && playerMarker.getElement(); if (pm2) pm2.style.opacity = '';
-        }
-        syncToggle();
-    }
-    window.addEventListener('resize', () => { if (on) { layout(); redraw(); } });
-    window.toggle25d = function (v) { try { localStorage.setItem('sg_25d', v ? 'on' : 'off'); } catch (e) { } apply(); };
-    function syncToggle() {
-        const base = document.getElementById('safe-zone-toggle'); if (!base) return;
-        let lab = document.getElementById('sg25d-row');
-        if (!allowed()) { if (lab) lab.remove(); return; }
-        if (!lab) {
-            lab = document.createElement('label'); lab.className = 'sg-mchk'; lab.id = 'sg25d-row';
-            lab.innerHTML = `<input type="checkbox" id="sg25d-toggle" onchange="toggle25d(this.checked)"> 2,5D térkép (próba)${window.SG_25D_PUBLIC ? '' : ' · csak a stábnak'}`;
-            base.closest('label').after(lab);
-        }
-        const cb = document.getElementById('sg25d-toggle'); if (cb) cb.checked = on;
-    }
-    setInterval(() => { if (typeof map !== 'undefined' && map) { apply(); if (on) redraw(); } }, 2000);
-    window.sg25dSync = redraw;
-    window.sg25dRot = (deg) => { setRot(deg * Math.PI / 180); thT = th; manualUntil = performance.now() + 20000; };
-    // próbához: épületek kézzel (körvonal [[lat,lng],...]), csempék helyett
-    window.sg25dTest = (list) => { test = list.map(R => mk(R, {})).filter(Boolean); redraw(); };
 })();
