@@ -395,9 +395,9 @@
     const zoomTo = z => { PXM = Math.max(1.6, Math.min(7, z)); };
     const onUi = e => !!(e.target && e.target.closest && e.target.closest('.leaflet-marker-icon,.leaflet-popup,.leaflet-control'));
     const inMap = e => { const el = map.getContainer(); return e.target === el || (e.target && el.contains(e.target)); };
-    function pdown(e) { if (!on || !inMap(e) || onUi(e)) return; pt.set(e.pointerId, [e.clientX, e.clientY]); pdist = 0; if (pt.size === 1) moved = 0; }
+    function pdown(e) { if (!on || touching2 || !inMap(e) || onUi(e)) return; pt.set(e.pointerId, [e.clientX, e.clientY]); pdist = 0; if (pt.size === 1) moved = 0; }
     function pmove(e) {
-        if (!on) return; const o = pt.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0]; pt.set(e.pointerId, [e.clientX, e.clientY]);
+        if (!on || touching2) return; const o = pt.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0]; pt.set(e.pointerId, [e.clientX, e.clientY]);
         if (pt.size === 1) { moved += Math.abs(dx); if (moved > 4) me.cam = norm(me.cam - dx * .0065); }
         else if (pt.size === 2) { moved = 99; const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]); if (pdist) { zoomTo(PXM * d / pdist); me.cam = norm(me.cam - norm(an - pang)); } pdist = d; pang = an; }
     }
@@ -414,6 +414,25 @@
             interactWithBuilding(o); return;
         }
     }
+    // két ujj: érintés-eseményekből (a telefonokon ez a megbízható), a mutató-események közben nem forgatnak
+    let tp = null, touching2 = false;
+    function tmove(e) {
+        if (!on || !e.touches || e.touches.length !== 2 || !inMap(e)) { if (e.touches && e.touches.length < 2) { tp = null; touching2 = false; } return; }
+        touching2 = true; moved = 99; pt.clear();
+        const a = e.touches[0], b = e.touches[1], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), an = Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX);
+        if (tp && tp.d > 10) { zoomTo(PXM * d / tp.d); me.cam = norm(me.cam - norm(an - tp.a)); }
+        tp = { d, a: an }; if (e.cancelable) e.preventDefault();
+    }
+    function tend(e) { if (!e.touches || e.touches.length < 2) { tp = null; if (!e.touches || !e.touches.length) touching2 = false; } }
+    // nagyító gombok (ha a csípés nem menne)
+    function zoomBtns(show) {
+        let w = document.getElementById('sg25d-zoom');
+        if (!show) { if (w) w.remove(); return; }
+        if (w) return; w = document.createElement('div'); w.id = 'sg25d-zoom';
+        w.innerHTML = '<button type="button" data-z="1.25">+</button><button type="button" data-z="0.8">−</button>';
+        w.querySelectorAll('button').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); zoomTo(PXM * Number(b.dataset.z)); }));
+        document.body.appendChild(w);
+    }
     const wheel = e => { if (on && !onUi(e)) zoomTo(PXM * Math.exp(-e.deltaY * .001)); };
     const keyRot = e => { if (!on || /input|textarea/i.test((e.target && e.target.tagName) || '')) return; if (e.key === 'q' || e.key === 'e') me.cam = norm(me.cam + (e.key === 'q' ? -0.2 : 0.2)); };
 
@@ -427,7 +446,9 @@
 body.sg25d #map .leaflet-map-pane>.leaflet-pane:not(.leaflet-marker-pane):not(.leaflet-popup-pane):not(.leaflet-tooltip-pane):not(.leaflet-sg25d-pane){visibility:hidden}
 body.sg25d #map .leaflet-control-zoom{display:none}
 body.sg25d #map,body.sg25d #map *{touch-action:none!important}
-body.sg25d #map{background:#1d2718}`;
+body.sg25d #map{background:#1d2718}
+#sg25d-zoom{position:fixed;right:14px;top:calc(env(safe-area-inset-top) + 380px);z-index:1200;display:flex;flex-direction:column;gap:8px}
+#sg25d-zoom button{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#3a3f2c,#1b1d15 80%);border:2px solid #d9c58a;color:#f0e6c4;font:800 24px/1 sans-serif;box-shadow:0 3px 10px #0008}`;
         document.head.appendChild(s);
     }
     function apply() {
@@ -441,12 +462,14 @@ body.sg25d #map{background:#1d2718}`;
             HANDLERS.forEach(h => { if (map[h]) { hOn[h] = map[h].enabled(); map[h].disable(); } });
             window.addEventListener('pointerdown', pdown, true); window.addEventListener('pointermove', pmove, true); window.addEventListener('pointerup', pup, true); window.addEventListener('pointercancel', pup, true);
             el.addEventListener('wheel', wheel, { passive: true }); document.addEventListener('keydown', keyRot);
+            document.addEventListener('touchstart', tmove, { passive: false, capture: true }); document.addEventListener('touchmove', tmove, { passive: false, capture: true }); document.addEventListener('touchend', tend, true); document.addEventListener('touchcancel', tend, true); zoomBtns(true);
             me.ready = false; if (!noLoad) org = null; loopId = requestAnimationFrame(frame);
         } else {
             cancelAnimationFrame(loopId); loopId = 0; if (cv) { cv.remove(); cv = null; }
             HANDLERS.forEach(h => { if (map[h] && hOn[h]) map[h].enable(); });
             window.removeEventListener('pointerdown', pdown, true); window.removeEventListener('pointermove', pmove, true); window.removeEventListener('pointerup', pup, true); window.removeEventListener('pointercancel', pup, true);
             el.removeEventListener('wheel', wheel); document.removeEventListener('keydown', keyRot);
+            document.removeEventListener('touchstart', tmove, true); document.removeEventListener('touchmove', tmove, true); document.removeEventListener('touchend', tend, true); document.removeEventListener('touchcancel', tend, true); zoomBtns(false);
             restoreMarkers(); const pm2 = typeof playerMarker !== 'undefined' && playerMarker && playerMarker.getElement && playerMarker.getElement(); if (pm2) pm2.style.opacity = '';
             tiles.clear(); org = null;
         }
