@@ -11,8 +11,13 @@
     const MIN_ZOOM = 16;      // ennél kisebb nagyításon nincs térbeli rajz
     const EX = 1.6;           // a magasságok nagyítása a 16–17-es nagyításon, hogy ott is látsszanak (közelebb a valódi arány)
     const VK = 0.74;          // a talaj lapítása (ferdén felülről nézve, perspektíva nélkül, mint a Csendzónában)
+    const NEAR = 400;         // eddig (m, a karaktertől) festett, romos házak; távolabb csak halvány háztömbök
+    // utak: szélesség méterben, legkisebb szélesség képpontban, szín, szegély
+    const ROAD = { highway: [13, 11, '#6f9152', 1], major_road: [11, 9, '#668a4c', 1], minor_road: [8, 6.5, '#527340', 1], path: [2.4, 2, '#3a4c2f', 0] };
+    const LAND = { ground: '#1d2718', edge: '#0f150b', park: '#1c3020', water: '#152a30', label: '#cfe3b4', t1: '#2f3f25', t2: '#141c10' };
+    const night = () => { const e = document.getElementById('night-indicator'); return !!e && !e.classList.contains('hidden'); };
     const PAD = 0.25;         // a rajzvászon ennyivel nagyobb a képernyőnél (húzáskor ne legyen üres a széle)
-    let on = false, layer = null, cv = null, g = null, fig = null, fg = null, pm = null, raf = 0, figRaf = 0;
+    let on = false, layer = null, cv = null, g = null, rv = null, rg = null, fig = null, fg = null, pm = null, raf = 0, figRaf = 0;
     const tiles = new Map();  // 'x/y' -> { ok, b: [ { R: [[lat,lng],..], c: [lat,lng], A, h } ] }
     let test = null;          // próbához: kézzel megadott épületek
 
@@ -67,7 +72,7 @@
     async function loadTile(tx, ty, k) {
         try {
             await loadScript(); pm = pm || new CZ.PMTiles(TILES);
-            const r = await pm.getZxy(Z, tx, ty), t = { ok: 1, b: [] };
+            const r = await pm.getZxy(Z, tx, ty), t = { ok: 1, b: [], r: [], a: [] };
             if (r) {
                 const vt = new CZ.VectorTile(new CZ.Pbf(new Uint8Array(r.data))), L0 = vt.layers.buildings;
                 if (L0) for (let i = 0; i < L0.length; i++) {
@@ -75,6 +80,15 @@
                     const G = f.loadGeometry(), ring = G[0]; if (!ring || ring.length < 4) continue;
                     const R = ring.map(p => tileLL(tx, ty, p.x, p.y, L0.extent));
                     const b = mk(R, f.properties || {}); if (b && b.A >= 6) t.b.push(b);
+                }
+            }
+            if (r) {
+                const L1 = new CZ.VectorTile(new CZ.Pbf(new Uint8Array(r.data))).layers.roads;
+                const vt2 = new CZ.VectorTile(new CZ.Pbf(new Uint8Array(r.data)));
+                for (const [ln, c] of [['landuse', 'park'], ['water', 'water']]) { const LA = vt2.layers[ln]; if (LA) for (let i = 0; i < LA.length; i++) { const f = LA.feature(i); if (f.type !== 3 || (c === 'park' && !/park|forest|wood|grass|meadow|cemetery|pitch|garden|scrub/.test((f.properties || {}).kind || ''))) continue; t.a.push({ c, G: f.loadGeometry().map(R => R.map(p => tileLL(tx, ty, p.x, p.y, LA.extent))) }); } }
+                if (L1) for (let i = 0; i < L1.length; i++) {
+                    const f = L1.feature(i), q = f.properties || {}; if (f.type !== 2 || !ROAD[q.kind] || /ferry|pier/.test(q.kind_detail || '')) continue;
+                    for (const G of f.loadGeometry()) if (G.length > 1) t.r.push({ k: q.kind, m: q.kind_detail === 'service' ? 0.6 : 1, n: q['name:hu'] || q.name || '', p: G.map(p => tileLL(tx, ty, p.x, p.y, L1.extent)) });
                 }
             }
             tiles.set(k, t); redraw();
@@ -93,7 +107,7 @@
         const bd = map.getBounds().pad(0.15), n = 2 ** Z;
         const tx = lng => Math.floor((lng + 180) / 360 * n), ty = lat => { const s = Math.sin(lat * Math.PI / 180); return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); };
         for (let a = tx(bd.getWest()); a <= tx(bd.getEast()); a++) for (let b = ty(bd.getNorth()); b <= ty(bd.getSouth()); b++) {
-            const k = a + '/' + b; if (!tiles.has(k)) { tiles.set(k, { ok: 0, b: [] }); loadTile(a, b, k); }
+            const k = a + '/' + b; if (!tiles.has(k)) { tiles.set(k, { ok: 0, b: [], r: [], a: [] }); loadTile(a, b, k); }
         }
     }
 
@@ -157,9 +171,10 @@
             fillP([[x - r, y], [x - r * 0.3, y - r * 0.9], [x + r, y - r * 0.4], [x + r * 0.6, y + r * 0.3]], k % 3 ? '#6b665c' : '#7a5a40'); }
     }
 
+    let dimAll = 0.84; // a házak tompítása: éjjel és a távolban sötétebb
     function building(b, P, sc) {
         const o = gameOf(b), K = kindOf(o && o.type, b.A), S = SPEC[K], n = b.h, done = o && o.state === 'locked';
-        const burnt = rnd(n, 1) < 0.12, moss = rnd(n, 2) < 0.4, holeOn = rnd(n, 3) < 0.38, k = (done ? 0.68 : 1) * (burnt ? 0.62 : 1);
+        const burnt = rnd(n, 1) < 0.12, moss = rnd(n, 2) < 0.4, holeOn = rnd(n, 3) < 0.38, k = (done ? 0.62 : 1) * (burnt ? 0.62 : 1) * (dimAll || 0.84);
         const W = S.wall[n % S.wall.length].map(c => dim(c, k)), RF = burnt ? ['#2b2622', '#221e1b'] : S.roof[(n >>> 5) % S.roof.length].map(c => dim(c, k));
         const hm = b.lv ? Math.min(40, b.lv) : S.h(b), up = sc, H = hm * up, U = P.map(p => [p[0], p[1] - H]), det = sc > 1.5;
         let ar = 0; for (let i = 1; i < P.length; i++) ar += P[i - 1][0] * P[i][1] - P[i][0] * P[i - 1][1]; const sg = ar > 0 ? 1 : -1;
@@ -298,32 +313,74 @@
         if (!on || !cv) return;
         const pd = 40, w = D + 2 * pd, h = D + 2 * pd, dpr = Math.min(1.5, window.devicePixelRatio || 1);
         if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
-        L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([-pd, -pd]));
-        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+        if (rv.width !== cv.width || rv.height !== cv.height) { rv.width = cv.width; rv.height = cv.height; rv.style.width = w + 'px'; rv.style.height = h + 'px'; }
+        for (const [e, x] of [[cv, g], [rv, rg]]) { L.DomUtil.setPosition(e, map.containerPointToLayerPoint([-pd, -pd])); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, e.width, e.height); }
         if (map.getZoom() < MIN_ZOOM) return;
         // képernyő -> vászon: A = R(-θ)·diag(1, 1/VK), a doboz közepe körül, majd a vászon eltolása
         const cs = Math.cos(th), sn = Math.sin(th), o = D / 2, a = cs, b = -sn, c = sn / VK, d = cs / VK;
-        g.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * (o - (a * o + c * o) + pd), dpr * (o - (b * o + d * o) + pd));
+        for (const x of [g, rg]) x.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * (o - (a * o + c * o) + pd), dpr * (o - (b * o + d * o) + pd));
         if (!test) need();
         gameGrid();
         const z = map.getZoom(), sc = ppm() * (z >= 19 ? 0.72 : z >= 18 ? 0.9 : EX), list = [];
         const x0 = (D - W0) / 2 - 80, x1 = (D + W0) / 2 + 80, y0 = (D - H0) / 2 - 40, y1 = (D + H0) / 2 + 200; // a látható képernyő (a doboz keretében)
+        drawRoads(x0, x1, y0, y1);
+        const mp = typeof playerMarker !== 'undefined' && playerMarker ? playerMarker.getLatLng() : map.getCenter(), mx = 111320 * Math.cos(mp.lat * Math.PI / 180), far = [];
         const all = test ? [test] : [...tiles.values()].filter(t => t.ok).map(t => t.b);
         for (const arr of all) for (const bb of arr) {
             const q = toS(map.latLngToContainerPoint(bb.c)); if (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) continue;
             const P = bb.R.map(ll => toS(map.latLngToContainerPoint(ll)));
             if (P.length > 1 && (P[0][0] !== P[P.length - 1][0] || P[0][1] !== P[P.length - 1][1])) P.push(P[0].slice());
-            list.push([Math.max(...P.map(p => p[1])), bb, P]);
+            if (!test && Math.hypot((bb.c[0] - mp.lat) * 110540, (bb.c[1] - mp.lng) * mx) > NEAR) { far.push(P); continue; }
+            list.push([Math.max(...P.map(p => p[1])), bb, P, Math.hypot((bb.c[0] - mp.lat) * 110540, (bb.c[1] - mp.lng) * mx)]);
         }
+        if (far.length) { rg.beginPath(); for (const P of far) { P.forEach((p, i) => i ? rg.lineTo(p[0], p[1]) : rg.moveTo(p[0], p[1])); rg.closePath(); } rg.fillStyle = 'rgba(150,142,118,.32)'; rg.fill(); }
         list.sort((m, n) => m[0] - n[0]);
         g.lineJoin = 'round';
-        for (const [, bb, P] of list) { try { building(bb, P, sc); } catch (e) { /* egy hibás körvonal ne állítsa meg */ } }
+        const nk = night() ? 0.78 : 0.88;
+        for (const [, bb, P, d] of list) { dimAll = nk * (1 - 0.35 * Math.min(1, Math.max(0, d - 90) / (NEAR - 90))); try { building(bb, P, sc); } catch (e) { /* egy hibás körvonal ne állítsa meg */ } }
     }
+    // utak: előbb minden szegély, utána a burkolat (így a kereszteződések egybefolynak), végül az utcanevek
+    function drawRoads(x0, x1, y0, y1) {
+        const k = ppm(), rs = [], names = new Map(); rg.lineJoin = rg.lineCap = 'round';
+        const nk = night() ? 0.78 : 1, col = (c) => dim(c, nk), scr = (ll) => toS(map.latLngToContainerPoint(ll));
+        rg.fillStyle = col(LAND.ground); rg.fillRect(x0 - 200, y0 - 200, x1 - x0 + 400, y1 - y0 + 400);
+        for (const t of tiles.values()) if (t.ok) for (const q of t.a) { rg.beginPath(); for (const R of q.G) { R.forEach((ll, i) => { const p = scr(ll); i ? rg.lineTo(p[0], p[1]) : rg.moveTo(p[0], p[1]); }); rg.closePath(); } rg.fillStyle = col(LAND[q.c]); rg.fill('evenodd'); }
+        if (k > 2) { // fűcsomók közelről: ettől látszik, hogy haladsz
+            const c0 = map.getCenter(), st = 7 / 110540, sx = st / Math.cos(c0.lat * Math.PI / 180), n = Math.min(24, Math.ceil(Math.hypot(W0, H0 / VK) / 2 / k / 7)), by = Math.floor(c0.lat / st), bx = Math.floor(c0.lng / sx);
+            for (let a = bx - n; a <= bx + n; a++) for (let b = by - n; b <= by + n; b++) { const h = hash(a, b); if (h % 5 > 2) continue; const q = scr([(b + (h >> 8 & 15) / 16) * st, (a + (h >> 4 & 15) / 16) * sx]); if (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) continue; const z = 3.4; rg.strokeStyle = col(h & 4096 ? LAND.t1 : LAND.t2); rg.lineWidth = 1.3; rg.beginPath(); rg.moveTo(q[0] - z * .6, q[1] - z); rg.lineTo(q[0], q[1]); rg.lineTo(q[0] + z * .6, q[1] - z * 1.1); rg.stroke(); } }
+        for (const t of tiles.values()) if (t.ok) for (const o of t.r) {
+            const P = o.p.map(ll => toS(map.latLngToContainerPoint(ll)));
+            let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const p of P) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); }
+            if (b < x0 || a > x1 || d < y0 || c > y1) continue;
+            const S = ROAD[o.k]; rs.push({ o, P, S, w: Math.max(S[1], S[0] * k) * o.m });
+        }
+        const path = (P) => { rg.beginPath(); P.forEach((p, i) => i ? rg.lineTo(p[0], p[1]) : rg.moveTo(p[0], p[1])); rg.stroke(); };
+        for (const r of rs) if (r.S[3]) { rg.strokeStyle = col(LAND.edge); rg.lineWidth = r.w + Math.max(2, 1.2 * k); path(r.P); }
+        for (const kd of ['path', 'minor_road', 'major_road', 'highway']) for (const r of rs) if (r.o.k === kd) { rg.strokeStyle = col(r.S[2]); rg.lineWidth = r.w; path(r.P); }
+        // egy utcanév a leghosszabb látható szakaszára, egymástól legalább 260 képpontra
+        for (const r of rs) if (r.o.n && r.S[3]) for (let i = 1; i < r.P.length; i++) {
+            const A = r.P[i - 1], B = r.P[i], l = Math.hypot(B[0] - A[0], B[1] - A[1]), m = lerp(A, B, 0.5); if (m[0] < x0 + 90 || m[0] > x1 - 90 || m[1] < y0 || m[1] > y1 - 160) continue;
+            const L0 = names.get(r.o.n) || names.set(r.o.n, []).get(r.o.n); L0.push([l, m, Math.atan2(B[1] - A[1], B[0] - A[0])]);
+        }
+        const put = []; rg.font = (k > 2 ? '600 16px' : '600 12px') + ' "Barlow Condensed", "Arial Narrow", sans-serif'; rg.textAlign = 'center'; rg.textBaseline = 'middle'; rg.lineWidth = 3; rg.lineWidth = 3.5; rg.strokeStyle = LAND.edge; rg.fillStyle = LAND.label;
+        names.forEach((L0, n) => { L0.sort((p, q) => q[0] - p[0]); const own = [], tw = rg.measureText(n).width; for (const [l, m, an] of L0) {
+            if (l < tw * 0.45 || own.some(q => Math.hypot(q[0] - m[0], q[1] - m[1]) < 260) || put.some(q => Math.hypot(q[0] - m[0], q[1] - m[1]) < 46)) continue;
+            own.push(m); put.push(m); let t = an; if (t > Math.PI / 2) t -= Math.PI; else if (t < -Math.PI / 2) t += Math.PI;
+            rg.save(); rg.translate(m[0], m[1]); rg.rotate(t); rg.strokeText(n, 0, 0); rg.fillText(n, 0, 0); rg.restore(); } });
+    }
+    // a kézzel elérhető (kutatható) épületek jelölője nagyobb és aranyszínben világít
+    function markNear() {
+        if (!on || typeof markerById === 'undefined' || typeof playerMarker === 'undefined' || !playerMarker || typeof lootReachMeters !== 'function') return;
+        const p = playerMarker.getLatLng();
+        markerById.forEach(o => { const e = o.marker && o.marker.getElement && o.marker.getElement(); if (!e) return;
+            let n = false; if (o.state === 'free') { try { n = SurvivalBuildings.distanceToBuilding(p, o) <= lootReachMeters(o); } catch (x) { } } e.classList.toggle('sg25d-near', n); });
+    }
+    setInterval(markNear, 700);
     const Layer = L.Layer.extend({
-        onAdd(m) { cv = L.DomUtil.create('canvas', 'sg25d-canvas'); cv.style.position = 'absolute'; cv.style.pointerEvents = 'none'; g = cv.getContext('2d'); m.getPane('sg25d').appendChild(cv); m.on('moveend zoomend resize viewreset', redraw); m.on('zoomstart', hideCv); m.on('zoomend', showCv); redraw(); },
-        onRemove(m) { m.off('moveend zoomend resize viewreset', redraw); m.off('zoomstart', hideCv); m.off('zoomend', showCv); cv.remove(); cv = null; }
+        onAdd(m) { cv = L.DomUtil.create('canvas', 'sg25d-canvas'); cv.style.position = 'absolute'; cv.style.pointerEvents = 'none'; g = cv.getContext('2d'); m.getPane('sg25d').appendChild(cv); rv = L.DomUtil.create('canvas', 'sg25d-roads'); rv.style.position = 'absolute'; rv.style.pointerEvents = 'none'; rg = rv.getContext('2d'); m.getPane('sg25dr').appendChild(rv); m.on('moveend zoomend resize viewreset', redraw); m.on('zoomstart', hideCv); m.on('zoomend', showCv); redraw(); },
+        onRemove(m) { m.off('moveend zoomend resize viewreset', redraw); m.off('zoomstart', hideCv); m.off('zoomend', showCv); cv.remove(); cv = null; rv.remove(); rv = null; }
     });
-    const hideCv = () => { if (cv) cv.style.visibility = 'hidden'; }, showCv = () => { if (cv) cv.style.visibility = ''; };
+    const hideCv = () => { if (cv) cv.style.visibility = rv.style.visibility = 'hidden'; }, showCv = () => { if (cv) cv.style.visibility = rv.style.visibility = ''; };
 
     // ===== BEMENET a forgatott térképen: a koppintás és a húzás képernyő-pontját visszaforgatjuk =====
     const unrot = (dx, dy) => { const y = dy / VK, cs = Math.cos(-th), sn = Math.sin(-th); return [dx * cs - y * sn, dx * sn + y * cs]; };
@@ -406,7 +463,11 @@
         s.textContent = `
 body.sg25d .leaflet-marker-icon>*,body.sg25d .leaflet-tooltip{transform:rotate(calc(-1 * var(--sgr, 0rad))) scaleY(${inv});transform-origin:50% 50%}
 body.sg25d .leaflet-popup{transform:rotate(calc(-1 * var(--sgr, 0rad))) scaleY(${inv});transform-origin:50% 100%}
-body.sg25d .custom-icon>.sg-poi{transform:rotate(calc(-1 * var(--sgr, 0rad))) translateY(-22px) scaleY(${inv})}
+body.sg25d .custom-icon>.sg-poi{transform:rotate(calc(-1 * var(--sgr, 0rad))) scaleY(${inv}) translateY(-24px) scale(.74);transform-origin:50% 50%}
+body.sg25d .custom-icon>.sg-poi::after{content:'';position:absolute;left:50%;top:100%;margin:1px 0 0 -6px;border:6px solid transparent;border-top:8px solid var(--ring, #a39577);border-bottom:0}
+body.sg25d .custom-icon>.sg-cluster{transform:rotate(calc(-1 * var(--sgr, 0rad))) scaleY(${inv}) translateY(-20px) scale(.8)}
+body.sg25d .custom-icon.sg25d-near>.sg-poi{transform:rotate(calc(-1 * var(--sgr, 0rad))) scaleY(${inv}) translateY(-26px) scale(1.08);box-shadow:0 0 0 1.5px #050604,0 0 0 5px #fbbf2499,0 0 18px 6px #fbbf24b0}
+#sg25d-fog{position:fixed;inset:0;pointer-events:none;z-index:1;background:linear-gradient(rgba(10,14,8,.95) 0,rgba(10,14,8,.7) 9%,rgba(10,14,8,.3) 22%,rgba(10,14,8,0) 38%),linear-gradient(0deg,rgba(10,14,8,.95) 0,rgba(10,14,8,.55) 16%,rgba(10,14,8,0) 32%)}
 body.sg25d #map .leaflet-control-container{display:none}
 #sg25d-attr{position:fixed;right:0;bottom:calc(env(safe-area-inset-bottom, 0px) + 64px);z-index:3;font-size:9px;line-height:1.3;background:rgba(255,255,255,.7);padding:0 5px;opacity:.75}
 #sg25d-attr a{color:#0078a8}`;
@@ -420,19 +481,21 @@ body.sg25d #map .leaflet-control-container{display:none}
         document.body.classList.toggle('sg25d', on);
         const el = map.getContainer();
         if (on) {
-            if (!map.getPane('sg25d')) { const p = map.createPane('sg25d'); p.style.zIndex = 450; p.style.pointerEvents = 'none'; }
+            if (!map.getPane('sg25d')) { const p = map.createPane('sg25d'); p.style.zIndex = 450; p.style.pointerEvents = 'none'; const q = map.createPane('sg25dr'); q.style.zIndex = 300; q.style.pointerEvents = 'none'; }
             // a játékos a képernyő közepén legyen (forgatva a régi eltolás félremenne)
             if (typeof mapViewCenter === 'function' && !mvc0) { mvc0 = mapViewCenter; window.mapViewCenter = (lat, lng) => (on ? L.latLng(lat, lng) : mvc0(lat, lng)); try { mapViewCenter = window.mapViewCenter; } catch (e) { } }
             D = 0; layout(); if (map.getZoom() < 19) map.setZoom(19);
             layer = new Layer(); layer.addTo(map);
             fig = document.createElement('canvas'); fig.className = 'sg25d-fig'; fig.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2';
             fg = fig.getContext('2d'); document.body.appendChild(fig); me.last = null; figRaf = requestAnimationFrame(figure);
+            const fo = document.createElement('div'); fo.id = 'sg25d-fog'; document.body.appendChild(fo);
             const at = document.createElement('div'); at.id = 'sg25d-attr'; const src = el.querySelector('.leaflet-control-attribution'); at.innerHTML = src ? src.innerHTML : '© OpenStreetMap'; document.body.appendChild(at);
             if (typeof playerMarker !== 'undefined' && playerMarker) map.setView(playerMarker.getLatLng(), map.getZoom(), { animate: false });
         } else {
             if (layer) { map.removeLayer(layer); layer = null; }
             if (fig) { fig.remove(); fig = null; } cancelAnimationFrame(figRaf); figRaf = 0;
-            const at = document.getElementById('sg25d-attr'); if (at) at.remove();
+            for (const id of ['sg25d-attr', 'sg25d-fog']) { const x = document.getElementById(id); if (x) x.remove(); }
+            document.querySelectorAll('.sg25d-near').forEach(x => x.classList.remove('sg25d-near'));
             th = thT = 0; D = 0; ['left', 'top', 'width', 'height', 'right', 'bottom', 'inset', 'transform', 'transformOrigin'].forEach(k => { el.style[k] = ''; });
             document.body.style.removeProperty('--sgr'); setTimeout(() => map.invalidateSize(), 30);
             const pm2 = typeof playerMarker !== 'undefined' && playerMarker && playerMarker.getElement && playerMarker.getElement(); if (pm2) pm2.style.opacity = '';
