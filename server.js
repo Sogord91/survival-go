@@ -1186,7 +1186,7 @@ function normalizeQuickbar(raw) {
     const out = [];
     for (let i = 0; i < QUICKBAR_SIZE; i++) {
         const k = list[i];
-        out.push(typeof k === 'string' && itemDatabase[k] && SurvivalStats.isConsumable(itemDatabase[k]) && !out.includes(k) ? k : null);
+        out.push(typeof k === 'string' && itemDatabase[k] && (SurvivalStats.isConsumable(itemDatabase[k]) || ['firework', 'sparkler', 'horn'].includes(itemDatabase[k].special)) && !out.includes(k) ? k : null); // v0.1.265: a tűzijáték is megmarad
     }
     return out;
 }
