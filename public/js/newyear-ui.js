@@ -16,10 +16,10 @@ function nyCanvas() {
 }
 const NY_COLORS = ['#ffd75e', '#ff5e5e', '#5ec8ff', '#7dff8a', '#ff8af0', '#ffffff', '#ffa94d'];
 // egy rakéta: x,y képernyőpont (ahol felrobban); size: robbanás mérete
-function nyLaunch(x, y, size) {
+function nyLaunch(x, y, size, fromY) { // v0.1.265: fromY – honnan száll fel (a térképen: a kilövés helyéről)
     nyCanvas();
-    const color = NY_COLORS[Math.floor(Math.random() * NY_COLORS.length)];
-    nyFx.rockets.push({ x, y: innerHeight + 10, tx: x, ty: y, vy: -(innerHeight - y) / 0.9, color, size: size || 1 });
+    const color = NY_COLORS[Math.floor(Math.random() * NY_COLORS.length)], y0 = fromY == null ? innerHeight + 10 : fromY;
+    nyFx.rockets.push({ x, y: y0, tx: x, ty: y, vy: -(y0 - y) / 0.9, color, size: size || 1 });
     nyBoomSound(0.9);
     if (!nyFx.running) { nyFx.running = true; nyFx.last = performance.now(); requestAnimationFrame(nyTick); }
 }
@@ -68,11 +68,34 @@ function nyBoomSound(vol) {
 
 // egy kilőtt rakéta a térképen (a lövő helyén, a képernyőn kívül is a széle felé)
 let nyFar = []; // v0.1.264: a távoli rakéták ütemezése
-function nyFireworkAt(lat, lng, big) {
-    let x = innerWidth / 2, y = innerHeight * 0.3;
-    try { if (typeof map !== 'undefined' && map) { const p = map.latLngToContainerPoint([lat, lng]); x = Math.max(30, Math.min(innerWidth - 30, p.x)); y = Math.max(60, Math.min(innerHeight * 0.6, p.y - 120)); } } catch (e) { }
-    const n = big ? 6 : 1;
-    for (let i = 0; i < n; i++) setTimeout(() => nyLaunch(x + (big ? (Math.random() - 0.5) * 160 : 0), y + (big ? (Math.random() - 0.5) * 80 : 0), big ? 1.3 : 1), i * 420);
+// v0.1.265: a rakéta a térképen ott száll fel, ahonnan kilőtték (kicsinyített térképen is, pl. Miskolc fölött), a 2,5D nézetben is
+function nyMapPoint(lat, lng) {
+    try {
+        if (typeof window.sg25dScreen === 'function') { const q = window.sg25dScreen(lat, lng); if (q !== undefined) return q; } // 2,5D: [x, y, méret] vagy null
+        if (typeof map !== 'undefined' && map) {
+            const p = map.latLngToContainerPoint([lat, lng]), r = map.getContainer().getBoundingClientRect(), z = map.getZoom();
+            return [p.x + r.left, p.y + r.top, Math.max(0.22, Math.min(1, (z - 6) / 10))];
+        }
+    } catch (e) { }
+    return null;
+}
+function nyFireworkAt(lat, lng, big, far) {
+    const q = nyMapPoint(lat, lng), on = q && q[0] > 10 && q[0] < innerWidth - 10 && q[1] > 40 && q[1] < innerHeight - 10;
+    if (!on) {
+        if (far) { // nem látszik a helye: kicsiben, az ég tetején
+            const now = Date.now(); nyFar = nyFar.filter(t => now - t < 2500); if (nyFar.length >= 6) return; nyFar.push(now);
+            nyLaunch(innerWidth * (0.1 + Math.random() * 0.8), innerHeight * (0.12 + Math.random() * 0.16), big ? 0.75 : 0.5);
+            return;
+        }
+        const x = q ? Math.max(30, Math.min(innerWidth - 30, q[0])) : innerWidth / 2, y = q ? Math.max(60, Math.min(innerHeight * 0.6, q[1] - 120)) : innerHeight * 0.3;
+        const n = big ? 6 : 1;
+        for (let i = 0; i < n; i++) setTimeout(() => nyLaunch(x + (big ? (Math.random() - 0.5) * 160 : 0), y + (big ? (Math.random() - 0.5) * 80 : 0), big ? 1.3 : 1), i * 420);
+        return;
+    }
+    // látszik a kilövés helye: onnan száll fel, a nagyítással arányos magasságba és méretben
+    const k = q[2] || 1, h = 40 + 140 * k, n = big ? 6 : 1;
+    if (far) { const now = Date.now(); nyFar = nyFar.filter(t => now - t < 2500); if (nyFar.length >= 10) return; nyFar.push(now); }
+    for (let i = 0; i < n; i++) setTimeout(() => nyLaunch(q[0] + (big ? (Math.random() - 0.5) * 120 * k : 0), Math.max(20, q[1] - h + (big ? (Math.random() - 0.5) * 60 * k : 0)), (big ? 1.3 : 1) * Math.max(0.35, k), q[1]), i * 420);
 }
 
 // ---------- éjféli műsor és köszöntő ----------
@@ -131,13 +154,8 @@ if (typeof socket !== 'undefined' && socket) {
     socket.on('newyear_start', () => nyStartShow()); // a szerver is szól éjfélkor
     socket.on('firework', (d) => {
         if (!d) return;
-        // v0.1.264: a távoli rakéták is látszanak, kisebben, az ég tetején (egyszerre legfeljebb néhány, hogy ne árasszon el)
-        if (d.far) {
-            const now = Date.now(); nyFar = nyFar.filter(t => now - t < 2500); if (nyFar.length >= 6) return; nyFar.push(now);
-            nyLaunch(innerWidth * (0.1 + Math.random() * 0.8), innerHeight * (0.12 + Math.random() * 0.16), d.big ? 0.75 : 0.5);
-            return;
-        }
-        nyFireworkAt(d.lat, d.lng, d.big);
+        nyFireworkAt(d.lat, d.lng, d.big, d.far); // v0.1.265: a távoliak is a helyükön, ha az látszik a térképen
+        if (d.far) return;
         if (!d.me && typeof logMessage === 'function') logMessage(`✨ ${d.by} tűzijátékot lőtt fel a közelben!`);
     });
     socket.on('party_horn', (d) => { if (d && !d.me && typeof logMessage === 'function') logMessage(`🎉 ${d.by} dudál a közelben!`); nyBoomSound(0.15); });

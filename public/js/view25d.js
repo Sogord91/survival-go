@@ -400,7 +400,9 @@
 
     // ===== KEZELÉS: egy ujjal oldalra húzva forog, két ujjal csípve nagyít és tekerve forog; koppintás a házra =====
     const pt = new Map(); let pdist = 0, pang = 0, moved = 0;
-    const zoomTo = z => { PXM = Math.max(1.6, Math.min(7, z)); };
+    // v0.1.265: a legkisebb nagyításon túl kicsinyítve átvált a sima térképre (pl. hogy az egész országot lásd); ha ott újra közel nagyítasz, visszajön a 2,5D
+    let tempOff = false;
+    const zoomTo = z => { if (z < 1.6 * 0.8) { PXM = 1.6; tempOff = true; pt.clear(); tp = null; touching2 = false; apply(); try { map.setZoom(15); } catch (e) { } return; } PXM = Math.max(1.6, Math.min(7, z)); };
     const onUi = e => !!(e.target && e.target.closest && e.target.closest('.leaflet-marker-icon,.leaflet-popup,.leaflet-control'));
     const inMap = e => { const el = map.getContainer(); return e.target === el || (e.target && el.contains(e.target)); };
     function pdown(e) { if (!on || touching2 || !inMap(e) || onUi(e)) return; pt.set(e.pointerId, [e.clientX, e.clientY]); pdist = 0; if (pt.size === 1) moved = 0; }
@@ -462,7 +464,7 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
         document.head.appendChild(s);
     }
     function apply() {
-        const want = allowed() && wanted();
+        const want = allowed() && wanted() && !tempOff;
         if (want === on || typeof map === 'undefined' || !map) { syncToggle(); return; }
         on = want; css(); document.body.classList.toggle('sg25d', on); document.documentElement.classList.toggle('sg25d-on', on);
         const el = map.getContainer();
@@ -481,11 +483,11 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
             el.removeEventListener('wheel', wheel); document.removeEventListener('keydown', keyRot);
             document.removeEventListener('touchstart', tmove, true); document.removeEventListener('touchmove', tmove, true); document.removeEventListener('touchend', tend, true); document.removeEventListener('touchcancel', tend, true); zoomBtns(false);
             restoreMarkers(); const pm2 = typeof playerMarker !== 'undefined' && playerMarker && playerMarker.getElement && playerMarker.getElement(); if (pm2) pm2.style.opacity = '';
-            tiles.clear(); org = null;
+            if (!noLoad) { tiles.clear(); org = null; }
         }
         syncToggle();
     }
-    window.toggle25d = function (v) { try { localStorage.setItem('sg_25d', v ? 'on' : 'off'); } catch (e) { } apply(); };
+    window.toggle25d = function (v) { tempOff = false; try { localStorage.setItem('sg_25d', v ? 'on' : 'off'); } catch (e) { } apply(); };
     function syncToggle() {
         const base = document.getElementById('safe-zone-toggle'); if (!base) return;
         let lab = document.getElementById('sg25d-row');
@@ -497,7 +499,9 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
         }
         const cb = document.getElementById('sg25d-toggle'); if (cb) cb.checked = on;
     }
-    setInterval(() => { if (typeof map !== 'undefined' && map) apply(); }, 2000);
+    setInterval(() => { if (typeof map !== 'undefined' && map) { if (!map._sg25z) { map._sg25z = 1; map.on('zoomend', () => { if (tempOff && map.getZoom() >= 18) { tempOff = false; apply(); } }); } apply(); } }, 2000);
+    // v0.1.265: a tűzijáték ide kérdez rá: a pont képernyőhelye a 2,5D nézetben ([x, y, méret]), null ha nem látszik; undefined ha a nézet ki van kapcsolva
+    window.sg25dScreen = (lat, lng) => { if (!on || !org) return undefined; const q = llPr({ lat, lng }); if (!q) return null; const r = map.getContainer().getBoundingClientRect(); return [q[0] + r.left, q[1] + r.top, Math.max(0.3, Math.min(1.2, q[2] * PXM / 4))]; };
     window.sg25dCam = (deg, pxm) => { me.cam = rad(deg); if (pxm) PXM = pxm; };
     // próbához: kézzel megadott utak és házak (helyi méterben, a megadott középponttól), a valódi térkép helyett
     window.sg25dTest = (lat, lng, roads, houses) => {
