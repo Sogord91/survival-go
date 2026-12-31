@@ -2740,6 +2740,15 @@ const isBudapestCityTree = (t) => t && t.place === 'city' && /^budapest$/i.test(
 // karácsonyfa-e (a városrész nem; a közös Budapest fa sem, ha már megvannak a kerületi fák)
 const treeOk = (t) => !!t && SurvivalWinter.isTree(t.place) && !(bpSplit && isBudapestCityTree(t));
 // v0.2: a Fagyos Csend vége (winterend.js)
+// v0.2: FELDERÍTŐ DRÓN (drone.js)
+const droneMod = require('./drone').setup({
+    withPlayer: (u, fn) => withPlayer(u, fn), getBuilding: (id) => getBuilding(id), currentLock: (id) => currentLock(id),
+    rollFor: (p, b, x) => rollBuildingLoot(b, 1, { ...skillFx(p), lucky: hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: !!(x && x.nyTest && x.nyTest()), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, b.id), level: lvlOf(p), rz: !!(redzoneHooks && redzoneHooks.buildingEffect(b)) }),
+    activePlayers, itemDatabase, SurvivalSun, SurvivalBuildings, sendPlayerState: (...a) => sendPlayerState(...a), hasItem: (p, k) => hasItem(p, k),
+    atOwnShelter: (u, p) => !!(p.shelter && atShelter(activePlayers[u], p.shelter).ok), inRedZone: (b) => !!(redzoneHooks && redzoneHooks.buildingEffect(b)),
+    roamersNear: (u, lat, lng, r) => ((roamers.get(u) || {}).list || []).filter(x => distanceMeters({ lat, lng }, x) <= r).map(x => ({ lat: x.lat, lng: x.lng, key: x.key })),
+    distM: (a, b, c, d) => distanceMeters({ lat: a, lng: b }, { lat: c, lng: d }), logEvent: (...a) => Admin.logEvent(...a) });
+if (process.env.SG_TEST) global.__drone = droneMod;
 const winterEnd = require('./winterend').setup({ mongoose, TreeModel, Admin, SurvivalWinter, withPlayer: (u, fn) => withPlayer(u, fn), addItem: (...a) => addItem(...a), itemDatabase,
     queueNotice: (...a) => queueNotice(...a), sendPlayerState: (...a) => sendPlayerState(...a), activePlayers, treeOk, distanceMeters: (a, b) => distanceMeters(a, b),
     discordPost: (title, text) => require('./deploy').discordPost(title, text, 'events') });
@@ -4925,6 +4934,7 @@ io.on('connection', (socket) => {
             if (broken.length > 0) message += ` Eltört: ${broken.join(', ')}.`;
             if (eqWear.length > 0) message += ' ' + eqWear.join(' ');
             if (reserved) message += ' (A közös raktárból is.)';
+            if (cfx.craftXp) message += ` +${cfx.craftXp} XP.`; // v0.1.263: látszódjon a barkácsolásért kapott XP
             if (typeof toStash !== 'undefined' && toStash) message += ' Nagy tárgy: a menedék raktárába tettem, kocsi nélkül nem tudod magaddal vinni.';
             if (queued) message = `Feltetted a tűzhelyre: ${recipe.name}${count > 1 ? ` (${count} adag)` : ''}. Kb. ${SurvivalCooking.cookMinutes(recipe)} perc múlva kész, addig elmehetsz.${thrift}`;
             else if (litFire) message += ` A tüzed még ${SurvivalCooking.CAMPFIRE.MIN} percig ég: addig a közelében gyufa nélkül főzhetsz tovább.`;
@@ -5166,10 +5176,11 @@ io.on('connection', (socket) => {
                 };
             }
 
+            const droneFound = partner ? null : droneMod.takeRoll(building.id); // v0.2: a drón már látta, mi van benne: pontosan azt kapod
             const pick = partner ? { factor: 1, broke: false } : useLockpick(p);
             const lootOpts = { ...skillFx(p), lucky: check.fenced || hasItem(p, 'chimney_sweep') || hasItem(p, 'rabbit_foot') || hasItem(p, 'zx_patko'), nyTest: winterTest(), teamLoot: (teamPerks(p).loot || 0) / 100, repeat: lootRepeat(p, building.id), level: lvlOf(p), rz: !!rzFx };
             const found = partner ? partnerHooks.rollLoot(partner, Admin.lootMultiplier())
-                : rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), lootOpts);
+                : droneFound || rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), lootOpts);
             // v0.1.177: KÖZÖS KUTATÁS – ha egy jogosult partytárs is ott áll, több a zsákmány (egy második sorsolás fele) és fele a fáradtság
             const helpers = (!partner && partyHooks) ? await partyHooks.helpersAt(username, building, SurvivalBuildings.distanceToBuilding).catch(() => []) : [];
             let rzFind = null;
@@ -5186,7 +5197,7 @@ io.on('connection', (socket) => {
             if (rzFx && !partner && Math.random() < 0.5) { // v0.1.178: a vörös zónában több holmi
                 rollBuildingLoot(building, pick.factor, lootOpts).forEach(it => { const prev = found.find(f => f.key === it.key); if (prev) prev.count += it.count; else if (found.length < PARTY_MAX_STACKS) found.push(it); });
             }
-            if (helpers.length) {
+            if (helpers.length && !droneFound) {
                 const extra = rollBuildingLoot(building, pick.factor * (check.fenced ? config.FENCE_EMPTY_FACTOR : 1), lootOpts);
                 extra.forEach(it => {
                     if (Math.random() >= PARTY_EXTRA_CHANCE) return;
@@ -5194,7 +5205,7 @@ io.on('connection', (socket) => {
                     if (prev) prev.count += it.count; else if (found.length < PARTY_MAX_STACKS) found.push(it);
                 });
             }
-            if (firstFinds && !partner && !found.length) { // v0.1.172: kezdőként biztosan találsz valami hasznosat
+            if (firstFinds && !partner && !droneFound && !found.length) { // v0.1.172: kezdőként biztosan találsz valami hasznosat
                 const starter = [['canned_food', 1], ['water_bottle', 1], ['bandage', 1], ['crackers', 2], ['rag', 2]].filter(([k]) => itemDatabase[k]);
                 const [k, n] = starter[Math.floor(Math.random() * starter.length)]; found.push({ key: k, count: n });
             }
@@ -6399,6 +6410,7 @@ io.on('connection', (socket) => {
 
 
     winterEnd.attach(socket, username); // v0.2: Beváltó és emlékfa
+    droneMod.attach(socket, username, (ev, d) => io.to(socket.id).emit(ev, d), { nyTest: () => winterTest() }); // v0.2: drón
     socket.on('trees_near', async () => {
         if (!winterOn()) return socket.emit('trees_data', { active: false, trees: [] });
         const e = freshPos();

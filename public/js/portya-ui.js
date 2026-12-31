@@ -144,11 +144,19 @@
             ${anyRescue ? '<div class="pt-foot" id="pt-resc" style="display:none">Ami nem fért el, a vésztárolóba került.</div>' : ''}` : ''}
             <div class="pt-foot">${s.left ? `Ma még ${s.left} portyaláda szerezhető.` : 'Mára több portyaláda nem szerezhető.'} Fél óra folyamatos portyáért jár egy.</div></div>`;
         document.body.appendChild(w);
-        const close = () => w.remove();
+        // v0.1.263: a láda tartalma már a portya végén a készletbe kerül; ha kinyitás nélkül zárod be, itt is leírjuk, mit kaptál
+        let opened = false;
+        const close = () => {
+            w.remove();
+            if (!opened && (s.box || []).length) {
+                const msg = 'A portyaláda tartalma a készletedbe került: ' + s.box.map(b => (b.count > 1 ? b.count + ' ' : '') + b.name).join(', ') + '.' + (anyRescue ? ' Ami nem fért el, a vésztárolóba került.' : '');
+                if (typeof showToast === 'function') showToast(msg); if (typeof logMessage === 'function') logMessage(msg);
+            }
+        };
         w.querySelector('#pt-end-x').onclick = close;
         w.onclick = (e) => { if (e.target === w) close(); };
         const ob = w.querySelector('#pt-open');
-        if (ob) ob.onclick = () => { w.querySelector('#pt-items').style.display = ''; const r = w.querySelector('#pt-resc'); if (r) r.style.display = ''; ob.textContent = 'BEZÁR'; ob.onclick = close; };
+        if (ob) ob.onclick = () => { opened = true; w.querySelector('#pt-items').style.display = ''; const r = w.querySelector('#pt-resc'); if (r) r.style.display = ''; ob.textContent = 'BEZÁR'; ob.onclick = close; };
     }
 
     function wire() {

@@ -499,10 +499,14 @@ function sgMyDamage(item, ref) {
     const gx = worn && item.reqAmmo && window.SurvivalGunsmith ? SurvivalGunsmith.fxOf(player, slot) : {};
     let k = 1 + ((item.reqAmmo ? fx.dmgRanged : fx.dmgMelee) || 0);
     const b = window.SurvivalStats && SurvivalStats.buffSum ? SurvivalStats.buffSum(player, 'dmg') : 0; if (b) k *= 1 + Math.max(-0.35, Math.min(0.35, b));
+    // v0.1.263: a fáradtság is levon a harcban (60-tól −15%, 85-től −30%; csillapítóval / markolattal feleannyi) – ez is látszódjon
+    const fat = Number(player.fatigue) || 0, fd0 = fat >= 85 ? 0.70 : fat >= 60 ? 0.85 : 1, fd = gx.steady ? 1 - (1 - fd0) / 2 : fd0;
+    if (window.SurvivalStats && SurvivalStats.buffSum && SurvivalStats.buffSum(player, 'nofatigue') > 0) { /* Ébresztő: nincs fáradtság */ } else k *= fd;
+    const tired = fd < 1 && !(window.SurvivalStats && SurvivalStats.buffSum && SurvivalStats.buffSum(player, 'nofatigue') > 0) ? Math.round((1 - fd) * 100) : 0;
     const base = Math.round(item.dmg * mult);
     const lo = Math.round(base * k), hi = Math.round((base + 4) * k);
     const cc = Math.round((0.10 + (fx.critChance || 0) + (gx.crit || 0)) * 100), cm = 1.5 + (fx.critDmg || 0);
-    return { lo, hi, cc, cm, worn, critLo: Math.round(lo * cm), critHi: Math.round(hi * cm) };
+    return { lo, hi, cc, cm, worn, tired, critLo: Math.round(lo * cm), critHi: Math.round(hi * cm) };
 }
 
 function itemStatLines(item) {
@@ -911,7 +915,7 @@ function renderItemSheet() {
         .map(line => broken
             ? `<span class="px-1.5 py-0.5 rounded bg-gray-900/80 border border-gray-700/60 text-[10px] font-bold text-gray-500 line-through">${escapeAttr(line)}</span>`
             : `<span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-[10px] font-bold text-emerald-200">${escapeAttr(line)}</span>`).join('');
-    { const md = !broken && sgMyDamage(item, ref); if (md) document.getElementById('item-sheet-stats').insertAdjacentHTML('beforeend', `<span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-700/60 text-[10px] font-bold text-amber-200" title="A képességeiddel, az étel/szer hatásával${md.worn ? ', a finomítással és a kiegészítőkkel' : ''} együtt">Neked: ${md.lo}–${md.hi} · krit ${md.cc}% (${md.critLo}–${md.critHi})${md.worn ? '' : ' · felszerelve pontos'}</span>`); }
+    { const md = !broken && sgMyDamage(item, ref); if (md) document.getElementById('item-sheet-stats').insertAdjacentHTML('beforeend', `<span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-700/60 text-[10px] font-bold text-amber-200" title="A képességeiddel, az étel/szer hatásával${md.worn ? ', a finomítással és a kiegészítőkkel' : ''} együtt">Neked: ${md.lo}–${md.hi} · krit ${md.cc}% (${md.critLo}–${md.critHi})${md.tired ? ` · fáradt: −${md.tired}%` : ''}${md.worn ? '' : ' · felszerelve pontos'}</span>`); }
     document.getElementById('item-sheet-dur').innerHTML = durabilityHtml(durSlot, item)
         + (broken ? `<div class="text-[10px] font-bold text-red-400 mt-1">💥 Tönkrement: amíg meg nem javítod, nem ad bónuszt.</div>` : '')
         + (repairInfo ? `<div class="text-[9px] mt-0.5 ${repairInfo.ok ? 'text-sky-300/90' : 'text-red-400/90'}">🔧 Javítás (+${repairInfo.percent}%): ${escapeAttr(repairInfo.text)}</div>` : '')

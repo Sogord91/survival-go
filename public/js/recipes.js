@@ -701,6 +701,14 @@ if (typeof window !== 'undefined') {
 
 // v0.2: A KACATOK ÚJ HASZNA – a sokat talált, eddig szinte haszontalan holmi (vodka, pálinka, zacskós leves, zabkása, gyertya, újság)
 craftingRecipes.push(
+    // v0.2: drón és kiegészítői
+    { key: 'drone', station: 'workshop', cat: 'Eszköz', result: 'drone', name: 'Felderítő drón', desc: 'Joystickkal repülő felderítő drón', req: { radio_parts: 3, copper_wire: 2, plastic_bottle: 4, duct_tape: 2, scope_lens: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_battery', station: 'workshop', cat: 'Eszköz', result: 'drone_battery', name: 'Drón-akkumulátor', desc: '5 perc, 300 m', req: { aa_batteries: 4, copper_wire: 1, duct_tape: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_battery_big', station: 'workshop', cat: 'Eszköz', result: 'drone_battery_big', name: 'Barkácsolt nagy akkumulátor', desc: '8 perc, 500 m', req: { old_battery: 2, copper_coil: 1, electrical_switch: 1, duct_tape: 1, aa_batteries: 2 }, tools: ['screwdriver'] },
+    { key: 'drone_cam_hd', station: 'workshop', cat: 'Eszköz', result: 'drone_cam_hd', name: 'Drón: éles kamera', desc: 'Pontos tárgyakat mutat', req: { scope_lens: 2, radio_parts: 1, copper_wire: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_nv', station: 'workshop', cat: 'Eszköz', result: 'drone_nv', name: 'Drón: éjjellátó', desc: 'Éjjel is felderít', req: { scope_lens: 1, radio_parts: 2, battery: 2, copper_coil: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_rotor', station: 'workshop', cat: 'Eszköz', result: 'drone_rotor', name: 'Drón: csendes rotor', desc: 'Nem veszik észre', req: { plastic_bottle: 6, duct_tape: 2, copper_coil: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_gps', station: 'workshop', cat: 'Eszköz', result: 'drone_gps', name: 'Drón: GPS-jelölő', desc: 'Megjelöli az átvizsgált épületeket', req: { radio_parts: 2, copper_wire: 2, electrical_switch: 1, aa_batteries: 2 }, tools: ['screwdriver'] },
     { key: 'tavern_table', station: 'workshop', cat: 'Menedék', result: 'tavern_table', name: 'Kocsmaasztal', desc: 'Vastag tölgyfa asztal Hordós Vendel kocsmájába', req: { wall_planks: 3, timber_beam: 2, nails: 10 }, tools: ['claw_hammer'] },
     { key: 'purify_vodka', cat: 'Alapanyag', result: 'alcohol', name: 'Vodka Lepárlása', desc: 'Két üveg vodkából tiszta alkohol (fertőtlenítéshez, kötszerhez, fáklyához)', req: { vodka: 2 }, fire: true },
     { key: 'vodka_bandage', cat: 'Elsősegély', result: 'bandage', count: 2, name: 'Vodkás Kötés', desc: 'Rongycsíkok vodkával fertőtlenítve. Csíp, de segít', req: { rag: 3, vodka: 1 } },
