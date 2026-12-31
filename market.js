@@ -99,7 +99,7 @@ function baseValue(itemDb, key, seen) {
     if (baseMemo.has(key)) return baseMemo.get(key);
     const it = itemDb[key];
     if (!it) return 0;
-    if (it.type === 'event' || it.ornament || it.eventLoot || key === 'spoiled_food' || it.noSell) return 0;
+    if (((it.type === 'event' || it.ornament || it.eventLoot) && it.sellValue === undefined) || key === 'spoiled_food' || it.noSell) return 0; // v0.2.1: saját felvásárlási értékkel az eseménytárgy is eladható (pl. csákó)
     if (it.attOf && it.atts && itemDb[it.attOf]) { // v0.1.155: fegyver a kiegészítőivel (a kiegészítő az állapota arányában)
         let v = baseValue(itemDb, it.attOf, seen);
         Object.values(it.atts).forEach(a => { v += Math.round(baseValue(itemDb, a.k, seen) * Math.max(0.1, (a.d || 10) / 10)); });

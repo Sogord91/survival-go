@@ -84,7 +84,7 @@ function lbRowHtml(r, board, mine) {
     const ti = Sh && r.title && Sh[r.title];
     const rw = lbData && lbData.rewarded && board === 'xp' ? SurvivalSeason.rewardFor(r.rank) : null;
     const rank = r.rank <= 3 ? `<img src="/images/icons/${['podium-winner', 'podium-second', 'podium-third'][r.rank - 1]}.webp" alt="">` : `<b>${r.rank}</b>`;
-    return `<div class="lb-row${mine ? ' me' : ''}${r.rank <= 3 ? ` p${r.rank}` : ''}${rw ? ' rw' : ''}"${lbClick(r, mine)}>
+    return `<div class="lb-row${mine ? ' me' : ''}${r.rank <= 3 ? ` p${r.rank}` : ''}${rw ? ' lb-rw' : ''}"${lbClick(r, mine)}>
         <span class="lb-rank">${rank}</span>
         <span class="lb-av">${lbAv(r, 42)}</span>
         <span class="lb-nm"><b>${escapeAttr(r.name)}${r.early ? ' <i title="Korai túlélő">✦</i>' : ''}</b>
