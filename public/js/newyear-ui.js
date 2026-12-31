@@ -67,6 +67,7 @@ function nyBoomSound(vol) {
 }
 
 // egy kilőtt rakéta a térképen (a lövő helyén, a képernyőn kívül is a széle felé)
+let nyFar = []; // v0.1.264: a távoli rakéták ütemezése
 function nyFireworkAt(lat, lng, big) {
     let x = innerWidth / 2, y = innerHeight * 0.3;
     try { if (typeof map !== 'undefined' && map) { const p = map.latLngToContainerPoint([lat, lng]); x = Math.max(30, Math.min(innerWidth - 30, p.x)); y = Math.max(60, Math.min(innerHeight * 0.6, p.y - 120)); } } catch (e) { }
@@ -130,6 +131,12 @@ if (typeof socket !== 'undefined' && socket) {
     socket.on('newyear_start', () => nyStartShow()); // a szerver is szól éjfélkor
     socket.on('firework', (d) => {
         if (!d) return;
+        // v0.1.264: a távoli rakéták is látszanak, kisebben, az ég tetején (egyszerre legfeljebb néhány, hogy ne árasszon el)
+        if (d.far) {
+            const now = Date.now(); nyFar = nyFar.filter(t => now - t < 2500); if (nyFar.length >= 6) return; nyFar.push(now);
+            nyLaunch(innerWidth * (0.1 + Math.random() * 0.8), innerHeight * (0.12 + Math.random() * 0.16), d.big ? 0.75 : 0.5);
+            return;
+        }
         nyFireworkAt(d.lat, d.lng, d.big);
         if (!d.me && typeof logMessage === 'function') logMessage(`✨ ${d.by} tűzijátékot lőtt fel a közelben!`);
     });

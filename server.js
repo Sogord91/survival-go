@@ -4935,7 +4935,8 @@ io.on('connection', (socket) => {
     socket.on('set_quickbar', (data) => {
         if (!data || !Number.isInteger(data.slot) || data.slot < 0 || data.slot >= QUICKBAR_SIZE) return;
         const key = data.key === null ? null : data.key;
-        if (key !== null && (typeof key !== 'string' || !itemDatabase[key] || !SurvivalStats.isConsumable(itemDatabase[key]))) return;
+        const QB_SPECIAL = ['firework', 'sparkler', 'horn']; // v0.1.264: a tűzijáték, a csillagszóró és a duda is kitűzhető
+        if (key !== null && (typeof key !== 'string' || !itemDatabase[key] || !(SurvivalStats.isConsumable(itemDatabase[key]) || QB_SPECIAL.includes(itemDatabase[key].special)))) return;
         withPlayer(username, (p) => {
             const bar = normalizeQuickbar(p.quickbar);
             if (key !== null) { const i = bar.indexOf(key); if (i >= 0) bar[i] = null; }
@@ -6212,12 +6213,14 @@ io.on('connection', (socket) => {
             reply('special_result')(r);
             if (!fx || !r || (r.result && r.result.error)) return;
             if (fx.kind === 'sparkler') return socket.emit('sparkler', {});
-            const range = fx.kind === 'firework' ? SurvivalNewYear.FIREWORK_RANGE_M : 300;
+            // v0.1.264: a tűzijáték az egész országban látszik (a távoliak kisebben, a látóhatáron); a duda csak a közelben hallatszik
+            const range = fx.kind === 'firework' ? Infinity : 300, near = SurvivalNewYear.FIREWORK_RANGE_M;
             for (const name in activePlayers) {
                 const o = activePlayers[name];
                 if (!o || o.lat === null) continue;
-                if (SurvivalBuildings.haversine(o.lat, o.lng, fx.lat, fx.lng) > range) continue;
-                io.to(o.socketId).emit(fx.kind === 'firework' ? 'firework' : 'party_horn', { lat: fx.lat, lng: fx.lng, big: fx.big, by: username, me: name === username });
+                const dist = SurvivalBuildings.haversine(o.lat, o.lng, fx.lat, fx.lng);
+                if (dist > range) continue;
+                io.to(o.socketId).emit(fx.kind === 'firework' ? 'firework' : 'party_horn', { lat: fx.lat, lng: fx.lng, big: fx.big, by: username, me: name === username, far: dist > near, km: Math.round(dist / 1000) });
             }
         }).catch(logError('Hiba (különleges tárgy):'));
     });

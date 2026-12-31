@@ -942,6 +942,10 @@ function renderItemSheet() {
             const pinned = (player.quickbar || []).includes(ref.key);
             actions += btn(pinned ? '📌 Levesz' : '📌 Gyorssáv', 'bg-slate-700 hover:bg-slate-600', `itemSheetAction('pin')`);
         }
+        else if (QB_SPECIAL.includes(item.special)) { // v0.1.264: tűzijáték, csillagszóró, duda a gyorssávra
+            const pinned = (player.quickbar || []).includes(ref.key);
+            actions += btn(pinned ? '📌 Levesz' : '📌 Gyorssáv', 'bg-slate-700 hover:bg-slate-600', `itemSheetAction('pin')`);
+        }
         else if (SurvivalStats.isEquippable(item)) actions += btn('Felvesz', 'bg-emerald-700 hover:bg-emerald-600', `itemSheetAction('equip')`);
         // v0.1.34: tervrajz elolvasása, kiegészítő felszerelése lőfegyverre
         if (item.type === 'carcass') actions += btn(ref.key === 'pheasant_carcass' ? 'Megkopasztom' : 'Megnyúzom', 'bg-emerald-700 hover:bg-emerald-600', `socket.emit('skin_carcass',{key:'${ref.key}'});closeItemSheet()`);
@@ -1100,6 +1104,7 @@ function scrapInfoHtml(key) {
 // ===== GYORSSÁV (v0.1.10) =====
 // 3 hely a térkép alján: egy koppintással használod a kitűzött tárgyat (kötszer, víz, étel...).
 const QUICKBAR_SIZE = 3;
+const QB_SPECIAL = ['firework', 'sparkler', 'horn']; // v0.1.264: ezek is kitűzhetők a gyorssávra (a kártyájuk saját gombjával sülnek el)
 function quickbarList() {
     const owned = (k) => (player.inventory || []).some(s => s.key === k && s.count > 0);
     const bar = Array.isArray(player.quickbar) ? player.quickbar.slice(0, QUICKBAR_SIZE).map(k => (k && owned(k) ? k : null)) : [];
@@ -1126,6 +1131,7 @@ function quickbarTap(i) {
     if (player.combat) { logMessage('Harc közben a harci ablakból gyógyíthatsz.'); return; }
     const have = (player.inventory || []).filter(s => s.key === key).reduce((n, s) => n + (s.count || 0), 0);
     if (have < 1) { logMessage(`Elfogyott: ${(itemDatabase[key] || {}).name || key}`); playSound('hit'); return; }
+    if (QB_SPECIAL.includes((itemDatabase[key] || {}).special)) { socket.emit('special_use', { key }); return; } // v0.1.264
     useItem(key);
 }
 
