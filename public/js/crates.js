@@ -65,6 +65,8 @@
         dr('daypack', 'desert_boots', 'half_respirator', 'hard_hat', 'hiking_boots', 'hunting_vest', 'leather_backpack', 'leather_jacket', 'leather_pants', 'makarov', 'motorcycle_helmet', 'paca_vest', 'parka', 'shotgun', 'sks_rifle', 'steel_toe_boots', 'submachine_ppsh', 'ushanka', 'pickaxe', 'sledgehammer'),
         dr('ak47', 'bow', 'combat_boots', 'combat_shotgun', 'expedition_backpack', 'fire_helmet', 'firefighter_suit', 'gorka_jacket', 'gorka_pants', 'gp5_mask', 'hunting_rifle', 'kevlar_vest', 'm4a1_carbine', 'm50_gas_mask', 'military_jacket', 'tactical_backpack', 'tactical_helmet', 'tactical_pants'),
         dr('6b43_armor', 'altyn_helmet', 'attack_backpack', 'exo_skeleton', 'gauss_gun', 'night_vision', 'rpk_machinegun', 'seva_suit', 'val_rifle', 'vintorez_sniper')) };
+    // v0.2: ROZSDÁS LÁDA – ugyanaz, mint a Deres, csak rozsdás kiadásban (szezonbérlet)
+    CRATES.crate_rozsdas = { price: 250, daily: 0, noShop: true, tiers: CRATES.crate_deres.tiers.map(t => Object.assign({}, t, { items: t.items.map(([k, a, b]) => ['rs_' + k.slice(3), a, b]) })) };
     // a Téli Ládában kis eséllyel a meleg holmi deres változata
     CRATES.crate_winter.tiers[1].items.push(...dr('beanie', 'earflap_cap', 'wool_trousers', 'hoodie'));
     CRATES.crate_winter.tiers[2].items.push(...dr('parka', 'ushanka', 'leather_jacket', 'hiking_boots'));

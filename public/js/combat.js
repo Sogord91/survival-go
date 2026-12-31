@@ -30,6 +30,7 @@ function combatLogAppend(text, colorClass) {
 function combatKicker(c) {
     if (c.hunt) return 'VADÁSZAT · BECSERKÉSZTED';
     if (c.guard) return 'A HULLAZSÁKOD ŐRE';
+    if (c.enemy && c.enemy.mimic) return 'UTÁNZÓ · A TE EREDET MÁSOLJA'; // v0.2
     const place = String(c.buildingName || '').trim();
     return `${place ? place.toUpperCase() : 'AZ UTCÁN'} · RÁD TÁMADT`;
 }

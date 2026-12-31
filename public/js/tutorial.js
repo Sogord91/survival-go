@@ -18,7 +18,8 @@
         { key: 'water_bottle', count: 2 },
         { key: 'canned_food', count: 2 },
         { key: 'bandage', count: 2 },
-        { key: 'matchbox', count: 1 }
+        { key: 'matchbox', count: 1 },
+        { key: 'walkie_talkie', count: 1 } // v0.2: az adó-vevő – ezen szól a rádiós (A RÁDIÓ küldetéssor)
     ];
     const FINAL_XP = 50;
 

@@ -58,6 +58,7 @@
             if (sold) rows.push({ ic: 'shop', t: 'Kereskedőnél', d: C.CRATES[key] && C.CRATES[key].season ? 'Csak az esemény idején kapható' : 'Megveheted (napi korláttal)' });
         }
         if (it.frost) rows.push({ ic: 'snowflake-1', t: 'Fagyos szett', d: 'Különleges kinézetű darab: nem található, csak a szerencsekeréken, eseményeken jutalomként vagy festék-utalványért szerezhető. Ugyanannyit ér, mint egy hasonló tárgy. Halálkor ugyanúgy a hullazsákba kerül.' });
+        if (it.edition === 'rust') rows.push({ ic: 'snowflake-1', t: 'Rozsdás kiadás', d: key === 'crate_rozsdas' ? 'A szezonbérlet prémium sávjából szerezhető.' : 'Rozsdás kinézet, ugyanaz az erő, mint a sima darabé. A szezonbérletből és a havi ranglistáról szerezhető.' }); // v0.2
         if (it.edition === 'frost') rows.push({ ic: 'snowflake-1', t: 'Téli kiadás', d: key === 'crate_deres' ? 'A szezonbérletből és a csapatboltból szerezhető.' : 'Deres kinézet, ugyanaz az erő, mint a sima darabé. Deres Ládából, kis eséllyel Téli Ládából szerezhető.' });
         if (it.crateOnly) rows.push({ ic: 'cardboard-box', t: 'Csak ládából', d: 'Máshogy nem szerezhető meg, csak cserével attól, aki kihúzta.' });
         if (it.collect) rows.push({ ic: 'ornament', t: 'Fagyos Csend gyűjtemény', d: `Dec. 1. – jan. 6. között átkutatáskor${it.rarity ? ` (${{ common: 'gyakori', rare: 'ritka', epic: 'nagyon ritka', legend: 'legendás' }[it.rarity] || ''})` : ''}. Tedd a gyűjtőlapra!` });

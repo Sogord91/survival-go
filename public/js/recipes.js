@@ -699,6 +699,30 @@ if (typeof window !== 'undefined') {
     craftingRecipes.push({ key: 'unbox_' + ak, cat: 'Szétszerelés', result: ak, count: n, name: `Lőszeres doboz kibontása (${label})`, desc: `${n} töltény a dobozból`, req: { ['box_' + ak]: 1 } });
 });
 
+// v0.2: A KACATOK ÚJ HASZNA – a sokat talált, eddig szinte haszontalan holmi (vodka, pálinka, zacskós leves, zabkása, gyertya, újság)
+craftingRecipes.push(
+    // v0.2: drón és kiegészítői
+    { key: 'drone', station: 'workshop', cat: 'Eszköz', result: 'drone', name: 'Felderítő drón', desc: 'Joystickkal repülő felderítő drón', req: { radio_parts: 3, copper_wire: 2, plastic_bottle: 4, duct_tape: 2, scope_lens: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_battery', station: 'workshop', cat: 'Eszköz', result: 'drone_battery', name: 'Drón-akkumulátor', desc: '5 perc, 300 m', req: { aa_batteries: 4, copper_wire: 1, duct_tape: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_battery_big', station: 'workshop', cat: 'Eszköz', result: 'drone_battery_big', name: 'Barkácsolt nagy akkumulátor', desc: '8 perc, 500 m', req: { old_battery: 2, copper_coil: 1, electrical_switch: 1, duct_tape: 1, aa_batteries: 2 }, tools: ['screwdriver'] },
+    { key: 'drone_cam_hd', station: 'workshop', cat: 'Eszköz', result: 'drone_cam_hd', name: 'Drón: éles kamera', desc: 'Pontos tárgyakat mutat', req: { scope_lens: 2, radio_parts: 1, copper_wire: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_nv', station: 'workshop', cat: 'Eszköz', result: 'drone_nv', name: 'Drón: éjjellátó', desc: 'Éjjel is felderít', req: { scope_lens: 1, radio_parts: 2, battery: 2, copper_coil: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_rotor', station: 'workshop', cat: 'Eszköz', result: 'drone_rotor', name: 'Drón: csendes rotor', desc: 'Nem veszik észre', req: { plastic_bottle: 6, duct_tape: 2, copper_coil: 1 }, tools: ['screwdriver'] },
+    { key: 'drone_gps', station: 'workshop', cat: 'Eszköz', result: 'drone_gps', name: 'Drón: GPS-jelölő', desc: 'Megjelöli az átvizsgált épületeket', req: { radio_parts: 2, copper_wire: 2, electrical_switch: 1, aa_batteries: 2 }, tools: ['screwdriver'] },
+    { key: 'tavern_table', station: 'workshop', cat: 'Menedék', result: 'tavern_table', name: 'Kocsmaasztal', desc: 'Vastag tölgyfa asztal Hordós Vendel kocsmájába', req: { wall_planks: 3, timber_beam: 2, nails: 10 }, tools: ['claw_hammer'] },
+    { key: 'purify_vodka', cat: 'Alapanyag', result: 'alcohol', name: 'Vodka Lepárlása', desc: 'Két üveg vodkából tiszta alkohol (fertőtlenítéshez, kötszerhez, fáklyához)', req: { vodka: 2 }, fire: true },
+    { key: 'vodka_bandage', cat: 'Elsősegély', result: 'bandage', count: 2, name: 'Vodkás Kötés', desc: 'Rongycsíkok vodkával fertőtlenítve. Csíp, de segít', req: { rag: 3, vodka: 1 } },
+    { key: 'moonshine_bandage', cat: 'Elsősegély', result: 'bandage', count: 2, name: 'Pálinkás Kötés', desc: 'Rongycsíkok pálinkával fertőtlenítve', req: { rag: 3, moonshine: 1 } },
+    { key: 'vodka_molotov', cat: 'Harci eszközök', result: 'molotov', name: 'Vodkás Molotov', desc: 'Az üveg már megvan, csak egy rongykanóc kell bele', req: { vodka: 1, rag: 1 } },
+    { key: 'moonshine_molotov', cat: 'Harci eszközök', result: 'molotov', name: 'Pálinkás Molotov', desc: 'Kár érte, de jól ég', req: { moonshine: 1, rag: 1 } },
+    { key: 'candle_torch', cat: 'Eszközök és fény', result: 'torch', name: 'Gyertyás Fáklya', desc: 'Olvasztott gyertyaviasszal átitatott rongy egy boton', req: { candle: 2, stick: 1, rag: 1 }, fire: true },
+    { key: 'paper_kindling', cat: 'Konyha', result: 'campfire_kit', name: 'Újságos Tűzrakás', desc: 'Kövek, pár ág és összegyűrt újságpapír gyújtósnak', req: { stone: 3, stick: 2, old_newspaper: 2 }, sub: 'Konyhai eszközök', subOrder: 6 },
+    { key: 'soup_lebbencs', cat: 'Konyha', result: 'lebbencs_soup', name: 'Zacskós Lebbencs', desc: 'Két zacskós levesből, krumplival és pirospaprikával feljavítva. Igazi lebbencs lesz belőle', req: { soup_packets: 2, potato: 1, ground_paprika: 1 }, water: 1, fire: true, tools: [['cast_iron_pot', 'tin_mug', 'empty_can']] },
+    { key: 'soup_gulyas', cat: 'Konyha', result: 'kordon_babgulyas', name: 'Zacskós Babgulyás', desc: 'Zacskós leves, egy konzerv és hagyma. A Kordon-babgulyás szegény rokona, de ugyanúgy erőt ad', req: { soup_packets: 2, canned_food: 1, onion: 1 }, water: 1, fire: true, tools: [['cast_iron_pot', 'empty_can']] },
+    { key: 'oat_porridge', cat: 'Konyha', result: 'oat_porridge', name: 'Főtt Zabkása', desc: 'Instant zabkása forró vízzel és cukorral. Laktató, és frissebb tőle a láb', req: { instant_oatmeal: 2, sugar: 1 }, water: 1, fire: true, tools: [['cast_iron_pot', 'tin_mug', 'empty_can']] },
+    { key: 'milk_porridge', cat: 'Konyha', result: 'oat_porridge', count: 2, name: 'Tejbezabkása', desc: 'Zabkása friss tejjel főzve: két adag', req: { instant_oatmeal: 2, fresh_milk: 1 }, fire: true, tools: [['cast_iron_pot', 'empty_can']] }
+);
+
 // Szerver (Node.js) támogatás
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = craftingRecipes;

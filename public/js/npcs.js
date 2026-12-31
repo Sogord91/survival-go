@@ -57,7 +57,24 @@
             { key: 'parcel', title: 'Csomag Tódornak', lvl: 2, say: 'Van egy csomagom Vasmarok Tódornak, a kereskedőnek. Ne nyisd ki, ne kérdezd, mi van benne. Vidd el valamelyik kereskedőhöz, legalább 800 méterre innen, aztán gyere vissza.',
               steps: [{ t: 'visit', npc: 'todor', dist: 800 }], done: 'Tódor üzent, hogy megjött. Megbízható vagy, ezt nem sokan mondhatják el magukról.', reward: { xp: 120, money: 100, items: { ammo_9mm: 10 } } },
             { key: 'cellar', title: 'Patkányok a pincében', lvl: 3, say: 'Valami lakik a pincében, és nem a macska. Takaríts ki a környéken: győzz le öt ellenséget, akárhol, csak ne errefelé szaporodjanak.',
-              steps: [{ t: 'ev', kind: 'win', n: 5 }], done: 'Csend van odalent. Ezt a ládát egy katonától kaptam, neked jobban kell.', reward: { xp: 150, money: 80, items: { crate_survival: 1 } } }
+              steps: [{ t: 'ev', kind: 'win', n: 5 }], done: 'Csend van odalent. Ezt a ládát egy katonától kaptam, neked jobban kell.', reward: { xp: 150, money: 80, items: { crate_survival: 1 } } },
+            // v0.2: új megbízások (a Zóna 0.2 terve szerint, csak meglévő tárgyakból)
+            { key: 'potatoes', title: 'Krumpli a levesbe', lvl: 2, say: 'A gulyáshoz krumpli kell, a pincében meg csak a hűlt helye. Hozz ötöt, a házak kamrájában és a tanyákon még akad.',
+              steps: [{ t: 'bring', items: { potato: 5 } }], done: 'Ebből lesz a leves. Gyere vissza este, neked is jut egy tányér.', reward: { xp: 90, money: 50, items: { onion: 2, ground_paprika: 1 } } },
+            { key: 'spirits', title: 'Három üveg', lvl: 3, say: 'Három különböző üveg kellene a pult mögé: egy vodka, egy pálinka és egy miseboros palack. Ne kérdezd, mire, a vendégek nem válogatósak, csak én.',
+              steps: [{ t: 'bring', items: { vodka: 1, moonshine: 1, communion_wine: 1 } }], done: 'Szép gyűjtemény. A pálinkát persze megkóstolom, csak hogy tudjam, mit adok el.', reward: { xp: 130, money: 110 } },
+            { key: 'milk', title: 'Friss tej', lvl: 4, say: 'A tanyákon még fejnek valamit. Hozz öt kanna friss tejet, mielőtt megsavanyodik. Túrós csuszát akarok csinálni, ha már a világ véget ért.',
+              steps: [{ t: 'bring', items: { fresh_milk: 5 } }], done: 'Még langyos. Jó gyerek vagy.', reward: { xp: 150, money: 120, items: { sour_cream: 2 } } },
+            { key: 'quietroad', title: 'Csendes út', lvl: 4, say: 'Valaki figyeli a kocsmát. Sétálj egy kilométert úgy, hogy közben senkivel nem keveredsz harcba. Ha mégis, kezdheted elölről. Csak így tudom meg, tiszta-e a környék.',
+              steps: [{ t: 'ev', kind: 'move', n: 1000, noCombat: true, what: 'métert harc nélkül' }], done: 'Tiszta a környék. Akkor mégis csak a szomszéd macskája volt.', reward: { xp: 160, money: 100 } },
+            { key: 'nine', title: 'Kilenc milliméter', lvl: 5, say: 'A pult alatt van egy pisztolyom, de üres. Hozz huszonöt 9x19-es töltényt, és nem felejtem el.',
+              steps: [{ t: 'bring', items: { ammo_9mm: 25 } }], done: 'Így már nyugodtabban alszom. Ezt fogadd el tőlem.', reward: { xp: 200, money: 150, items: { crate_survival: 1 } } },
+            { key: 'table', title: 'Egy rendes asztal', lvl: 5, say: 'Az utolsó asztalomat a múlt héten valaki szétverte egy másik ember fején. Csinálj nekem egy rendes kocsmaasztalt a műhelyedben. Deszka, gerenda, szög, ennyi kell.',
+              steps: [{ t: 'bring', items: { tavern_table: 1 } }], done: 'Na, ez már asztal! Ezt nem töri el senki. Igyál egyet a ház kontójára.', reward: { xp: 220, money: 160, items: { moonshine: 1 } } },
+            { key: 'sealed', title: 'A lepecsételt csomag', lvl: 6, give: { sealed_package: 1 }, say: 'Ezt a csomagot el kell vinni egy bankba. Messze innen, legalább két kilométerre. Ne bontsd fel, és ne kérdezd, mi van benne. Ha odaérsz, lépj be a bankba, és a csomag a helyére kerül.',
+              steps: [{ t: 'ev', kind: 'bank', n: 1, minDist: 2000, need: 'sealed_package', what: 'Lepecsételt Csomagot egy bankba, legalább 2 km-re' }], done: 'Megérkezett. Jó. Akik megkapták, elégedettek. Én is.', reward: { xp: 260, money: 250, items: { crate_survival: 1 } } },
+            { key: 'bandits', title: 'Banditák az úton', lvl: 6, say: 'A szállítóimat kirabolják az úton. Győzz le öt banditát, fosztogatót vagy zsoldost, hogy megtanulják, ki etet itt mindenkit.',
+              steps: [{ t: 'ev', kind: 'win', n: 5, enemies: ['looter', 'bandit', 'mercenary', 'deserter', 'flame_merc'], what: 'banditát, fosztogatót vagy zsoldost' }], done: 'Megjött a szállítmány. A Zónában is van igazság, csak néha neked kell elhozni.', reward: { xp: 260, money: 200, items: { crate_tools: 1 } } }
         ],
         irma: [
             { key: 'bandages', title: 'Kötszerhiány', lvl: 1, say: 'Elfogyott a kötszer. Rongyból és tiszta alkoholból tudok csinálni, hozz nekem.',
@@ -308,7 +325,7 @@
     }
     function npcsAt(b, traderAt) { return FIXED.filter(k => atPlace(k, b, traderAt)); }
     const fmtKm = (m) => (m >= 1000 ? (m / 1000).toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + ' km' : m + ' m');
-    const KIND_TXT = { loot: 'Kutass át', win: 'Győzz le', hunt: 'Ejts el', skin: 'Nyúzz meg', craft: 'Barkácsolj', cook: 'Főzz meg', herb: 'Szedj', fish: 'Fogj', move: 'Gyalogolj' };
+    const KIND_TXT = { bank: 'Vidd el', loot: 'Kutass át', win: 'Győzz le', hunt: 'Ejts el', skin: 'Nyúzz meg', craft: 'Barkácsolj', cook: 'Főzz meg', herb: 'Szedj', fish: 'Fogj', move: 'Gyalogolj' };
     const KIND_UNIT = { loot: 'épületet', win: 'ellenséget', hunt: 'vadat', skin: 'vadat', craft: 'tárgyat', cook: 'ételt', herb: 'növényt', fish: 'halat' };
     // Egy lépés rövid leírása (names: tárgynév-kereső a kliensen / szerveren)
     function stepText(st, nameOf) {

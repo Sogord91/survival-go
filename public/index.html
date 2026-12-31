@@ -609,7 +609,11 @@
         .sg-q-t { font: 800 13px var(--sg-font); letter-spacing: .06em; color: var(--sg-thread); }
         .sg-q-step.done .sg-q-t { text-decoration: line-through; }
         .sg-q-h { font: 500 12px/1.4 var(--sg-font); color: #bdb8a8; margin-top: 3px; }
-        .sg-q-xp { flex: none; margin-left: auto; font: 800 11px var(--sg-mono); color: #e9d9a0; }
+        .sg-radio-mk { width: 64px; height: 64px; border-radius: 50%; border: 3px solid #e2b23c; background: rgba(226,178,60,.18); box-shadow: 0 0 0 0 rgba(226,178,60,.6); animation: sgRadioPulse 1.8s infinite; display: flex; align-items: center; justify-content: center; } /* v0.2 */
+        .sg-radio-mk span { font: 800 10px var(--sg-font); letter-spacing: .1em; color: #15170f; background: #e2b23c; padding: 2px 5px; border-radius: 3px; }
+        @keyframes sgRadioPulse { 0% { box-shadow: 0 0 0 0 rgba(226,178,60,.6); } 70% { box-shadow: 0 0 0 18px rgba(226,178,60,0); } 100% { box-shadow: 0 0 0 0 rgba(226,178,60,0); } }
+        .sg-q-radio { font: italic 500 12.5px/1.45 var(--sg-font); color: #d9c48a; margin: 5px 0 2px; padding: 6px 8px; border-left: 3px solid #8f6a1c; background: rgba(143,106,28,.12); } /* v0.2: a rádió hangja */
+        .sg-q-xp { flex: none; margin-left: auto; max-width: 40%; text-align: right; font: 800 11px var(--sg-mono); color: #e9d9a0; } /* v0.2: a hosszú jutalomnév ne szorítsa össze a szöveget */
         .sg-qs-bar { position: relative; height: 14px; background: rgba(0,0,0,.45); margin-top: 6px; }
         .sg-qs-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #6f8f3a, #a7c35a); }
         .sg-qs.done .sg-qs-bar i { background: var(--sg-gold); }
@@ -3044,6 +3048,9 @@
                 <button id="book-chip" class="hidden sg-foodbuff book" onclick="bookChipInfo()"></button>
                 <button id="mag-chip" class="hidden sg-foodbuff book" onclick="magChipInfo()"></button>
                 <button id="courier-chip" class="hidden sg-foodbuff book" onclick="courierChipInfo()"></button>
+                <button id="radio-chip" class="hidden sg-foodbuff book" onclick="openRadioTalk()"></button>
+                <button id="walk-chip" class="hidden sg-foodbuff book" onclick="typeof openQuestModal==='function'&&openQuestModal()"></button>
+                <button id="hearth-chip" class="hidden sg-foodbuff book" onclick="typeof openHearth==='function'&&openHearth()"></button>
             </div>
         </div>
 
@@ -3520,6 +3527,9 @@
     <script src="js/mining.js"></script>
     <script src="js/trenches.js"></script>
     <script src="js/herbquest.js"></script>
+    <script src="js/radioquest.js"></script>
+    <script src="js/stories.js"></script>
+    <script src="js/radio-talk-ui.js"></script>
     <script src="js/garden.js"></script>
     <script src="js/tutorial.js"></script>
     <script src="js/shelterquest.js"></script>
@@ -3586,6 +3596,9 @@
     <script src="js/advent-ui.js"></script>
     <script src="js/wheel-ui.js"></script>
     <script src="js/winter-ui.js"></script>
+    <script src="js/winterend-ui.js"></script>
+    <script src="js/drone-ui.js"></script>
+    <script>window.SG_25D_PUBLIC = true; /* v0.2: a 2,5D térkép mindenkinek (a Menüben kapcsolható) */</script>
     <script src="js/newyear-ui.js"></script>
     <script src="js/hunting-ui.js"></script>
     <script src="js/roamers.js"></script>
@@ -3606,6 +3619,8 @@
     <script src="js/raid-ui.js"></script>
     <script src="js/guard.js"></script>
     <script src="js/guard-ui.js"></script>
+    <script src="js/cooking.js"></script>
+    <script src="js/hearth-ui.js"></script>
     <script src="js/admin-peek.js"></script>
     <script src="js/portya-ui.js"></script>
     <script src="js/hub.js"></script>

@@ -369,6 +369,7 @@ function shelterStructureCard(key, sh, near) {
     const homeSt = { workbench: 'workshop', bench: 'bench', smelter: 'smelter', dryer: 'dryer', compost: 'compost', distiller: 'distiller', lab: 'lab' }[key];
     const canUse = near && shCan(sh, 'craft'); // v0.1.142
     if (key === 'guardpost' && lvl >= 1 && !building && !sh.shared && typeof openGuard === 'function') action = `<button class="sg-sh-btn" onclick="openGuard()">ŐR</button>`; // v0.1.228
+    if (key === 'hearth' && lvl >= 1 && !building && !sh.shared && typeof openHearth === 'function') { const ck = sh.cook || {}, nq = (ck.q || []).length; action = `<button class="sg-sh-btn" onclick="openHearth()">${nq ? 'TŰZHELY (' + nq + ')' : 'HASZNÁL'}</button>`; } // v0.2
     if (homeSt && lvl >= 1 && !building) action = `<button class="sg-sh-btn${canUse ? '' : ' dim'}" ${canUse ? '' : 'disabled'} onclick="openHomeStation('${homeSt}')">HASZNÁL</button>`;
     const title = lvl > 0 ? cur.name : def.name;
     const nextInfo = next

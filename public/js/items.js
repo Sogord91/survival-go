@@ -567,8 +567,17 @@ const ITEM_DB_RAW = {
     // PÉNZTÁRCA (v0.1.53): ha nálad van, az összes készpénzed benne van (1 hely), és extra helyet is ad
     'wallet_cloth': { name: 'Vászon Pénztárca', type: 'tool', passive: true, wallet: { slots: 1 }, icon: '💰', img: 'new/wallet_cloth', desc: 'Ha nálad van, az összes pénzed belefér: a bankjegyek és érmék nem foglalnak külön helyet. +1 hely a hátizsákban.', weight: 0.05, stackable: false, loot: { household: 0.5, smallgoods: 0.4, office: 0.3 } },
     'wallet_leather': { name: 'Bőr Pénztárca', type: 'tool', passive: true, wallet: { slots: 2 }, icon: '💰', img: 'new/wallet_leather', desc: 'Strapabíró bőrtárca: az összes pénzed belefér, és +2 hely a hátizsákban.', weight: 0.12, stackable: false, loot: { valuables: 0.5, office: 0.3, household: 0.2, police: 0.2 } },
-    'field_radio': { name: 'Tábori Rádió', type: 'tool', passive: true, icon: '📻', img: 'new/field_radio', desc: 'Ha nálad van, rádiózhatsz: az 1-es csatorna országos, a többire a társaiddal hangolhattok. A lövéseket is 1,5 km-ről hallod (500 m helyett).', weight: 1.2, stackable: false, loot: { military: 0.6, utility: 0.5, household: 0.35, office: 0.2, police: 0.3 } },
-    'walkie_talkie': { name: 'Adó-vevő', type: 'tool', passive: true, icon: '📡', img: 'new/walkie_talkie', desc: 'Ha neked és egy csapattársadnak is van, a térképen 5 km-ről is látjátok egymást.', weight: 0.4, stackable: false, loot: { police: 0.8, utility: 0.5, sport: 0.3 } },
+    'field_radio': { name: 'Tábori Rádió', type: 'tool', passive: true, icon: '📻', img: 'new/field_radio', desc: 'Ha nálad van, beszélhetsz a csapatod csatornáján, és saját, kódos csatornákat nyithatsz vagy csatlakozhatsz hozzájuk, bárhonnan. A lövéseket is 1,5 km-ről hallod (500 m helyett).', weight: 1.2, stackable: false, loot: { military: 0.6, utility: 0.5, household: 0.35, office: 0.2, police: 0.3 } },
+    // v0.2: DRÓN – felderítés joystickkal; az akkumulátor szabja meg, meddig és milyen messzire repül (drone.js)
+    'drone': { name: 'Felderítő drón', type: 'tool', icon: '🛸', img: 'new/drone', desc: 'Joystickkal repül a közeledben. Koppints egy épületre: megmutatja, mi van benne, és ha odamész, tényleg az lesz benne. Akkumulátor kell hozzá.', weight: 1.2, stackable: false, loot: { military: 0.05 } },
+    'drone_battery': { name: 'Drón-akkumulátor', type: 'tool', icon: '🔋', img: 'new/drone_battery', desc: 'Kb. 5 perc repülés, legfeljebb 300 méterre. A menedékben töltheted fel. Sok töltés után kevesebbet bír.', weight: 0.3, stackable: false, durability: 300, drone: { m: 300 }, loot: { electronics: 0.3, police: 0.2 } },
+    'drone_battery_big': { name: 'Barkácsolt nagy akkumulátor', type: 'tool', icon: '🔋', img: 'new/drone_battery_big', desc: 'Kb. 8 perc repülés, legfeljebb 500 méterre. A menedékben töltheted fel.', weight: 0.6, stackable: false, durability: 480, drone: { m: 500 } },
+    'drone_battery_mil': { name: 'Katonai drón-akkumulátor', type: 'tool', icon: '🔋', img: 'new/drone_battery_mil', desc: 'Kb. 12 perc repülés, legfeljebb 800 méterre. Csak megtalálni lehet.', weight: 0.5, stackable: false, durability: 720, drone: { m: 800 }, loot: { military: 0.25 } },
+    'drone_cam_hd': { name: 'Drón: éles kamera', type: 'tool', passive: true, icon: '📷', img: 'new/drone_cam_hd', desc: 'Ha nálad van, a drón a pontos tárgyakat is megmutatja, nem csak a fajtájukat.', weight: 0.2, stackable: false },
+    'drone_nv': { name: 'Drón: éjjellátó', type: 'tool', passive: true, icon: '🌙', img: 'new/drone_nv', desc: 'Ha nálad van, a drón éjjel is felderít, és megmutatja a közeli portyázókat.', weight: 0.2, stackable: false, loot: { military: 0.1 } },
+    'drone_rotor': { name: 'Drón: csendes rotor', type: 'tool', passive: true, icon: '🌀', img: 'new/drone_rotor', desc: 'Ha nálad van, a drónt nem veszik észre: a vörös zónában sem lövik le.', weight: 0.2, stackable: false },
+    'drone_gps': { name: 'Drón: GPS-jelölő', type: 'tool', passive: true, icon: '📍', img: 'new/drone_gps', desc: 'Ha nálad van, a térkép megjelöli a drónnal átvizsgált épületeket, amíg a tartalmuk érvényes.', weight: 0.2, stackable: false },
+    'walkie_talkie': { name: 'Adó-vevő', type: 'tool', passive: true, icon: '📡', img: 'new/walkie_talkie', desc: 'Ha nálad van, beszélhetsz a csapatod csatornáján, és saját, kódos csatornákat nyithatsz vagy csatlakozhatsz hozzájuk, bárhonnan. Ha egy csapattársadnak is van, a térképen 5 km-ről is látjátok egymást.', weight: 0.4, stackable: false, loot: { police: 0.8, utility: 0.5, sport: 0.3 } },
 
     // ===== TERVRAJZOK (elolvasva megtanulod: új recept vagy menedék-építmény) =====
     'bp_silencer': { name: 'Tervrajz: Hangtompító', type: 'blueprint', learn: 'silencer', icon: '📜', img: 'new/blueprint', desc: 'Elolvasva megtanulod a hangtompító barkácsolását.', weight: 0.05, stackable: true, loot: { military: 0.25, police: 0.1 } },
@@ -1470,6 +1479,8 @@ const ITEM_EDITIONS = {
         '6b43_armor', 'altyn_helmet', 'attack_backpack', 'exo_skeleton', 'gauss_gun', 'night_vision', 'rpk_machinegun', 'seva_suit', 'val_rifle', 'vintorez_sniper',
         'pickaxe', 'sledgehammer', 'wrench'] }
 };
+// v0.2: ROZSDÁS KIADÁS – ugyanazok a darabok rozsdás kinézettel (szezonbérlet prémium sáv, ranglista, Rozsdás Láda)
+ITEM_EDITIONS.rust = { prefix: 'rs_', name: 'Rozsdás', label: 'Rozsdás kiadás', img: 'skin_rust', keys: ITEM_EDITIONS.frost.keys.slice() };
 Object.entries(ITEM_EDITIONS).forEach(([ed, E]) => {
     E.keys = E.keys.filter(k => itemDatabase[k]);
     E.keys.forEach(k => {
@@ -1482,6 +1493,8 @@ Object.entries(ITEM_EDITIONS).forEach(([ed, E]) => {
 });
 itemDatabase.crate_deres = { name: 'Deres Láda', type: 'crate', icon: '🎁', img: 'new/crate_winter', edition: 'frost', stackable: true, weight: 1,
     desc: 'Nyisd ki! Egy Téli kiadású, deres tárgy van benne (ruha, táska vagy fegyver). Többnyire egyszerűbb darab, ritkán komoly felszerelés. A kereskedőnél nem kapható.' };
+itemDatabase.crate_rozsdas = { name: 'Rozsdás Láda', type: 'crate', icon: '🎁', img: 'new/crate_gear', edition: 'rust', stackable: true, weight: 1,
+    desc: 'Nyisd ki! Egy Rozsdás kiadású tárgy van benne (ruha, táska vagy fegyver). Többnyire egyszerűbb darab, ritkán komoly felszerelés. A kereskedőnél nem kapható.' }; // v0.2
 if (typeof window !== 'undefined') window.ITEM_EDITIONS = ITEM_EDITIONS;
 
 // FAVÁGÁS ÉS FAFELDOLGOZÁS (v0.1.153): kidőlt fák a térképen (fejszével), rönkből deszka, tűzifa, gyanta, bútor
@@ -1602,6 +1615,35 @@ if (typeof window !== 'undefined') window.ITEM_PLUS = { PLUS_MAX, PLUS_TYPES, PL
 // Szerver (Node.js) támogatás
 // v0.1.255: eddig kép nélküli tárgyak
 ['detonator', 'c4_charge', 'pipe_bomb', 'lotto_ticket'].forEach(k => { if (itemDatabase[k]) itemDatabase[k].img = 'new/' + k; });
+
+// v0.2: MELLÉKSZÁLAK tárgyai (stories.js): elolvasva indul egy rövid történet
+itemDatabase.found_letter = { name: 'Megsárgult Levél', type: 'collectible', story: 'letter', icon: '✉', img: 'new/recipe_page', desc: 'Egy anya levele a fiának. Olvasd el (Használ): rövid történet indul belőle.', weight: 0.02, stackable: false, loot: { household: 0.12, culture: 0.05, office: 0.05 } };
+itemDatabase.found_diary = { name: 'Egy Katona Naplója', type: 'collectible', story: 'diary', icon: '📓', img: 'new/book_notes', desc: 'Egy kordonnál szolgáló katona naplója. Olvasd el (Használ): rövid történet indul belőle.', weight: 0.2, stackable: false, loot: { military: 0.3, police: 0.12, household: 0.03 } };
+itemDatabase.found_photo = { name: 'Fénykép Üzenettel', type: 'collectible', story: 'photo', icon: '🖼', img: 'drawn_prewar_photo', desc: 'Egy régi fénykép, a hátulján ceruzás üzenet. Olvasd el (Használ): rövid történet indul belőle.', weight: 0.02, stackable: false, loot: { household: 0.1, cemetery: 0.15, culture: 0.05 } };
+// v0.2: Hordós Vendel két megbízásának tárgyai
+itemDatabase.tavern_table = { name: 'Kocsmaasztal', type: 'material', icon: '🪑', img: 'new/tavern_table', desc: 'Vastag lábú, tölgyfa kocsmaasztal. A műhelyben készül, Hordós Vendel kéri a kocsmájába.', weight: 14, stackable: false };
+itemDatabase.sealed_package = { name: 'Lepecsételt Csomag', type: 'material', icon: '📦', img: 'new/sealed_package', desc: 'Hordós Vendel csomagja, viaszpecséttel. Ne bontsd fel: egy legalább 2 km-re lévő bankba kell vinned.', weight: 1, stackable: false, noSell: true, noTrade: true };
+// v0.2: Főtt Zabkása (a zabkásából főzve: 1 órás fáradtság elleni hatás)
+itemDatabase.oat_porridge = { name: 'Főtt Zabkása', type: 'food', icon: '🥣', img: (itemDatabase.instant_oatmeal || {}).img, desc: '+45 Étel. 1 órán át lassabban fáradsz', effects: { hunger: 45, thirst: 5 }, buff: { min: 60, fatigue: 0.06 }, weight: 0.3, stackable: true, shelfH: 48 };
+// v0.2: a bogrács eddig szinte sosem esett (0,009%): konyhában, tanyán, barkácsboltban gyakrabban
+if (itemDatabase.cast_iron_pot) itemDatabase.cast_iron_pot.loot = { kitchen: 1.2, farm: 0.8, household: 0.35, hardware: 0.5 };
+// v0.2: KONYHAI ALAPANYAGOK – a magyar ételekhez kellő zöldség és kamra holmi eddig szinte csak boltban és tanyán volt.
+// Most a lakóházak konyhájában és kamrájában is akad (a meglévő esélyeket nem csökkenti, csak ahol kevés volt, ott emel).
+(function () {
+    const KITCHEN = { // [ház, konyha, kamra]
+        onion: [2.2, 2.5, 3], ground_paprika: [1.8, 2.5, 2], lard: [1.2, 1.5, 3], eggs: [1, 1.5, 1.5], flour: [1.4, 2.5, 2],
+        sour_cream: [0.8, 1.5, 0.5], salt: [1.2, 2, 1.5], sugar: [1, 1.5, 1.5], tomato: [1.2, 1.5, 1], carrot: [1.2, 1.5, 1.5],
+        garlic: [1.4, 1.5, 1.5], dry_beans: [1, 1.5, 2], bell_pepper: [1, 1.5, 1], cabbage: [0.6, 1, 1.5], soup_pasta: [1, 1.5, 1.5],
+        rice: [1, 1.5, 1.5], dry_lentils: [0.8, 1, 1.5], butter: [0.6, 1, 0], yeast: [0.6, 1, 0.5], potato: [2.5, 2, 3]
+    };
+    Object.keys(KITCHEN).forEach(k => {
+        const it = itemDatabase[k]; if (!it) return;
+        const [h, c, p] = KITCHEN[k]; it.loot = it.loot || {};
+        if (h) it.loot.household = Math.max(Number(it.loot.household) || 0, h);
+        if (c) it.loot.kitchen = Math.max(Number(it.loot.kitchen) || 0, c);
+        if (p) it.loot.pantry = Math.max(Number(it.loot.pantry) || 0, p);
+    });
+})();
 
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = itemDatabase;

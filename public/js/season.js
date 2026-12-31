@@ -30,7 +30,10 @@
     function xpForLevel(level) { const L = Math.max(1, Math.floor(level || 1)); return 50 * L * (L - 1); }
     // A Rozsdás szett: helyezés szerint
     const REWARDS = [
-        { from: 1, to: 3, items: ['frame_rust_s1', 'title_rust_s1', 'paint_rust_weapon'], label: 'Rozsdás Bajnok keret + „Rozsdás Bajnok” cím + Rozsdás fegyverfesték' },
+        // v0.2: a dobogósok Rozsdás felszerelést is kapnak (gear): az 1. a teljes szettet, a 2. két darabot, a 3. egyet
+        { from: 1, to: 1, items: ['frame_rust_s1', 'title_rust_s1', 'paint_rust_weapon'], gear: ['rs_tactical_helmet', 'rs_gorka_jacket', 'rs_gorka_pants', 'rs_combat_boots', 'rs_tactical_backpack', 'rs_ak47'], label: 'Teljes Rozsdás szett + Rozsdás Bajnok keret + „Rozsdás Bajnok” cím + Rozsdás fegyverfesték' },
+        { from: 2, to: 2, items: ['frame_rust_s1', 'title_rust_s1', 'paint_rust_weapon'], gear: ['rs_gorka_jacket', 'rs_ak47'], label: '2 Rozsdás darab + Rozsdás Bajnok keret + „Rozsdás Bajnok” cím + Rozsdás fegyverfesték' },
+        { from: 3, to: 3, items: ['frame_rust_s1', 'title_rust_s1', 'paint_rust_weapon'], gear: ['rs_gorka_jacket'], label: '1 Rozsdás darab + Rozsdás Bajnok keret + „Rozsdás Bajnok” cím + Rozsdás fegyverfesték' },
         { from: 4, to: 10, items: ['frame_rust_s1', 'title_rust_vet'], label: 'Rozsdás Bajnok keret + „Rozsdás Veterán” cím' },
         { from: 11, to: 50, items: ['title_rust_s'], label: '„Rozsdás Túlélő” cím' }
     ];

@@ -42,7 +42,14 @@ INTRO_ART.app = `<svg viewBox="0 0 300 150" aria-hidden="true"><rect width="300"
         <rect x="120" y="60" width="18" height="18" rx="4" fill="#3a3f2c"/><rect x="141" y="60" width="18" height="18" rx="4" fill="#8fd16a" stroke="#d9c58a" stroke-width="2"/><text x="150" y="74" font-size="11" text-anchor="middle" font-family="sans-serif" font-weight="900" fill="#15170f">SG</text></g>
         <rect x="70" y="92" width="160" height="30" rx="6" fill="#2a2e20" stroke="#d9c58a" stroke-width="2"/><text x="84" y="112" font-size="14">🔔</text>
         <text x="104" y="105" font-family="sans-serif" font-size="9" font-weight="800" fill="#e9e3cf">KINYÍLT A MAI ABLAK</text><text x="104" y="116" font-family="sans-serif" font-size="8" fill="#c9c4b4">Survival GO · most</text></svg>`;
+// v0.2: PROLÓGUS – mi történt a Zónában (Fruit Bácsi szövegének nyitómondatával; a teljes, narrátoros változat később jöhet)
+INTRO_ART.radio = `<svg viewBox="0 0 300 150" aria-hidden="true"><rect width="300" height="150" fill="#1b1f1a"/>
+        <rect x="92" y="52" width="116" height="70" rx="8" fill="#3a3f2c" stroke="#15170f" stroke-width="3"/><path d="M180 52 L214 16" stroke="#c9c4b4" stroke-width="3"/><circle cx="214" cy="16" r="3" fill="#c9c4b4"/>
+        <circle cx="126" cy="87" r="20" fill="#252a24" stroke="#15170f" stroke-width="2"/><g stroke="#15170f" stroke-width="2"><path d="M112 80 H140 M110 87 H142 M112 94 H140"/></g>
+        <rect x="156" y="70" width="40" height="12" fill="#d9a53a" opacity=".85"/><circle cx="166" cy="102" r="6" fill="#15170f"/><circle cx="186" cy="102" r="6" fill="#15170f"/>
+        <g fill="none" stroke="#d9a53a" stroke-width="3" opacity=".6"><path d="M232 34 a22 22 0 0 1 0 30"/><path d="M244 26 a36 36 0 0 1 0 46"/></g></svg>`;
 const INTRO_CARDS = [
+    { art: 'radio', title: 'A CSEND', text: '<i>Volt idő, amikor természetesnek vettük, hogy lesz holnap.</i> Aztán jött a Hullám. Három éve egy titkos kutatóintézet, a K-7 körül valami elszabadult, és egyetlen éjszaka alatt minden megváltozott: kialudtak a fények, elhallgatott a hálózat, az élőlények egy része átalakult. Ezt hívjuk ma Csendnek. Aki túlélte, az guberál, épít, és figyel. Néha a rádió is megszólal. <b>Ha hallod, figyelj rá.</b>' },
     { art: 'walk', title: 'NINCS JOYSTICK – SÉTÁLNI KELL!', text: '<b>A karaktered csak akkor mozog, ha te magad sétálsz</b> a telefonnal a kezedben. Ez nem otthon ülős játék: a pálya a valódi utcád, a lépéseid a karaktered lépései. Ha egy helyben állsz, ő is áll.' },
     { art: 'gps', title: 'Kapcsold be a helymeghatározást', text: 'A játék a telefon GPS-éből tudja, merre jársz. Lent látod, most hogy áll:', gps: true },
     { art: 'app', title: 'Tedd ki a telefonodra', text: 'Így egy koppintással indul, mint egy igazi alkalmazás. Ha kéred, <b>szólunk</b>, ha kinyílt a napi adventi ablak, ajándékvadászat van a környékeden, vagy ha a stáb válaszolt neked.', app: true },
@@ -244,7 +251,7 @@ function renderQuestModal() {
     const fc = (f) => typeof f === 'function' ? f() : '';
     const secs = {
         event: fc(window.adventCardHtml) + fc(window.winterCardHtml) + fc(window.collectCardHtml) + fc(window.inviteCardHtml),
-        npc: fc(window.npcQuestsHtml) + shelterQuestHtml() + herbQuestHtml(),
+        npc: radioQuestHtml() + sideQuestHtml() + fc(window.npcQuestsHtml) + shelterQuestHtml() + herbQuestHtml(),
         heti: wh > 0 ? qc.slice(wh) : ''
     };
     let html = qsec('event', secs.event) + qsec('npc', secs.npc) + qsec('napi', dailyCompactHtml());
@@ -309,6 +316,53 @@ function shelterQuestHtml() {
         return '';
     });
 }
+// v0.2: A RÁDIÓ – a hang szövege a lépésnél, és séta-számláló a kilométeres lépéseknél
+function radioQuestHtml() {
+    const Q = typeof SurvivalRadioQuest !== 'undefined' ? SurvivalRadioQuest : null, sq = player && player.radioQuest;
+    if (!Q || !Q.active(sq)) return chainHtml(Q, sq, 'radio', Q ? Q.TITLE : '', () => '');
+    const cur = Q.stepIndex(sq), talkBtn = `<button class="sg-claim" style="margin:4px 0 8px;width:100%" onclick="closeQuestModal();openRadioTalk()">${sq.ready ? 'RÁDIÓ: ÁTVESZEM A JUTALMAT' : sq.acc === cur ? 'BESZÉLGETÉS A RÁDIÓVAL' : 'RECSEG A RÁDIÓ: BEKAPCSOLOM'}</button>`; // v0.2: beszélgetés
+    return talkBtn + chainHtml(Q, sq, 'radio', Q ? Q.TITLE : '', (s) => {
+        if (sq.acc !== cur) return '<div class="sg-q-h">Kapcsold be a rádiót, és hallgasd meg, mit kér.</div>';
+        const say = ''; // v0.2: a rádiós szövege a rádióbeszélgetésben van
+        if (s.mark) {
+            const mk = sq.mark, pos = typeof playerMarker !== 'undefined' && playerMarker ? playerMarker.getLatLng() : null;
+            const d = mk && pos ? Math.round(map.distance(pos, [mk.lat, mk.lng])) : null;
+            return say + (mk ? `<div class="sg-q-h"><b>${escapeAttr(mk.name)}</b>${d !== null ? ` · ${d} m` : ''}</div><button class="sg-claim" style="margin-top:6px" onclick="radioShowMark()">MUTASD A TÉRKÉPEN</button> <button class="sg-claim" style="margin-top:6px;opacity:.75" onclick="socket.emit('radio_remark')">MÁSIK HELYET KÉREK</button>`
+                : `<div class="sg-q-h">Még keresem a helyet: sétálj pár lépést, amíg a térkép betölti a környéket.</div>`);
+        }
+        if (s.meters) { const m = Math.max(0, Math.round(((player.stats && player.stats.walkedMeters) || 0) - ((sq.base && sq.base.walkedMeters) || 0)));
+            return say + `<div class="sg-qs-bar"><i style="width:${Math.round(Math.min(1, m / s.meters) * 100)}%"></i><span>${(Math.min(m, s.meters) / 1000).toFixed(2).replace('.', ',')} / ${s.meters / 1000} km</span></div>`; }
+        if (s.level) return say + qBar(player.level || 1, s.level);
+        return say;
+    });
+}
+// v0.2: a rádiós jelölt épület a térképen (sárga, lüktető jel)
+let radioMarkLayer = null, radioMarkId = null;
+function radioMarkSync() {
+    try {
+        if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+        const RQ = window.SurvivalRadioQuest, sq = player && player.radioQuest, st = RQ && RQ.active(sq) ? RQ.STEPS[RQ.stepIndex(sq)] : null;
+        const mk = st && st.mark && sq.mark && !sq.ready ? sq.mark : null;
+        if (!mk) { if (radioMarkLayer) { map.removeLayer(radioMarkLayer); radioMarkLayer = null; radioMarkId = null; } return; }
+        if (radioMarkId === mk.id && radioMarkLayer) return;
+        if (radioMarkLayer) map.removeLayer(radioMarkLayer);
+        radioMarkLayer = L.marker([mk.lat, mk.lng], { zIndexOffset: 900, interactive: true, icon: L.divIcon({ className: 'custom-icon', html: '<div class="sg-radio-mk"><span>RÁDIÓ</span></div>', iconSize: [64, 64], iconAnchor: [32, 32] }) }).addTo(map);
+        radioMarkLayer.on('click', () => { if (typeof showToast === 'function') showToast(`A rádiós jelölése: ${mk.name}. Menj oda, és kutasd át az épületet.`); });
+        radioMarkId = mk.id;
+    } catch (e) { /* a térkép még nem kész */ }
+}
+function radioShowMark() { const sq = player && player.radioQuest; if (!sq || !sq.mark || typeof map === 'undefined') return; closeQuestModal(); map.setView([sq.mark.lat, sq.mark.lng], Math.max(map.getZoom(), 17)); }
+setInterval(radioMarkSync, 3000);
+// v0.2: mellékszál (talált levél, napló, fotó)
+function sideQuestHtml() {
+    const S = window.SurvivalStories, sq = player && player.sideQuest;
+    if (!S || !S.active(sq)) return '';
+    const st = S.of(sq);
+    return chainHtml(S.asQ(sq), sq, 'side', st.TITLE, (s) => {
+        const n = Math.max(0, ((player.stats && player.stats[s.stat]) || 0) - ((sq.base && sq.base[s.stat]) || 0));
+        return s.stat === 'walkedMeters' ? `<div class="sg-qs-bar"><i style="width:${Math.round(Math.min(1, n / s.target) * 100)}%"></i><span>${(Math.min(n, s.target) / 1000).toFixed(2).replace('.', ',')} / ${String(s.target / 1000).replace('.', ',')} km</span></div>` : s.target > 1 ? qBar(n, s.target) : '';
+    });
+}
 function herbQuestHtml() {
     const Q = typeof SurvivalHerbQuest !== 'undefined' ? SurvivalHerbQuest : null, sq = player && player.herbQuest;
     return chainHtml(Q, sq, 'herbs', Q ? Q.TITLE : '', (s) => {
@@ -323,7 +377,7 @@ function updateQuestBadge() {
     const t = player.tutorial;
     const daily = player.daily !== undefined && dailyStatus().available ? 1 : 0;
     const left = t && !t.finalClaimed ? Math.max(1, SurvivalTutorial.STEPS.length - SurvivalTutorial.doneCount(t)) : 0;
-    const advent = (typeof adventHasOpenable === 'function' && adventHasOpenable() ? 1 : 0) + (player.shelterQuest && player.shelterQuest.ready ? 1 : 0) + (player.herbQuest && player.herbQuest.ready ? 1 : 0) + (player.quests && typeof SurvivalQuests !== 'undefined' && SurvivalQuests.claimables ? SurvivalQuests.claimables(player.quests).length : 0) + (typeof winterHasSpin === 'function' && winterHasSpin() ? 1 : 0);
+    const advent = (typeof adventHasOpenable === 'function' && adventHasOpenable() ? 1 : 0) + (player.shelterQuest && player.shelterQuest.ready ? 1 : 0) + (player.herbQuest && player.herbQuest.ready ? 1 : 0) + (player.radioQuest && player.radioQuest.ready ? 1 : 0) + (player.sideQuest && player.sideQuest.ready ? 1 : 0) + (player.quests && typeof SurvivalQuests !== 'undefined' && SurvivalQuests.claimables ? SurvivalQuests.claimables(player.quests).length : 0) + (typeof winterHasSpin === 'function' && winterHasSpin() ? 1 : 0);
     if (left + daily + advent === 0) { badge.classList.add('hidden'); return; }
     badge.textContent = String(left + daily + advent);
     badge.classList.remove('hidden');

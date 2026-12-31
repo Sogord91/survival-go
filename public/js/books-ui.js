@@ -34,7 +34,7 @@
     // az óra alatti címkék egymás alá kerülnek (étel, szer, függőség, olvasás, magazin)
     function layout() {
         let row = 0;
-        ['food-buff', 'herb-buff', 'addict-chip', 'book-chip', 'mag-chip', 'courier-chip'].forEach(id => {
+        ['food-buff', 'herb-buff', 'addict-chip', 'book-chip', 'mag-chip', 'courier-chip', 'radio-chip', 'walk-chip', 'hearth-chip'].forEach(id => {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) { el.style.top = `calc(100% + ${30 + row * 22}px)`; row++; }
         });
@@ -63,6 +63,14 @@
         const cq = Array.isArray(player.courier) ? player.courier.filter(c => c && c.at) : [];
         if (cq.length) { const next = Math.min(...cq.map(c => c.at)), mins = Math.ceil((next - now) / 60000); chip('courier-chip', `FUTÁR${cq.length > 1 ? ' (' + cq.length + ')' : ''} · ${mins > 0 ? (mins >= 60 ? Math.floor(mins / 60) + ' ó ' + (mins % 60) + ' p' : mins + ' p') : 'ÉRKEZIK'}`, true); }
         else chip('courier-chip', '', false);
+        // v0.2: séta-számláló a rádió kilométeres lépéseinél, és a tűzhely, ha valami kész rajta
+        const RQ = window.SurvivalRadioQuest, rq = player.radioQuest, rs = RQ && RQ.active(rq) ? RQ.STEPS[RQ.stepIndex(rq)] : null;
+        chip('radio-chip', rs && rq.ready ? 'RÁDIÓ · JUTALOM' : 'RECSEG A RÁDIÓ', !!(rs && (rq.ready || rq.acc !== RQ.stepIndex(rq)))); // v0.2: a rádió hív
+        if (rs && rs.meters && !rq.ready && rq.acc === RQ.stepIndex(rq)) { const m = Math.max(0, ((player.stats && player.stats.walkedMeters) || 0) - ((rq.base && rq.base.walkedMeters) || 0)); chip('walk-chip', `SÉTA ${(Math.min(m, rs.meters) / 1000).toFixed(2).replace('.', ',')} / ${rs.meters / 1000} KM`, true); }
+        else chip('walk-chip', '', false);
+        const hq = player.shelter && player.shelter.cook && Array.isArray(player.shelter.cook.q) ? player.shelter.cook.q : [];
+        if (hq.length) { const rd = hq.filter(e => e.ready <= now).length, nx = Math.min(...hq.map(e => e.ready)), mm = Math.ceil((nx - now) / 60000); chip('hearth-chip', rd ? `TŰZHELY · ${rd} KÉSZ` : `TŰZHELY · ${mm} p`, true); }
+        else chip('hearth-chip', '', false);
         layout();
     }
     window.renderBookChips = renderBookChips;
