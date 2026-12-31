@@ -4781,6 +4781,7 @@ io.on('connection', (socket) => {
             if (broken.length > 0) message += ` Eltört: ${broken.join(', ')}.`;
             if (eqWear.length > 0) message += ' ' + eqWear.join(' ');
             if (reserved) message += ' (A közös raktárból is.)';
+            if (cfx.craftXp) message += ` +${cfx.craftXp} XP.`; // v0.1.263: látszódjon a barkácsolásért kapott XP
             if (typeof toStash !== 'undefined' && toStash) message += ' Nagy tárgy: a menedék raktárába tettem, kocsi nélkül nem tudod magaddal vinni.';
             return { message, payload: { broken } };
         }

@@ -361,11 +361,14 @@
         // az épületjelölők csak a közelben (mint a Csendzónában): távolabb a rajzolt ház elég, különben ellepik a képet
         const bm = new Map(); if (typeof markerById !== 'undefined') markerById.forEach(o => { if (o.marker) bm.set(o.marker, o); });
         const ICON_M = 170 * Math.max(0.7, Math.min(1.6, PXM / 4));
+        const shelterSet = new Set(typeof shelterMarkers !== 'undefined' ? [...shelterMarkers.values()] : []);
         map.eachLayer(l => {
             const el = l._icon; if (!el || !l._latlng) return;
             if (typeof playerMarker !== 'undefined' && l === playerMarker) { el.style.opacity = '0'; return; }
             const q = llPr(l._latlng); l._sg25 = 1;
-            const bo = bm.get(l); if (bo && !(l.options && l.options.zIndexOffset > 0) && bo._lx != null && Math.hypot(bo._lx - me.x, bo._ly - me.y) > ICON_M) { el.style.visibility = 'hidden'; return; }
+            // messziről csak a menedékek és a szolgáltatások (kereskedő, bank, kórház) látszanak; minden más (épület, kóborló, szörny, alak) csak a közelben
+            const keep = (l.options && l.options.zIndexOffset > 0) || (typeof shelterMarkers !== 'undefined' && shelterSet.has(l));
+            if (!keep) { const bo = bm.get(l), p = bo && bo._lx != null ? [bo._lx, bo._ly] : toLocal(l._latlng.lat, l._latlng.lng); if (Math.hypot(p[0] - me.x, p[1] - me.y) > ICON_M) { el.style.visibility = 'hidden'; return; } }
             if (!q || q[0] < -60 || q[0] > VW + 60 || q[1] < 30 || q[1] > VH + 60) { el.style.visibility = 'hidden'; return; }
             el.style.visibility = '';
             L.DomUtil.setPosition(el, L.point(q[0] + off.x, q[1] + off.y)); el.style.zIndex = String(Math.round(q[1]) + ((l.options && l.options.zIndexOffset) || 0));
@@ -506,16 +509,17 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
     // ===== A JÁTÉKOS: a Csendzóna lépkedő alakja =====
     const strip = new Image(); strip.src = '/images/map25d/alak.webp';
     function drawMe(g, x, y, H) {
-        if (!strip.complete || !strip.width) return; const sw = strip.width / 7, sh = strip.height, k = H / sh, W = sw * k, G = me.gait, F = (me.fast || 0) * G, ph = me.anim * 2 * Math.PI, hip = .585 * H, mix = (a, b) => (a + (b - a) * F) * G;
+        if (!strip.complete || !strip.width) return; const sw = strip.width / (strip.width / strip.height > 3.2 ? 9 : 7), sh = strip.height, k = H / sh, W = sw * k, G = me.gait, F = (me.fast || 0) * G, ph = me.anim * 2 * Math.PI, hip = .585 * H, mix = (a, b) => (a + (b - a) * F) * G;
         const bob = -Math.abs(Math.sin(ph)) * mix(1.5, 4.6), top = y - H + 3, sway = Math.sin(ph) * G;
         const rel = norm(me.face - me.cam), ar = Math.abs(rel), was = me.view || 0, b1 = rad(was === 0 ? 58 : 46), b2 = rad(was === 2 ? 122 : 134), v = me.view = ar < b1 ? 0 : ar > b2 ? 2 : 1;
         g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x, y, 16 + bob * .6, 5.5 + bob * .25, 0, 0, 7); g.fill();
         const band = (i, y0, y1, px, py, ry, a) => { g.save(); g.translate(px, py); g.rotate(a); g.drawImage(strip, i * sw, y0 * sh, sw, (y1 - y0) * sh, -W / 2, (y0 - ry) * H, W, (y1 - y0) * H); g.restore(); };
         const joint = (i, y0, ym, y1, px, py, a, b) => { const l = (ym - y0) * H, kx = px - Math.sin(a) * l, ky = py + Math.cos(a) * l; band(i, ym - .012, y1, kx, ky, ym, a + b); band(i, y0 - .03, ym + .012, px, py, y0, a); };
         if (v === 1) { g.save(); if (rel < 0) { g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); }
-            const A = mix(.42, .85), lean = mix(.03, .24), hy = top + bob + .56 * H, sx = x + Math.sin(lean) * .34 * H, ay = hy - Math.cos(lean) * .34 * H;
-            const leg = p => joint(6, .56, .745, 1, x, hy, -Math.sin(p) * A - mix(0, .12), Math.max(0, Math.cos(p)) * mix(.5, 1.55) + mix(.04, .22)), arm = p => joint(5, .22, .355, .62, sx, ay, Math.sin(p) * mix(.38, .85), -mix(.12, 1.55));
-            arm(ph + Math.PI); leg(ph + Math.PI); leg(ph); band(4, 0, 1, x, hy, .56, lean); arm(ph); g.restore(); return; }
+            // v0.1.263: festett oldalnézet (váll a csípő fölött .307 H-val); a túlsó kar és láb sötétebb (7., 8. kocka), a túlsó kar kisebbet lendül
+            const A = mix(.5, .85), lean = mix(.03, .24), hy = top + bob + .56 * H, sx = x + Math.sin(lean) * .307 * H, ay = hy - Math.cos(lean) * .307 * H, far = sw * 9 <= strip.width + 1;
+            const leg = (p, i) => joint(i, .56, .745, 1, x, hy, -Math.sin(p) * A - mix(0, .12), Math.max(0, Math.cos(p)) * mix(.85, 1.55) + mix(.06, .22)), arm = (p, i, k) => joint(i, .253, .39, .66, sx, ay, Math.sin(p) * mix(.38, .85) * k, -mix(.12, 1.55));
+            arm(ph + Math.PI, far ? 7 : 5, .55); leg(ph + Math.PI, far ? 8 : 6); leg(ph, 6); band(4, 0, 1, x, hy, .56, lean); arm(ph, 5, 1); g.restore(); return; }
         const dir = v === 2 ? -1 : 1, hp = Math.round(hip), lh = H - hp;
         for (const i of [0, 1]) { const p = ph + i * Math.PI, fwd = Math.cos(p) * dir, lift = Math.max(0, -Math.sin(p));
             const dy = -fwd * mix(3.1, 5) - lift * mix(3.4, 11), dx = (i ? -1 : 1) * mix(1.1, 1.8), hh = Math.max(lh * .45, lh + dy - bob);
