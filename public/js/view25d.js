@@ -325,8 +325,9 @@
         gameGrid();
         const dark = typeof nightState !== 'undefined' && nightState.night && !nightState.light, VM = dark && typeof nightMeters === 'function' ? nightMeters() + 10 : VIEW_M, FD = dark ? 10 : 60;
         const HS = []; for (const t of T) for (const b of t.b) { const dm = Math.hypot(b.x - me.x, b.y - me.y); if (dm > VM) continue; const q = pr(b.x, b.y); if (!q || q[0] < -90 || q[0] > VW + 90 || q[1] < 10 || q[1] > VH + 120) continue; b.fade = dm > VM - FD ? (VM - dm) / FD : 1; HS.push([q[1], b, q[2]]); }
+        othersInto(HS, VM);
         HS.sort((a, b) => a[0] - b[0]); drawn = HS;
-        for (const [, b, s] of HS) { const P = b.P.map(p => pr(p[0], p[1])); if (P.some(p => !p)) { b._hit = null; continue; } g.globalAlpha = b.fade; try { building(b, P, PXM * SIN * s); } catch (e) { } }
+        for (const [y, b, s] of HS) { if (b._op) { drawMe(g, b._q[0], b._q[1], 66 * s, b._op); continue; } const P = b.P.map(p => pr(p[0], p[1])); if (P.some(p => !p)) { b._hit = null; continue; } g.globalAlpha = b.fade; try { building(b, P, PXM * SIN * s); } catch (e) { } }
         g.globalAlpha = 1;
   // utcanevek
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const LB = [];
@@ -362,6 +363,7 @@
         const bm = new Map(); if (typeof markerById !== 'undefined') markerById.forEach(o => { if (o.marker) bm.set(o.marker, o); });
         const ICON_M = 170 * Math.max(0.7, Math.min(1.6, PXM / 4));
         const shelterSet = new Set(typeof shelterMarkers !== 'undefined' ? [...shelterMarkers.values()] : []);
+        const opSet = new Set(ops.keys());
         map.eachLayer(l => {
             const el = l._icon; if (!el || !l._latlng) return;
             if (typeof playerMarker !== 'undefined' && l === playerMarker) { el.style.opacity = '0'; return; }
@@ -371,10 +373,11 @@
             if (!keep) { const bo = bm.get(l), p = bo && bo._lx != null ? [bo._lx, bo._ly] : toLocal(l._latlng.lat, l._latlng.lng); if (Math.hypot(p[0] - me.x, p[1] - me.y) > ICON_M) { el.style.visibility = 'hidden'; return; } }
             if (!q || q[0] < -60 || q[0] > VW + 60 || q[1] < 30 || q[1] > VH + 60) { el.style.visibility = 'hidden'; return; }
             el.style.visibility = '';
+            if (opSet.has(l)) { const st = ops.get(l); if (!st || !st._q) { el.style.visibility = 'hidden'; return; } L.DomUtil.setPosition(el, L.point(st._q[0] + off.x, st._q[1] - 66 * st._q[2] - 24 + off.y)); el.style.zIndex = String(99000); el.classList.add('sg25-op'); return; }
             L.DomUtil.setPosition(el, L.point(q[0] + off.x, q[1] + off.y)); el.style.zIndex = String(Math.round(q[1]) + ((l.options && l.options.zIndexOffset) || 0));
         });
     }
-    function restoreMarkers() { map.eachLayer(l => { if (!l._icon || !l._sg25) return; l._icon.style.visibility = ''; l._sg25 = 0; try { l.update(); } catch (e) { } }); }
+    function restoreMarkers() { map.eachLayer(l => { if (!l._icon || !l._sg25) return; l._icon.style.visibility = ''; l._icon.classList.remove('sg25-op'); l._sg25 = 0; try { l.update(); } catch (e) { } }); }
 
     // ===== A JÁTÉKOS KÖVETÉSE, KÉPKOCKÁNKÉNT =====
     function frame(t) {
@@ -389,6 +392,7 @@
             const k = 1 - Math.exp(-dt * 3); me.x += (me.tx - me.x) * k; me.y += (me.ty - me.y) * k; // lágyan követi a GPS ugrásait
             const moving = performance.now() < me.until; me.gait += ((moving ? 1 : 0) - me.gait) * (1 - Math.exp(-dt * 9)); if (me.gait > 0.02) me.anim += dt * 1.6;
             loadAround(me.x, me.y);
+            stepOthers(dt);
             // a Leaflet-térkép a játékoson áll (a jelölők és a cellák betöltése miatt)
             const c = map.getCenter(); if (Math.abs(c.lat - ll.lat) > 0.00012 || Math.abs(c.lng - ll.lng) > 0.00018 || map.getZoom() !== 19) map.setView(ll, 19, { animate: false });
         }
@@ -510,13 +514,33 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
             b: houses.map(P => { const Q = P.concat([P[0]]); let A = 0, cx = 0, cy = 0; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const c = Q[j][0] * Q[i][1] - Q[i][0] * Q[j][1]; A += c; cx += (Q[j][0] + Q[i][0]) * c; cy += (Q[j][1] + Q[i][1]) * c; } return mkB(Q, cx / (3 * A), cy / (3 * A), Math.abs(A / 2), 0); }) };
         tiles.set('teszt', t); gridV = '';
     };
+    // ===== v0.2.1: A TÖBBI JÁTÉKOS IS ALAKKÉNT LÉPKED (a jelölőjük, a kis avatar, a feje fölött marad: arra koppintva jön a körmenü) =====
+    { const st = document.createElement('style'); st.textContent = '.sg25-op > *{transform:scale(.62);transform-origin:50% 100%}'; document.head.appendChild(st); }
+    const ops = new Map(); // Leaflet-jelölő -> { x, y, tx, ty, face, anim, gait, until, view }
+    function stepOthers(dt) {
+        const live = new Set(); const now = performance.now();
+        if (typeof otherPlayerMarkers !== 'undefined') Object.values(otherPlayerMarkers).forEach(e => {
+            const m = e && e.marker; if (!m || !m._latlng) return; live.add(m);
+            const [tx, ty] = toLocal(m._latlng.lat, m._latlng.lng); let st = ops.get(m);
+            if (!st || Math.hypot(tx - st.tx, ty - st.ty) > 300) { st = { x: tx, y: ty, tx, ty, face: 0, anim: 0, gait: 0, fast: 0, until: 0, view: 0 }; ops.set(m, st); }
+            if (Math.hypot(tx - st.tx, ty - st.ty) > 0.6) { st.face = Math.atan2(tx - st.tx, -(ty - st.ty)); st.until = now + 2500; st.tx = tx; st.ty = ty; }
+            const k = 1 - Math.exp(-dt * 1.5); st.x += (st.tx - st.x) * k; st.y += (st.ty - st.y) * k;
+            st.gait += ((now < st.until ? 1 : 0) - st.gait) * (1 - Math.exp(-dt * 6)); if (st.gait > 0.02) st.anim += dt * 1.6;
+        });
+        [...ops.keys()].forEach(m => { if (!live.has(m)) ops.delete(m); });
+    }
+    function othersInto(HS, VM) {
+        const lim = Math.min(VM, 170 * Math.max(0.7, Math.min(1.6, PXM / 4)));
+        ops.forEach(st => { st._q = null; if (Math.hypot(st.x - me.x, st.y - me.y) > lim) return; const q = pr(st.x, st.y); if (!q || q[0] < -60 || q[0] > VW + 60 || q[1] < 40 || q[1] > VH + 80) return; st._q = q; HS.push([q[1], { _op: st, _q: q }, q[2]]); });
+    }
     // ===== A JÁTÉKOS: a Csendzóna lépkedő alakja =====
     const strip = new Image(); strip.src = '/images/map25d/alak.webp';
-    function drawMe(g, x, y, H) {
-        if (!strip.complete || !strip.width) return; const sw = strip.width / (strip.width / strip.height > 3.2 ? 9 : 7), sh = strip.height, k = H / sh, W = sw * k, G = me.gait, F = (me.fast || 0) * G, ph = me.anim * 2 * Math.PI, hip = .585 * H, mix = (a, b) => (a + (b - a) * F) * G;
+    function drawMe(g, x, y, H, o) {
+        o = o || me; // v0.2.1: a többi játékos is ugyanígy lépked (o: az alak állapota)
+        if (!strip.complete || !strip.width) return; const sw = strip.width / (strip.width / strip.height > 3.2 ? 9 : 7), sh = strip.height, k = H / sh, W = sw * k, G = o.gait, F = (o.fast || 0) * G, ph = o.anim * 2 * Math.PI, hip = .585 * H, mix = (a, b) => (a + (b - a) * F) * G;
         const bob = -Math.abs(Math.sin(ph)) * mix(1.5, 4.6), top = y - H + 3, sway = Math.sin(ph) * G;
-        const rel = norm(me.face - me.cam), ar = Math.abs(rel), was = me.view || 0, b1 = rad(was === 0 ? 58 : 46), b2 = rad(was === 2 ? 122 : 134), v = me.view = ar < b1 ? 0 : ar > b2 ? 2 : 1;
-        g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x, y, 16 + bob * .6, 5.5 + bob * .25, 0, 0, 7); g.fill();
+        const rel = norm(o.face - me.cam), ar = Math.abs(rel), was = o.view || 0, b1 = rad(was === 0 ? 58 : 46), b2 = rad(was === 2 ? 122 : 134), v = o.view = ar < b1 ? 0 : ar > b2 ? 2 : 1;
+        g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x, y, (16 + bob * .6) * H / 66, (5.5 + bob * .25) * H / 66, 0, 0, 7); g.fill();
         const band = (i, y0, y1, px, py, ry, a) => { g.save(); g.translate(px, py); g.rotate(a); g.drawImage(strip, i * sw, y0 * sh, sw, (y1 - y0) * sh, -W / 2, (y0 - ry) * H, W, (y1 - y0) * H); g.restore(); };
         const joint = (i, y0, ym, y1, px, py, a, b) => { const l = (ym - y0) * H, kx = px - Math.sin(a) * l, ky = py + Math.cos(a) * l; band(i, ym - .012, y1, kx, ky, ym, a + b); band(i, y0 - .03, ym + .012, px, py, y0, a); };
         if (v === 1) { g.save(); if (rel < 0) { g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); }
