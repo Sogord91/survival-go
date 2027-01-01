@@ -32,6 +32,7 @@ const radioOpen = () => { const m = document.getElementById('radio-modal'); retu
 .rw .feed .m .t{color:#6c6850;font-size:10px}
 .rw .feed .m a{color:#f0b84a;font-weight:bold;cursor:pointer;text-decoration:none}
 .rw .feed .m.me a{color:#b9d07a}.rw .feed .m.staff a{color:#8fd0e8}.rw .feed .m.ad{background:#2a2410;padding:3px 5px}
+.rw .alb{flex:none;background:#2a1a12;border-bottom:1px solid #000;color:#e9c9a4;font-size:11px;position:relative;z-index:1}.rw .alb .hd{display:flex;align-items:center;gap:6px;padding:5px 8px;cursor:pointer;white-space:nowrap;overflow:hidden}.rw .alb .hd b{color:#ff8a5c;letter-spacing:1px;font-size:10px}.rw .alb .hd span{flex:1;overflow:hidden;text-overflow:ellipsis}.rw .alb .hd i{font-style:normal;background:#b0472f;color:#fff;font-size:9.5px;padding:0 4px;border-radius:2px;font-family:sans-serif}.rw .alb .hd em{font-style:normal;color:#bba86a}.rw .alb .all{max-height:140px;overflow-y:auto;padding:2px 8px 6px;font-size:10.5px;line-height:1.35}.rw .alb .all div{margin-top:4px}.rw .alb .all .t{color:#8a7a5a;font-size:9.5px}
 .rw .feed .sys{color:#7f8a62;font-size:10.5px;text-align:center;margin:4px 0}
 .rw .feed .day{color:#5f5c46;font-size:10px;text-align:center;margin:6px 0}
 .rw .feed .noise{color:#6c6850;text-align:center;margin-top:30%;font-size:11.5px;padding:0 6px}
@@ -133,10 +134,21 @@ function radioTab(kind) {
 }
 const curKind = () => (radioView === 'list' || radioView === 'join' || radioView === 'create' || radioView === 'manage' ? 'p' : radioView === 'noteam' ? 't' : radioView === 'nodev' ? radioWant : radioKey === 'g' ? 'g' : radioKey.startsWith('t:') ? 't' : 'p');
 
+// v0.2.1: zónariasztások: a legutóbbi egy sávban a kijelző alatt; rákoppintva lenyílik a mai összes
+let radioAlOpen = false;
+const radioIsAlert = m => !!(m && m.ad && m.from === 'Zónariasztás');
+function alertBarHtml() {
+    const al = radioList.filter(radioIsAlert); if (!al.length) return '';
+    const hm = t => new Date(t).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+    const place = m => { const x = /nyílt (.+?) közelében/.exec(m.text || ''); return x ? x[1] : 'a térképen'; };
+    const last = al[al.length - 1];
+    const list = radioAlOpen ? `<div class="all">${al.slice(-12).reverse().map(m => `<div><span class="t">${hm(m.t)}</span> ${rE(m.text)}</div>`).join('')}</div>` : '';
+    return `<div class="alb${radioAlOpen ? ' open' : ''}"><div class="hd" onclick="radioAlOpen=!radioAlOpen;radioRender()"><b>VÖRÖS ZÓNA</b> <span>${rE(place(last))} · ${hm(last.t)}</span>${al.length > 1 ? `<i>${al.length}</i>` : ''}<em>${radioAlOpen ? '▴' : '▾'}</em></div>${list}</div>`;
+}
 function feedHtml() {
     if (!radioInfo || radioInfo.key !== radioKey) return '<div class="noise">… sssshhh … hangolás …</div>';
     const blocks = new Set(radioInfo.blocks || []), me = player && player.username;
-    const vis = radioList.filter(m => m.sys || !blocks.has(m.from));
+    const vis = radioList.filter(m => (m.sys || !blocks.has(m.from)) && !radioIsAlert(m)); // v0.2.1: a zónariasztások külön sávba kerülnek, nem a beszélgetésbe
     if (!vis.length) return `<div class="noise">Csend a csatornán.${radioKey === 'g' ? ' Köszönj az országnak!' : ' Add meg a frekvenciát és a kódot a társaidnak, és itt beszélhettek.'}</div>`;
     const older = radioMore ? `<button class="older" onclick="radioOlder()"${radioBusy ? ' disabled' : ''}>${radioBusy ? 'BETÖLTÉS…' : '▲ KORÁBBI ADÁSOK'}</button>` : '';
     let lastDay = '';
@@ -192,7 +204,7 @@ function screenHtml() {
         : radioKey.startsWith('t:')
             ? lcd('CSAPATCSATORNA', rE(ready ? info.title : 'CSAPAT'), ready ? rE(info.sub) : 'hangolás…', 'KÓDOLT')
             : lcd(`<button onclick="radioView='list';radioRender()">◀ CSATORNÁK</button>`, ready && info.freq ? `${rE(info.freq)} MHz` : '…', ready ? rE(info.title) : 'hangolás…', ready && info.chan ? `<button onclick="radioView='manage';radioRender()">${info.chan.isOwner ? 'KEZELÉS ▸' : 'TAGOK ▸'}</button>` : '');
-    return head + `<div class="feed" id="radio-screen">${feedHtml()}</div>
+    return head + (radioKey === 'g' && ready ? alertBarHtml() : '') + `<div class="feed" id="radio-screen">${feedHtml()}</div>
         <div class="ptt">${canSend
             ? `<input id="radio-say" maxlength="200" placeholder="${radioKey === 'g' ? 'Adás az egész országnak…' : 'Adás a csatornára…'}" autocomplete="off" onkeydown="if(event.key==='Enter')radioSay()"><button onclick="radioSay()">ADÁS</button>`
             : `<div class="cant">${info.mute ? 'A stáb elnémított az országos csatornán.' : `Az országos csatornán a ${info.sendLevel || 3}. szinttől adhatsz. Addig hallgathatod.`}</div>`}</div>`;
@@ -252,14 +264,15 @@ socket.on('radio_state', (d) => {
 });
 socket.on('radio_msg', (d) => {
     if (!d || !d.msg) return;
-    const me = player && player.username, mine = d.msg.from === me;
+    const me = player && player.username, mine = d.msg.from === me, al = radioIsAlert(d.msg);
     if (d.key !== radioKey) {
-        if (!mine && !(radioInfo && (radioInfo.blocks || []).includes(d.msg.from))) { radioUnread[d.key] = (radioUnread[d.key] || 0) + 1; radioButton(); if (radioOpen()) radioRender(); }
+        if (!mine && !al && !(radioInfo && (radioInfo.blocks || []).includes(d.msg.from))) { radioUnread[d.key] = (radioUnread[d.key] || 0) + 1; radioButton(); if (radioOpen()) radioRender(); }
         return;
     }
     if (!radioList.some(m => m.id === d.msg.id)) radioList.push(d.msg);
     if (radioList.length > 200) radioList.splice(0, radioList.length - 200);
     if (radioInfo) radioInfo.listeners = d.listeners;
+    if (al) { if (radioOpen() && radioView === 'chat') radioRender(); return; } // v0.2.1: a riasztás a sávba megy, nem számít olvasatlannak
     if (radioOpen() && radioView === 'chat') {
         const c = document.getElementById('radio-screen');
         const atBottom = !c || c.scrollHeight - c.scrollTop - c.clientHeight < 60;

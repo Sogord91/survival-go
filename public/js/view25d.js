@@ -329,6 +329,8 @@
         HS.sort((a, b) => a[0] - b[0]); drawn = HS;
         for (const [y, b, s] of HS) { if (b._op) { drawMe(g, b._q[0], b._q[1], 66 * s, b._op); continue; } const P = b.P.map(p => pr(p[0], p[1])); if (P.some(p => !p)) { b._hit = null; continue; } g.globalAlpha = b.fade; try { building(b, P, PXM * SIN * s); } catch (e) { } }
         g.globalAlpha = 1;
+        // v0.2.1: a kék hatótáv-kör a házak fölött is látszik (a házak eddig eltakarták, főleg ha épületben állsz)
+        if (typeof myReachRing !== 'undefined' && myReachRing && map.hasLayer(myReachRing)) { const c = myReachRing.getLatLng(), [cx, cy] = toLocal(c.lat, c.lng), r = myReachRing.getRadius(), R = []; for (let i = 0; i < 64; i++) R.push([cx + Math.cos(i / 64 * 6.2832) * r, cy + Math.sin(i / 64 * 6.2832) * r]); g.beginPath(); if (shape([R])) { g.strokeStyle = '#7cc4ff'; g.globalAlpha = 0.5; g.lineWidth = 1.6; g.setLineDash([6, 5]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } }
   // utcanevek
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const LB = [];
   for (const [r, P] of seen) { if (!r.n || P.length < 4) continue; for (let i = 2; i < P.length - 1; i += 4) { const a = P[i - 1], b = P[i], c = P[i]; if (!a || !b || c[0] < 40 || c[0] > VW - 40 || c[1] < 110 || c[1] > VH - 90 || LB.some(l => Math.hypot(l[0] - c[0], l[1] - c[1]) < (l[2] === r.n ? 260 : 60))) continue; LB.push([c[0], c[1], r.n]);
@@ -375,9 +377,10 @@
             el.style.visibility = '';
             if (opSet.has(l)) { const st = ops.get(l); if (!st || !st._q) { el.style.visibility = 'hidden'; return; } L.DomUtil.setPosition(el, L.point(st._q[0] + off.x, st._q[1] - 66 * st._q[2] - 24 + off.y)); el.style.zIndex = String(99000); el.classList.add('sg25-op'); return; }
             L.DomUtil.setPosition(el, L.point(q[0] + off.x, q[1] + off.y)); el.style.zIndex = String(Math.round(q[1]) + ((l.options && l.options.zIndexOffset) || 0));
+            { const bo = bm.get(l); if (bo) { const inR = reachOf(bo); el.classList.toggle('sg25-in', inR); el.classList.toggle('sg25-out', !inR); if (inR) el.style.zIndex = String(Math.round(q[1]) + 50000); } }
         });
     }
-    function restoreMarkers() { map.eachLayer(l => { if (!l._icon || !l._sg25) return; l._icon.style.visibility = ''; l._icon.classList.remove('sg25-op'); l._sg25 = 0; try { l.update(); } catch (e) { } }); }
+    function restoreMarkers() { map.eachLayer(l => { if (!l._icon || !l._sg25) return; l._icon.style.visibility = ''; l._icon.classList.remove('sg25-op', 'sg25-in', 'sg25-out'); l._sg25 = 0; try { l.update(); } catch (e) { } }); }
 
     // ===== A JÁTÉKOS KÖVETÉSE, KÉPKOCKÁNKÉNT =====
     function frame(t) {
@@ -515,7 +518,13 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
         tiles.set('teszt', t); gridV = '';
     };
     // ===== v0.2.1: A TÖBBI JÁTÉKOS IS ALAKKÉNT LÉPKED (a jelölőjük, a kis avatar, a feje fölött marad: arra koppintva jön a körmenü) =====
-    { const st = document.createElement('style'); st.textContent = '.sg25-op > *{transform:scale(.62);transform-origin:50% 100%}'; document.head.appendChild(st); }
+    { const st = document.createElement('style'); st.textContent = '.sg25-op > *{transform:scale(.62);transform-origin:50% 100%}.sg25-out > *{transform:scale(.72);opacity:.85;transition:transform .25s,opacity .25s}.sg25-in > *{transform:scale(1.12);filter:drop-shadow(0 0 6px rgba(124,196,255,.95));transition:transform .25s}'; document.head.appendChild(st); }
+    // v0.2.1: a kutatási körön belül elérhető épületek ikonja kiemelve, a többi kisebb (félmásodpercenként számolva, ugyanúgy, mint kutatáskor)
+    function reachOf(o) {
+        const now = performance.now(); if (o._r25t && now - o._r25t < 500) return o._r25;
+        let r = false; try { if (typeof playerMarker !== 'undefined' && playerMarker && typeof lootReachMeters === 'function' && SurvivalBuildings.distanceToBuilding) { const ll = playerMarker.getLatLng(); r = SurvivalBuildings.distanceToBuilding({ lat: ll.lat, lng: ll.lng }, o) <= lootReachMeters(o) + 15; } } catch (e) { r = false; }
+        o._r25 = r; o._r25t = now; return r;
+    }
     const ops = new Map(); // Leaflet-jelölő -> { x, y, tx, ty, face, anim, gait, until, view }
     function stepOthers(dt) {
         const live = new Set(); const now = performance.now();
