@@ -22,7 +22,7 @@
 #sg-drone-hud .tip{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);background:#15170fcc;color:#e8e0c4;padding:5px 10px;border-radius:6px;font-size:12px}
 #sg-drone-joy{position:absolute;left:28px;bottom:calc(env(safe-area-inset-bottom) + 215px);width:130px;height:130px;border-radius:50%;background:#15170fa0;border:2.5px solid #e9e3cf99;pointer-events:auto;touch-action:none}
 #sg-drone-joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#4a5038;border:3px solid #15170f}
-.sg-drone-mk{filter:drop-shadow(0 4px 3px #000c)}.sg-drone-mk svg{animation:sgdr 1.6s ease-in-out infinite}@keyframes sgdr{50%{transform:translateY(-3px)}}
+.sg-drone-mk{pointer-events:none}.sg-drone-mk img{position:absolute;left:0;top:0;width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 2px 2px #000a);animation:sgdr 1.8s ease-in-out infinite}.sg-drone-mk .sh{position:absolute;left:16px;top:52px;width:32px;height:10px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(2px);animation:sgds 1.8s ease-in-out infinite}@keyframes sgdr{50%{transform:translateY(-5px)}}@keyframes sgds{50%{transform:scale(.8);opacity:.7}}
 .sg-drone-pin{background:#1b1d15;border:2px solid #7fd0e6;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:12px}
 .sg-drone-roam{width:12px;height:12px;border-radius:50%;background:#e2453a;box-shadow:0 0 8px #e2453a}
 #sg-drone-modal{position:fixed;inset:0;z-index:3200;display:flex;align-items:center;justify-content:center;background:#0009;padding:14px}
@@ -60,6 +60,8 @@
             <div class="n">Kiegészítők: ${up.length ? up.join(', ') : 'nincs'}.</div>
             <button class="a" style="width:100%" onclick="socket.emit('drone_charge')">AKKUMULÁTOROK TÖLTÉSE (a menedékben)</button>`);
     }
+    // v0.2.1: ha a szerver nem válaszol, pár másodperc múlva a kliens magától leszáll (ne ragadjon repülésben)
+    window.sgDroneLand = () => { socket.emit('drone_land'); setTimeout(() => { if (fl) { endFlight(); toast('A drón visszatért.'); socket.emit('drone_state'); } }, 4000); };
     window.sgDroneGo = (i) => { document.getElementById('sg-drone-modal').classList.add('hidden'); socket.emit('drone_launch', { i }); };
 
     function hud(on) {
@@ -68,7 +70,7 @@
         h.classList.remove('hidden');
         if (!h.dataset.ok) {
             h.dataset.ok = 1;
-            h.innerHTML = `<div class="bar"><span id="sg-dr-t">DRÓN</span><button onclick="socket.emit('drone_land')">LESZÁLLÁS</button></div><div class="tip">Repülj egy épület fölé, és koppints rá.</div><div id="sg-drone-joy"><i></i></div>`;
+            h.innerHTML = `<div class="bar"><span id="sg-dr-t">DRÓN</span><button onclick="sgDroneLand()">LESZÁLLÁS</button></div><div class="tip">Repülj egy épület fölé, és koppints rá.</div><div id="sg-drone-joy"><i></i></div>`;
             const J = h.querySelector('#sg-drone-joy'), K = J.querySelector('i');
             const set = (e) => { const r = J.getBoundingClientRect(); let x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; const d = Math.hypot(x, y), R = 52; if (d > R) { x *= R / d; y *= R / d; } joy.x = x / R; joy.y = y / R; K.style.transform = `translate(${x}px,${y}px)`; };
             J.addEventListener('pointerdown', e => { joy.on = true; J.setPointerCapture(e.pointerId); set(e); });
@@ -80,7 +82,8 @@
     function startFlight(f) {
         fl = { lat: f.lat, lng: f.lng, left: f.left, m: f.m, at: performance.now(), home: f.home };
         if (typeof setMapFollow === 'function') setMapFollow(false);
-        const icon = L.divIcon({ className: 'sg-drone-mk', html: ICON(40, '#e9f6ff'), iconSize: [40, 40], iconAnchor: [20, 20] });
+        const icon = L.divIcon({ className: 'sg-drone-mk', html: '<i class="sh"></i><img src="/images/items/new/drone.webp" alt="">', iconSize: [64, 64], iconAnchor: [32, 40] }); // v0.2.1: festett drón
+        window.sgDroneFocus = { lat: fl.lat, lng: fl.lng };
         mk = L.marker([fl.lat, fl.lng], { icon, zIndexOffset: 2000, interactive: false }).addTo(map);
         ring = L.circle(playerMarker ? playerMarker.getLatLng() : [fl.lat, fl.lng], { radius: fl.m, color: '#7fd0e6', weight: 2, dashArray: '6 6', fill: false, interactive: false }).addTo(map);
         hud(true); button();
@@ -94,7 +97,7 @@
                 const home = playerMarker ? playerMarker.getLatLng() : fl.home;
                 const d = map.distance([lat, lng], home);
                 if (d <= fl.m) { fl.lat = lat; fl.lng = lng; }
-                mk.setLatLng([fl.lat, fl.lng]); map.panTo([fl.lat, fl.lng], { animate: false });
+                mk.setLatLng([fl.lat, fl.lng]); window.sgDroneFocus = { lat: fl.lat, lng: fl.lng }; if (!(window.sg25dOn && window.sg25dOn())) map.panTo([fl.lat, fl.lng], { animate: false });
                 if (now - sendT > 400) { sendT = now; socket.emit('drone_move', { lat: fl.lat, lng: fl.lng }); }
             }
             if (ring && playerMarker) ring.setLatLng(playerMarker.getLatLng());
@@ -107,7 +110,7 @@
     function endFlight() {
         clearInterval(tick); tick = null;
         if (mk) { map.removeLayer(mk); mk = null; } if (ring) { map.removeLayer(ring); ring = null; }
-        fl = null; hud(false); button();
+        fl = null; window.sgDroneFocus = null; hud(false); button();
         if (typeof recenterOnPlayer === 'function') recenterOnPlayer();
     }
     // GPS-jelölők a térképen (csak a kiegészítővel), amíg a tartalom érvényes
@@ -134,7 +137,7 @@
         if (want && !fl) { want = false; launchPanel(); }
         else if (document.getElementById('sg-drone-modal') && !document.getElementById('sg-drone-modal').classList.contains('hidden') && !fl) launchPanel();
     });
-    socket.on('drone_pos', (d) => { if (!fl || !d) return; fl.lat = d.lat; fl.lng = d.lng; if (mk) mk.setLatLng([d.lat, d.lng]); if (d.edge) toast('Elérted a hatótáv szélét.'); });
+    socket.on('drone_pos', (d) => { if (!fl || !d) return; fl.lat = d.lat; fl.lng = d.lng; if (mk) mk.setLatLng([d.lat, d.lng]); window.sgDroneFocus = { lat: d.lat, lng: d.lng }; if (d.edge) toast('Elérted a hatótáv szélét.'); });
     socket.on('drone_landed', (d) => {
         endFlight(); if (d && d.st) st = d.st;
         toast(d && d.why === 'shot' ? 'Lelőtték a drónt a vörös zónában! Az akkumulátor lemerült. Csendes rotorral nem vették volna észre.' : d && d.why === 'empty' ? 'Lemerült az akkumulátor, a drón visszatért.' : 'A drón visszatért.');

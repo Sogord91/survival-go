@@ -53,7 +53,7 @@ function setup(ctx) {
         socket.on('drone_launch', async (d) => {
             const e = activePlayers[username];
             if (!e || e.lat == null) return R({ success: false, message: 'Várd meg a friss GPS-pozíciót!' });
-            if (flights.has(username)) return;
+            if (flights.has(username)) { const s = await withPlayer(username, (p) => ({ save: false, st: state(username, p) })); if (s) emit('drone_state', s.result.st); return; } // v0.2.1: ha már repül, a kliens folytatja a repülést
             const r = await withPlayer(username, (p) => {
                 if (!hasItem(p, 'drone')) return { save: false, error: 'Nincs nálad drón.' };
                 if (p.combat) return { save: false, error: 'Harc közben nem indíthatsz drónt.' };
@@ -81,7 +81,8 @@ function setup(ctx) {
             if (distM(home.lat, home.lng, lat, lng) > f.m + 5) return emit('drone_pos', { lat: f.lat, lng: f.lng, edge: true });
             f.lat = lat; f.lng = lng; f.at = now; f.hlat = home.lat; f.hlng = home.lng;
         });
-        socket.on('drone_land', async () => { const r = await land(username, 'land'); if (r) emit('drone_landed', { why: 'land', st: r.result.st }); });
+        // v0.2.1: a leszállás mindig választ kap; ha a szerveren már nincs repülés (pl. újraindulás után), a kliens akkor is leszáll
+        socket.on('drone_land', async () => { const r = await land(username, 'land'); if (r) return emit('drone_landed', { why: 'land', st: r.result.st }); const s = await withPlayer(username, (p) => ({ save: false, st: state(username, p) })); emit('drone_landed', { why: 'land', st: s && s.result && s.result.st }); });
         socket.on('drone_scan', async (d) => {
             const f = flights.get(username); if (!f) return;
             const id = String((d && d.id) || '');

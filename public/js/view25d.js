@@ -298,8 +298,9 @@
 
 
     // ===== NÉZET (a Csendzónáéval azonos vetítés) =====
-    function pr(x, y) { const Q = PXM, a = (x - me.x) * Q, b = (y - me.y) * Q, X = a * cs + b * sn, Y = -a * sn + b * cs; if (Y > 700 || Y < -2100) return null; const s = PP / (PP - Y * SIN); return [OX + X * s, OY + Y * COS * s, s]; }
-    function shape(rings) { let any = false; for (const R of rings) { let f = true; for (const p of R) { let q = pr(p[0], p[1]); if (!q) { const a = (p[0] - me.x) * PXM, b = (p[1] - me.y) * PXM, X = a * cs + b * sn, Y = Math.max(-2100, Math.min(700, -a * sn + b * cs)), s = PP / (PP - Y * SIN); q = [OX + X * s, OY + Y * COS * s]; } else any = true; f ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); f = false; } g.closePath(); } return any; }
+    let CX = 0, CY = 0; const cam = { x: 0, y: 0 };
+    function pr(x, y) { const Q = PXM, a = (x - CX) * Q, b = (y - CY) * Q, X = a * cs + b * sn, Y = -a * sn + b * cs; if (Y > 700 || Y < -2100) return null; const s = PP / (PP - Y * SIN); return [OX + X * s, OY + Y * COS * s, s]; }
+    function shape(rings) { let any = false; for (const R of rings) { let f = true; for (const p of R) { let q = pr(p[0], p[1]); if (!q) { const a = (p[0] - CX) * PXM, b = (p[1] - CY) * PXM, X = a * cs + b * sn, Y = Math.max(-2100, Math.min(700, -a * sn + b * cs)), s = PP / (PP - Y * SIN); q = [OX + X * s, OY + Y * COS * s]; } else any = true; f ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); f = false; } g.closePath(); } return any; }
     const llPr = (ll) => { const p = toLocal(ll.lat, ll.lng); return pr(p[0], p[1]); };
     let drawn = [];
     function size() {
@@ -311,9 +312,9 @@
         cs = Math.cos(me.cam); sn = Math.sin(me.cam); g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = C.g; g.fillRect(0, 0, VW, VH);
         const T = [...tiles.values()].filter(t => t.ok), far = 540;
         for (const t of T) for (const [c, G] of t.area) { g.beginPath(); shape(G); g.fillStyle = C[c]; g.fill('evenodd'); }
-        { const D = 7, n = Math.ceil(95 / D), bx = Math.floor(me.x / D), by = Math.floor(me.y / D); for (let a = bx - n; a <= bx + n; a++) for (let b = by - n; b <= by + n; b++) { const h = hash(a, b + 9999); if (h % 5 > 2) continue; const q = pr((a + (h >> 4 & 15) / 16) * D, (b + (h >> 8 & 15) / 16) * D); if (!q || q[0] < 0 || q[0] > VW || q[1] > VH) continue; const z = 3.4 * q[2]; g.strokeStyle = h & 4096 ? C.t1 : C.t2; g.lineWidth = 1.3 * q[2]; g.beginPath(); g.moveTo(q[0] - z * .6, q[1] - z); g.lineTo(q[0], q[1]); g.lineTo(q[0] + z * .6, q[1] - z * 1.1); g.stroke(); } }
+        { const D = 7, n = Math.ceil(95 / D), bx = Math.floor(CX / D), by = Math.floor(CY / D); for (let a = bx - n; a <= bx + n; a++) for (let b = by - n; b <= by + n; b++) { const h = hash(a, b + 9999); if (h % 5 > 2) continue; const q = pr((a + (h >> 4 & 15) / 16) * D, (b + (h >> 8 & 15) / 16) * D); if (!q || q[0] < 0 || q[0] > VW || q[1] > VH) continue; const z = 3.4 * q[2]; g.strokeStyle = h & 4096 ? C.t1 : C.t2; g.lineWidth = 1.3 * q[2]; g.beginPath(); g.moveTo(q[0] - z * .6, q[1] - z); g.lineTo(q[0], q[1]); g.lineTo(q[0] + z * .6, q[1] - z * 1.1); g.stroke(); } }
         g.lineJoin = 'round'; const seen = [];
-        for (const t of T) for (const r of t.roads) { let any = false; const P = r.p.map(p => { const q = Math.abs(p[0] - me.x) < far && Math.abs(p[1] - me.y) < far ? pr(p[0], p[1]) : null; if (q && q[0] > -160 && q[0] < VW + 160 && q[1] < VH + 160) any = true; return q; }); if (any) seen.push([r, P]); }
+        for (const t of T) for (const r of t.roads) { let any = false; const P = r.p.map(p => { const q = Math.abs(p[0] - CX) < far && Math.abs(p[1] - CY) < far ? pr(p[0], p[1]) : null; if (q && q[0] > -160 && q[0] < VW + 160 && q[1] < VH + 160) any = true; return q; }); if (any) seen.push([r, P]); }
         seen.sort((a, b) => a[0].w - b[0].w);
   const ribbon = (r, P, k) => { const [L, R, h] = r[k]; let i = 0; while (i < P.length) { while (i < P.length && !P[i]) i++; let j = i; while (j < P.length && P[j]) j++; if (j - i > 1) { g.beginPath(); let f = 1; for (let n = i; n < j; n++) { const q = pr(L[n][0], L[n][1]) || P[n]; f ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); f = 0; } for (let n = j - 1; n >= i; n--) { const q = pr(R[n][0], R[n][1]) || P[n]; g.lineTo(q[0], q[1]); } g.fill(); for (const n of [i, j - 1]) { g.beginPath(); g.ellipse(P[n][0], P[n][1], h * PXM * P[n][2], h * PXM * P[n][2] * P[n][2] * COS, 0, 0, 7); g.fill(); } } i = j + 1; } };
   g.fillStyle = C.path; for (const [r, P] of seen) if (r.w < 3) ribbon(r, P, 'f');
@@ -324,7 +325,7 @@
         // házak: a 400 m-es körzeten belül (éjjel fény nélkül csak a közvetlen környezet), hátulról előre
         gameGrid();
         const dark = typeof nightState !== 'undefined' && nightState.night && !nightState.light, VM = dark && typeof nightMeters === 'function' ? nightMeters() + 10 : VIEW_M, FD = dark ? 10 : 60;
-        const HS = []; for (const t of T) for (const b of t.b) { const dm = Math.hypot(b.x - me.x, b.y - me.y); if (dm > VM) continue; const q = pr(b.x, b.y); if (!q || q[0] < -90 || q[0] > VW + 90 || q[1] < 10 || q[1] > VH + 120) continue; b.fade = dm > VM - FD ? (VM - dm) / FD : 1; HS.push([q[1], b, q[2]]); }
+        const HS = []; for (const t of T) for (const b of t.b) { const dm = Math.hypot(b.x - CX, b.y - CY); if (dm > VM) continue; const q = pr(b.x, b.y); if (!q || q[0] < -90 || q[0] > VW + 90 || q[1] < 10 || q[1] > VH + 120) continue; b.fade = dm > VM - FD ? (VM - dm) / FD : 1; HS.push([q[1], b, q[2]]); }
         othersInto(HS, VM);
         HS.sort((a, b) => a[0] - b[0]); drawn = HS;
         for (const [y, b, s] of HS) { if (b._op) { drawMe(g, b._q[0], b._q[1], 66 * s, b._op); continue; } const P = b.P.map(p => pr(p[0], p[1])); if (P.some(p => !p)) { b._hit = null; continue; } g.globalAlpha = b.fade; try { building(b, P, PXM * SIN * s); } catch (e) { } }
@@ -338,7 +339,7 @@
         // köd fent és lent, mint a Csendzónában
         const f = a => `rgba(${C.fog},${a})`; let gr = g.createLinearGradient(0, 0, 0, VH * .38); gr.addColorStop(0, f(1)); gr.addColorStop(.16, f(.88)); gr.addColorStop(.45, f(.5)); gr.addColorStop(1, f(0)); g.fillStyle = gr; g.fillRect(0, 0, VW, VH * .38);
         gr = g.createLinearGradient(0, VH, 0, VH * .73); gr.addColorStop(0, f(.95)); gr.addColorStop(.44, f(.66)); gr.addColorStop(1, f(0)); g.fillStyle = gr; g.fillRect(0, VH * .73, VW, VH * .27);
-        drawMe(g, OX, OY, 66);
+        { const q = (cam.x || cam.y) ? pr(me.x, me.y) : [OX, OY, 1]; if (q) drawMe(g, q[0], q[1], 66 * (q[2] || 1)); }
     }
     // a Leaflet-térkép köreit és sokszögeit (amik a 2,5D nézetben rejtve vannak) a földre rajzoljuk, ugyanazzal a színnel és szaggatással
     function zones() {
@@ -346,12 +347,12 @@
         for (const l of lays) {
             const o = l.options || {}; let rings = []; const pn = map.getPane(o.pane || 'overlayPane'); if (pn && pn.style.display === 'none') continue; // kikapcsolt réteg (pl. a biztonságos zónák)
             if (l instanceof L.Circle) {
-                const c = l.getLatLng(), [cx, cy] = toLocal(c.lat, c.lng), r = l.getRadius(); if (Math.hypot(cx - me.x, cy - me.y) - r > 600) continue;
+                const c = l.getLatLng(), [cx, cy] = toLocal(c.lat, c.lng), r = l.getRadius(); if (Math.hypot(cx - CX, cy - CY) - r > 600) continue;
                 const R = []; for (let i = 0; i < 64; i++) R.push([cx + Math.cos(i / 64 * 6.2832) * r, cy + Math.sin(i / 64 * 6.2832) * r]); rings = [R];
             } else {
                 let ll = l.getLatLngs(); while (ll.length && Array.isArray(ll[0]) && Array.isArray(ll[0][0])) ll = ll[0];
                 const arr = Array.isArray(ll[0]) ? ll : [ll]; rings = arr.map(r => r.map(p => toLocal(p.lat, p.lng)));
-                if (!rings.length || !rings[0].length || rings[0].every(p => Math.hypot(p[0] - me.x, p[1] - me.y) > 900)) continue;
+                if (!rings.length || !rings[0].length || rings[0].every(p => Math.hypot(p[0] - CX, p[1] - CY) > 900)) continue;
             }
             g.beginPath(); if (!shape(rings)) continue;
             if (o.fill !== false && o.fillOpacity) { g.globalAlpha = Math.min(1, o.fillOpacity) * (o.pane === 'sgSafeFill' ? 0.14 : 1); g.fillStyle = o.fillColor || o.color || '#3388ff'; g.fill('evenodd'); g.globalAlpha = 1; }
@@ -372,7 +373,7 @@
             const q = llPr(l._latlng); l._sg25 = 1;
             // messziről csak a menedékek és a szolgáltatások (kereskedő, bank, kórház) látszanak; minden más (épület, kóborló, szörny, alak) csak a közelben
             const keep = (l.options && l.options.zIndexOffset > 0) || (typeof shelterMarkers !== 'undefined' && shelterSet.has(l));
-            if (!keep) { const bo = bm.get(l), p = bo && bo._lx != null ? [bo._lx, bo._ly] : toLocal(l._latlng.lat, l._latlng.lng); if (Math.hypot(p[0] - me.x, p[1] - me.y) > ICON_M) { el.style.visibility = 'hidden'; return; } }
+            if (!keep) { const bo = bm.get(l), p = bo && bo._lx != null ? [bo._lx, bo._ly] : toLocal(l._latlng.lat, l._latlng.lng); if (Math.hypot(p[0] - CX, p[1] - CY) > ICON_M) { el.style.visibility = 'hidden'; return; } }
             if (!q || q[0] < -60 || q[0] > VW + 60 || q[1] < 30 || q[1] > VH + 60) { el.style.visibility = 'hidden'; return; }
             el.style.visibility = '';
             if (opSet.has(l)) { const st = ops.get(l); if (!st || !st._q) { el.style.visibility = 'hidden'; return; } L.DomUtil.setPosition(el, L.point(st._q[0] + off.x, st._q[1] - 66 * st._q[2] - 24 + off.y)); el.style.zIndex = String(99000); el.classList.add('sg25-op'); return; }
@@ -394,7 +395,9 @@
             if (Math.hypot(tx - me.tx, ty - me.ty) > 0.6) { me.face = Math.atan2(tx - me.tx, -(ty - me.ty)); me.until = performance.now() + 1500; me.tx = tx; me.ty = ty; }
             const k = 1 - Math.exp(-dt * 3); me.x += (me.tx - me.x) * k; me.y += (me.ty - me.y) * k; // lágyan követi a GPS ugrásait
             const moving = performance.now() < me.until; me.gait += ((moving ? 1 : 0) - me.gait) * (1 - Math.exp(-dt * 9)); if (me.gait > 0.02) me.anim += dt * 1.6;
-            loadAround(me.x, me.y);
+            // v0.2.1: drónrepülés közben a kamera a drónt követi, az alakod a helyén marad
+            { const f = window.sgDroneFocus; let ox = 0, oy = 0; if (f && org) { const [fx, fy] = toLocal(f.lat, f.lng); ox = fx - me.x; oy = fy - me.y; } const kk = 1 - Math.exp(-dt * 6); cam.x += (ox - cam.x) * kk; cam.y += (oy - cam.y) * kk; if (!f && Math.hypot(cam.x, cam.y) < 0.3) cam.x = cam.y = 0; CX = me.x + cam.x; CY = me.y + cam.y; }
+            loadAround(CX, CY);
             stepOthers(dt);
             // a Leaflet-térkép a játékoson áll (a jelölők és a cellák betöltése miatt)
             const c = map.getCenter(); if (Math.abs(c.lat - ll.lat) > 0.00012 || Math.abs(c.lng - ll.lng) > 0.00018 || map.getZoom() !== 19) map.setView(ll, 19, { animate: false });
@@ -509,6 +512,7 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
     setInterval(() => { if (typeof map !== 'undefined' && map) { if (!map._sg25z) { map._sg25z = 1; map.on('zoomend', () => { if (tempOff && map.getZoom() >= 18) { tempOff = false; apply(); } }); } apply(); } }, 2000);
     // v0.1.265: a tűzijáték ide kérdez rá: a pont képernyőhelye a 2,5D nézetben ([x, y, méret]), null ha nem látszik; undefined ha a nézet ki van kapcsolva
     window.sg25dScreen = (lat, lng) => { if (!on || !org) return undefined; const q = llPr({ lat, lng }); if (!q) return null; const r = map.getContainer().getBoundingClientRect(); return [q[0] + r.left, q[1] + r.top, Math.max(0.3, Math.min(1.2, q[2] * PXM / 4))]; };
+    window.sg25dOn = () => !!on;
     window.sg25dCam = (deg, pxm) => { me.cam = rad(deg); if (pxm) PXM = pxm; };
     // próbához: kézzel megadott utak és házak (helyi méterben, a megadott középponttól), a valódi térkép helyett
     window.sg25dTest = (lat, lng, roads, houses) => {
@@ -540,7 +544,7 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
     }
     function othersInto(HS, VM) {
         const lim = Math.min(VM, 170 * Math.max(0.7, Math.min(1.6, PXM / 4)));
-        ops.forEach(st => { st._q = null; if (Math.hypot(st.x - me.x, st.y - me.y) > lim) return; const q = pr(st.x, st.y); if (!q || q[0] < -60 || q[0] > VW + 60 || q[1] < 40 || q[1] > VH + 80) return; st._q = q; HS.push([q[1], { _op: st, _q: q }, q[2]]); });
+        ops.forEach(st => { st._q = null; if (Math.hypot(st.x - CX, st.y - CY) > lim) return; const q = pr(st.x, st.y); if (!q || q[0] < -60 || q[0] > VW + 60 || q[1] < 40 || q[1] > VH + 80) return; st._q = q; HS.push([q[1], { _op: st, _q: q }, q[2]]); });
     }
     // ===== A JÁTÉKOS: a Csendzóna lépkedő alakja =====
     const strip = new Image(); strip.src = '/images/map25d/alak.webp';

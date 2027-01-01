@@ -2,6 +2,17 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.2.1', date: '2027-01-02', title: 'Újévi javítások', items: [
+        '2,5D térkép: a közeledben lévő többi játékos is alakként lépked, a kis avatarja a feje fölött. Arra koppintva jön a szokásos menü.',
+        '2,5D térkép: amit most át tudsz kutatni, annak az ikonja nagyobb és kéken világít, a többi épület ikonja kisebb.',
+        '2,5D térkép: a kék kutatási kör a házak fölött is látszik, akkor is, ha épületben állsz.',
+        'Rádió: a vörös zónás riasztások nem keverednek a beszélgetésbe. A kijelző alatt egy sáv mutatja a legutóbbit, rákoppintva lenyílik a többi.',
+        'A Szilveszteri Csákót szerszám nélkül is szétszedheted, és a kereskedő is megveszi. A Kéményseprő Figura fölöslegét is eladhatod.',
+        'Javítva: a havi ranglistán a jutalmas helyezések sorai óriásira nyúltak.',
+        'Javítva: egyes telefonokon az alsó menüsor és az életcsíkok feljebb csúsztak, alattuk látszott a térkép.',
+        'Drón: új, festett kép a térképen. A 2,5D nézetben a kamera repülés közben a drónt követi, az alakod a helyén marad.',
+        'Javítva: néha nem lehetett leszállni a drónnal, a repülés beragadt.',
+    ] },
     { v: '0.2.0', date: '2027-01-01', title: 'Survival GO 0.2 – Első rész', items: [
         'Prológus: az új túlélők megtudják, mi történt a Zónában (A Csend).',
         'A rádió: az Első lépések után egy ismeretlen hang szól az adó-vevődből. Beszélgetni lehet vele: elmondja, mit kér, visszakérdezhetsz, és te döntöd el, elvállalod-e. Végigvezet az első napokon. A térképen megjelöl egy közeli épületet egy elrejtett táskával, másnap egy távolabbit egy futár csomagjával, aztán jön a séta, a menedék, a fekhely, a tűzhely és az első főzés. Minden lépésért jutalom jár (nagyobb táska, menedékalapító csomag, ládák). Nem kötelező, a Küldetés gomb alatt bármikor folytathatod.',
