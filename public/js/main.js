@@ -210,12 +210,19 @@ function sgSearchHtml(extraStyle) {
     return `<input class="sg-item-search" type="search" placeholder="Keresés a tárgyak között…" value="${escapeAttr(sgItemQuery)}" oninput="sgSearchSet(this.value)" autocomplete="off" enterkeyhint="search" style="width:100%;margin:4px 0 6px;padding:7px 10px;border-radius:8px;background:rgba(0,0,0,.45);border:1px solid rgba(233,227,207,.3);color:#e9e3cf;font:600 12px var(--sg-font);${extraStyle || ''}">`;
 }
 // v0.1.153: a térkép alján a napló kinyitható (görgethető, teljes sorok); újra koppintva visszacsukódik
+try { if (localStorage.getItem('sg_log_hidden') === '1') { const f = () => { document.body.classList.add('log-hidden'); const b = document.getElementById('log-toggle'); if (b) b.textContent = 'NAPLÓ ✕'; }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); } } catch (e) { /* nincs tároló */ }
 function toggleGameLog() {
     const box = document.getElementById('game-log'), btn = document.getElementById('log-toggle');
     if (!box) return;
-    const open = !box.classList.contains('open');
-    box.classList.toggle('open', open); document.body.classList.toggle('log-open', open);
-    if (btn) btn.textContent = open ? 'NAPLÓ ▾' : 'NAPLÓ ▴';
+    // v0.2.2: három állapot: az utolsó sorok → lenyitva → elrejtve (KodSarkany kérése), és az elrejtés megmarad
+    const hidden = document.body.classList.contains('log-hidden');
+    const wasOpen = box.classList.contains('open');
+    const next = hidden ? 'lines' : wasOpen ? 'hidden' : 'open';
+    box.classList.toggle('open', next === 'open'); document.body.classList.toggle('log-open', next === 'open');
+    document.body.classList.toggle('log-hidden', next === 'hidden');
+    try { localStorage.setItem('sg_log_hidden', next === 'hidden' ? '1' : '0'); } catch (e) { /* nincs tároló */ }
+    if (btn) btn.textContent = next === 'open' ? 'NAPLÓ ▾' : next === 'hidden' ? 'NAPLÓ ✕' : 'NAPLÓ ▴';
+    if (next === 'hidden') return;
     // legfeljebb az utolsó 40 sor marad a térképen (a teljes lista a Napló ablakban)
     while (box.children.length > 40) box.firstElementChild.remove();
     box.scrollTop = box.scrollHeight;

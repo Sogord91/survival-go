@@ -45,6 +45,7 @@
         html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
         html, body { height: 100%; overscroll-behavior: none; }
         /* v0.2.1: játék közben a test a valódi képernyőhöz rögzítve: egyes telefonokon (eltűnő címsor, billentyűzet után) az alsó menüsor és a sávok feljebb csúsztak, mert a képernyő aljához igazodó elemek a betöltéskori, kisebb magassághoz igazodtak */
+        body.log-hidden #game-log { display: none !important; } /* v0.2.2: elrejthető napló */
         body:has(#game-hud-container:not(.hud-hidden)) { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
         html { touch-action: manipulation; }
         html.sg-in-game, html.sg-in-game body { overflow: hidden; } /* v0.1.90: játék közben az oldal nem görgethető, így a Safari sávjai nem ugrálnak */
@@ -3553,6 +3554,7 @@
     <script src="js/team-battle.js"></script>
     <script src="js/map.js"></script>
     <script src="js/view25d.js"></script>
+    <script src="js/maprotate.js"></script>
     <script src="js/drag.js"></script>
     <script src="js/main.js"></script>
     <script src="js/quests-ui.js"></script>

@@ -2,6 +2,15 @@
 // Új verziónál: egy új bejegyzés a lista ELEJÉRE. Csak a játékosoknak szóló változások kerülnek ide.
 (function (root) {
     const CHANGELOG = [
+    { v: '0.2.2', date: '2027-01-03', title: 'Forgatható térkép', items: [
+        'A sima térkép is forgatható: két ujjal tekerd, ahogy a Google Térképen. Az É gomb (a célkereszt mellett) visszaállítja északra. Asztali gépen: Shift + görgő.',
+        '2,5D térkép: egy ujjal elhúzhatod a térképet, hogy körülnézz (az alakod a helyén marad). A célkereszt visszahozza a kamerát hozzád. Forgatni két ujjal tekerve lehet, nagyítani csípve.',
+        '2,5D térkép: a menedéked ikonja mindig a többi fölött van, így könnyű rákoppintani.',
+        '2,5D térkép: az alakod feljebb került a képernyőn, így nem takarja el a napló.',
+        'A NAPLÓ gombbal a naplót el is rejtheted: egy koppintás lenyitja, a második elrejti, a harmadik visszahozza. Az elrejtést a játék megjegyzi.',
+        '2,5D térkép: a fák, gyógynövények, érclelőhelyek, árkok és vadak ikonja csak akkor nagy, ha tényleg elég közel vagy hozzájuk.',
+        'A menedék tűzhelyén főzéskor az üzenet is kiírja a barkácsolásért kapott XP-t (Barkácsújság, Gyakorlat, Mesterremek). Az XP eddig is járt, csak nem látszott.',
+    ] },
     { v: '0.2.1', date: '2027-01-02', title: 'Újévi javítások', items: [
         '2,5D térkép: a közeledben lévő többi játékos is alakként lépked, a kis avatarja a feje fölött. Arra koppintva jön a szokásos menü.',
         '2,5D térkép: amit most át tudsz kutatni, annak az ikonja nagyobb és kéken világít, a többi épület ikonja kisebb.',

@@ -4936,7 +4936,7 @@ io.on('connection', (socket) => {
             if (reserved) message += ' (A közös raktárból is.)';
             if (cfx.craftXp) message += ` +${cfx.craftXp} XP.`; // v0.1.263: látszódjon a barkácsolásért kapott XP
             if (typeof toStash !== 'undefined' && toStash) message += ' Nagy tárgy: a menedék raktárába tettem, kocsi nélkül nem tudod magaddal vinni.';
-            if (queued) message = `Feltetted a tűzhelyre: ${recipe.name}${count > 1 ? ` (${count} adag)` : ''}. Kb. ${SurvivalCooking.cookMinutes(recipe)} perc múlva kész, addig elmehetsz.${thrift}`;
+            if (queued) message = `Feltetted a tűzhelyre: ${recipe.name}${count > 1 ? ` (${count} adag)` : ''}. Kb. ${SurvivalCooking.cookMinutes(recipe)} perc múlva kész, addig elmehetsz.${thrift}`; if (queued && cfx.craftXp) message += ` +${cfx.craftXp} XP.`; // v0.2.2: a tűzhelyen főzésért járó XP is látszódjon
             else if (litFire) message += ` A tüzed még ${SurvivalCooking.CAMPFIRE.MIN} percig ég: addig a közelében gyufa nélkül főzhetsz tovább.`;
             else if (campfireOn) message += ` (A tüzednél, még kb. ${Math.max(1, Math.ceil((p.campfire.until - Date.now()) / 60000))} percig ég.)`;
             return { message, payload: { broken, queued: !!queued } };

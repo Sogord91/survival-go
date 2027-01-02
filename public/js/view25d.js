@@ -3,7 +3,7 @@
 // A világot egy saját vászon rajzolja, pontosan úgy, mint a Csendzóna: ferdén felülről (42°, enyhe mélység), saját színekkel
 // rajzolt talaj, fűcsomók, széles utak utcanevekkel, és a valódi alaprajzú, romos házak (fajtánként saját rajz: templom,
 // bolt, benzinkút, panelház, gyár, pajta stb.; beszakadt tetők, repedések, betört vagy bedeszkázott ablakok, korom, moha, törmelék).
-// A kamera a játékoson áll. Egy ujjal oldalra húzva vagy két ujjal tekerve forog, két ujjal csípve nagyít (asztali gépen görgő, Q / E).
+// A kamera a játékoson áll. Egy ujjal elhúzva mozog (a célkereszt visszahozza), két ujjal tekerve forog, csípve nagyít (asztali gépen görgő, Q / E).
 // A játék jelölői (épületek, menedék, más játékosok…) a helyükön maradnak: minden képkockán a nézet szerint tesszük őket a helyükre.
 // Csak a 400 méteres körzet házai látszanak (éjjel fény nélkül csak a közvetlen környezet). Házra koppintva megnyílik az épület.
 // Bekapcsolás: Menü → „2,5D térkép (próba)”. Egyelőre csak a stábnak (window.SG_25D_PUBLIC = true esetén mindenkinek).
@@ -298,13 +298,13 @@
 
 
     // ===== NÉZET (a Csendzónáéval azonos vetítés) =====
-    let CX = 0, CY = 0; const cam = { x: 0, y: 0 };
+    let CX = 0, CY = 0; const cam = { x: 0, y: 0 }, pan = { x: 0, y: 0 }; // v0.2.3: pan = egy ujjal elhúzott kamera
     function pr(x, y) { const Q = PXM, a = (x - CX) * Q, b = (y - CY) * Q, X = a * cs + b * sn, Y = -a * sn + b * cs; if (Y > 700 || Y < -2100) return null; const s = PP / (PP - Y * SIN); return [OX + X * s, OY + Y * COS * s, s]; }
     function shape(rings) { let any = false; for (const R of rings) { let f = true; for (const p of R) { let q = pr(p[0], p[1]); if (!q) { const a = (p[0] - CX) * PXM, b = (p[1] - CY) * PXM, X = a * cs + b * sn, Y = Math.max(-2100, Math.min(700, -a * sn + b * cs)), s = PP / (PP - Y * SIN); q = [OX + X * s, OY + Y * COS * s]; } else any = true; f ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); f = false; } g.closePath(); } return any; }
     const llPr = (ll) => { const p = toLocal(ll.lat, ll.lng); return pr(p[0], p[1]); };
     let drawn = [];
     function size() {
-        const el = map.getContainer(); VW = el.clientWidth; VH = el.clientHeight; DPR = Math.min(2, window.devicePixelRatio || 1); OX = VW / 2; OY = VH * .62;
+        const el = map.getContainer(); VW = el.clientWidth; VH = el.clientHeight; DPR = Math.min(2, window.devicePixelRatio || 1); OX = VW / 2; OY = VH * .54; // v0.2.2: feljebb, hogy a napló ne takarja az alakot
         if (cv.width !== Math.round(VW * DPR) || cv.height !== Math.round(VH * DPR)) { cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; }
     }
     function draw() {
@@ -378,7 +378,8 @@
             el.style.visibility = '';
             if (opSet.has(l)) { const st = ops.get(l); if (!st || !st._q) { el.style.visibility = 'hidden'; return; } L.DomUtil.setPosition(el, L.point(st._q[0] + off.x, st._q[1] - 66 * st._q[2] - 24 + off.y)); el.style.zIndex = String(99000); el.classList.add('sg25-op'); return; }
             L.DomUtil.setPosition(el, L.point(q[0] + off.x, q[1] + off.y)); el.style.zIndex = String(Math.round(q[1]) + ((l.options && l.options.zIndexOffset) || 0));
-            { const bo = bm.get(l); if (bo) { const inR = reachOf(bo); el.classList.toggle('sg25-in', inR); el.classList.toggle('sg25-out', !inR); if (inR) el.style.zIndex = String(Math.round(q[1]) + 50000); } }
+            { const bo = bm.get(l), nr = !bo && NAT_R[(l.options && l.options.zIndexOffset) || 0]; if (bo || nr) { const inR = bo ? reachOf(bo) : natReach(l, nr); el.classList.toggle('sg25-in', inR); el.classList.toggle('sg25-out', !inR); if (inR) el.style.zIndex = String(Math.round(q[1]) + 50000); } }
+            if (shelterSet.has(l)) el.style.zIndex = String(Math.round(q[1]) + 80000); // v0.2.3: a menedék mindig legfelül, hogy könnyű legyen rákoppintani
         });
     }
     function restoreMarkers() { map.eachLayer(l => { if (!l._icon || !l._sg25) return; l._icon.style.visibility = ''; l._icon.classList.remove('sg25-op', 'sg25-in', 'sg25-out'); l._sg25 = 0; try { l.update(); } catch (e) { } }); }
@@ -396,7 +397,7 @@
             const k = 1 - Math.exp(-dt * 3); me.x += (me.tx - me.x) * k; me.y += (me.ty - me.y) * k; // lágyan követi a GPS ugrásait
             const moving = performance.now() < me.until; me.gait += ((moving ? 1 : 0) - me.gait) * (1 - Math.exp(-dt * 9)); if (me.gait > 0.02) me.anim += dt * 1.6;
             // v0.2.1: drónrepülés közben a kamera a drónt követi, az alakod a helyén marad
-            { const f = window.sgDroneFocus; let ox = 0, oy = 0; if (f && org) { const [fx, fy] = toLocal(f.lat, f.lng); ox = fx - me.x; oy = fy - me.y; } const kk = 1 - Math.exp(-dt * 6); cam.x += (ox - cam.x) * kk; cam.y += (oy - cam.y) * kk; if (!f && Math.hypot(cam.x, cam.y) < 0.3) cam.x = cam.y = 0; CX = me.x + cam.x; CY = me.y + cam.y; }
+            { const f = window.sgDroneFocus; let ox = pan.x, oy = pan.y; if (f && org) { const [fx, fy] = toLocal(f.lat, f.lng); ox = fx - me.x; oy = fy - me.y; } const kk = (!f && pt.size === 1 && moved > 4) ? 1 : 1 - Math.exp(-dt * 6); cam.x += (ox - cam.x) * kk; cam.y += (oy - cam.y) * kk; if (!f && !pan.x && !pan.y && Math.hypot(cam.x, cam.y) < 0.3) cam.x = cam.y = 0; CX = me.x + cam.x; CY = me.y + cam.y; }
             loadAround(CX, CY);
             stepOthers(dt);
             // a Leaflet-térkép a játékoson áll (a jelölők és a cellák betöltése miatt)
@@ -418,7 +419,10 @@
     function pdown(e) { if (!on || touching2 || !inMap(e) || onUi(e)) return; pt.set(e.pointerId, [e.clientX, e.clientY]); pdist = 0; if (pt.size === 1) moved = 0; }
     function pmove(e) {
         if (!on || touching2) return; const o = pt.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0]; pt.set(e.pointerId, [e.clientX, e.clientY]);
-        if (pt.size === 1) { moved += Math.abs(dx); if (moved > 4) me.cam = norm(me.cam - dx * .0065); }
+        if (pt.size === 1) { // v0.2.3: egy ujjal elhúzod a térképet (az alakod a helyén marad); forgatni két ujjal tekerve lehet
+            const dy = e.clientY - o[1]; moved += Math.abs(dx) + Math.abs(dy);
+            if (moved > 4 && !window.sgDroneFocus) { const X = dx, Y = dy / COS, a = X * cs - Y * sn, b = X * sn + Y * cs; pan.x -= a / PXM; pan.y -= b / PXM; const d = Math.hypot(pan.x, pan.y), M = VIEW_M * 0.9; if (d > M) { pan.x *= M / d; pan.y *= M / d; } }
+        }
         else if (pt.size === 2) { moved = 99; const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]); if (pdist) { zoomTo(PXM * d / pdist); me.cam = norm(me.cam - norm(an - pang)); } pdist = d; pang = an; }
     }
     function pup(e) {
@@ -485,7 +489,7 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
             window.addEventListener('pointerdown', pdown, true); window.addEventListener('pointermove', pmove, true); window.addEventListener('pointerup', pup, true); window.addEventListener('pointercancel', pup, true);
             el.addEventListener('wheel', wheel, { passive: true }); document.addEventListener('keydown', keyRot);
             document.addEventListener('touchstart', tmove, { passive: false, capture: true }); document.addEventListener('touchmove', tmove, { passive: false, capture: true }); document.addEventListener('touchend', tend, true); document.addEventListener('touchcancel', tend, true); 
-            me.ready = false; if (!noLoad) org = null; loopId = requestAnimationFrame(frame);
+            me.ready = false; pan.x = pan.y = 0; cam.x = cam.y = 0; if (!noLoad) org = null; loopId = requestAnimationFrame(frame);
         } else {
             cancelAnimationFrame(loopId); loopId = 0; if (cv) { cv.remove(); cv = null; }
             HANDLERS.forEach(h => { if (map[h] && hOn[h]) map[h].enable(); });
@@ -513,6 +517,9 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
     // v0.1.265: a tűzijáték ide kérdez rá: a pont képernyőhelye a 2,5D nézetben ([x, y, méret]), null ha nem látszik; undefined ha a nézet ki van kapcsolva
     window.sg25dScreen = (lat, lng) => { if (!on || !org) return undefined; const q = llPr({ lat, lng }); if (!q) return null; const r = map.getContainer().getBoundingClientRect(); return [q[0] + r.left, q[1] + r.top, Math.max(0.3, Math.min(1.2, q[2] * PXM / 4))]; };
     window.sg25dOn = () => !!on;
+    // v0.2.3: a célkereszt gomb 2,5D-ben is visszahozza a kamerát hozzád
+    window.sg25dRecenter = () => { pan.x = pan.y = 0; };
+    document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('#btn-recenter')) pan.x = pan.y = 0; }, true);
     window.sg25dCam = (deg, pxm) => { me.cam = rad(deg); if (pxm) PXM = pxm; };
     // próbához: kézzel megadott utak és házak (helyi méterben, a megadott középponttól), a valódi térkép helyett
     window.sg25dTest = (lat, lng, roads, houses) => {
@@ -528,6 +535,13 @@ html.sg25d-on,body.sg25d{overflow:hidden!important;overscroll-behavior:none!impo
         const now = performance.now(); if (o._r25t && now - o._r25t < 500) return o._r25;
         let r = false; try { if (typeof playerMarker !== 'undefined' && playerMarker && typeof lootReachMeters === 'function' && SurvivalBuildings.distanceToBuilding) { const ll = playerMarker.getLatLng(); r = SurvivalBuildings.distanceToBuilding({ lat: ll.lat, lng: ll.lng }, o) <= lootReachMeters(o) + 15; } } catch (e) { r = false; }
         o._r25 = r; o._r25t = now; return r;
+    }
+    // v0.2.2: fa, gyógynövény, érc, árok, vad: ezekhez közelebb kell menni (25–30 m), ezért a saját távolságukkal számolunk
+    const NAT_R = { 390: 25, 400: 30, 385: 25, 384: 25, 450: 25, 300: 45 };
+    function natReach(l, r) {
+        const now = performance.now(); if (l._r25t && now - l._r25t < 500) return l._r25;
+        let ok = false; try { if (typeof playerMarker !== 'undefined' && playerMarker && l._latlng) ok = playerMarker.getLatLng().distanceTo(l._latlng) <= r + 8; } catch (e) { ok = false; }
+        l._r25 = ok; l._r25t = now; return ok;
     }
     const ops = new Map(); // Leaflet-jelölő -> { x, y, tx, ty, face, anim, gait, until, view }
     function stepOthers(dt) {
